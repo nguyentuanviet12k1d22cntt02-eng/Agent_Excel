@@ -4,18 +4,19 @@ import json
 import os
 from pathlib import Path
 from typing import Any
+from unittest.mock import Mock
 
 import pytest
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
-from PyQt6.QtCore import QObject, pyqtSignal  # noqa: E402
+from PyQt6.QtCore import QObject, QSettings, pyqtSignal  # noqa: E402
 from PyQt6.QtWidgets import QApplication  # noqa: E402
 
-from excel_core.checks import reference_requests  # noqa: E402
+from excel_core.checks import CheckStatus, reference_requests  # noqa: E402
 from excel_core.readers import full_request, read_workbook  # noqa: E402
 from excel_core.snapshot import snapshot_to_dict  # noqa: E402
-from tutor_desktop.agent.preview_session import PreviewSession  # noqa: E402
+from tutor_desktop.agent.preview_session import Evaluation, PreviewSession  # noqa: E402
 from tutor_desktop.ui.preview_window import PreviewWindow  # noqa: E402
 
 REPO = Path(__file__).resolve().parents[3]
@@ -66,7 +67,7 @@ def app() -> QApplication:
     return QApplication.instance() or QApplication([])  # type: ignore[return-value]
 
 
-def window() -> tuple[PreviewWindow, FakeWatcher]:
+def window(settings: QSettings | None = None) -> tuple[PreviewWindow, FakeWatcher]:
     checks = [*SCRIPT["global_checks"], *(c for s in SCRIPT["steps"] for c in s["checks"])]
     files = {"starter": B22 / "de.xlsx", "solution": B22 / "dap-an.xlsx"}
     references = {
@@ -75,7 +76,9 @@ def window() -> tuple[PreviewWindow, FakeWatcher]:
     }
     bundle = {"exercise_title": "Hàm tính tổng SUM", "revision": 1, "status": "draft"}
     watcher = FakeWatcher()
-    return PreviewWindow(PreviewSession(SCRIPT, references), bundle, watcher, None), watcher  # type: ignore[arg-type]
+    return PreviewWindow(
+        PreviewSession(SCRIPT, references), bundle, watcher, None, settings=settings
+    ), watcher  # type: ignore[arg-type]
 
 
 def snapshot(name: str):
@@ -92,6 +95,7 @@ def test_window_shows_step_card_hints_and_progress(app: QApplication):
     assert "Chưa đạt" in view.status.text()
 
     view.hint_button.click()
+    assert view.mascot._reaction == "wink"
     view.hint_button.click()
     view.hint_button.click()
     assert "Cấp 3 — Chỉ vị trí" in view.hints.text()
@@ -100,6 +104,7 @@ def test_window_shows_step_card_hints_and_progress(app: QApplication):
     watcher.snapshot_ready.emit(snapshot("dap-an.xlsx"))  # làm xong bước 1
     assert view.step_title.text().startswith("Bước 2/3")
     assert "✓ Đạt bước 1" in view.status.text()
+    assert view.mascot._reaction == "delighted"
     assert view.session.hint_level == 0 and watcher.highlights == []
     assert len(watcher.requests) == 1  # đổi phần cần đọc theo bước mới
 
@@ -111,7 +116,38 @@ def test_window_reaches_completion_and_can_restart(app: QApplication):
         watcher.snapshot_ready.emit(finished)
     assert view.step_title.text() == "🎉 Hoàn thành bài"
     assert "Bạn đã hoàn thành bài hàm SUM!" in view.task.text()
+    assert view.mascot._reaction == "heart"
 
     view.session.restart()
     view._navigate(lambda: None)
     assert view.step_title.text().startswith("Bước 1/3")
+
+
+def test_mascot_choice_and_motion_persist(app: QApplication, tmp_path: Path) -> None:
+    settings = QSettings(str(tmp_path / "mascot.ini"), QSettings.Format.IniFormat)
+    view, _ = window(settings)
+    assert view.mascot.character == "beard"
+
+    view.mascot_selector.setCurrentIndex(1)
+    view.mascot_motion.setChecked(False)
+    settings.sync()
+    assert settings.value("mascot/character") == "glasses"
+    assert settings.value("mascot/motion_enabled", type=bool) is False
+
+    reopened, _ = window(settings)
+    assert reopened.mascot.character == "glasses"
+    assert not reopened.mascot_motion.isChecked()
+
+
+def test_mascot_warning_reacts_once_until_alert_clears(app: QApplication) -> None:
+    view, watcher = window()
+    view.mascot.react = Mock()
+    warning = Evaluation(0, (), CheckStatus.FAILED, (), None, False, False, deviation=("sai bước",))
+    waiting = Evaluation(0, (), CheckStatus.FAILED, (), None, False, False)
+    feedback = Evaluation(0, (), CheckStatus.FAILED, (), {"code": "sai-o", "message": "Sửa lại ô"}, False, False)
+    view.session.evaluate = Mock(side_effect=(warning, warning, waiting, warning, feedback, feedback))  # type: ignore[method-assign]
+
+    for _ in range(6):
+        watcher.snapshot_ready.emit(snapshot("de.xlsx"))
+
+    assert view.mascot.react.call_count == 3

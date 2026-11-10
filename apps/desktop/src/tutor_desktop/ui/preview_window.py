@@ -7,11 +7,12 @@ from collections.abc import Mapping
 from html import escape
 from typing import Any
 
-from PyQt6.QtCore import Qt
+from PyQt6.QtCore import QSettings, Qt
 from PyQt6.QtGui import QCloseEvent
 from PyQt6.QtWidgets import (
     QApplication,
     QCheckBox,
+    QComboBox,
     QHBoxLayout,
     QLabel,
     QListWidget,
@@ -27,6 +28,7 @@ from excel_core.snapshot import WorkbookSnapshot
 from tutor_desktop.agent.guide import Guide
 from tutor_desktop.agent.preview_session import Evaluation, PreviewSession
 from tutor_desktop.monitor.watcher import ExcelWatcher, MarkRect
+from tutor_desktop.ui.mascot import CHARACTERS, MascotWidget
 from tutor_desktop.ui.overlay import OverlayManager
 
 WINDOW_WIDTH = 400
@@ -63,10 +65,14 @@ class PreviewWindow(QWidget):
         bundle: Mapping[str, Any],
         watcher: ExcelWatcher,
         overlay: OverlayManager | None,
+        *,
+        settings: QSettings | None = None,
     ) -> None:
         super().__init__()
         self.session, self.bundle, self.watcher, self.overlay = session, bundle, watcher, overlay
+        self.settings = settings
         self.last: Evaluation | None = None
+        self._last_mascot_alert: tuple[str, ...] = ()
         self.message = ""
         self.guide_index = 0
         self.setWindowTitle("Gia sư Excel — chạy thử")
@@ -92,6 +98,22 @@ class PreviewWindow(QWidget):
         self.subheader = _label(
             f"Bản {self.bundle['revision']} ({status}) · đang mở file trong Excel…", color="#5d6a63"
         )
+        character = str(self.settings.value("mascot/character", "beard")) if self.settings else "beard"
+        if character not in CHARACTERS:
+            character = "beard"
+        self.mascot = MascotWidget(character, size=120)
+        self.mascot_selector = QComboBox()
+        self.mascot_selector.setAccessibleName("Chọn nhân vật gia sư")
+        self.mascot_selector.addItem("Anh Râu", "beard")
+        self.mascot_selector.addItem("Cô Kính", "glasses")
+        self.mascot_selector.setCurrentIndex(CHARACTERS.index(character))
+        self.mascot_selector.currentIndexChanged.connect(self._select_mascot)
+        self.mascot_motion = QCheckBox("Chuyển động")
+        self.mascot_motion.setAccessibleName("Bật hoặc tắt chuyển động của nhân vật")
+        motion = self.settings.value("mascot/motion_enabled", True, type=bool) if self.settings else True
+        self.mascot_motion.setChecked(motion)
+        self.mascot.set_motion_enabled(motion)
+        self.mascot_motion.toggled.connect(self._toggle_mascot_motion)
         self.steps = QListWidget()
         self.steps.setMaximumHeight(130)
         self.steps.itemClicked.connect(lambda item: self._go(self.steps.row(item)))
@@ -127,9 +149,19 @@ class PreviewWindow(QWidget):
 
         body = QWidget()
         layout = QVBoxLayout(body)
+        heading = QVBoxLayout()
+        heading.addWidget(self.header)
+        heading.addWidget(self.subheader)
+        heading.addStretch()
+        character_controls = QVBoxLayout()
+        character_controls.addWidget(self.mascot)
+        character_controls.addWidget(self.mascot_selector)
+        character_controls.addWidget(self.mascot_motion)
+        top = QHBoxLayout()
+        top.addLayout(heading, 1)
+        top.addLayout(character_controls)
+        layout.addLayout(top)
         for widget in (
-            self.header,
-            self.subheader,
             self.steps,
             self.step_title,
             self.task,
@@ -167,18 +199,29 @@ class PreviewWindow(QWidget):
         evaluation = self.session.evaluate(snapshot)
         self.last = evaluation
         if evaluation.advanced:
+            self._last_mascot_alert = ()
             done = self.session.steps[evaluation.step_index]["title"]
             self.message = f"✓ Đạt bước {evaluation.step_index + 1}: {done}"
             self.watcher.set_request(self.session.read_request())
             self._sync()
+            self.mascot.react("heart" if evaluation.finished else "delighted")
         elif evaluation.rewound_to is not None:
+            self._last_mascot_alert = ()
             step = self.session.steps[evaluation.rewound_to]
             number = evaluation.rewound_to + 1
             self.message = f"↩ Bảng đã quay về trước bước {number} ({step['title']}): làm lại từ bước này."
             self.watcher.set_request(self.session.read_request())
             self._sync()
+            self.mascot.react("surprised")
         else:
             self._render_status()
+            alert_parts = [*evaluation.deviation, *(str(v.result.code) for v in evaluation.global_violations)]
+            if evaluation.feedback:
+                alert_parts.append(str(evaluation.feedback["code"]))
+            alert = tuple(alert_parts)
+            if alert and alert != self._last_mascot_alert:
+                self.mascot.react("surprised")
+            self._last_mascot_alert = alert
 
     def _on_printed(self) -> None:
         self.session.note_printed()
@@ -200,6 +243,7 @@ class PreviewWindow(QWidget):
     # ------------------------------------------------------------ thao tác của giảng viên
     def _navigate(self, action: Any) -> None:
         action()
+        self._last_mascot_alert = ()
         self.message = ""
         self.last = None
         self.guide_index = 0
@@ -210,9 +254,23 @@ class PreviewWindow(QWidget):
         self._navigate(lambda: self.session.go_to(index))
 
     def _next_hint(self) -> None:
+        previous_level = self.session.hint_level
         self.session.next_hint()
+        if self.session.hint_level > previous_level:
+            self.mascot.react("wink")
         self._render_hints()
         self._sync_highlights()
+
+    def _select_mascot(self) -> None:
+        character = str(self.mascot_selector.currentData())
+        self.mascot.set_character(character)
+        if self.settings is not None:
+            self.settings.setValue("mascot/character", character)
+
+    def _toggle_mascot_motion(self, enabled: bool) -> None:
+        self.mascot.set_motion_enabled(enabled)
+        if self.settings is not None:
+            self.settings.setValue("mascot/motion_enabled", enabled)
 
     def _confirm(self) -> None:
         self.session.confirm()
