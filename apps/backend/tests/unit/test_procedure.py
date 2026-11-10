@@ -534,3 +534,37 @@ def test_reordering_new_fixture_procedure_fails_self_check():
     script = outcome.script
     script["steps"][0], script["steps"][2] = script["steps"][2], script["steps"][0]
     assert not self_check_files(script, *_matrix_files("B01")).ok
+
+
+@pytest.mark.xfail(strict=True, reason="PH-25: bỏ sót các câu đề ngắn trong ô", raises=AssertionError)
+def test_numbered_short_procedure_instructions_are_visible_to_the_model(tmp_path: Path):
+    original, solution = _matrix_files("B01")
+    starter = tmp_path / "de.xlsx"
+    book = openpyxl.load_workbook(original)
+    sheet = book[SHEET]
+    instructions = [step["instruction"] for step in _CASES["B01"]["steps"]]
+    for number, instruction in enumerate(instructions, 1):
+        sheet.cell(13 + number, 1, f"{number}. {instruction}")
+    # Lưu qua openpyxl để đề chỉ còn trong ô, giống biến thể D03.
+    book.save(starter)
+    book.close()
+
+    analysis = analyze_exercise(starter, solution, SHEET)
+
+    text = "\n".join(analysis.workbook_text)
+    assert all(instruction in text for instruction in instructions), text
+
+
+@pytest.mark.xfail(
+    strict=True, reason="PH-27: chấp nhận chèn nhầm rồi sinh bước bù dữ liệu", raises=AssertionError
+)
+def test_wrong_insertion_in_written_procedure_falls_back_instead_of_adding_data_step():
+    payload = _matrix_procedure("B01")
+    payload["operations"][1].update(instruction="Chèn cột trống sau cột F", lines=["F"])
+    llm = _MatrixLLM([payload])
+
+    outcome = _run_matrix("B01", llm)
+
+    assert outcome.ok, outcome.remaining_issues
+    assert not _procedure_steps(outcome)
+    assert outcome.report and any("chưa dựng được" in warning for warning in outcome.report["warnings"])
