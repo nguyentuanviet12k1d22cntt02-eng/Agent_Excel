@@ -86,10 +86,17 @@ class ExcelWatcher(QThread):
     closed = pyqtSignal()
     failed = pyqtSignal(str)
 
-    def __init__(self, path: Path, excel_factory: Callable[[], Any] = attach_or_start_excel) -> None:
+    def __init__(
+        self,
+        path: Path,
+        excel_factory: Callable[[], Any] = attach_or_start_excel,
+        *,
+        show_excel: bool = False,
+    ) -> None:
         super().__init__()
         self.path = path
         self._factory = excel_factory
+        self._show_excel = show_excel
         self._lock = threading.Lock()
         self._request = ReadRequest()
         self._highlights: list[Highlight] = []
@@ -156,7 +163,7 @@ class ExcelWatcher(QThread):
 
     def _open(self) -> ExcelLink:
         link = ExcelLink(self.path, self._factory)
-        link.open()
+        link.open(show_window=self._show_excel)
         events = win32com.client.WithEvents(link.excel, _AppEvents)
         events.watcher, events.full_name = self, str(call_with_retry(lambda: link.workbook.FullName))
         self._events = events  # giữ tham chiếu: mất thì không nhận sự kiện nữa

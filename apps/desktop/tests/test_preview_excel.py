@@ -48,6 +48,33 @@ def excel() -> Iterator[Any]:
         pythoncom.CoUninitialize()
 
 
+def test_interactive_preview_reveals_an_already_open_workbook_in_hidden_excel(excel, tmp_path, monkeypatch):
+    import win32con
+    import win32gui
+
+    from tutor_desktop.monitor import excel_link
+
+    copy = tmp_path / "b22-chay-thu.xlsx"
+    shutil.copy(B22 / "de.xlsx", copy)
+    link = excel_link.ExcelLink(copy, excel_factory=lambda: excel)
+    link.open()
+    hwnd = int(link.workbook.Windows(1).Hwnd)
+    flags = win32con.SWP_NOACTIVATE | win32con.SWP_NOZORDER
+    win32gui.SetWindowPos(hwnd, 0, -32000, -32000, 800, 600, flags)
+    # Giữ phiên riêng ngoài màn hình và tránh giành focus trong lúc chạy kiểm thử.
+    monkeypatch.setattr(excel_link.win32api, "MonitorFromRect", lambda *_: 1)
+    monkeypatch.setattr(win32gui, "SetForegroundWindow", lambda _: None)
+
+    assert not excel.Visible
+    assert not win32gui.IsWindowVisible(hwnd)
+    link.open(show_window=True)
+
+    assert excel.Workbooks.Count == 1
+    assert excel.ActiveWorkbook.FullName == str(copy)
+    assert excel.Visible
+    assert win32gui.IsWindowVisible(hwnd)
+
+
 def test_learner_actions_in_excel_move_the_preview_forward(excel: Any, tmp_path: Path):
     from tutor_desktop.agent.preview_session import PreviewSession  # noqa: PLC0415
     from tutor_desktop.monitor.excel_link import ExcelLink  # noqa: PLC0415
