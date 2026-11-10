@@ -10,13 +10,14 @@ import pytest
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
-from PyQt6.QtCore import QAbstractAnimation, QObject, QSettings, pyqtSignal  # noqa: E402
+from PyQt6.QtCore import QAbstractAnimation, QObject, QRect, QSettings, Qt, pyqtSignal  # noqa: E402
 from PyQt6.QtWidgets import QApplication  # noqa: E402
 
 from excel_core.checks import CheckStatus, reference_requests  # noqa: E402
 from excel_core.readers import full_request, read_workbook  # noqa: E402
 from excel_core.snapshot import snapshot_to_dict  # noqa: E402
 from tutor_desktop.agent.preview_session import Evaluation, PreviewSession  # noqa: E402
+from tutor_desktop.monitor.watcher import MarkRect  # noqa: E402
 from tutor_desktop.ui.preview_window import PreviewWindow  # noqa: E402
 
 REPO = Path(__file__).resolve().parents[3]
@@ -34,6 +35,7 @@ class FakeWatcher(QObject):
     changed = pyqtSignal()
     printed = pyqtSignal()
     marks_ready = pyqtSignal(list)
+    foreground_changed = pyqtSignal(bool)
     guide_moved = pyqtSignal(int)
     closed = pyqtSignal()
     failed = pyqtSignal(str)
@@ -147,7 +149,7 @@ def test_mascot_choice_and_motion_persist(app: QApplication, tmp_path: Path) -> 
     reopened.close()
 
 
-def test_glasses_window_follows_steps_and_can_be_dismissed(app: QApplication, tmp_path: Path) -> None:
+def test_glasses_guides_from_a_transparent_overlay(app: QApplication, tmp_path: Path) -> None:
     settings = QSettings(str(tmp_path / "mascot.ini"), QSettings.Format.IniFormat)
     view, watcher = window(settings)
     view.mascot_selector.setCurrentIndex(1)
@@ -156,6 +158,22 @@ def test_glasses_window_follows_steps_and_can_be_dismissed(app: QApplication, tm
     floating = view.mascot_window
     assert floating.isVisible()
     assert floating.progress.text() == "Bước 1/3"
+    assert floating.title.text() == view.session.current_step["task"]
+    assert floating.windowFlags() & Qt.WindowType.WindowTransparentForInput
+    assert floating.windowFlags() & Qt.WindowType.FramelessWindowHint
+    assert floating.grab().toImage().pixelColor(0, 0).alpha() == 0
+    target = QRect(floating.pos(), floating.mascot.size())
+    overlay = Mock()
+    overlay.screen_rect.return_value = (floating.screen(), target)
+    view.overlay = overlay
+    watcher.marks_ready.emit([MarkRect((0, 0, 1, 1), "Vùng của bước", "target")])
+    assert floating.isVisible()
+    assert not floating.geometry().intersects(target)
+    overlay.show.assert_called_with([])
+    watcher.foreground_changed.emit(False)
+    assert not floating.isVisible()
+    watcher.foreground_changed.emit(True)
+    assert floating.isVisible()
     view.showMinimized()
     app.processEvents()
     assert not floating.isVisible()
@@ -165,6 +183,7 @@ def test_glasses_window_follows_steps_and_can_be_dismissed(app: QApplication, tm
 
     view.hint_button.click()
     assert floating.mascot._reaction == "wink"
+    assert floating.title.text() == view.session.hint(1)["text"]
     watcher.snapshot_ready.emit(snapshot("dap-an.xlsx"))
     assert floating.progress.text() == "Bước 2/3"
     assert floating.mascot._reaction == "delighted"
@@ -176,10 +195,9 @@ def test_glasses_window_follows_steps_and_can_be_dismissed(app: QApplication, tm
     view.mascot_selector.setCurrentIndex(1)
     assert floating.isVisible()
 
-    floating.close()
-    assert view.mascot_selector.currentData() == "beard"
-    assert settings.value("mascot/character") == "beard"
     view.close()
+    assert not floating.isVisible()
+    assert settings.value("mascot/character") == "glasses"
 
 
 def test_mascot_warning_reacts_once_until_alert_clears(app: QApplication) -> None:

@@ -74,7 +74,8 @@ class PreviewWindow(QWidget):
         self.settings = settings
         self.last: Evaluation | None = None
         self._last_mascot_alert: tuple[str, ...] = ()
-        self._closing = False
+        self._mascot_marks: list[MarkRect] = []
+        self._excel_or_tutor_active = True
         self.message = ""
         self.guide_index = 0
         self.setWindowTitle("Gia sư Excel — chạy thử")
@@ -87,6 +88,7 @@ class PreviewWindow(QWidget):
         watcher.changed.connect(self.session.note_change)
         watcher.printed.connect(self._on_printed)
         watcher.marks_ready.connect(self._on_marks)
+        watcher.foreground_changed.connect(self._on_foreground_changed)
         watcher.guide_moved.connect(self._on_guide_moved)
         watcher.closed.connect(
             lambda: self._fatal("File chạy thử đã bị đóng trong Excel. Mở lại để chạy tiếp.")
@@ -106,7 +108,6 @@ class PreviewWindow(QWidget):
             character = "beard"
         self.mascot = MascotWidget("beard", size=120)
         self.mascot_window = MascotWindow(self)
-        self.mascot_window.dismissed.connect(self._on_mascot_dismissed)
         self.mascot_selector = QComboBox()
         self.mascot_selector.setAccessibleName("Chọn nhân vật gia sư")
         self.mascot_selector.addItem("Anh Râu", "beard")
@@ -206,6 +207,7 @@ class PreviewWindow(QWidget):
         self.last = evaluation
         if evaluation.advanced:
             self._last_mascot_alert = ()
+            self.guide_index = 0
             done = self.session.steps[evaluation.step_index]["title"]
             self.message = f"✓ Đạt bước {evaluation.step_index + 1}: {done}"
             self.watcher.set_request(self.session.read_request())
@@ -213,6 +215,7 @@ class PreviewWindow(QWidget):
             self._react("heart" if evaluation.finished else "delighted")
         elif evaluation.rewound_to is not None:
             self._last_mascot_alert = ()
+            self.guide_index = 0
             step = self.session.steps[evaluation.rewound_to]
             number = evaluation.rewound_to + 1
             self.message = f"↩ Bảng đã quay về trước bước {number} ({step['title']}): làm lại từ bước này."
@@ -221,6 +224,7 @@ class PreviewWindow(QWidget):
             self._react("surprised")
         else:
             self._render_status()
+            self._sync_mascot_instruction()
             alert_parts = [*evaluation.deviation, *(str(v.result.code) for v in evaluation.global_violations)]
             if evaluation.feedback:
                 alert_parts.append(str(evaluation.feedback["code"]))
@@ -234,8 +238,16 @@ class PreviewWindow(QWidget):
         self.watcher.request_read()
 
     def _on_marks(self, marks: list[MarkRect]) -> None:
+        self._mascot_marks = marks
         if self.overlay is not None:
-            self.overlay.show(marks)
+            show_targets = self.show_targets.isChecked()
+            draw = self.session.guiding(show_targets) or self.session.highlights(show_targets)
+            self.overlay.show(marks if draw else [])
+        self._sync_mascot_visibility()
+
+    def _on_foreground_changed(self, active: bool) -> None:
+        self._excel_or_tutor_active = active
+        self._sync_mascot_visibility()
 
     def _on_guide_moved(self, index: int) -> None:
         self.guide_index = index
@@ -243,6 +255,7 @@ class PreviewWindow(QWidget):
 
     def _fatal(self, message: str) -> None:
         self.status.setText(f"<span style='color:#b42318'>{escape(message)}</span>")
+        self._on_foreground_changed(False)
         if self.overlay is not None:
             self.overlay.hide()
 
@@ -272,25 +285,24 @@ class PreviewWindow(QWidget):
         mascot.react(reaction)
 
     def _sync_mascot_visibility(self) -> None:
-        if self.mascot_selector.currentData() == "glasses":
-            self.mascot.hide()
-            if self.isVisible():
-                if not self.mascot_window.isVisible():
-                    self.mascot_window.place_near(self)
-                self.mascot_window.show()
-        else:
+        glasses = self.mascot_selector.currentData() == "glasses"
+        self.mascot.setVisible(not glasses)
+        if not (glasses and self.isVisible() and not self.isMinimized() and self._excel_or_tutor_active):
             self.mascot_window.hide()
-            self.mascot.show()
+            return
+        targets = []
+        if self.overlay is not None:
+            for mark in sorted(self._mascot_marks, key=lambda mark: mark.role == "source"):
+                located = self.overlay.screen_rect(mark)
+                if located is not None:
+                    targets.append(located)
+        self.mascot_window.setVisible(self.mascot_window.place_near(self, targets))
 
     def _select_mascot(self) -> None:
         character = str(self.mascot_selector.currentData())
-        self._sync_mascot_visibility()
+        self._sync_highlights()
         if self.settings is not None:
             self.settings.setValue("mascot/character", character)
-
-    def _on_mascot_dismissed(self) -> None:
-        if not self._closing and self.mascot_selector.currentData() == "glasses":
-            self.mascot_selector.setCurrentIndex(0)
 
     def _toggle_mascot_motion(self, enabled: bool) -> None:
         self.mascot.set_motion_enabled(enabled)
@@ -317,9 +329,6 @@ class PreviewWindow(QWidget):
         if step is None:
             completion = self.session.script.get("completion", {})
             self.step_title.setText("🎉 Hoàn thành bài")
-            self.mascot_window.set_step(
-                len(self.session.steps), len(self.session.steps), "Hoàn thành bài", finished=True
-            )
             criteria = "".join(f"<li>{escape(c['text'])}</li>" for c in completion.get("criteria", []))
             self.task.setText(
                 escape(completion.get("message", "Bạn đã làm xong mọi bước."))
@@ -328,7 +337,6 @@ class PreviewWindow(QWidget):
         else:
             total = len(self.session.steps)
             self.step_title.setText(f"Bước {self.session.index + 1}/{total}: {escape(step['title'])}")
-            self.mascot_window.set_step(self.session.index + 1, total, str(step["title"]))
             sheets = dict.fromkeys(
                 cell.get("sheet") or self.session.sheet for cell in step["targets"]["cells"]
             )
@@ -407,10 +415,37 @@ class PreviewWindow(QWidget):
             self.watcher.set_guide(Guide(self.session.guide(), self.session.sheet))
         else:
             self.watcher.set_guide(None)
-            self.watcher.set_highlights(self.session.highlights(self.show_targets.isChecked()))
+            highlights = self.session.highlights(self.show_targets.isChecked())
+            if not highlights and self.mascot_selector.currentData() == "glasses":
+                highlights = self.session.highlights(show_targets=True)
+            self.watcher.set_highlights(highlights)
+        self._on_marks(self._mascot_marks)
         self._render_guide()
 
+    def _sync_mascot_instruction(self) -> None:
+        step = self.session.current_step
+        total = len(self.session.steps)
+        if step is None:
+            message = self.session.script.get("completion", {}).get("message", "Bạn đã làm xong mọi bước.")
+            self.mascot_window.set_step(total, total, message, finished=True)
+        else:
+            guide = self.session.guide() if self.session.guiding(self.show_targets.isChecked()) else ()
+            item = self.guide_index if 0 <= self.guide_index < len(guide) else None
+            hint = self.session.hint(self.session.hint_level)
+            instruction = hint["text"] if hint else step["task"]
+            if item is not None:
+                instruction = guide[item].text
+            evaluation = self.last
+            if evaluation is not None and not evaluation.advanced and evaluation.rewound_to is None:
+                if evaluation.deviation or evaluation.global_violations:
+                    instruction = "Bấm Ctrl+Z để hoàn tác rồi thực hiện lại theo hướng dẫn."
+                elif evaluation.feedback:
+                    instruction = evaluation.feedback["message"]
+            self.mascot_window.set_step(self.session.index + 1, total, instruction, guide_index=item)
+        self._sync_mascot_visibility()
+
     def _render_guide(self) -> None:
+        self._sync_mascot_instruction()
         items = self.session.guide() if self.session.guiding(self.show_targets.isChecked()) else ()
         self.guide.setVisible(bool(items))
         if not items:
@@ -426,7 +461,6 @@ class PreviewWindow(QWidget):
         self.guide.setText("<b>Làm theo từng thao tác trên Excel:</b><br>" + "<br>".join(rows))
 
     def closeEvent(self, event: QCloseEvent | None) -> None:  # noqa: N802 — tên do Qt quy định
-        self._closing = True
         self.mascot_window.close()
         self.watcher.stop()
         self.watcher.wait(3000)

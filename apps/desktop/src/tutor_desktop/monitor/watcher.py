@@ -82,6 +82,7 @@ class ExcelWatcher(QThread):
     changed = pyqtSignal()  # người làm vừa sửa ô
     printed = pyqtSignal()
     marks_ready = pyqtSignal(list)  # list[MarkRect]
+    foreground_changed = pyqtSignal(bool)
     guide_moved = pyqtSignal(int)  # chỗ đang dẫn trong chuỗi thao tác của bước
     closed = pyqtSignal()
     failed = pyqtSignal(str)
@@ -104,6 +105,7 @@ class ExcelWatcher(QThread):
         self._stop = False
         self._events: Any = None
         self._read_failures = 0
+        self._foreground: bool | None = None
         self._guide: Guide | None = None
         self._guide_index = -1
         self._last_selection: str | None = None
@@ -265,10 +267,12 @@ class ExcelWatcher(QThread):
     def _marks(
         self, link: ExcelLink, highlights: list[Highlight], guide: Guide | None = None
     ) -> list[MarkRect]:
-        if not highlights and guide is None:
-            return []
         try:
-            if not link.is_foreground(os.getpid()):
+            foreground = link.is_foreground(os.getpid())
+            if foreground != self._foreground:
+                self._foreground = foreground
+                self.foreground_changed.emit(foreground)
+            if not foreground or (not highlights and guide is None):
                 return []
             busy = link.is_busy()
             if guide is not None and guide.items:
