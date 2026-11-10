@@ -14,3 +14,15 @@ Dựng lại (cần Windows có Excel, vì file đáp án phải được Excel 
 ```powershell
 .venv\Scripts\python packages\excel_core\tests\fixtures\build_fixtures.py
 ```
+
+## Bộ mẫu thao tác cấu trúc (T5.9, T7.7)
+
+`quy-trinh/` chứa các cặp `de.xlsx` và `dap-an.xlsx` cho nhóm A, B. Dữ liệu được tự soạn. Đề nằm trong hộp văn bản. Đáp án được Excel thực hiện và lưu qua COM. Định nghĩa chung cho bộ dựng và kiểm thử nằm trong `procedure_cases.json`. Hai biến thể của B08 dùng thư mục `b08-30/` và `b08-31/`.
+
+Dựng lại trong một phiên Excel riêng và xuất bằng chứng đối chiếu từng thao tác với mô phỏng:
+
+```powershell
+.venv\Scripts\python packages\excel_core\tests\fixtures\build_procedure_fixtures.py --report "Làm việc/ket-qua/g2/x01.json"
+```
+
+Thêm `--only A47 B10` để chỉ dựng các trường hợp đó.

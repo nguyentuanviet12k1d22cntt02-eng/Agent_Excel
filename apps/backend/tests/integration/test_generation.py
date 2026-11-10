@@ -3,7 +3,9 @@
 import copy
 import uuid
 from collections.abc import Callable
+from pathlib import Path
 
+import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
@@ -170,3 +172,64 @@ def test_garbage_plan_fails_with_short_error_and_keeps_stats(
     assert "phải là kiểu object, nhận được list" in job["error"]
     assert len(job["error"]) < 1000 and "reconsider" not in job["error"]
     assert "viết lại từ đầu" in llm.requests[1]  # không gửi lại đầu ra hỏng cho AI
+
+
+@pytest.mark.parametrize("case", ["J01", "J02", "J03", "J04"])
+def test_procedure_generation_job_reports_each_stage(
+    case, client: TestClient, db: Session, make_user, auth, fake_llm, b22_plan_factory, monkeypatch
+):
+    from tutor_backend.models import ScriptVersion
+    from tutor_backend.services import generation_service
+
+    root = Path(__file__).resolve().parents[4] / "packages/excel_core/tests/fixtures/quy-trinh"
+    folder = root / ("b03" if case == "J04" else "a01")
+    file_type = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+    starter = (folder / "de.xlsx").read_bytes()
+    solution = starter if case == "J03" else (folder / "dap-an.xlsx").read_bytes()
+    headers = auth(make_user("teacher"))
+    exercise = client.post(
+        "/api/v1/exercises",
+        data={"code": "quy-trinh", "title": "Thao tác cột", "sheet_name": "Bài tập"},
+        files={
+            "starter_file": ("de.xlsx", starter, file_type),
+            "solution_file": ("dap-an.xlsx", solution, file_type),
+        },
+        headers=headers,
+    )
+    assert exercise.status_code == 201, exercise.json()
+    stages = []
+    original = generation_service._set_stage
+
+    def record(session, job, stage):
+        stages.append(stage)
+        original(session, job, stage)
+
+    monkeypatch.setattr(generation_service, "_set_stage", record)
+    operation = {
+        "instruction": "Ẩn cột F",
+        "action": "hide",
+        "axis": "cols",
+        "lines": ["F" if case == "J01" else "G"],
+        "side": "none",
+        "count": None,
+        "size": None,
+    }
+    plan = b22_plan_factory()
+    plan["steps"] = [dict(plan["steps"][0], change_ids=["p1" if case == "J01" else "c1"], feedback=[])]
+    llm = fake_llm([{"operations": [operation]}] * (3 if case == "J02" else 1) + [plan])
+    job = generate(client, exercise.json()["id"], headers)
+    if case in {"J03", "J04"}:
+        assert job["status"] == "failed"
+        assert job["error"] == "File đáp án không khác file đề: không có gì để hướng dẫn"
+        assert stages == ["diff"] and not llm.requests
+        return
+
+    assert job["status"] == "succeeded", job
+    assert stages == ["diff", "rag", "procedure", "llm", "self_check"]
+    version = db.get(ScriptVersion, uuid.UUID(job["result_version_id"]))
+    assert version is not None and version.self_check_report
+    report = version.self_check_report
+    procedure = report["generation"]["procedure"]
+    assert procedure["operations"] == (1 if case == "J01" else 0)
+    assert procedure["attempts"] == (1 if case == "J01" else 3)
+    assert any("chưa dựng được" in warning for warning in report["warnings"]) == (case == "J02")
