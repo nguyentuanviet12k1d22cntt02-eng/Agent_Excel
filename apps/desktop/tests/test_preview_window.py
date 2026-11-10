@@ -97,7 +97,7 @@ def test_window_shows_step_card_hints_and_progress(app: QApplication):
     assert "Chưa đạt" in view.status.text()
 
     view.hint_button.click()
-    assert view.mascot._reaction == "wink"
+    assert view.mascot_window.mascot._reaction == "wink"
     view.hint_button.click()
     view.hint_button.click()
     assert "Cấp 3 — Chỉ vị trí" in view.hints.text()
@@ -106,8 +106,9 @@ def test_window_shows_step_card_hints_and_progress(app: QApplication):
     watcher.snapshot_ready.emit(snapshot("dap-an.xlsx"))  # làm xong bước 1
     assert view.step_title.text().startswith("Bước 2/3")
     assert "✓ Đạt bước 1" in view.status.text()
-    assert view.mascot._reaction == "delighted"
-    assert view.session.hint_level == 0 and watcher.highlights == []
+    assert view.mascot_window.mascot._reaction == "delighted"
+    assert view.session.hint_level == 0
+    assert watcher.highlights == view.session.highlights(show_targets=True)
     assert len(watcher.requests) == 1  # đổi phần cần đọc theo bước mới
 
 
@@ -118,7 +119,7 @@ def test_window_reaches_completion_and_can_restart(app: QApplication):
         watcher.snapshot_ready.emit(finished)
     assert view.step_title.text() == "🎉 Hoàn thành bài"
     assert "Bạn đã hoàn thành bài hàm SUM!" in view.task.text()
-    assert view.mascot._reaction == "heart"
+    assert view.mascot_window.mascot._reaction == "heart"
 
     view.session.restart()
     view._navigate(lambda: None)
@@ -128,19 +129,17 @@ def test_window_reaches_completion_and_can_restart(app: QApplication):
 def test_mascot_choice_and_motion_persist(app: QApplication, tmp_path: Path) -> None:
     settings = QSettings(str(tmp_path / "mascot.ini"), QSettings.Format.IniFormat)
     view, _ = window(settings)
-    assert view.mascot.character == "beard"
+    assert view.mascot_window.mascot.character == "beard"
 
     view.mascot_selector.setCurrentIndex(1)
     view.mascot_motion.setChecked(False)
     settings.sync()
     assert settings.value("mascot/character") == "glasses"
     assert settings.value("mascot/motion_enabled", type=bool) is False
-    assert view.mascot.character == "beard"
     assert view.mascot_window.mascot.character == "glasses"
     view.show()
     app.processEvents()
     assert view.mascot_window.isVisible()
-    assert not view.mascot.isVisible()
     view.close()
 
     reopened, _ = window(settings)
@@ -149,7 +148,9 @@ def test_mascot_choice_and_motion_persist(app: QApplication, tmp_path: Path) -> 
     reopened.close()
 
 
-def test_glasses_guides_from_a_transparent_overlay(app: QApplication, tmp_path: Path) -> None:
+def test_mascot_can_switch_in_a_transparent_overlay_without_losing_progress(
+    app: QApplication, tmp_path: Path
+) -> None:
     settings = QSettings(str(tmp_path / "mascot.ini"), QSettings.Format.IniFormat)
     view, watcher = window(settings)
     view.mascot_selector.setCurrentIndex(1)
@@ -189,10 +190,16 @@ def test_glasses_guides_from_a_transparent_overlay(app: QApplication, tmp_path: 
     assert floating.mascot._reaction == "delighted"
     assert floating._transition.state() == QAbstractAnimation.State.Running
 
+    position, instruction = floating.pos(), floating.title.text()
     view.mascot_selector.setCurrentIndex(0)
-    assert not floating.isVisible()
-    assert floating.windowOpacity() == 1.0
+    assert floating.mascot.character == "beard"
+    assert floating.isVisible()
+    assert floating.pos() == position
+    assert floating.progress.text() == "Bước 2/3" and floating.title.text() == instruction
+    view.hint_button.click()
+    assert floating.mascot._reaction == "wink"
     view.mascot_selector.setCurrentIndex(1)
+    assert floating.mascot.character == "glasses"
     assert floating.isVisible()
 
     view.close()
@@ -202,7 +209,8 @@ def test_glasses_guides_from_a_transparent_overlay(app: QApplication, tmp_path: 
 
 def test_mascot_warning_reacts_once_until_alert_clears(app: QApplication) -> None:
     view, watcher = window()
-    view.mascot.react = Mock()
+    react = Mock()
+    view.mascot_window.mascot.react = react
     warning = Evaluation(0, (), CheckStatus.FAILED, (), None, False, False, deviation=("sai bước",))
     waiting = Evaluation(0, (), CheckStatus.FAILED, (), None, False, False)
     feedback = Evaluation(
@@ -213,4 +221,4 @@ def test_mascot_warning_reacts_once_until_alert_clears(app: QApplication) -> Non
     for _ in range(6):
         watcher.snapshot_ready.emit(snapshot("de.xlsx"))
 
-    assert view.mascot.react.call_count == 3
+    assert react.call_count == 3

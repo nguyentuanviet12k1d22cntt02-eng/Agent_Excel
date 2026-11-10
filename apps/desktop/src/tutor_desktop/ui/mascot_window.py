@@ -1,4 +1,4 @@
-"""Cửa sổ nổi cho Cô Kính, đồng bộ với bước của gia sư Excel."""
+"""Lớp nhân vật hướng dẫn đồng bộ với bước của gia sư Excel."""
 
 from textwrap import shorten
 
@@ -15,9 +15,9 @@ INSTRUCTION_LENGTH = 155
 
 
 class MascotWindow(QWidget):
-    """Hiện Cô Kính và ô thoại trên lớp trong suốt, cho phép bấm xuyên qua."""
+    """Hiện nhân vật và ô thoại trên lớp trong suốt, cho phép bấm xuyên qua."""
 
-    def __init__(self, parent: QWidget) -> None:
+    def __init__(self, parent: QWidget, character: str) -> None:
         super().__init__(
             parent,
             Qt.WindowType.Tool
@@ -34,7 +34,7 @@ class MascotWindow(QWidget):
         self.title = QLabel()
         self.title.setTextFormat(Qt.TextFormat.PlainText)
         self.title.setWordWrap(True)
-        self.mascot = MascotWidget("glasses", size=148, parent=self)
+        self.mascot = MascotWidget(character, size=148, parent=self)
         bubble = QWidget()
         bubble.setObjectName("mascotSpeech")
         bubble.setAttribute(Qt.WidgetAttribute.WA_StyledBackground)

@@ -28,7 +28,7 @@ from excel_core.snapshot import WorkbookSnapshot
 from tutor_desktop.agent.guide import Guide
 from tutor_desktop.agent.preview_session import Evaluation, PreviewSession
 from tutor_desktop.monitor.watcher import ExcelWatcher, MarkRect
-from tutor_desktop.ui.mascot import CHARACTERS, MascotWidget
+from tutor_desktop.ui.mascot import CHARACTERS
 from tutor_desktop.ui.mascot_window import MascotWindow
 from tutor_desktop.ui.overlay import OverlayManager
 
@@ -106,8 +106,7 @@ class PreviewWindow(QWidget):
         character = str(self.settings.value("mascot/character", "beard")) if self.settings else "beard"
         if character not in CHARACTERS:
             character = "beard"
-        self.mascot = MascotWidget("beard", size=120)
-        self.mascot_window = MascotWindow(self)
+        self.mascot_window = MascotWindow(self, character)
         self.mascot_selector = QComboBox()
         self.mascot_selector.setAccessibleName("Chọn nhân vật gia sư")
         self.mascot_selector.addItem("Anh Râu", "beard")
@@ -118,7 +117,6 @@ class PreviewWindow(QWidget):
         self.mascot_motion.setAccessibleName("Bật hoặc tắt chuyển động của nhân vật")
         motion = self.settings.value("mascot/motion_enabled", True, type=bool) if self.settings else True
         self.mascot_motion.setChecked(motion)
-        self.mascot.set_motion_enabled(motion)
         self.mascot_window.set_motion_enabled(motion)
         self.mascot_motion.toggled.connect(self._toggle_mascot_motion)
         self.steps = QListWidget()
@@ -161,7 +159,6 @@ class PreviewWindow(QWidget):
         heading.addWidget(self.subheader)
         heading.addStretch()
         character_controls = QVBoxLayout()
-        character_controls.addWidget(self.mascot)
         character_controls.addWidget(self.mascot_selector)
         character_controls.addWidget(self.mascot_motion)
         top = QHBoxLayout()
@@ -212,7 +209,7 @@ class PreviewWindow(QWidget):
             self.message = f"✓ Đạt bước {evaluation.step_index + 1}: {done}"
             self.watcher.set_request(self.session.read_request())
             self._sync()
-            self._react("heart" if evaluation.finished else "delighted")
+            self.mascot_window.mascot.react("heart" if evaluation.finished else "delighted")
         elif evaluation.rewound_to is not None:
             self._last_mascot_alert = ()
             self.guide_index = 0
@@ -221,7 +218,7 @@ class PreviewWindow(QWidget):
             self.message = f"↩ Bảng đã quay về trước bước {number} ({step['title']}): làm lại từ bước này."
             self.watcher.set_request(self.session.read_request())
             self._sync()
-            self._react("surprised")
+            self.mascot_window.mascot.react("surprised")
         else:
             self._render_status()
             self._sync_mascot_instruction()
@@ -230,7 +227,7 @@ class PreviewWindow(QWidget):
                 alert_parts.append(str(evaluation.feedback["code"]))
             alert = tuple(alert_parts)
             if alert and alert != self._last_mascot_alert:
-                self._react("surprised")
+                self.mascot_window.mascot.react("surprised")
             self._last_mascot_alert = alert
 
     def _on_printed(self) -> None:
@@ -276,18 +273,12 @@ class PreviewWindow(QWidget):
         previous_level = self.session.hint_level
         self.session.next_hint()
         if self.session.hint_level > previous_level:
-            self._react("wink")
+            self.mascot_window.mascot.react("wink")
         self._render_hints()
         self._sync_highlights()
 
-    def _react(self, reaction: str) -> None:
-        mascot = self.mascot_window.mascot if self.mascot_selector.currentData() == "glasses" else self.mascot
-        mascot.react(reaction)
-
     def _sync_mascot_visibility(self) -> None:
-        glasses = self.mascot_selector.currentData() == "glasses"
-        self.mascot.setVisible(not glasses)
-        if not (glasses and self.isVisible() and not self.isMinimized() and self._excel_or_tutor_active):
+        if not (self.isVisible() and not self.isMinimized() and self._excel_or_tutor_active):
             self.mascot_window.hide()
             return
         targets = []
@@ -300,12 +291,11 @@ class PreviewWindow(QWidget):
 
     def _select_mascot(self) -> None:
         character = str(self.mascot_selector.currentData())
-        self._sync_highlights()
+        self.mascot_window.mascot.set_character(character)
         if self.settings is not None:
             self.settings.setValue("mascot/character", character)
 
     def _toggle_mascot_motion(self, enabled: bool) -> None:
-        self.mascot.set_motion_enabled(enabled)
         self.mascot_window.set_motion_enabled(enabled)
         if self.settings is not None:
             self.settings.setValue("mascot/motion_enabled", enabled)
@@ -416,9 +406,7 @@ class PreviewWindow(QWidget):
         else:
             self.watcher.set_guide(None)
             highlights = self.session.highlights(self.show_targets.isChecked())
-            if not highlights and self.mascot_selector.currentData() == "glasses":
-                highlights = self.session.highlights(show_targets=True)
-            self.watcher.set_highlights(highlights)
+            self.watcher.set_highlights(highlights or self.session.highlights(show_targets=True))
         self._on_marks(self._mascot_marks)
         self._render_guide()
 
