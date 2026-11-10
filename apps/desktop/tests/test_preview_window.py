@@ -10,7 +10,7 @@ import pytest
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
-from PyQt6.QtCore import QObject, QSettings, pyqtSignal  # noqa: E402
+from PyQt6.QtCore import QAbstractAnimation, QObject, QSettings, pyqtSignal  # noqa: E402
 from PyQt6.QtWidgets import QApplication  # noqa: E402
 
 from excel_core.checks import CheckStatus, reference_requests  # noqa: E402
@@ -133,10 +133,53 @@ def test_mascot_choice_and_motion_persist(app: QApplication, tmp_path: Path) -> 
     settings.sync()
     assert settings.value("mascot/character") == "glasses"
     assert settings.value("mascot/motion_enabled", type=bool) is False
+    assert view.mascot.character == "beard"
+    assert view.mascot_window.mascot.character == "glasses"
+    view.show()
+    app.processEvents()
+    assert view.mascot_window.isVisible()
+    assert not view.mascot.isVisible()
+    view.close()
 
     reopened, _ = window(settings)
-    assert reopened.mascot.character == "glasses"
+    assert reopened.mascot_window.mascot.character == "glasses"
     assert not reopened.mascot_motion.isChecked()
+    reopened.close()
+
+
+def test_glasses_window_follows_steps_and_can_be_dismissed(app: QApplication, tmp_path: Path) -> None:
+    settings = QSettings(str(tmp_path / "mascot.ini"), QSettings.Format.IniFormat)
+    view, watcher = window(settings)
+    view.mascot_selector.setCurrentIndex(1)
+    view.show()
+    app.processEvents()
+    floating = view.mascot_window
+    assert floating.isVisible()
+    assert floating.progress.text() == "Bước 1/3"
+    view.showMinimized()
+    app.processEvents()
+    assert not floating.isVisible()
+    view.showNormal()
+    app.processEvents()
+    assert floating.isVisible()
+
+    view.hint_button.click()
+    assert floating.mascot._reaction == "wink"
+    watcher.snapshot_ready.emit(snapshot("dap-an.xlsx"))
+    assert floating.progress.text() == "Bước 2/3"
+    assert floating.mascot._reaction == "delighted"
+    assert floating._transition.state() == QAbstractAnimation.State.Running
+
+    view.mascot_selector.setCurrentIndex(0)
+    assert not floating.isVisible()
+    assert floating.windowOpacity() == 1.0
+    view.mascot_selector.setCurrentIndex(1)
+    assert floating.isVisible()
+
+    floating.close()
+    assert view.mascot_selector.currentData() == "beard"
+    assert settings.value("mascot/character") == "beard"
+    view.close()
 
 
 def test_mascot_warning_reacts_once_until_alert_clears(app: QApplication) -> None:
@@ -144,7 +187,9 @@ def test_mascot_warning_reacts_once_until_alert_clears(app: QApplication) -> Non
     view.mascot.react = Mock()
     warning = Evaluation(0, (), CheckStatus.FAILED, (), None, False, False, deviation=("sai bước",))
     waiting = Evaluation(0, (), CheckStatus.FAILED, (), None, False, False)
-    feedback = Evaluation(0, (), CheckStatus.FAILED, (), {"code": "sai-o", "message": "Sửa lại ô"}, False, False)
+    feedback = Evaluation(
+        0, (), CheckStatus.FAILED, (), {"code": "sai-o", "message": "Sửa lại ô"}, False, False
+    )
     view.session.evaluate = Mock(side_effect=(warning, warning, waiting, warning, feedback, feedback))  # type: ignore[method-assign]
 
     for _ in range(6):
