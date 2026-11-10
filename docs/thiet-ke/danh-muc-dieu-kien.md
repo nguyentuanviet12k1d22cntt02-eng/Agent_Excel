@@ -42,8 +42,8 @@ Tên loại (`check`, `signal`) viết tiếng Anh theo [bảng thuật ngữ](.
 | `alignment` | Căn lề ngang/dọc, xuống dòng | `range`, `horizontal` (chấp nhận `general` cho số khi yêu cầu căn phải), `wrap_text` | `wrong_alignment` | b07, b09 | Cả hai |
 | `font` | Đậm, nghiêng, cỡ, kiểu, màu chữ | `range`, các thuộc tính cần kiểm | `wrong_font` | b05 (in đậm tiêu đề), b14 | Cả hai |
 | `fill` | Màu nền | `range`, `color` hoặc `any` | `wrong_fill` | b14 | Cả hai. Màu theme cần quy đổi |
-| `border` | Viền | `range`, `sides`, `style` | `missing_border` | b14 | Cả hai |
-| `merged` | Vùng được gộp | `range` | `not_merged` | b07, b14 | Cả hai |
+| `border` | Viền | `range`, `sides`, `style`, `match_solution` (so cạnh với đáp án, kể cả cạnh trống) | `missing_border`, `unexpected_border` | b07, b14 | Cả hai |
+| `merged` | Gộp hoặc bỏ gộp | `range`, `merged` (mặc định `true`) | `not_merged`, `still_merged` | b07, b14 | Cả hai |
 
 ### 2.4. Cấu trúc trang tính
 
@@ -134,8 +134,8 @@ Code: `packages/excel_core/src/excel_core/checks/`, mỗi loại một file. Mã
 | `alignment` | `wrong_alignment`, `not_wrapped` |
 | `font` | `wrong_font` |
 | `fill` | `no_fill`, `wrong_fill` |
-| `border` | `missing_border`, `wrong_border_style` |
-| `merged` | `not_merged` |
+| `border` | `missing_border`, `wrong_border_style`, `unexpected_border` |
+| `merged` | `not_merged`, `still_merged` |
 | `row_col_hidden` | `wrong_visibility` |
 | `row_col_size` | `wrong_size` |
 | `layout_matches` | `wrong_layout` |

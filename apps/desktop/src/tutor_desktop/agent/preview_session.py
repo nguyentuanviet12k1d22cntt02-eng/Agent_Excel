@@ -287,7 +287,9 @@ class PreviewSession:
                 if (cell.get("sheet"), cell["range"]) in hinted:
                     continue  # cùng vùng với khung gợi ý cấp 3: chỉ vẽ một khung
                 label = cell.get("label") or "Vùng của bước"
-                found.append(Highlight(label, cell["range"], cell.get("sheet"), role=cell["role"]))
+                found.append(
+                    Highlight(label, cell["range"], cell.get("sheet") or self.sheet, role=cell["role"])
+                )
         if self.hint_level >= LOCATION_LEVEL:
             for item in step["hints"][LOCATION_LEVEL - 1].get("highlight", []):
                 if "cells" in item:
@@ -295,7 +297,12 @@ class PreviewSession:
                     label = cells.get("label") or labels.get((cells.get("sheet"), cells["range"]))
                     role = "source" if cells.get("role") == "source" else "hint"  # nguồn: xanh lá, nét đứt
                     found.append(
-                        Highlight(label or "Vùng được khoanh", cells["range"], cells.get("sheet"), role=role)
+                        Highlight(
+                            label or "Vùng được khoanh",
+                            cells["range"],
+                            cells.get("sheet") or self.sheet,
+                            role=role,
+                        )
                     )
                 elif "ui" in item:
                     ui = item["ui"]

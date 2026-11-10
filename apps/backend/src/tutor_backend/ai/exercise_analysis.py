@@ -288,6 +288,19 @@ def describe_change(change: Change, solution: SheetSnapshot | None, rng: CellRan
     return f"{name}: {change.before} → {change.after}" if change.before else f"{name}: {change.after}"
 
 
+def _adds_line_break(starter: SheetSnapshot, solution: SheetSnapshot, rng: CellRange) -> bool:
+    if rng.size != 1:
+        return False
+    address = cell_address(rng.min_col, rng.min_row)
+    before, after = starter.cell(address).value, solution.cell(address).value
+    return (
+        isinstance(before, str)
+        and isinstance(after, str)
+        and after.count("\n") > before.count("\n")
+        and "".join(before.split()) == "".join(after.split())
+    )
+
+
 # ---------------------------------------------------------------- tách thay đổi thành mục cho AI
 CELL_LEVEL = frozenset(
     {
@@ -665,8 +678,12 @@ class _Builder:
         starter, solution = self.starter.sheet(change.sheet), self.solution.sheet(change.sheet)
         for rng in _split(change):
             source = None
+            description = describe_change(change, solution, rng)
             if change.kind == ChangeKind.VALUE:
-                source = value_source(starter, solution, rng, _used(starter))
+                if _adds_line_break(starter, solution, rng):
+                    description = "chèn ngắt dòng thủ công trong ô bằng Alt+Enter, giữ nguyên nội dung"
+                else:
+                    source = value_source(starter, solution, rng, _used(starter))
             checks = cell_change_checks(change, rng, starter, solution, source)
             if not checks:
                 continue
@@ -677,7 +694,7 @@ class _Builder:
                     change.sheet,
                     change.kind.value,
                     str(rng),
-                    describe_change(change, solution, rng),
+                    description,
                     range_label(solution, rng),
                     tuple(checks),
                     sources,

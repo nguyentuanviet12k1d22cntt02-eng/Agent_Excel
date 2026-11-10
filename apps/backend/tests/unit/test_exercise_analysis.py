@@ -88,23 +88,7 @@ def test_b14_formatting_and_auto_row_height():
     assert header.checks == ({"type": "font", "range": "A3:E3", "bold": True},)
 
 
-@pytest.mark.parametrize(
-    "kind",
-    [
-        pytest.param(
-            "merged",
-            marks=pytest.mark.xfail(
-                strict=True, reason="PH-31: bỏ gộp vẫn đòi vùng gộp", raises=AssertionError
-            ),
-        ),
-        pytest.param(
-            "border",
-            marks=pytest.mark.xfail(
-                strict=True, reason="PH-32: bỏ viền vẫn đòi đủ viền", raises=AssertionError
-            ),
-        ),
-    ],
-)
+@pytest.mark.parametrize("kind", ["merged", "border"])
 def test_conditions_accept_the_removed_merge_or_border_only_after_the_edit(tmp_path: Path, kind: str):
     starter, solution = (tmp_path / name for name in ("de.xlsx", "dap-an.xlsx"))
     book = Workbook()
@@ -125,7 +109,9 @@ def test_conditions_accept_the_removed_merge_or_border_only_after_the_edit(tmp_p
     analysis = analyze_exercise(starter, solution, sheet.title)
     item = next(c for c in analysis.changes if c.kind == kind)
     request = ReadRequest((RangeRequest(sheet.title, "A1:F6", CELL_GROUPS),))
-    before, after = (CheckContext(read_workbook(path, request), sheet.title) for path in (starter, solution))
+    answer = read_workbook(solution, request)
+    before = CheckContext(read_workbook(starter, request), sheet.title, solution=answer)
+    after = CheckContext(answer, sheet.title, solution=answer)
 
     assert item.checks and all(run_check(check, after).passed for check in item.checks), item.checks
     assert not all(run_check(check, before).passed for check in item.checks), item.checks

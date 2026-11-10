@@ -156,7 +156,7 @@ Agent_Excel/
 | T5.2 | Xác thực và phân quyền (quản trị, giảng viên, học viên) | Đăng nhập trả về token; API chặn đúng khi sai quyền | T5.1 | Hoài | ✅ |
 | T5.3 | API học liệu: tải lên giáo trình, đề bài, file đề, file mẫu; lưu trữ file | Tải lên và tải về được qua Swagger | T5.1 | Hoài | ✅ |
 | T5.4 | **Lập chỉ mục giáo trình (RAG):** tách PDF/DOCX theo mục, tạo embedding, lưu vector; API tìm đoạn liên quan | Truy vấn "hàm VLOOKUP" trả về đúng mục trong giáo trình | T5.3, T0.4 | Việt | ✅ |
-| T5.5 | **Tác tử sinh kịch bản:** đầu vào là diff + đề bài + đoạn giáo trình, đầu ra là kịch bản JSON; chạy T4.5, nếu sai thì tự sửa (có giới hạn số lần) | Sinh được kịch bản hợp lệ cho ít nhất 4 bài mẫu | T4.5, T5.4 | Việt | ✅ |
+| T5.5 | **Tác tử sinh kịch bản:** đầu vào là diff + đề bài + đoạn giáo trình, đầu ra là kịch bản JSON; chạy T4.5, nếu sai thì tự sửa (có giới hạn số lần) | Sinh được kịch bản hợp lệ cho ít nhất 4 bài mẫu | T4.5, T5.4 | Việt | 🔄 |
 | T5.6 | Vòng đời kịch bản: nháp → chờ duyệt → đã duyệt → phát hành; lưu lịch sử phiên bản; khi phát hành thì nhúng mã bài và phiên bản vào file đề | API chuyển trạng thái chạy được; file đề tải về có mã bài | T5.5 | Việt | ✅ |
 | T5.7 | API cho Desktop: danh sách bài, tải kịch bản theo mã bài + phiên bản, tải file đề, nhận tiến độ và nhật ký | Kiểm tra được bằng một client giả | T5.6 | Hoài | ✅ |
 | T5.8 | **Đánh giá chất lượng sinh kịch bản:** so kịch bản AI với kịch bản viết tay (tỷ lệ bước đúng, tỷ lệ bước phải sửa) | Có bảng số liệu cho mục 5.2 của báo cáo | T5.5 | Việt | ✅ |
@@ -170,7 +170,7 @@ Agent_Excel/
 |---|---|---|---|---|---|
 | T6.1 | Khung React (Vite + TypeScript): định tuyến trang, lớp gọi API, trang đăng nhập | Đăng nhập được bằng tài khoản từ backend | T5.2 | Hoài | ✅ |
 | T6.2 | Quản lý giáo trình và bài tập: tải lên, xem danh sách, xóa | Làm đủ các thao tác trên giao diện | T6.1, T5.3 | Hoài | ✅ |
-| T6.3 | Sinh kịch bản: nút "Sinh", hiển thị trạng thái đang chạy / lỗi / xong | Sinh được kịch bản từ giao diện | T6.2, T5.5 | Hoài | ✅ |
+| T6.3 | Sinh kịch bản: nút "Sinh", hiển thị trạng thái đang chạy / lỗi / xong | Sinh được kịch bản từ giao diện | T6.2, T5.5 | Hoài | 🔄 |
 | T6.4 | **Trình xem và sửa kịch bản:** danh sách bước, sửa nội dung gợi ý từng cấp, xem điều kiện kiểm chứng và vùng mục tiêu trên lưới mô phỏng trang tính | Sửa và lưu được; dữ liệu vẫn hợp lệ theo lược đồ | T6.3 | Hoài, Việt | ✅ |
 | T6.5 | Duyệt, phát hành, xem lịch sử phiên bản | Giảng viên phát hành được; học viên chỉ thấy bản đã phát hành | T6.4, T5.6 | Hoài | ✅ |
 | T6.6 | Theo dõi tiến độ: tiến độ từng học viên, bước hay sai, cấp gợi ý dùng nhiều *(làm khi đã có dữ liệu từ Desktop, trong GĐ8)* | Hiển thị đúng dữ liệu từ nhật ký | T5.7, T7.9 | Hoài | ⬜ |

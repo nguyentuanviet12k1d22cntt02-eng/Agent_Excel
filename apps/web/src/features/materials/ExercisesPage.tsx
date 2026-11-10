@@ -47,7 +47,7 @@ export function ExercisesPage() {
               <tr>
                 <th>Tên bài</th>
                 <th>Mã bài</th>
-                <th>Sheet làm bài</th>
+                <th>Trang tính mở đầu</th>
                 <th>Kịch bản mới nhất</th>
                 <th>Đang phát hành</th>
               </tr>

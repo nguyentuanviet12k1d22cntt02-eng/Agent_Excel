@@ -35,7 +35,7 @@ export function ExerciseDetailPage() {
         title={data.title}
         subtitle={
           <>
-            Mã bài <code>{data.code}</code> · sheet <strong>{data.sheet_name}</strong>
+            Mã bài <code>{data.code}</code> · Trang tính mở đầu <strong>{data.sheet_name}</strong>
           </>
         }
         actions={

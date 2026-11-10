@@ -168,7 +168,13 @@ def build_step(
         for c in step.ui_controls
         if c in RIBBON
     ]
-    checks = merge_checks([dict(check) for change in changes for check in change.checks])
+    checks = merge_checks(
+        [
+            {"sheet": change.sheet, **check} if change.sheet != analysis.sheet else dict(check)
+            for change in changes
+            for check in change.checks
+        ]
+    )
     returnable = global_codes | {code for change in changes for code in change.codes()}
     feedback, seen = [], set()
     for code, message in step.feedback:

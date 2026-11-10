@@ -71,8 +71,8 @@ export function GenerationPanel({ exercise }: { exercise: Exercise }) {
         </button>
       </div>
       <p className="muted small">
-        Hệ thống so sánh file đề với file đáp án để biết học viên phải làm gì và suy ra điều kiện kiểm chứng;
-        AI chỉ chia bước và viết lời hướng dẫn. Kịch bản sinh ra là bản nháp, cần giảng viên xem và duyệt.
+        Hệ thống so sánh toàn bộ file đề với file đáp án. AI chia bước theo từng trang tính có thay đổi. Kịch
+        bản sinh ra là bản nháp, cần giảng viên xem và duyệt.
       </p>
       {jobs.isPending && <Loading />}
       <ErrorAlert error={jobs.error} />

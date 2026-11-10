@@ -8,14 +8,15 @@ NFR-13 chặn ở bước gửi duyệt/phát hành, không chặn ở bước s
 import json
 import logging
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
+from itertools import batched
 from pathlib import Path
 from typing import Any
 
 from excel_core.script import self_check_files, validate_script
-from tutor_backend.ai.exercise_analysis import ExerciseAnalysis
+from tutor_backend.ai.exercise_analysis import ChangeItem, ExerciseAnalysis
 from tutor_backend.ai.llm_client import LLMClient, LLMError, LLMOutputError
-from tutor_backend.ai.plan import Plan, PlanFormatError, parse_plan, plan_issues, plan_schema
+from tutor_backend.ai.plan import MAX_STEPS, Plan, PlanFormatError, parse_plan, plan_issues, plan_schema
 from tutor_backend.ai.procedure import extract_procedure, wants_procedure
 from tutor_backend.ai.prompts import render
 from tutor_backend.ai.rag import Passage
@@ -26,7 +27,8 @@ logger = logging.getLogger(__name__)
 
 MAX_PASSAGE_CHARS = 700
 PLAN_SCHEMA_NAME = "tutor_script_plan"
-MAX_CHANGES = 80  # số mục thay đổi tối đa gửi AI chia bước một lần
+MAX_CHANGES = 80  # số mục thay đổi tối đa của một bài
+MAX_BATCH_CHANGES = 8
 MAX_PREVIOUS_PLAN_CHARS = 12000
 
 
@@ -43,6 +45,20 @@ class GenerationOutcome:
     @property
     def ok(self) -> bool:
         return self.script is not None and not self.remaining_issues
+
+
+@dataclass
+class PlanningBatch:
+    sheet: str
+    schema: dict[str, Any]
+    request: str
+    user: str
+    previous: Any = None
+    plan: Plan | None = None
+
+    def retry(self, issues: list[str]) -> None:
+        self.user = _repair_request(self.previous, issues, self.request)
+        self.plan = None
 
 
 def _passage_ids(passages: Sequence[Passage]) -> dict[str, Passage]:
@@ -116,6 +132,96 @@ def _repair_request(previous: Any, issues: list[str], request: str) -> str:
     )
 
 
+def _planning_batches(
+    analysis: ExerciseAnalysis, info: ExerciseInfo, refs: dict[str, Passage]
+) -> list[PlanningBatch]:
+    by_sheet: dict[str, list[ChangeItem]] = {analysis.sheet: []}
+    for change in analysis.changes:
+        by_sheet.setdefault(change.sheet, []).append(change)
+    groups = [
+        (sheet, group)
+        for sheet, changes in by_sheet.items()
+        for group in batched(changes, MAX_BATCH_CHANGES, strict=False)
+    ]
+    limits = _step_limits([group for _, group in groups])
+    batches = []
+    for (sheet, group), limit in zip(groups, limits, strict=True):
+        text = tuple(
+            line for line in analysis.workbook_text if line.startswith((f"[{sheet}]", f"[{sheet}, khối chữ"))
+        )
+        local = replace(
+            analysis,
+            sheet=sheet,
+            changes=group,
+            workbook_text=text,
+            preserved=analysis.preserved if sheet == analysis.sheet else (),
+        )
+        request = build_request(local, replace(info, sheet=sheet), refs)
+        schema = plan_schema(local, list(refs))
+        if limit < len(group):
+            schema["properties"]["steps"]["maxItems"] = limit
+            request += f"\nDùng tối đa {limit} bước cho nhóm này; gộp việc cùng thao tác."
+        batches.append(PlanningBatch(sheet, schema, request, request))
+    return batches
+
+
+def _step_limits(groups: Sequence[Sequence[ChangeItem]]) -> list[int]:
+    """Chia số bước còn lại theo số mục, giữ đủ một bước cho mỗi thao tác theo quy trình."""
+    sizes = [len(group) for group in groups]
+    if sum(sizes) <= MAX_STEPS:
+        return sizes
+    minimums = [
+        sum(change.operation is not None for change in group)
+        + int(any(change.operation is None for change in group))
+        for group in groups
+    ]
+    available = MAX_STEPS - sum(minimums)
+    if available < 0:
+        raise PlanFormatError(f"Bài cần hơn {MAX_STEPS} bước riêng; hãy tách thành các bài nhỏ.")
+    requested = sum(sizes) - sum(minimums)
+    limits = []
+    seen = used = 0
+    for size, minimum in zip(sizes, minimums, strict=True):
+        seen += size - minimum
+        allotted = seen * available // requested
+        limits.append(minimum + allotted - used)
+        used = allotted
+    return limits
+
+
+def _collect_plan(batches: Sequence[PlanningBatch], title: str) -> Plan:
+    plans = [batch.plan for batch in batches if batch.plan is not None]
+    if len(plans) == 1:
+        return plans[0]
+    return Plan(
+        summary=f"Thực hành {title} theo các bước của từng trang tính.",
+        skills=tuple(dict.fromkeys(skill for plan in plans for skill in plan.skills)),
+        completion_message="Bạn đã hoàn thành bài tập!",
+        steps=tuple(step for plan in plans for step in plan.steps),
+    )
+
+
+def _plan_batch(batch: PlanningBatch, llm: LLMClient, system: str, outcome: GenerationOutcome) -> str | None:
+    outcome.attempts += 1
+    try:
+        response = llm.complete_json(system, batch.user, batch.schema, PLAN_SCHEMA_NAME)
+    except LLMOutputError as exc:
+        outcome.prompt_tokens += exc.prompt_tokens
+        outcome.completion_tokens += exc.completion_tokens
+        outcome.llm_ms += exc.duration_ms
+        batch.previous = None
+        return str(exc)
+    outcome.prompt_tokens += response.prompt_tokens
+    outcome.completion_tokens += response.completion_tokens
+    outcome.llm_ms += response.duration_ms
+    batch.previous = response.data
+    try:
+        batch.plan = parse_plan(response.data, batch.schema)
+    except PlanFormatError as exc:
+        return str(exc)
+    return None
+
+
 def generate_script(
     analysis: ExerciseAnalysis,
     info: ExerciseInfo,
@@ -147,48 +253,39 @@ def generate_script(
             ],
         )
     refs = _passage_ids(passages)
-    schema = plan_schema(analysis, list(refs))
+    try:
+        batches = _planning_batches(analysis, info, refs)
+    except PlanFormatError as exc:
+        return GenerationOutcome(script=None, report=None, remaining_issues=[str(exc)])
     system = render("generate_script_system")
-    request = build_request(analysis, info, refs)
-    user = request
     outcome = GenerationOutcome(script=None, report=None)
     if procedure is not None:
         outcome.prompt_tokens += procedure.prompt_tokens
         outcome.completion_tokens += procedure.completion_tokens
         outcome.llm_ms += procedure.llm_ms
-    for attempt in range(1, max_attempts + 1):
-        outcome.attempts = attempt
+    for _ in range(max_attempts):
         notify("llm")
-        try:
-            response = llm.complete_json(system, user, schema, PLAN_SCHEMA_NAME)
-        except LLMOutputError as exc:
-            # Trả lời rỗng, bị cắt, không phải JSON: tính là một lần thử rồi gọi lại, không dừng cả job
-            outcome.prompt_tokens += exc.prompt_tokens
-            outcome.completion_tokens += exc.completion_tokens
-            outcome.llm_ms += exc.duration_ms
-            outcome.remaining_issues = [str(exc)]
-            logger.info("Sinh kịch bản %s lần %d: %s", info.code, attempt, exc)
-            user = _repair_request(None, [str(exc)], request)
+        issues: list[str] = []
+        for batch in batches:
+            if batch.plan is None and (error := _plan_batch(batch, llm, system, outcome)):
+                batch.retry([error])
+                issues.append(f"{batch.sheet}: {error}" if len(batches) > 1 else error)
+        if issues:
+            outcome.remaining_issues = issues
+            logger.info("Sinh kịch bản %s sau %d lần gọi: %s", info.code, outcome.attempts, issues)
             continue
-        outcome.prompt_tokens += response.prompt_tokens
-        outcome.completion_tokens += response.completion_tokens
-        outcome.llm_ms += response.duration_ms
-        try:
-            plan = parse_plan(response.data, schema)
-        except PlanFormatError as exc:
-            issues = [str(exc)]
-            plan = None
-        if plan is not None:
-            notify("self_check")
-            issues = plan_issues(plan, analysis)
-            outcome.script = build_script(analysis, plan, info, refs, llm.model)
-            check_issues, outcome.report = _self_check_issues(outcome.script, *files)
-            issues += check_issues
+        plan = _collect_plan(batches, info.title)
+        notify("self_check")
+        issues = plan_issues(plan, analysis)
+        outcome.script = build_script(analysis, plan, info, refs, llm.model)
+        check_issues, outcome.report = _self_check_issues(outcome.script, *files)
+        issues += check_issues
         outcome.remaining_issues = issues
-        logger.info("Sinh kịch bản %s lần %d: %d lỗi", info.code, attempt, len(issues))
+        logger.info("Sinh kịch bản %s sau %d lần gọi: %d lỗi", info.code, outcome.attempts, len(issues))
         if not issues:
             break
-        user = _repair_request(response.data, issues, request)
+        for batch in batches:
+            batch.retry(issues)
     if outcome.report is not None:
         outcome.report["generation"] = {
             "attempts": outcome.attempts,

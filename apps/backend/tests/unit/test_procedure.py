@@ -325,7 +325,7 @@ def test_procedure_matrix_generates_and_grades_each_action(case: str):
     assert outcome.ok, outcome.remaining_issues
     assert outcome.script and outcome.report
     assert outcome.report["schema_ok"] and not outcome.report["errors"]
-    assert outcome.report["generation"]["procedure"]["operations"] == len(expected)
+    assert outcome.report["generation"].get("procedure", {}).get("operations", 0) == len(expected)
     script = outcome.script
     steps = _procedure_steps(outcome)
     assert script["steps"][: len(expected)] == steps
@@ -365,8 +365,6 @@ def test_procedure_matrix_generates_and_grades_each_action(case: str):
     if case == "B06":
         assert not script.get("global_checks")
         assert len(script["steps"]) > len(expected)
-    if case == "B09":
-        assert all(t.get("sheet", SHEET) == SHEET for s in script["steps"] for t in s["targets"]["cells"])
     if case == "B10":
         assert len(script["steps"]) == len(expected)
 
@@ -489,15 +487,22 @@ def test_resize_measurement_is_limited_to_the_detailed_hint(early):
     assert not outcome.ok, outcome.script["steps"][0]["hints"]
 
 
-@pytest.mark.xfail(strict=True, reason="PH-08: lẫn bước của sheet khác", raises=AssertionError)
-def test_selected_sheet_does_not_generate_steps_for_other_sheets():
-    outcome = _run_matrix("B09")
+def test_changes_on_another_sheet_are_planned_and_checked_there():
+    case = "B09"
+    llm = _MatrixLLM([_matrix_procedure(case)])
+    outcome = _run_matrix(case, llm)
     assert outcome.script is not None
-    assert all(
-        target.get("sheet", SHEET) == SHEET
-        for step in outcome.script["steps"]
-        for target in step["targets"]["cells"]
-    ), outcome.script["steps"]
+    other = [
+        s
+        for s in outcome.script["steps"]
+        if any(target.get("sheet") == "Đối chiếu" for target in s["targets"]["cells"])
+    ]
+    assert len(other) == 1
+    assert all(check.get("sheet") == "Đối chiếu" for check in other[0]["checks"])
+    requests = [request for schema, request in llm.requests if schema == "tutor_script_plan"]
+    assert len(requests) == 2
+    assert "Mốc mới ở sheet khác" not in requests[0]
+    assert "p1 |" not in requests[1] and "Mốc mới ở sheet khác" in requests[1]
 
 
 @pytest.mark.parametrize(

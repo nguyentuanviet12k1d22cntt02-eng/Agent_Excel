@@ -241,7 +241,10 @@ class PreviewWindow(QWidget):
         else:
             total = len(self.session.steps)
             self.step_title.setText(f"Bước {self.session.index + 1}/{total}: {escape(step['title'])}")
-            self.task.setText(escape(step["task"]))
+            sheets = dict.fromkeys(
+                cell.get("sheet") or self.session.sheet for cell in step["targets"]["cells"]
+            )
+            self.task.setText(f"<b>Trang tính {escape(', '.join(sheets))}</b><br>{escape(step['task'])}")
         observation = step is not None and any(c["type"] == "observation_only" for c in step["checks"])
         self.confirm.setVisible(observation)
         self.hint_button.setEnabled(step is not None)

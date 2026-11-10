@@ -3,14 +3,16 @@
 import copy
 import uuid
 from collections.abc import Callable
+from io import BytesIO
 from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
+from openpyxl import Workbook
 from sqlalchemy.orm import Session
 
 from tutor_backend.ai.llm_client import LLMError, LLMOutputError
-from tutor_backend.models import GenerationJob, User
+from tutor_backend.models import GenerationJob, ScriptVersion, User
 from tutor_backend.models.enums import JobStatus
 
 
@@ -178,7 +180,6 @@ def test_garbage_plan_fails_with_short_error_and_keeps_stats(
 def test_procedure_generation_job_reports_each_stage(
     case, client: TestClient, db: Session, make_user, auth, fake_llm, b22_plan_factory, monkeypatch
 ):
-    from tutor_backend.models import ScriptVersion
     from tutor_backend.services import generation_service
 
     root = Path(__file__).resolve().parents[4] / "packages/excel_core/tests/fixtures/quy-trinh"
@@ -233,3 +234,53 @@ def test_procedure_generation_job_reports_each_stage(
     assert procedure["operations"] == (1 if case == "J01" else 0)
     assert procedure["attempts"] == (1 if case == "J01" else 3)
     assert any("chưa dựng được" in warning for warning in report["warnings"]) == (case == "J02")
+
+
+def test_workbook_job_retries_only_the_truncated_sheet(
+    client: TestClient, db: Session, make_user, auth, fake_llm, b22_plan_factory
+):
+    book = Workbook()
+    first = book.active
+    assert first is not None
+    first.title = "Nhập liệu"
+    second = book.create_sheet("Kiểm tra")
+    first["B1"] = "Yêu cầu riêng của trang nhập liệu"
+    second["B1"] = "Yêu cầu riêng của trang kiểm tra"
+    starter = BytesIO()
+    book.save(starter)
+    first["B2"], second["B2"] = 10, 20
+    solution = BytesIO()
+    book.save(solution)
+
+    headers = auth(make_user("teacher"))
+    file_type = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+    response = client.post(
+        "/api/v1/exercises",
+        data={"code": "hai-trang-tinh", "title": "Hai trang tính", "sheet_name": first.title},
+        files={
+            "starter_file": ("de.xlsx", starter.getvalue(), file_type),
+            "solution_file": ("dap-an.xlsx", solution.getvalue(), file_type),
+        },
+        headers=headers,
+    )
+    assert response.status_code == 201, response.json()
+
+    def one_step(key):
+        plan = b22_plan_factory()
+        plan["steps"] = [dict(plan["steps"][0], change_ids=[key], feedback=[])]
+        return plan
+
+    llm = fake_llm([LLMOutputError("AI viết quá dài nên bị cắt giữa chừng"), one_step("c2"), one_step("c1")])
+    job = generate(client, response.json()["id"], headers)
+    assert (job["status"], job["attempts"]) == ("succeeded", 3), job
+    assert "Yêu cầu riêng của trang kiểm tra" not in llm.requests[0]
+    assert "Yêu cầu riêng của trang nhập liệu" not in llm.requests[1]
+    assert "c1 |" not in llm.requests[1] and "c2 |" not in llm.requests[2]
+
+    version = db.get(ScriptVersion, uuid.UUID(job["result_version_id"]))
+    assert version is not None and version.self_check_report
+    assert version.self_check_report["errors"] == []
+    assert [step["checks"][0].get("sheet", first.title) for step in version.content["steps"]] == [
+        first.title,
+        second.title,
+    ]

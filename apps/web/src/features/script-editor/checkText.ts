@@ -132,8 +132,10 @@ const DESCRIBE: Record<string, Describe> = {
     ])}`,
   fill: (p, w) => `Tô nền ${w} ${p.color === "any" ? "màu bất kỳ" : `màu ${str(p, "color")}`}`,
   border: (p, w) =>
-    `Viền ${w}: ${list(p, "sides", SIDES)}${p.style && p.style !== "any" ? `, nét ${str(p, "style")}` : ""}`,
-  merged: (_p, w) => `Gộp ${w} thành một ô`,
+    p.match_solution === true
+      ? `Viền ${w} khớp file đáp án`
+      : `Viền ${w}: ${list(p, "sides", SIDES)}${p.style && p.style !== "any" ? `, nét ${str(p, "style")}` : ""}`,
+  merged: (p, w) => (p.merged === false ? `Bỏ gộp ${w}` : `Gộp ${w} thành một ô`),
   row_col_hidden: (p) =>
     `${p.rows ? `Dòng ${str(p, "rows")}` : `Cột ${str(p, "cols")}`} ${p.hidden ? "được ẩn" : "đang hiện"}`,
   row_col_size: (p) => {

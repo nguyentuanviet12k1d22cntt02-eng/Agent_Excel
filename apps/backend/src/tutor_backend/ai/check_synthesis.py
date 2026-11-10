@@ -9,7 +9,7 @@ from typing import Any
 
 from excel_core.address import CellRange, cell_address, parse_range
 from excel_core.checks.alignment import effective_horizontal
-from excel_core.checks.border import STYLE_FAMILIES
+from excel_core.checks.border import STYLE_FAMILIES, border_edges
 from excel_core.diff import Change, ChangeKind
 from excel_core.formula import FormulaError, parse_formula
 from excel_core.snapshot import NumberFormatInfo, SheetSnapshot, WorkbookSnapshot
@@ -85,7 +85,7 @@ def alignment_check(rng: CellRange, starter: SheetSnapshot, solution: SheetSnaps
     if after is None:
         return []
     check: Check = {"type": "alignment", "range": str(rng)}
-    if after.horizontal != "general":
+    if after.horizontal != "general" or (before is not None and before.horizontal != after.horizontal):
         check["horizontal"] = [effective_horizontal(solution.cell(address))]
     if before is None or before.vertical != after.vertical:
         check["vertical"] = [after.vertical]
@@ -111,11 +111,15 @@ def _edge(sheet: SheetSnapshot, col: int, row: int, side: str) -> str | None:
     return getattr(border, side) if border is not None else None
 
 
-def border_check(rng: CellRange, solution: SheetSnapshot) -> list[Check]:
+def border_check(rng: CellRange, starter: SheetSnapshot, solution: SheetSnapshot) -> list[Check]:
     every_side = all(
         _edge(solution, col, row, side) for row in rng.rows() for col in rng.cols() for side in _SIDES
     )
-    sides = ["outline", "inside"] if every_side and rng.size > 1 else ["outline"]
+    sides = ["outline", "inside"] if rng.size > 1 else ["outline"]
+    if border_edges(starter, rng, sides) == border_edges(solution, rng, sides):
+        return []
+    if not every_side:
+        return [{"type": "border", "range": str(rng), "sides": sides, "match_solution": True}]
     style = _edge(solution, rng.min_col, rng.min_row, "top") or "any"
     family = next((name for name, members in STYLE_FAMILIES.items() if style in members), "any")
     return [{"type": "border", "range": str(rng), "sides": sides, "style": family}]
@@ -236,7 +240,7 @@ def cell_change_checks(
         case ChangeKind.FILL:
             return [{"type": "fill", "range": str(rng), "color": "any"}]
         case ChangeKind.BORDER:
-            return border_check(rng, solution)
+            return border_check(rng, starter, solution)
         case ChangeKind.MERGED:
-            return [{"type": "merged", "range": str(rng)}]
+            return [{"type": "merged", "range": str(rng), "merged": str(rng) in solution.merged}]
     return []

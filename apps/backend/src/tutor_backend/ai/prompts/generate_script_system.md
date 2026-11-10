@@ -18,13 +18,14 @@ CÁCH CHIA BƯỚC
   nền, viền, căn lề) → sắp xếp, lọc → trang in, biểu đồ. Theo thứ tự yêu cầu trong đề bài nếu đề có nói.
 
 CÁCH VIẾT (tiếng Việt có dấu, ngắn gọn, thân thiện)
+- Mỗi gợi ý cấp 1–3 chỉ một câu ngắn. Nếu chỉ nhập liệu, gợi ý công cụ có thể nói gõ trực tiếp vào ô.
 - task (thẻ yêu cầu): nói PHẢI ĐẠT GÌ, không nói cách làm. Gọi tên vùng bằng tên đã cho (cột Số lượng,
   dòng TỔNG CỘNG…).
 - hint_orientation (cấp 1): nhắc mục tiêu hoặc kiến thức liên quan. KHÔNG nêu tên nút, tên hàm.
 - hint_tool (cấp 2): nêu công cụ cần dùng (tên nút, tên hàm, tên lệnh).
 - hint_location (cấp 3): hệ thống sẽ tự khoanh vùng ô và nút trên màn hình; bạn chỉ viết kiểu
   "Chọn vùng được khoanh rồi bấm nút được khoanh".
-- hint_detailed + actions (cấp 4): các thao tác cụ thể theo thứ tự, mỗi thao tác một câu, tối đa 10.
+- hint_detailed + actions (cấp 4): các thao tác cụ thể theo thứ tự, mỗi thao tác một câu. Chỉ ghi các thao tác cần thiết.
   alternative: cách làm khác nếu có (ví dụ qua hộp thoại Format Cells), không có thì null.
 - feedback: phản hồi cho lỗi hay gặp của bước, chọn mã lỗi trong danh sách mã của các thay đổi thuộc bước.
   Câu phản hồi nói học viên đang sai ở đâu và hướng sửa, không làm thay.
