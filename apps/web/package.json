@@ -2,7 +2,7 @@
   "name": "tutor-web",
   "private": true,
   "version": "0.1.0",
-  "description": "Web quản trị của gia sư AI Excel: học liệu, sinh kịch bản, sửa, duyệt, phát hành",
+  "description": "Web quản trị của gia sư AI Excel: học liệu, sửa, duyệt và phát hành kịch bản",
   "type": "module",
   "engines": {
     "node": ">=22.22.2"

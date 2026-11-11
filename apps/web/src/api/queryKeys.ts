@@ -6,11 +6,9 @@ export const queryKeys = {
   exerciseList: (q: string) => ["exercises", "list", q] as const,
   exercise: (id: string) => ["exercises", "detail", id] as const,
   scriptVersions: (exerciseId: string) => ["exercises", "detail", exerciseId, "scripts"] as const,
-  generationJobs: (exerciseId: string) => ["exercises", "detail", exerciseId, "jobs"] as const,
   sheetPreview: (exerciseId: string, file: string, sheet: string) =>
     ["exercises", "detail", exerciseId, "preview", file, sheet] as const,
   script: (versionId: string) => ["scripts", versionId] as const,
-  generationJob: (jobId: string) => ["generation-jobs", jobId] as const,
   users: ["users"] as const,
   classes: ["classes"] as const,
 };

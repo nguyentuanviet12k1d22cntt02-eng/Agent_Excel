@@ -1,7 +1,7 @@
 # Kế hoạch triển khai dự án
 
 **Đề tài:** Xây dựng gia sư AI hướng dẫn thực hành Excel dựa trên thao tác của người học
-**Thời gian:** 06/11/2026 – 31/03/2027 · **Cập nhật lần cuối:** 07/11/2026 (GĐ2)
+**Thời gian:** 06/11/2026 – 31/03/2027 · **Cập nhật lần cuối:** 11/11/2026 (T5.5)
 **Nhóm:** Nguyễn Tuấn Việt (trưởng nhóm), Diệp Đại Lê Hoài, Nguyễn Văn Linh, Nguyễn Ngọc Hòa · **GVHD:** ThS. Ngô Thị Ngọc Dịu
 
 ---
@@ -148,6 +148,8 @@ Agent_Excel/
 
 ### GĐ5 — Backend & sinh kịch bản AI (07/12 – 03/01)
 
+Ngày 11/11/2026 đã gỡ luồng sinh AI cũ. T5.5, T5.9 và T6.3 chờ triển khai lại. T5.8 chờ đánh giá trên quy trình mới, với [kết quả cũ](../task/t5-8-danh-gia-sinh-kich-ban.md) lưu để đối chiếu.
+
 **Mục tiêu:** giảng viên tải bài lên thì nhận lại kịch bản hợp lệ, sẵn sàng để duyệt.
 
 | ID | Việc cần làm | Hoàn thành khi | Cần trước | Phụ trách | TT |
@@ -156,11 +158,11 @@ Agent_Excel/
 | T5.2 | Xác thực và phân quyền (quản trị, giảng viên, học viên) | Đăng nhập trả về token; API chặn đúng khi sai quyền | T5.1 | Hoài | ✅ |
 | T5.3 | API học liệu: tải lên giáo trình, đề bài, file đề, file mẫu; lưu trữ file | Tải lên và tải về được qua Swagger | T5.1 | Hoài | ✅ |
 | T5.4 | **Lập chỉ mục giáo trình (RAG):** tách PDF/DOCX theo mục, tạo embedding, lưu vector; API tìm đoạn liên quan | Truy vấn "hàm VLOOKUP" trả về đúng mục trong giáo trình | T5.3, T0.4 | Việt | ✅ |
-| T5.5 | **Tác tử sinh kịch bản:** đầu vào là diff + đề bài + đoạn giáo trình, đầu ra là kịch bản JSON; chạy T4.5, nếu sai thì tự sửa (có giới hạn số lần) | Sinh được kịch bản hợp lệ cho ít nhất 4 bài mẫu | T4.5, T5.4 | Việt | 🔄 |
+| T5.5 | **Tác tử sinh kịch bản:** đầu vào là diff + đề bài + đoạn giáo trình, đầu ra là kịch bản JSON; chạy T4.5, nếu sai thì tự sửa (có giới hạn số lần) | Sinh được kịch bản hợp lệ cho ít nhất 4 bài mẫu | T4.5, T5.4 | Việt | ⬜ |
 | T5.6 | Vòng đời kịch bản: nháp → chờ duyệt → đã duyệt → phát hành; lưu lịch sử phiên bản; khi phát hành thì nhúng mã bài và phiên bản vào file đề | API chuyển trạng thái chạy được; file đề tải về có mã bài | T5.5 | Việt | ✅ |
 | T5.7 | API cho Desktop: danh sách bài, tải kịch bản theo mã bài + phiên bản, tải file đề, nhận tiến độ và nhật ký | Kiểm tra được bằng một client giả | T5.6 | Hoài | ✅ |
-| T5.8 | **Đánh giá chất lượng sinh kịch bản:** so kịch bản AI với kịch bản viết tay (tỷ lệ bước đúng, tỷ lệ bước phải sửa) | Có bảng số liệu cho mục 5.2 của báo cáo | T5.5 | Việt | ✅ |
-| T5.9 | **Kịch bản theo quy trình trong đề:** đọc chữ trong hình vẽ của file đề; AI chép quy trình thao tác cấu trúc (ẩn/hiện, chèn, xóa, kích thước); làm thử trên file đề phải ra đáp án; mỗi thao tác một bước, kiểm theo trạng thái sau thao tác; tự kiểm và chấm thử theo trạng thái từng bước *(bổ sung 09/11/2026, gặp ở bài 06)* | Bài 06 sinh đủ 6 bước theo đề, tự kiểm đạt; gia sư Desktop dẫn đúng từng bước trên Excel | T5.5, T7.6 | Việt | 🔄 |
+| T5.8 | **Đánh giá chất lượng sinh kịch bản:** so kịch bản AI với kịch bản viết tay (tỷ lệ bước đúng, tỷ lệ bước phải sửa) | Có bảng số liệu cho mục 5.2 của báo cáo | T5.5 | Việt | ⬜ |
+| T5.9 | **Kịch bản theo quy trình trong đề:** đọc chữ trong hình vẽ của file đề; AI chép quy trình thao tác cấu trúc (ẩn/hiện, chèn, xóa, kích thước); làm thử trên file đề phải ra đáp án; mỗi thao tác một bước, kiểm theo trạng thái sau thao tác; tự kiểm và chấm thử theo trạng thái từng bước *(bổ sung 09/11/2026, gặp ở bài 06)* | Bài 06 sinh đủ 6 bước theo đề, tự kiểm đạt; gia sư Desktop dẫn đúng từng bước trên Excel | T5.5, T7.6 | Việt | ⬜ |
 
 ### GĐ6 — Web quản trị React (14/12 – 10/01)
 
@@ -170,7 +172,7 @@ Agent_Excel/
 |---|---|---|---|---|---|
 | T6.1 | Khung React (Vite + TypeScript): định tuyến trang, lớp gọi API, trang đăng nhập | Đăng nhập được bằng tài khoản từ backend | T5.2 | Hoài | ✅ |
 | T6.2 | Quản lý giáo trình và bài tập: tải lên, xem danh sách, xóa | Làm đủ các thao tác trên giao diện | T6.1, T5.3 | Hoài | ✅ |
-| T6.3 | Sinh kịch bản: nút "Sinh", hiển thị trạng thái đang chạy / lỗi / xong | Sinh được kịch bản từ giao diện | T6.2, T5.5 | Hoài | 🔄 |
+| T6.3 | Sinh kịch bản: nút "Sinh", hiển thị trạng thái đang chạy / lỗi / xong | Sinh được kịch bản từ giao diện | T6.2, T5.5 | Hoài | ⬜ |
 | T6.4 | **Trình xem và sửa kịch bản:** danh sách bước, sửa nội dung gợi ý từng cấp, xem điều kiện kiểm chứng và vùng mục tiêu trên lưới mô phỏng trang tính | Sửa và lưu được; dữ liệu vẫn hợp lệ theo lược đồ | T6.3 | Hoài, Việt | ✅ |
 | T6.5 | Duyệt, phát hành, xem lịch sử phiên bản | Giảng viên phát hành được; học viên chỉ thấy bản đã phát hành | T6.4, T5.6 | Hoài | ✅ |
 | T6.6 | Theo dõi tiến độ: tiến độ từng học viên, bước hay sai, cấp gợi ý dùng nhiều *(làm khi đã có dữ liệu từ Desktop, trong GĐ8)* | Hiển thị đúng dữ liệu từ nhật ký | T5.7, T7.9 | Hoài | ⬜ |

@@ -932,122 +932,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/exercises/{exercise_id}/generation-jobs": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                exercise_id: components["parameters"]["ExerciseId"];
-            };
-            cookie?: never;
-        };
-        /**
-         * Các lần sinh kịch bản của bài (mới nhất trước, tối đa 20)
-         * @description Web mở lại trang bài vẫn thấy job đang chạy và lịch sử sinh (T6.3).
-         */
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    exercise_id: components["parameters"]["ExerciseId"];
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description Các job */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["GenerationJob"][];
-                    };
-                };
-                404: components["responses"]["NotFound"];
-            };
-        };
-        put?: never;
-        /** Yêu cầu AI sinh kịch bản (chạy nền) */
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    exercise_id: components["parameters"]["ExerciseId"];
-                };
-                cookie?: never;
-            };
-            requestBody?: {
-                content: {
-                    "application/json": {
-                        /** @description Ghi đè mô hình mặc định */
-                        model?: string;
-                        /** @description Lưu ý thêm của giảng viên cho AI */
-                        instructions?: string;
-                    };
-                };
-            };
-            responses: {
-                /** @description Đã xếp hàng */
-                202: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["GenerationJob"];
-                    };
-                };
-                409: components["responses"]["Conflict"];
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/generation-jobs/{job_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                job_id: components["schemas"]["Id"];
-            };
-            cookie?: never;
-        };
-        /** Trạng thái job sinh kịch bản (Web hỏi định kỳ) */
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    job_id: components["schemas"]["Id"];
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description Job */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["GenerationJob"];
-                    };
-                };
-            };
-        };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/exercises/{exercise_id}/scripts": {
         parameters: {
             query?: never;
@@ -2051,29 +1935,6 @@ export interface components {
             hidden_rows: number[];
             hidden_cols: string[];
         };
-        GenerationJob: {
-            id: components["schemas"]["Id"];
-            exercise_id: components["schemas"]["Id"];
-            /** @enum {unknown} */
-            status: "queued" | "running" | "succeeded" | "failed";
-            /** @description Bước đang chạy: diff, rag, procedure, llm, self_check */
-            stage?: string;
-            attempts?: number;
-            model?: string;
-            prompt_tokens?: number;
-            completion_tokens?: number;
-            duration_ms?: number;
-            result_version_id?: components["schemas"]["Id"];
-            error?: string;
-            /** @description Lưu ý thêm của giảng viên cho AI */
-            instructions?: string;
-            /** Format: date-time */
-            created_at?: string;
-            /** Format: date-time */
-            started_at?: string;
-            /** Format: date-time */
-            finished_at?: string;
-        };
         ScriptVersionSummary: {
             id: components["schemas"]["Id"];
             exercise_id: components["schemas"]["Id"];
@@ -2132,7 +1993,7 @@ export interface components {
             errors?: string[];
             /** @description Điểm giảng viên nên xem lại */
             warnings?: string[];
-            /** @description Chỉ có ở bản AI sinh, cho tới khi chạy lại tự kiểm (T5.5) */
+            /** @description Dữ liệu lịch sử của bản nháp AI cũ, cho tới khi chạy lại tự kiểm */
             generation?: {
                 attempts?: number;
                 model?: string;
@@ -2432,7 +2293,7 @@ export interface components {
             /** @description Màu cụ thể hoặc "any" (có tô màu bất kỳ). */
             color: components["schemas"]["color"] | "any";
         };
-        /** @description Viền. Mã lỗi: missing_border, wrong_border_style. */
+        /** @description Viền. Mã lỗi: missing_border, wrong_border_style, unexpected_border. */
         check_border: {
             /** @constant */
             type: "border";
@@ -2446,8 +2307,10 @@ export interface components {
              * @enum {unknown}
              */
             style: "any" | "thin" | "medium" | "thick" | "double" | "dashed" | "dotted";
+            /** @description So các cạnh được chọn với đáp án, kể cả cạnh không có viền. */
+            match_solution?: boolean;
         };
-        /** @description Vùng được gộp thành một ô. Mã lỗi: not_merged. */
+        /** @description Vùng được gộp thành một ô hoặc đã bỏ gộp. Mã lỗi: not_merged, still_merged. */
         check_merged: {
             /** @constant */
             type: "merged";
@@ -2455,6 +2318,11 @@ export interface components {
             sheet?: unknown;
             description?: unknown;
             range: components["schemas"]["range"];
+            /**
+             * @description False nếu vùng này phải được bỏ gộp.
+             * @default true
+             */
+            merged: boolean;
         };
         /** @description Dải dòng, ví dụ 5:7. */
         rows: string;
@@ -3161,7 +3029,7 @@ export interface components {
                     /** @description Màu cụ thể hoặc "any" (có tô màu bất kỳ). */
                     color: components["schemas"]["color"] | "any";
                 };
-                /** @description Viền. Mã lỗi: missing_border, wrong_border_style. */
+                /** @description Viền. Mã lỗi: missing_border, wrong_border_style, unexpected_border. */
                 check_border: {
                     /** @constant */
                     type: "border";
@@ -3175,8 +3043,10 @@ export interface components {
                      * @enum {unknown}
                      */
                     style: "any" | "thin" | "medium" | "thick" | "double" | "dashed" | "dotted";
+                    /** @description So các cạnh được chọn với đáp án, kể cả cạnh không có viền. */
+                    match_solution?: boolean;
                 };
-                /** @description Vùng được gộp thành một ô. Mã lỗi: not_merged. */
+                /** @description Vùng được gộp thành một ô hoặc đã bỏ gộp. Mã lỗi: not_merged, still_merged. */
                 check_merged: {
                     /** @constant */
                     type: "merged";
@@ -3184,6 +3054,11 @@ export interface components {
                     sheet?: unknown;
                     description?: unknown;
                     range: components["schemas"]["range"];
+                    /**
+                     * @description False nếu vùng này phải được bỏ gộp.
+                     * @default true
+                     */
+                    merged: boolean;
                 };
                 /** @description Dòng/cột ẩn hoặc hiện. Mã lỗi: wrong_visibility. */
                 check_row_col_hidden: {

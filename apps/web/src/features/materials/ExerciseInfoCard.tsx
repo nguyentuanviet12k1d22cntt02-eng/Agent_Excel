@@ -25,7 +25,7 @@ export function ExerciseInfoCard({ exercise }: { exercise: Exercise }) {
           {linked.length > 0 ? (
             linked.map((t) => t.title).join(", ")
           ) : (
-            <span className="muted">Không giới hạn (AI tìm trong mọi giáo trình đã sẵn sàng)</span>
+            <span className="muted">Chưa liên kết giáo trình</span>
           )}
         </dd>
       </dl>

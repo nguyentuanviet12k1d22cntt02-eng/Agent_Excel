@@ -43,7 +43,6 @@ class ScriptVersion(CreatedAtMixin, Base):
     parent_version_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("script_versions.id", ondelete="SET NULL")
     )
-    job_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("generation_jobs.id", ondelete="SET NULL"))
     created_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
     reviewed_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
     review_note: Mapped[str | None] = mapped_column(Text)

@@ -1,6 +1,6 @@
 # apps/web — Web quản trị (React + Vite + TypeScript)
 
-Dành cho giảng viên và quản trị viên: tải học liệu, yêu cầu AI sinh kịch bản, xem/sửa, duyệt, phát hành,
+Dành cho giảng viên và quản trị viên: tải học liệu, xem, sửa, duyệt và phát hành kịch bản,
 theo dõi tiến độ học viên. Học viên không dùng Web (dùng ứng dụng Desktop).
 
 - **Yêu cầu:** Node.js 22 LTS (≥ 22.22.2)
@@ -24,7 +24,7 @@ npm run dev          # mở http://localhost:5173
 
 | Trang                     | Ai dùng              | Việc                                                                                                                          |
 | ------------------------- | -------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| Bài tập `/exercises`      | Giảng viên           | Tạo bài (file đề, đáp án, sheet, đề bài, giáo trình), sinh kịch bản bằng AI, lịch sử bản, giao cho lớp                        |
+| Bài tập `/exercises`      | Giảng viên           | Tạo bài với file đề, đáp án và trang tính mở đầu, xem lịch sử kịch bản, giao bài cho lớp                                      |
 | Trình sửa `/scripts/{id}` | Giảng viên           | Xem, sửa từng bước, kiểm lược đồ ngay, lưới mô phỏng trang tính, chấm thử bằng file Excel đã làm, gửi duyệt, duyệt, phát hành |
 | Giáo trình `/textbooks`   | Giảng viên           | Tải PDF/DOCX, theo dõi lập chỉ mục, thử tìm đoạn trích                                                                        |
 | Lớp học `/classes`        | Quản trị, giảng viên | Học viên và nhóm thực nghiệm / đối chứng, bài đã giao                                                                         |

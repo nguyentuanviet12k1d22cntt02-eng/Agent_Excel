@@ -2,8 +2,7 @@
 
 **Mục tiêu:** xem LLM (`mercury-3`, Inception Labs) sinh kịch bản từ **diff file đề ↔ đáp án** tốt tới đâu so với kịch bản viết tay; thử sớm cơ chế tự kiểm của T4.5.
 
-**Chạy:** `.venv\Scripts\python spikes\t2-6-thu-ai\generate_script.py b09` (hoặc `b22`, thêm `--model mercury-2` để đổi mô hình)
-Cần `samples/_local/` (T1.2) và key trong `apps/backend/.env`. Kịch bản sinh ra lưu ở `samples/_local/<bài>/kich-ban-ai.json` (không lên git).
+Mã thử đã được gỡ cùng quy trình sinh kịch bản cũ.
 
 **Quy trình:** diff (openpyxl, gom ô liền nhau thành vùng) → đề bài trong ô + text box + sheet hướng dẫn → LLM với structured output → **tự kiểm**: mỗi điều kiện phải đạt trên đáp án và **không** đạt trên đề → **độ phủ**: mọi vùng thay đổi có điều kiện kiểm tới.
 

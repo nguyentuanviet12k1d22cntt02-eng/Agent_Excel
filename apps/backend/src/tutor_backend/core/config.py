@@ -36,19 +36,10 @@ class Settings(BaseSettings):
     # ----- Web quản trị khi phát triển (Vite) -----
     cors_origins: list[str] = ["http://localhost:5173"]
 
-    # ----- LLM (T0.4: Inception Labs, API tương thích OpenAI) -----
-    llm_provider: str = "inceptionlabs"
-    llm_base_url: str = "https://api.inceptionlabs.ai/v1"
-    llm_model: str = "mercury-3"
-    llm_api_key: SecretStr | None = None
-    llm_timeout_seconds: float = 120.0
-    llm_max_tokens: int = 12000
-
-    # ----- Sinh kịch bản, tiến trình nền (kien-truc.md A6) -----
-    generation_max_attempts: int = 3
+    # ----- Tiến trình nền (lập chỉ mục giáo trình) -----
     job_workers: int = 2
 
-    @field_validator("llm_api_key", "jwt_secret", mode="before")
+    @field_validator("jwt_secret", mode="before")
     @classmethod
     def _blank_secret_is_none(cls, value: object) -> object:
         return None if value in ("", None) else value

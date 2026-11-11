@@ -62,7 +62,7 @@ Với tỷ giá giả định khoảng 26.000 đ/USD, 72 USD tương đương kh
 
 ## 6. Kết quả chạy thử (07/11/2026)
 
-Script chạy lại được: [`spikes/t0-4-llm-eval/check_llm.py`](../../spikes/t0-4-llm-eval/check_llm.py) (không in key ra màn hình).
+Mã thử đã được gỡ cùng quy trình sinh kịch bản cũ. Các kết quả đo được lưu bên dưới.
 
 **Kết nối:** API tương thích OpenAI, `https://api.inceptionlabs.ai/v1`, xác thực bằng Bearer key. Key dùng được 4 mô hình:
 

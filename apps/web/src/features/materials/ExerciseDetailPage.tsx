@@ -8,7 +8,6 @@ import { ErrorAlert } from "@/components/ErrorAlert";
 import { Loading } from "@/components/Loading";
 import { PageHeader } from "@/components/PageHeader";
 import { AssignDialog } from "@/features/accounts/AssignDialog";
-import { GenerationPanel } from "@/features/generation/GenerationPanel";
 import { VersionHistory } from "@/features/publishing/VersionHistory";
 
 import { ExerciseEditDialog } from "./ExerciseEditDialog";
@@ -69,7 +68,6 @@ export function ExerciseDetailPage() {
         </Alert>
       )}
       <ExerciseInfoCard exercise={data} />
-      <GenerationPanel exercise={data} />
       <VersionHistory exercise={data} />
 
       {editing && <ExerciseEditDialog exercise={data} onClose={() => setEditing(false)} />}

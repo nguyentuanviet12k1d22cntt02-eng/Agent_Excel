@@ -1,7 +1,7 @@
-"""Tiến trình nền trong cùng tiến trình Backend (kien-truc.md A6): sinh kịch bản, lập chỉ mục giáo trình.
+"""Tiến trình nền trong cùng tiến trình Backend (kien-truc.md A6): lập chỉ mục giáo trình.
 
 Quy mô lớp học nên dùng thread pool, không cần Celery/Redis. Trạng thái công việc lưu trong CSDL
-(`generation_jobs`, `textbooks.status`), nên Web hỏi định kỳ là đủ.
+(`textbooks.status`), nên Web hỏi định kỳ là đủ.
 """
 
 import logging

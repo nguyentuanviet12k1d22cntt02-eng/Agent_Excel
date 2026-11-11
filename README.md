@@ -7,8 +7,8 @@
 
 | Phần | Thư mục | Công nghệ | Vai trò |
 |---|---|---|---|
-| **Web quản trị** | [`apps/web`](apps/web) | React + TypeScript | Giảng viên tải giáo trình và bài tập. AI sinh kịch bản hướng dẫn; giảng viên xem, sửa, duyệt, phát hành. |
-| **Backend** | [`apps/backend`](apps/backend) | FastAPI | Học liệu, RAG giáo trình, tác tử sinh kịch bản, phiên bản kịch bản, tiến độ, nhật ký. |
+| **Web quản trị** | [`apps/web`](apps/web) | React + TypeScript | Giảng viên tải giáo trình và bài tập, xem, sửa, duyệt và phát hành kịch bản. |
+| **Backend** | [`apps/backend`](apps/backend) | FastAPI | Học liệu, tra cứu giáo trình, phiên bản kịch bản, tiến độ, nhật ký. |
 | **Desktop gia sư** | [`apps/desktop`](apps/desktop) | Python + PyQt6 (Windows) | Theo dõi thao tác trên Excel, kiểm chứng từng bước theo kịch bản, hiện gợi ý khi bắt được tín hiệu. Không gọi AI. |
 
 Thư viện dùng chung: [`packages/excel_core`](packages/excel_core). Lược đồ kịch bản: [`schemas/`](schemas).

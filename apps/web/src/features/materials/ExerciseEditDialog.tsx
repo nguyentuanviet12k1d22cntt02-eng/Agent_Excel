@@ -72,7 +72,7 @@ export function ExerciseEditDialog({ exercise, onClose }: { exercise: Exercise; 
         </Field>
         <TextbookPicker value={textbookIds} onChange={setTextbookIds} />
         <p className="muted small">
-          Muốn đổi file đề hoặc file đáp án thì tạo bài mới: kịch bản đã sinh gắn với đúng hai file cũ.
+          Muốn đổi file đề hoặc file đáp án thì tạo bài mới: kịch bản đã lưu gắn với hai file cũ.
         </p>
       </form>
     </Modal>

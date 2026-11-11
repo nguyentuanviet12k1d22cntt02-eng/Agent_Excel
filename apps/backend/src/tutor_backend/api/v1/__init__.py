@@ -7,7 +7,6 @@ from tutor_backend.api.v1 import (
     classes,
     desktop,
     exercises,
-    generation,
     scripts,
     sessions,
     textbooks,
@@ -15,5 +14,5 @@ from tutor_backend.api.v1 import (
 )
 
 api_router = APIRouter()
-for module in (auth, users, classes, textbooks, exercises, generation, scripts, desktop, sessions):
+for module in (auth, users, classes, textbooks, exercises, scripts, desktop, sessions):
     api_router.include_router(module.router)

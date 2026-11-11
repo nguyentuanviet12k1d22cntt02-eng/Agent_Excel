@@ -31,7 +31,7 @@ export function TextbooksPage() {
     <>
       <PageHeader
         title="Giáo trình"
-        subtitle="AI trích đoạn giáo trình liên quan khi viết gợi ý cho học viên."
+        subtitle="Tải lên và tra cứu các đoạn giáo trình."
         actions={
           <button type="button" className="btn btn--primary" onClick={() => setUploading(true)}>
             Tải giáo trình lên
@@ -103,7 +103,7 @@ export function TextbooksPage() {
           onCancel={() => setDeleting(null)}
         >
           <p>
-            Xóa giáo trình <strong>{deleting.title}</strong> và các đoạn đã lập chỉ mục? Kịch bản đã sinh vẫn
+            Xóa giáo trình <strong>{deleting.title}</strong> và các đoạn đã lập chỉ mục? Kịch bản đã lưu vẫn
             giữ đoạn trích cũ.
           </p>
         </ConfirmDialog>

@@ -137,7 +137,7 @@ export function ExerciseCreatePage() {
           </Field>
           <Field
             label="Trang tính mở đầu"
-            hint="Mặc định là trang đầu tiên. Hệ thống sinh bước cho các trang tính có thay đổi trong cả file."
+            hint="Mặc định là trang đầu tiên của file đề."
             error={
               errors.sheet_name ??
               (sheets.status === "error" ? `${sheets.message}. Gõ tên sheet bằng tay.` : undefined)
@@ -175,7 +175,7 @@ export function ExerciseCreatePage() {
               />
             )}
           </Field>
-          <Field label="Đề bài dạng chữ (tùy chọn)" hint="AI đọc phần này khi chia bước và viết gợi ý." full>
+          <Field label="Đề bài dạng chữ (tùy chọn)" full>
             {(p) => (
               <textarea
                 {...p}

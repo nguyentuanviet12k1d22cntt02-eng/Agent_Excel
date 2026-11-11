@@ -2,7 +2,7 @@ import { Link } from "react-router";
 
 import { useTextbooks } from "./materialsApi";
 
-/** Chọn giáo trình liên quan tới bài: AI chỉ tìm đoạn trích trong các giáo trình này. */
+/** Chọn giáo trình liên quan tới bài. */
 export function TextbookPicker({ value, onChange }: { value: string[]; onChange: (ids: string[]) => void }) {
   const textbooks = useTextbooks();
   const items = textbooks.data ?? [];
@@ -17,7 +17,7 @@ export function TextbookPicker({ value, onChange }: { value: string[]; onChange:
       {textbooks.isPending && <span className="muted small">Đang tải…</span>}
       {!textbooks.isPending && items.length === 0 && (
         <span className="muted small">
-          Chưa có giáo trình. <Link to="/textbooks">Tải giáo trình lên</Link> để AI trích dẫn khi viết gợi ý.
+          Chưa có giáo trình. <Link to="/textbooks">Tải giáo trình lên</Link> để liên kết với bài.
         </span>
       )}
       {items.map((t) => (
@@ -31,7 +31,6 @@ export function TextbookPicker({ value, onChange }: { value: string[]; onChange:
           {t.status !== "ready" && <span className="muted small">(chưa sẵn sàng)</span>}
         </label>
       ))}
-      <span className="field__hint">Không chọn: AI tìm trong mọi giáo trình đã sẵn sàng.</span>
     </fieldset>
   );
 }
