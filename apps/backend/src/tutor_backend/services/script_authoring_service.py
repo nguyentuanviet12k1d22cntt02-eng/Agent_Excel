@@ -1,0 +1,327 @@
+"""Gợi ý từ workbook và kiểm ánh xạ khi chuyển kịch bản, dùng dữ liệu của bài đích."""
+
+from collections.abc import Iterator
+from copy import deepcopy
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+from openpyxl import load_workbook
+
+from excel_core.address import (
+    AddressError,
+    CellRange,
+    column_index,
+    parse_area,
+    parse_cols,
+    parse_range,
+    parse_rows,
+)
+from excel_core.diff import LAYOUT_KINDS, Change, ChangeKind, diff_workbooks, pair_request
+from excel_core.readers import read_workbook
+from excel_core.script import validate_script
+from excel_core.script.suggestions import suggest_checks
+from tutor_backend.models import Exercise
+from tutor_backend.schemas.script_authoring import (
+    ScriptTransferPreview,
+    ScriptTransferRequest,
+    WorkbookChange,
+    WorkbookLocation,
+    WorkbookSuggestions,
+)
+from tutor_backend.services.script_draft_service import validate_draft_content
+from tutor_backend.services.storage import FileStore
+
+type Content = dict[str, Any]
+CHANGE_PAGE_SIZE = 50
+CELL_FIELDS = ("range", "data_range", "print_area", "rows", "cols", "same_as")
+
+
+def _touches(change: Change, area: CellRange | None) -> bool:
+    """Thay đổi nằm trong vùng đang xét; thay đổi cấp trang tính (in trang, biểu đồ…) luôn được giữ."""
+    if area is None or not change.range:
+        return True
+    try:
+        return parse_area(change.range).intersects(area)
+    except AddressError:
+        return True
+
+
+def workbook_suggestions(
+    store: FileStore,
+    exercise: Exercise,
+    *,
+    sheet: str | None = None,
+    offset: int = 0,
+    cell_range: str | None = None,
+) -> WorkbookSuggestions:
+    """So sánh đề và đáp án; nếu chèn/xóa làm đổi tọa độ, giữ diff để giảng viên xét theo thứ tự.
+
+    `cell_range` (cần kèm `sheet`) chỉ giữ thay đổi chạm vào vùng đó: dùng cho "Lấy từ đáp án" của Red Flag.
+    """
+    area = parse_range(cell_range) if cell_range else None
+    starter_path = store.path(exercise.starter_file_path)
+    solution_path = store.path(exercise.solution_file_path)
+    request = pair_request(starter_path, solution_path)
+    starter, solution = read_workbook(starter_path, request), read_workbook(solution_path, request)
+    diff = diff_workbooks(starter, solution)
+    moved_sheets = {change.sheet for change in diff if change.kind in LAYOUT_KINDS}
+    rows = []
+    matches = [
+        (index, change)
+        for index, change in enumerate(diff.changes)
+        if (not sheet or sheet == change.sheet) and _touches(change, area)
+    ]
+    for index, change in matches[offset : offset + CHANGE_PAGE_SIZE]:
+        checks = suggest_checks(change, starter, solution) if change.sheet not in moved_sheets else []
+        candidate_range = next(
+            (region for check in checks if (region := check.get("range") or check.get("print_area"))),
+            None,
+        )
+        target_range = candidate_range or change.range or "A1"
+        if change.kind in {
+            ChangeKind.ROW_HEIGHT,
+            ChangeKind.ROW_HIDDEN,
+            ChangeKind.ROW_INSERTED,
+            ChangeKind.ROW_DELETED,
+        }:
+            first, _, last = target_range.partition(":")
+            target_range = f"A{first}:A{last or first}"
+        elif change.kind in {
+            ChangeKind.COL_WIDTH,
+            ChangeKind.COL_HIDDEN,
+            ChangeKind.COL_INSERTED,
+            ChangeKind.COL_DELETED,
+        }:
+            first, _, last = target_range.partition(":")
+            target_range = f"{first}1:{last or first}1"
+        rows.append(
+            WorkbookChange(
+                index=index,
+                sheet=change.sheet,
+                kind=change.kind,
+                range=change.range,
+                target_range=target_range,
+                before=change.before[:250],
+                after=change.after[:250],
+                checks=checks,
+            )
+        )
+    next_offset = offset + len(rows)
+    return WorkbookSuggestions(
+        total=len(matches),
+        sheets=list(dict.fromkeys(change.sheet for change in diff)),
+        next_offset=next_offset if next_offset < len(matches) else None,
+        changes=rows,
+    )
+
+
+def _dimensions(path: Path) -> dict[str, str]:
+    book = load_workbook(path, read_only=True, data_only=True)
+    try:
+        return {sheet.title: sheet.calculate_dimension(force=True) for sheet in book.worksheets}
+    finally:
+        book.close()
+
+
+def _sheet_fields(node: Any) -> Iterator[Content]:
+    if isinstance(node, dict):
+        if isinstance(node.get("sheet"), str):
+            yield node
+        for value in node.values():
+            yield from _sheet_fields(value)
+    elif isinstance(node, list):
+        for item in node:
+            yield from _sheet_fields(item)
+
+
+@dataclass(frozen=True)
+class _RangeUse:
+    path: str
+    node: Any
+    key: str | int
+    sheet: str
+    scope: str = "either"
+    address_type: str = "range"
+
+
+def _ranges(node: Content, base: str, sheet: str, scope: str = "either") -> Iterator[_RangeUse]:
+    sheet = node.get("sheet") or sheet
+    for key in CELL_FIELDS:
+        if key in node:
+            address_type = key
+            if key == "same_as":
+                address_type = "rows" if node[key].isdigit() else "cols"
+            yield _RangeUse(f"{base}/{key}", node, key, sheet, scope, address_type)
+    if "axis" in node and "lines" in node:
+        for i, _ in enumerate(node["lines"]):
+            yield _RangeUse(f"{base}/lines/{i}", node["lines"], i, sheet, scope, node["axis"])
+    expected = node.get("expected")
+    if expected and expected["from"] == "range":
+        yield from _ranges(expected, f"{base}/expected", sheet, scope)
+
+
+def _range_uses(content: Content) -> Iterator[_RangeUse]:
+    opening = content["exercise"]["sheet"]
+    for i, check in enumerate(content.get("global_checks", [])):
+        yield from _ranges(check, f"/global_checks/{i}", opening, "both")
+    for i, step in enumerate(content["steps"]):
+        base = f"/steps/{i}"
+        cells = step["targets"]["cells"]
+        primary = next((cell for cell in cells if cell["role"] == "target"), cells[0] if cells else {})
+        guide_sheet = primary.get("sheet") or opening
+        for j, cell in enumerate(cells):
+            yield from _ranges(cell, f"{base}/targets/cells/{j}", opening)
+        for j, check in enumerate(step["checks"]):
+            expected = check.get("expected", {})
+            scope = "solution" if expected.get("from") == "solution" else "either"
+            yield from _ranges(check, f"{base}/checks/{j}", opening, scope)
+        for j, item in enumerate(step.get("guide", [])):
+            yield from _ranges(item, f"{base}/guide/{j}", guide_sheet)
+        if operation := step.get("operation"):
+            yield from _ranges(operation, f"{base}/operation", guide_sheet)
+        for j, hint in enumerate(step["hints"]):
+            for k, mark in enumerate(hint.get("highlight", [])):
+                if cell := mark.get("cells"):
+                    yield from _ranges(cell, f"{base}/hints/{j}/highlight/{k}/cells", opening)
+            for k, item in enumerate(hint.get("guide", [])):
+                yield from _ranges(item, f"{base}/hints/{j}/guide/{k}", guide_sheet)
+
+
+def _outside(address: str, key: str, bounds: list[str]) -> bool:
+    if key == "rows":
+        lines = parse_rows(address)
+        return not any(lines.stop - 1 <= parse_range(bound).max_row for bound in bounds)
+    if key == "cols":
+        cols = parse_cols(address)
+        return not any(column_index(cols[-1]) <= parse_range(bound).max_col for bound in bounds)
+    area = parse_range(address)
+    return not any(parse_range(bound).contains(area) for bound in bounds)
+
+
+def _location(use: _RangeUse, starter: dict[str, str], solution: dict[str, str]) -> WorkbookLocation:
+    address = use.node[use.key]
+    location = WorkbookLocation(path=use.path, sheet=use.sheet, range=address)
+    before, after = starter.get(use.sheet), solution.get(use.sheet)
+    if not (before or after):
+        location.level, location.message = "error", "Trang tính không có trong hai workbook của bài đích."
+    elif use.scope == "solution" and not after:
+        location.level, location.message = (
+            "error",
+            "Điều kiện lấy kết quả từ trang tính không có trong file đáp án.",
+        )
+    elif use.scope == "both" and (not before or not after):
+        location.level, location.message = "error", "Điều kiện toàn bài cần trang tính có trong cả hai file."
+    elif address:
+        bounds = [bound for bound in ([after] if use.scope == "solution" else [before, after]) if bound]
+        try:
+            outside = _outside(address, use.address_type, bounds)
+        except AddressError:
+            location.level, location.message = "error", "Địa chỉ vượt giới hạn Excel hoặc sai định dạng."
+        else:
+            if outside:
+                location.level, location.message = (
+                    "warning",
+                    "Vùng nằm ngoài vùng dữ liệu đã dùng của workbook.",
+                )
+    return location
+
+
+def _normalize_groups(content: Content) -> None:
+    if "sheet_groups" not in content:
+        return
+    groups: list[Content] = []
+    for group in content["sheet_groups"]:
+        if groups and groups[-1]["sheet"] == group["sheet"]:
+            groups[-1]["step_ids"].extend(group["step_ids"])
+        else:
+            groups.append(group)
+    if len({group["sheet"] for group in groups}) < len(groups):
+        content.pop("sheet_groups")
+    else:
+        content["sheet_groups"] = groups
+
+
+def preview_transfer(
+    store: FileStore, exercise: Exercise, body: ScriptTransferRequest
+) -> ScriptTransferPreview:
+    """Tạo bản xem trước độc lập, kiểm trang tính, vùng ô và liên kết nội bộ tại đúng trường."""
+    validate_draft_content(body.content)
+    content = deepcopy(body.content)
+    source_code = content["exercise"]["id"]
+    source_sheets = list(
+        dict.fromkeys(
+            [
+                content["exercise"]["sheet"],
+                *(node["sheet"] for node in _sheet_fields(content) if node["sheet"]),
+            ]
+        )
+    )
+    for node in _sheet_fields(content):
+        node["sheet"] = body.sheet_map.get(node["sheet"], node["sheet"])
+    if source_code != exercise.code:
+        content["exercise"].update(id=exercise.code, title=exercise.title)
+        content["revision"] = 1
+        notes = content.get("meta", {}).get("notes")
+        content["meta"] = {"origin": "teacher", **({"notes": notes} if notes else {})}
+    if body.sheet_map:
+        _normalize_groups(content)
+    starter = _dimensions(store.path(exercise.starter_file_path))
+    solution = _dimensions(store.path(exercise.solution_file_path))
+    uses = list(_range_uses(content))
+    for use in uses:
+        if use.path in body.range_map:
+            use.node[use.key] = body.range_map[use.path]
+    validate_draft_content(content, exercise.code)
+    locations = [_location(use, starter, solution) for use in uses]
+    opening = content["exercise"]["sheet"]
+    if opening not in starter:
+        locations.insert(
+            0,
+            WorkbookLocation(
+                path="/exercise/sheet",
+                sheet=opening,
+                level="error",
+                message="Trang tính mở đầu phải có trong file đề của bài đích.",
+            ),
+        )
+    for i, group in enumerate(content.get("sheet_groups", [])):
+        sheet = group["sheet"]
+        if sheet not in starter and sheet not in solution:
+            locations.append(
+                WorkbookLocation(
+                    path=f"/sheet_groups/{i}/sheet",
+                    sheet=sheet,
+                    level="error",
+                    message="Trang tính của nhóm không có trong workbook đích.",
+                )
+            )
+    for i, step in enumerate(content["steps"]):
+        for j, check in enumerate(step["checks"]):
+            sheet = check.get("sheet")
+            if (
+                sheet
+                and sheet not in starter
+                and sheet not in solution
+                and not any(key in check for key in CELL_FIELDS)
+            ):
+                locations.append(
+                    WorkbookLocation(
+                        path=f"/steps/{i}/checks/{j}/sheet",
+                        sheet=sheet,
+                        level="error",
+                        message="Trang tính kiểm chứng không có trong workbook đích.",
+                    )
+                )
+    validation = validate_script(content)
+    return ScriptTransferPreview(
+        content=content,
+        source_code=source_code,
+        source_sheets=source_sheets,
+        starter_sheets=list(starter),
+        solution_sheets=list(solution),
+        locations=locations,
+        reference_errors=[
+            {"path": issue.path, "message": issue.message} for issue in validation.cross_reference_issues
+        ],
+    )

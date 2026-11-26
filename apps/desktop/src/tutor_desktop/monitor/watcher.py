@@ -22,6 +22,7 @@ import uiautomation as auto
 import win32com.client
 from PyQt6.QtCore import QThread, pyqtSignal
 
+from excel_core.ribbon_catalog import ribbon_locator
 from excel_core.snapshot import ReadRequest
 from tutor_desktop.agent.guide import Guide, line_blocks, position, selection_matches
 from tutor_desktop.agent.preview_session import Highlight
@@ -48,7 +49,7 @@ MAX_READ_FAILURES = 5  # lỗi COM lạ liên tiếp chừng này lượt đọc
 class MarkRect:
     rect: Rect  # pixel vật lý
     label: str
-    role: str  # target | source | location | tab
+    role: str  # target | source | location | tab | menu | notice | flag
 
 
 class _AppEvents:
@@ -81,9 +82,10 @@ class ExcelWatcher(QThread):
     snapshot_ready = pyqtSignal(object)  # WorkbookSnapshot
     changed = pyqtSignal()  # người làm vừa sửa ô
     printed = pyqtSignal()
-    marks_ready = pyqtSignal(list)  # list[MarkRect]
+    marks_ready = pyqtSignal(int, int, str, list)  # phiên bản, vị trí, trang cần mở, list[MarkRect]
     foreground_changed = pyqtSignal(bool)
     guide_moved = pyqtSignal(int)  # chỗ đang dẫn trong chuỗi thao tác của bước
+    selection_observed = pyqtSignal(int, str, str)  # lượt vào bước, trang tính, địa chỉ đã chọn
     closed = pyqtSignal()
     failed = pyqtSignal(str)
 
@@ -109,6 +111,10 @@ class ExcelWatcher(QThread):
         self._guide: Guide | None = None
         self._guide_index = -1
         self._last_selection: str | None = None
+        self._visual_revision = 0
+        self._focus: Highlight | None = None
+        self._waiting_sheet = ""
+        self._selection_watch: tuple[int, tuple[str, ...]] = (0, ())
 
     # ------------------------------------------------------------ gọi từ luồng giao diện
     def set_request(self, request: ReadRequest) -> None:
@@ -116,19 +122,25 @@ class ExcelWatcher(QThread):
             self._request = request
             self._read_now = True
 
-    def set_highlights(self, highlights: list[Highlight]) -> None:
+    def set_visuals(
+        self, highlights: list[Highlight], guide: Guide | None, focus: Highlight | None = None
+    ) -> int:
+        """Đổi lời dẫn và vùng khoanh cùng lúc, trả phiên bản để bỏ khung từ bước cũ."""
         with self._lock:
             self._highlights = list(highlights)
-
-    def set_guide(self, guide: Guide | None) -> None:
-        """Dẫn từng bước theo chuỗi thao tác (thay cho khoanh mọi vùng một lúc); None để tắt."""
-        with self._lock:
-            if guide != self._guide:
-                self._guide, self._guide_index = guide, -1
+            self._guide = guide
+            self._focus = focus
+            self._visual_revision += 1
+            return self._visual_revision
 
     def request_read(self) -> None:
         with self._lock:
             self._read_now = True
+
+    def set_selection_watch(self, epoch: int, sheets: tuple[str, ...]) -> None:
+        """Theo dõi điều kiện chọn vùng độc lập với việc bật hoặc tắt khoanh vùng."""
+        with self._lock:
+            self._selection_watch = (epoch, sheets)
 
     def mark_changed(self) -> None:
         self.changed.emit()
@@ -172,31 +184,56 @@ class ExcelWatcher(QThread):
         self.opened.emit(str(call_with_retry(lambda: link.workbook.Name)))
         return link
 
-    def _take(self) -> tuple[bool, ReadRequest, list[Highlight], Guide | None, bool]:
+    def _take(self) -> tuple[bool, ReadRequest, list[Highlight], Guide | None, int, Highlight | None, bool]:
         with self._lock:
             read_now, self._read_now = self._read_now, False
-            return read_now, self._request, list(self._highlights), self._guide, self._stop
+            return (
+                read_now,
+                self._request,
+                self._highlights,
+                self._guide,
+                self._visual_revision,
+                self._focus,
+                self._stop,
+            )
 
     def _loop(self, link: ExcelLink) -> None:
         last_read = last_marks = 0.0
-        previous_marks: list[MarkRect] | None = None
+        previous_frame: tuple[int, int, str, list[MarkRect]] | None = None
         while True:
             pump_messages()
-            read_now, request, highlights, guide, stop = self._take()
+            read_now, request, highlights, guide, revision, focus, stop = self._take()
             if stop:
                 return
             link.ensure_open()
             now = time.monotonic()
+            if now - last_marks >= RECT_SECONDS:
+                self._observe_selection(link)
             if (read_now or now - last_read >= POLL_SECONDS) and not link.is_busy():
                 last_read = now
                 self._read(link, request)
             if now - last_marks >= RECT_SECONDS:
-                marks = self._marks(link, highlights, guide)
-                if marks != previous_marks:
-                    self.marks_ready.emit(marks)
-                    previous_marks = marks
+                if previous_frame is None or revision != previous_frame[0]:
+                    self._guide_index, self._last_selection = -1, None
+                marks = self._marks(link, highlights, guide, focus)
+                frame = (revision, self._guide_index, self._waiting_sheet, marks)
+                if frame != previous_frame:
+                    self.marks_ready.emit(*frame)
+                    previous_frame = frame
                 last_marks = now
             time.sleep(LOOP_SECONDS)
+
+    def _observe_selection(self, link: ExcelLink) -> None:
+        """Chỉ đọc vùng của workbook đang chạy thử; Excel bận thì chờ lượt sau."""
+        with self._lock:
+            epoch, sheets = self._selection_watch
+        if not sheets or link.is_busy():
+            return
+        for sheet in sheets:
+            with contextlib.suppress(pywintypes.com_error, AttributeError, ExcelBusyError):
+                address = link.selection(sheet)
+                if address is not None:
+                    self.selection_observed.emit(epoch, sheet, address)
 
     def _read(self, link: ExcelLink, request: ReadRequest) -> bool:
         """Một lượt đọc snapshot.
@@ -219,15 +256,34 @@ class ExcelWatcher(QThread):
         self.snapshot_ready.emit(snapshot)
         return True
 
+    @staticmethod
+    def _sheet_tab_marks(link: ExcelLink, sheet: str, label: str) -> list[MarkRect]:
+        """Khung quanh tab trang tính cần mở (ở đáy cửa sổ Excel)."""
+        rect = link.sheet_tab_rect(sheet)
+        return [MarkRect(rect, label, "location")] if rect else []
+
     def _guide_marks(self, link: ExcelLink, guide: Guide, busy: bool) -> list[MarkRect]:
         """Khung cho đúng chỗ đang dẫn: chưa chọn đúng vùng thì khoanh tiêu đề cột/dòng cần chọn (nhãn nằm
         trên dải tiêu đề), chọn rồi thì khoanh nút, mở menu rồi thì khoanh mục trong menu."""
         items, total = guide.items, len(guide.items)
+        # Thao tác đầu "chọn trang tính": chưa mở đúng trang thì khoanh tab trang tính, mở rồi thì dẫn tiếp
+        lead = 1 if items[0].action == "select_sheet" else 0
+        sheet = (items[0].sheet or guide.sheet) if lead else guide.sheet
         if not busy:
             # Excel bận giữa chừng: dùng vùng chọn đọc lần trước
             with contextlib.suppress(pywintypes.com_error, AttributeError):
-                self._last_selection = link.selection(guide.sheet)
-        selected = selection_matches(items[0], self._last_selection)
+                self._last_selection = link.selection(sheet)
+            if self._last_selection is None and (lead or items[0].action == "select_cells"):
+                self._waiting_sheet = sheet
+        if lead and (self._last_selection is None or total == 1):
+            if guide.active_index is None and self._guide_index != 0:
+                self._guide_index = 0
+                self.guide_moved.emit(0)
+            if self._last_selection is not None:
+                return []
+            return self._sheet_tab_marks(link, sheet, f"1/{total}. {items[0].text}")
+        rest = items[lead:]
+        selected = selection_matches(rest[0], self._last_selection)
         found: dict[int, tuple[Rect, str]] = {}
 
         def shown(index: int) -> bool:
@@ -235,14 +291,25 @@ class ExcelWatcher(QThread):
             target = link.ui_target(item.control or "", item.tab)
             if target is not None:
                 found[index] = target
-            return target is not None and target[1] == "control"
+            # Dòng khuất trong danh sách đang mở vẫn tính là đã tới bước đó (chỉ cần cuộn)
+            return target is not None and target[1] in {"control", "scroll"}
 
-        index = position(items, selected, shown)
+        index = (
+            guide.active_index
+            if guide.active_index is not None
+            else lead + position(rest, selected, lambda i: shown(lead + i))
+        )
         if index != self._guide_index:
             self._guide_index = index
             self.guide_moved.emit(index)
         item = items[index]
         label = f"{index + 1}/{total}. {item.text}"
+        if item.action == "select_cells" and item.range:
+            rect = link.cell_rect(item.range, guide.sheet)
+            if rect is None and self._waiting_sheet:
+                # Đang ở trang tính khác: chỉ vào tab trang tính cần mở trước
+                return self._sheet_tab_marks(link, self._waiting_sheet, f"{label} (mở trang tính trước)")
+            return [MarkRect(rect, label, "location")] if rect else []
         if item.action == "select":
             # Mỗi nhóm cột liền nhau một khung (D–E và H, không trùm F, G); khung sau ghi "+ giữ Ctrl"
             unit = "cột" if item.axis == "cols" else "dòng"
@@ -262,11 +329,22 @@ class ExcelWatcher(QThread):
         rect, kind = target
         if kind == "tab":
             return [MarkRect(rect, f"{index + 1}/{total}. Mở thẻ chứa nút trước: {item.text}", "tab")]
-        return [MarkRect(rect, label, "location")]
+        if kind == "scroll":
+            return [MarkRect(rect, f"{index + 1}/{total}. Cuộn danh sách để thấy: {item.text}", "location")]
+        if kind == "parent":
+            return [MarkRect(rect, f"{index + 1}/{total}. Mở mục được khoanh trước: {item.text}", "location")]
+        locator = ribbon_locator(item.control or "", item.tab)
+        role = "menu" if locator and locator.kind in {"menu_item", "dialog"} else "location"
+        return [MarkRect(rect, label, role)]
 
     def _marks(
-        self, link: ExcelLink, highlights: list[Highlight], guide: Guide | None = None
+        self,
+        link: ExcelLink,
+        highlights: list[Highlight],
+        guide: Guide | None = None,
+        focus: Highlight | None = None,
     ) -> list[MarkRect]:
+        self._waiting_sheet = ""
         try:
             foreground = link.is_foreground(os.getpid())
             if foreground != self._foreground:
@@ -275,23 +353,46 @@ class ExcelWatcher(QThread):
             if not foreground or (not highlights and guide is None):
                 return []
             busy = link.is_busy()
+            if not busy and focus and focus.range:
+                if not link.reveal_cells(focus.range, focus.sheet):
+                    self._waiting_sheet = focus.sheet or ""
+                    if focus.sheet:
+                        return self._sheet_tab_marks(link, focus.sheet, f"Bấm vào trang tính {focus.sheet}")
+                    return []
+                # Chỉ cuộn một lần. Nếu người học chưa mở đúng trang, giữ yêu cầu tới lúc họ chuyển sang.
+                with self._lock:
+                    if self._focus is focus:
+                        self._focus = None
             if guide is not None and guide.items:
                 return self._guide_marks(link, guide, busy)
-            if busy:
-                return []
             marks = []
             for item in highlights:
-                if item.range:
+                if item.range and not busy:
                     rect = link.cell_rect(item.range, item.sheet)
-                    role = {"source": "source", "hint": "location"}.get(item.role, "target")
+                    role = {"source": "source", "hint": "location", "notice": "notice", "flag": "flag"}.get(
+                        item.role, "target"
+                    )
                     if rect:
                         marks.append(MarkRect(rect, item.label, role))
                 elif item.control:
-                    found = link.ribbon_rect(item.control, item.tab)
+                    locator = ribbon_locator(item.control, item.tab)
+                    popup = locator is not None and locator.kind in {"menu_item", "dialog"}
+                    if busy and not popup:
+                        continue
+                    found = link.ui_target(item.control, item.tab)
+                    if busy and found and found[1] != "control":
+                        continue
                     if found:
                         rect, kind = found
-                        label = item.label if kind == "control" else f"Mở thẻ chứa nút {item.label}"
-                        marks.append(MarkRect(rect, label, "location" if kind == "control" else "tab"))
+                        label = item.label
+                        if kind == "tab":
+                            label = f"Mở thẻ chứa nút {item.label}"
+                        elif kind == "parent":
+                            label = f"Mở mục được khoanh để đến {item.label}"
+                        role = (
+                            "tab" if kind == "tab" else "menu" if popup and kind == "control" else "location"
+                        )
+                        marks.append(MarkRect(rect, label, role))
             return marks
         except (pywintypes.com_error, AttributeError, ExcelBusyError, *UIA_ERRORS):
             # Khung chỉ dẫn không bao giờ được làm dừng luồng giám sát: lỗi thì bỏ nhịp này

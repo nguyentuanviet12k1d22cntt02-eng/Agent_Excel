@@ -31,6 +31,9 @@ COLORS = {
     "source": QColor("#1d6f42"),  # dữ liệu nguồn
     "location": QColor("#e8590c"),  # gợi ý cấp 3: chỉ vị trí
     "tab": QColor("#e8590c"),
+    "menu": QColor("#e8590c"),
+    "notice": QColor("#7c3aed"),  # vị trí thông báo do giảng viên đặt
+    "flag": QColor("#dc2626"),  # Red Flag: ô kết quả chưa đúng cần sửa
 }
 PEN_WIDTH = 3
 RAISE_MS = 250  # đẩy overlay lên trên popup menu vừa mở (nhanh hơn nhịp tính khung 300 ms)
@@ -81,6 +84,8 @@ class _Overlay(QWidget):
                 pen.setStyle(Qt.PenStyle.DashLine)
             painter.setPen(pen)
             painter.drawRect(box.rect.adjusted(-2, -2, 2, 2))
+            if not box.label:
+                continue
             width = painter.fontMetrics().horizontalAdvance(box.label) + 12  # đo theo phông thật
             label = QRect(box.rect.left() - 2, box.rect.top() - LABEL_HEIGHT - 4, width, LABEL_HEIGHT)
             # Nhãn chạm nhãn đã vẽ (hai khung cùng hàng: D–E và H) thì xếp lên một tầng
@@ -170,7 +175,10 @@ class OverlayManager:
                 continue
             monitor, rect = located
             color = COLORS.get(mark.role, COLORS["target"])
-            per_monitor[monitor.device].append(_Box(rect, mark.label, color, mark.role == "source"))
+            # Trên menu chỉ vẽ viền để nhãn không che các mục bên cạnh.
+            label = "" if mark.role == "menu" else mark.label
+            dashed = mark.role in {"source", "notice"}
+            per_monitor[monitor.device].append(_Box(rect, label, color, dashed))
         for monitor in self.monitors:
             monitor.overlay.boxes = per_monitor[monitor.device]
             if monitor.overlay.boxes:

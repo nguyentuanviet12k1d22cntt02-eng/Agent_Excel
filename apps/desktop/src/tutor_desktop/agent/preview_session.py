@@ -14,12 +14,21 @@ Chỉ là logic, không gọi COM hay giao diện: luồng giám sát đưa snap
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from enum import StrEnum
 from typing import Any
 
 from excel_core.address import CellRange, parse_range
-from excel_core.checks import CheckContext, CheckResult, CheckStatus, read_requests, run_check
+from excel_core.checks import (
+    CheckContext,
+    CheckResult,
+    CheckStatus,
+    learner_answer,
+    range_selected,
+    read_requests,
+    run_check,
+)
 from excel_core.procedure import ProcedureError, deviation, structure_changes
-from excel_core.script.self_check import is_procedure, step_states
+from excel_core.script.self_check import is_procedure, procedure_sheets, step_sheet, step_states
 from excel_core.snapshot import (
     PropertyGroup,
     RangeRequest,
@@ -32,6 +41,12 @@ from tutor_desktop.agent.guide import GuideItem, parse_guide
 
 MAX_HINT_LEVEL = 4
 LOCATION_LEVEL = 3  # cấp "chỉ vị trí": khoanh vùng ô, nút trên Excel
+CONFIRMATION_CHECK = "observation_only"
+FLAG_CELL_LIMIT = 12  # Red Flag khoanh tối đa bấy nhiêu ô sai cùng lúc
+GATE_FAILED_MESSAGE = "Kết quả chưa đúng ở các ô khoanh đỏ. Sửa đúng những ô đó, không cần làm lại từ đầu."
+GATE_UNVERIFIED_MESSAGE = "Gia sư chưa kiểm chứng được kết quả trên Excel đang mở nên chưa tính là đạt."
+GATE_VIOLATION_MESSAGE = "Bài đang có thay đổi không được phép: bấm Ctrl+Z để hoàn tác trước khi kiểm tra."
+NOTICE_LABEL_LIMIT = 60  # nhãn thông báo trên Excel: dài hơn thì rút gọn, câu đủ vẫn ở cửa sổ gia sư
 
 type Script = Mapping[str, Any]
 
@@ -56,7 +71,22 @@ class Highlight:
     sheet: str | None = None
     control: str | None = None
     tab: str | None = None
-    role: str = "target"  # target | source (vùng của bước) | hint (khoanh theo gợi ý cấp 3)
+    role: str = "target"  # target | source (vùng của bước) | hint (gợi ý cấp 3) | notice (vị trí thông báo)
+
+
+class GateState(StrEnum):
+    """Kết quả Red Flag (điểm kiểm tra) của bước."""
+
+    PASSED = "passed"  # đủ bằng chứng: hoàn thành bước, dừng hướng dẫn
+    FAILED = "failed"  # có điều kiện không đạt: chỉ đúng ô sai để sửa
+    UNVERIFIED = "unverified"  # chưa chấm được: không bao giờ tự tính là đạt
+
+
+@dataclass(frozen=True)
+class Gate:
+    state: GateState
+    message: str
+    flagged: tuple[Highlight, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -70,6 +100,7 @@ class Evaluation:
     finished: bool
     deviation: tuple[str, ...] = ()  # quy trình: chỗ bài làm khác cả trước lẫn sau bước (bấm nhầm lệnh)
     rewound_to: int | None = None  # quy trình: học viên hoàn tác về trước bước này, phiên đã lùi về đó
+    gate: Gate | None = None  # Red Flag của bước vừa chấm (None: bước không có hoặc chưa tới lúc gắn cờ)
 
 
 def _status(states: Sequence[CheckState]) -> CheckStatus:
@@ -96,28 +127,41 @@ class PreviewSession:
         self.starter = snapshot_from_dict(references["starter"]) if "starter" in references else None
         self.solution = snapshot_from_dict(references["solution"]) if "solution" in references else None
         self.states: dict[str, tuple[WorkbookSnapshot, WorkbookSnapshot]] = {}
-        self.layout_box: CellRange | None = None
+        self.layout_boxes: dict[str, CellRange] = {}
         if layout_starter is not None and is_procedure(script):
             try:
                 self.states = step_states(script, layout_starter, self.solution or layout_starter)
             except ProcedureError:
                 self.states = {}
-            boxes = [
-                parse_range(read.range)
-                for before, after in self.states.values()
-                for state in (before, after)
-                for read in state.sheet(self.sheet).read_ranges
-            ]
-            if boxes:
-                self.layout_box = CellRange(
-                    1, 1, max(b.max_col for b in boxes), max(b.max_row for b in boxes)
-                )
+            for sheet in procedure_sheets(script):
+                boxes = [
+                    parse_range(read.range)
+                    for before, after in self.states.values()
+                    for state in (before, after)
+                    for read in (state.sheets[sheet].read_ranges if sheet in state.sheets else ())
+                ]
+                if boxes:
+                    self.layout_boxes[sheet] = CellRange(
+                        1, 1, max(b.max_col for b in boxes), max(b.max_row for b in boxes)
+                    )
         self.index = 0
         self.hint_level = 0
         self.done: set[str] = set()
         self.changes_in_step = 0
         self.printed_to_pdf = False
         self.confirmed = False
+        self.ready_to_confirm = False
+        self._number_format_ready = False
+        self.answer = ""
+        self.gate: Gate | None = None  # Red Flag cuối luồng đang chặn (chưa đạt / chưa kiểm chứng)
+        self.guide_start = 0  # số thao tác đầu của guide đã có cờ đạt xác nhận: không dẫn lại
+        # Ô các trang tính ở lần chấm đầu của bước: bài làm khác đi mới là bằng chứng học viên đã thao tác
+        # (Excel không báo sự kiện sửa ô khi chỉ đổi định dạng nên không dựa riêng vào changes_in_step).
+        self._baseline: dict[str, Any] | None = None
+        # Đoạn cuối của luồng (sau cờ giữa đã đạt): trạng thái bài lúc học viên vừa tới đoạn đó
+        self._segment: tuple[int, dict[str, Any]] | None = None
+        self.selection_epoch = 0
+        self.selected_ranges: set[tuple[str, str]] = set()
 
     # ------------------------------------------------------------ bước
     @property
@@ -132,11 +176,28 @@ class PreviewSession:
     def current_step(self) -> Mapping[str, Any] | None:
         return None if self.finished else self.steps[self.index]
 
+    @property
+    def current_sheet(self) -> str:
+        """Trang tính của vùng làm bài chính ở bước hiện tại."""
+        step = self.current_step
+        if step is None:
+            return self.sheet
+        return step_sheet(step, self.sheet)
+
     def go_to(self, index: int) -> None:
+        self.selection_epoch += 1
+        self.selected_ranges.clear()
         self.index = max(0, min(index, len(self.steps)))
         self.hint_level = 0
         self.changes_in_step = 0
         self.confirmed = False
+        self.ready_to_confirm = False
+        self._number_format_ready = False
+        self.answer = ""
+        self.gate = None
+        self.guide_start = 0
+        self._baseline = None
+        self._segment = None
 
     def skip(self) -> None:
         self.go_to(self.index + 1)
@@ -158,9 +219,14 @@ class PreviewSession:
         """Phần cần đọc trên Excel đang mở: điều kiện toàn bài và điều kiện của bước hiện tại; bước quy trình
         đọc thêm giá trị và cấu trúc cả bảng để so với trạng thái mong đợi."""
         request = read_requests(self._checks(), self.sheet).get("current") or ReadRequest()
-        if self.layout_box is not None and self._procedural(self.current_step):
+        if self.layout_boxes and self._procedural(self.current_step):
             groups = frozenset({PropertyGroup.VALUES, PropertyGroup.STRUCTURE})
-            request = merge_requests([request, RangeRequest(self.sheet, str(self.layout_box), groups)])
+            request = merge_requests(
+                [
+                    request,
+                    *(RangeRequest(sheet, str(box), groups) for sheet, box in self.layout_boxes.items()),
+                ]
+            )
         return request
 
     def _procedural(self, step: Mapping[str, Any] | None) -> bool:
@@ -168,12 +234,60 @@ class PreviewSession:
 
     # ------------------------------------------------------------ dẫn từng bước
     def guide(self) -> tuple[GuideItem, ...]:
-        """Chuỗi thao tác của bước hiện tại (chọn vùng → nút → mục menu); bước không có thì rỗng."""
-        return parse_guide(self.current_step)
+        """Dùng cùng chuỗi thao tác ở cấp chỉ vị trí và cấp hướng dẫn chi tiết."""
+        if self.hint_level >= LOCATION_LEVEL:
+            detailed = parse_guide(self.hint(MAX_HINT_LEVEL))
+            if detailed:
+                return detailed
+        return parse_guide(self.current_step)[self.guide_start :]
 
     def guiding(self, show_targets: bool = False) -> bool:
-        """Dẫn từng thao tác (thay cho khoanh mọi vùng một lúc) khi đã xin tới cấp 3 hoặc bật khoanh vùng."""
-        return bool(self.guide()) and (show_targets or self.hint_level >= LOCATION_LEVEL)
+        """Theo dõi chuỗi thao tác khi cần hiện khung hoặc mở câu hỏi sau vùng chọn."""
+        return (
+            (not self.ready_to_confirm or self.entry_guide_index is not None)
+            and bool(self.guide())
+            and (self.question is not None or show_targets or self.hint_level >= LOCATION_LEVEL)
+        )
+
+    @property
+    def entry_guide_index(self) -> int | None:
+        """Vị trí chỉ vùng nhập sau khi mọi kiểm tra định dạng số đã đạt."""
+        if not self._number_format_ready:
+            return None
+        items = self.guide()
+        if (
+            len(items) > 1
+            and items[-1].action == "select_cells"
+            and any(item.action == "click" for item in items[:-1])
+        ):
+            return len(items) - 1
+        return None
+
+    @property
+    def confirmation(self) -> Mapping[str, Any] | None:
+        """Điều kiện tự xác nhận của bước đang làm."""
+        step = self.current_step
+        if step is None:
+            return None
+        return next((check for check in step["checks"] if check["type"] == CONFIRMATION_CHECK), None)
+
+    @property
+    def question(self) -> Mapping[str, Any] | None:
+        """Điều kiện trả lời của bước hiện tại, nếu có."""
+        step = self.current_step
+        return next((c for c in step["checks"] if c["type"] == learner_answer.TYPE), None) if step else None
+
+    @property
+    def answer_correct(self) -> bool:
+        """Câu đã gửi có đúng với đáp án trong kịch bản."""
+        question = self.question
+        return question is not None and learner_answer.matches(question, self.answer)
+
+    def submit_answer(self, answer: str) -> None:
+        """Ghi câu trả lời vào phiên hiện tại, chờ học viên bấm Tiếp tục sau khi trả lời đúng."""
+        if self.question is not None:
+            self.answer = answer.strip()
+            self.confirmed = False
 
     def note_change(self) -> None:
         """Người làm vừa sửa trang tính: từ đây mới hiện phản hồi theo lỗi (đầu bước mọi ô còn trống)."""
@@ -182,9 +296,38 @@ class PreviewSession:
     def note_printed(self) -> None:
         self.printed_to_pdf = True
 
+    @property
+    def selection_sheets(self) -> tuple[str, ...]:
+        """Chỉ quan sát trang tính có điều kiện chọn vùng ở bước hiện tại."""
+        step = self.current_step
+        return tuple(
+            dict.fromkeys(
+                check.get("sheet") or self.sheet
+                for check in (step["checks"] if step else ())
+                if check["type"] == range_selected.TYPE
+            )
+        )
+
+    def note_selection(self, epoch: int, sheet: str, address: str) -> bool:
+        """Ghi nhận vùng chọn đúng; bỏ tín hiệu còn trong hàng đợi từ bước trước."""
+        step = self.current_step
+        if epoch != self.selection_epoch or step is None:
+            return False
+        if not any(
+            check["type"] == range_selected.TYPE and range_selected.matches(check, sheet, address, self.sheet)
+            for check in step["checks"]
+        ):
+            return False
+        selection = (sheet, str(parse_range(address)))
+        if selection in self.selected_ranges:
+            return False
+        self.selected_ranges.add(selection)
+        return True
+
     def confirm(self) -> None:
-        """Bấm "Đã xong" cho bước quan sát/nhận xét (observation_only)."""
-        self.confirmed = True
+        """Xác nhận đã quan sát hoặc tiếp tục sau câu trả lời đúng."""
+        if self.ready_to_confirm or self.answer_correct:
+            self.confirmed = True
 
     def evaluate(self, current: WorkbookSnapshot) -> Evaluation:
         ctx = CheckContext(
@@ -194,6 +337,8 @@ class PreviewSession:
             solution=self.solution,
             printed_to_pdf=self.printed_to_pdf,
             learner_confirmed=self.confirmed,
+            learner_answer=self.answer,
+            selected_ranges=frozenset(self.selected_ranges),
         )
         global_states = tuple(
             CheckState(i, c, run_check(c, ctx)) for i, c in enumerate(self.script.get("global_checks", []))
@@ -203,18 +348,38 @@ class PreviewSession:
         if step is None:
             return Evaluation(self.index, (), CheckStatus.PASSED, violations, None, False, True)
         states = tuple(CheckState(i, c, run_check(c, ctx)) for i, c in enumerate(step["checks"]))
+        formats = [state for state in states if state.check["type"] == "number_format"]
+        self._number_format_ready = bool(formats) and all(state.result.passed for state in formats)
+        self.ready_to_confirm = self.confirmation is not None and all(
+            state.result.passed for state in states if state.check["type"] != CONFIRMATION_CHECK
+        )
+        if self.confirmation is not None and not self.ready_to_confirm:
+            self.confirmed = False
         status = _status(states)
         feedback = self._feedback(step, states) if status == CheckStatus.FAILED else None
         index = self.index
-        advanced = status == CheckStatus.PASSED
+        evidence = self._evidence(current)
+        if self._baseline is None:
+            self._baseline = evidence
+        acted = self.changes_in_step > 0 or evidence != self._baseline
+        self.guide_start, gate = self._gates(step, states, violations, feedback, acted, evidence)
+        self.gate = gate if gate is not None and gate.state != GateState.PASSED else None
+        if gate is not None and gate.state == GateState.PASSED:
+            # Cổng kiểm soát luồng: đủ bằng chứng thì kết thúc bước ngay, không dẫn tiếp hay chờ Đã xong
+            self.done.add(step["id"])
+            self.go_to(index + 1)
+            return Evaluation(
+                index, states, CheckStatus.PASSED, violations, None, True, self.finished, gate=gate
+            )
+        advanced = status == CheckStatus.PASSED and (self.question is None or self.confirmed)
         if advanced:
             self.done.add(step["id"])
             self.go_to(index + 1)
             return Evaluation(index, states, status, violations, feedback, advanced, self.finished)
         if not self._procedural(step):
-            return Evaluation(index, states, status, violations, feedback, advanced, self.finished)
+            return Evaluation(index, states, status, violations, feedback, advanced, self.finished, gate=gate)
         before, after = self.states[step["id"]]
-        if not structure_changes(before, current, self.sheet):
+        if all(not structure_changes(before, current, sheet) for sheet in self.layout_boxes):
             return Evaluation(index, states, status, violations, feedback, advanced, self.finished)
         target = self._rewind_target(current, ctx)
         if target is not None:
@@ -222,8 +387,114 @@ class PreviewSession:
                 self.done.discard(later["id"])
             self.go_to(target)
             return Evaluation(index, states, status, violations, None, False, False, rewound_to=target)
-        off = tuple(deviation(before, after, current, self.sheet))
+        off = tuple(deviation(before, after, current, self.current_sheet))
         return Evaluation(index, states, status, violations, None if off else feedback, False, False, off)
+
+    def _evidence(self, current: WorkbookSnapshot) -> dict[str, Any]:
+        """Trạng thái bài làm dùng làm bằng chứng đã thao tác: mọi thứ học viên có thể đổi trên trang tính
+        (giá trị, định dạng, gộp ô, ẩn/hiện, kích thước, bộ lọc, trang in, biểu đồ) và trong phiên (vùng đã
+        chọn, đã in PDF, câu trả lời). Excel không báo sự kiện sửa ô khi chỉ gộp ô hay đổi định dạng, nên
+        không dựa riêng vào changes_in_step; chỉ so giá trị ô thì gộp ô không bao giờ được tính là đã làm.
+        """
+        sheets = {
+            name: (
+                sheet.cells,
+                sheet.merged,
+                sheet.hidden_rows,
+                sheet.hidden_cols,
+                sheet.row_heights,
+                sheet.col_widths,
+                sheet.autofilter,
+                sheet.page_setup,
+                sheet.charts,
+            )
+            for name, sheet in current.sheets.items()
+        }
+        return {
+            "sheets": sheets,
+            "selected": frozenset(self.selected_ranges),
+            "printed": self.printed_to_pdf,
+            "answer": self.answer,
+        }
+
+    def _gates(
+        self,
+        step: Mapping[str, Any],
+        states: Sequence[CheckState],
+        violations: Sequence[CheckState],
+        feedback: Mapping[str, Any] | None,
+        acted: bool,
+        evidence: dict[str, Any] | None = None,
+    ) -> tuple[int, Gate | None]:
+        """Các Red Flag của bước, theo thứ tự trong luồng.
+
+        Trả về (số thao tác đầu không cần dẫn lại, cổng cuối luồng). Cờ giữa đạt thì bỏ các thao tác trước cờ.
+        Cờ cuối luồng chỉ được chấm khi học viên đã tới đoạn cuối (mọi cờ giữa đã đạt): đang làm dở đoạn đầu
+        thì không báo sai ở đoạn cuối. Bước chỉ hoàn thành khi MỌI cờ cuối đều đạt. Cờ cuối chỉ báo FAIL khi
+        học viên đã thao tác trong đoạn cuối. Chưa có thao tác nào trong bước thì không cờ nào được tính (file
+        đề đạt sẵn không phải bằng chứng).
+        """
+        checkpoints = step.get("checkpoints", [])
+        if not checkpoints or not acted:
+            return 0, None
+        total = len(parse_guide(step))
+        start = 0
+        reached_end = True
+        ends: list[Gate] = []
+        for checkpoint in checkpoints:
+            gate = self._gate(checkpoint, states, violations, feedback)
+            if checkpoint["after"] >= total:
+                ends.append(gate)
+            elif gate.state == GateState.PASSED:
+                start = max(start, checkpoint["after"])
+            else:
+                reached_end = False
+        if not ends or not reached_end:
+            return start, None
+        blocking = next((gate for gate in ends if gate.state != GateState.PASSED), None)
+        if blocking is None:
+            return start, ends[-1]
+        if blocking.state == GateState.FAILED and not self._acted_in_segment(start, evidence):
+            return start, None  # vừa tới đoạn cuối, chưa làm gì ở đoạn này: dẫn tiếp, chưa báo sai
+        return start, blocking
+
+    def _acted_in_segment(self, start: int, evidence: dict[str, Any] | None) -> bool:
+        """Học viên đã đổi bài làm kể từ lúc tới đoạn bắt đầu ở thao tác `start` (đoạn đầu: cả bước)."""
+        if start == 0 or evidence is None:
+            return True
+        if self._segment is None or self._segment[0] != start:
+            self._segment = (start, evidence)
+            return False
+        return evidence != self._segment[1]
+
+    def _gate(
+        self,
+        checkpoint: Mapping[str, Any],
+        states: Sequence[CheckState],
+        violations: Sequence[CheckState],
+        feedback: Mapping[str, Any] | None,
+    ) -> Gate:
+        """Một Red Flag: chỉ PASS khi mọi điều kiện được trỏ tới chấm được và đạt, không vi phạm toàn bài."""
+        by_id = {state.check.get("id"): state for state in states}
+        gated = [by_id[check_id] for check_id in checkpoint["checks"] if check_id in by_id]
+        if len(gated) != len(checkpoint["checks"]):
+            return Gate(GateState.UNVERIFIED, GATE_UNVERIFIED_MESSAGE)
+        failed = [state for state in gated if state.status == CheckStatus.FAILED]
+        if failed:
+            flagged = tuple(
+                Highlight("Sửa ô này", cell, state.check.get("sheet") or self.sheet, role="flag")
+                for state in failed
+                for cell in (
+                    state.result.cells or ((state.check["range"],) if "range" in state.check else ())
+                )
+            )[:FLAG_CELL_LIMIT]
+            message = checkpoint.get("fail_message") or (feedback or {}).get("message") or GATE_FAILED_MESSAGE
+            return Gate(GateState.FAILED, message, flagged)
+        if any(state.status != CheckStatus.PASSED for state in gated):
+            return Gate(GateState.UNVERIFIED, GATE_UNVERIFIED_MESSAGE)
+        if violations:
+            return Gate(GateState.UNVERIFIED, GATE_VIOLATION_MESSAGE)
+        return Gate(GateState.PASSED, checkpoint["pass_message"])
 
     def _rewind_target(self, current: WorkbookSnapshot, ctx: CheckContext) -> int | None:
         """Bước quy trình trước bước hiện tại mà bài làm khớp trạng thái lúc bắt đầu bước đó (đã hoàn tác).
@@ -235,7 +506,8 @@ class PreviewSession:
             step = self.steps[target]
             if not self._procedural(step):
                 continue
-            if structure_changes(self.states[step["id"]][0], current, self.sheet):
+            before = self.states[step["id"]][0]
+            if any(structure_changes(before, current, sheet) for sheet in self.layout_boxes):
                 continue
             previous = self.steps[target - 1] if target > 0 else None
             if previous is None or all(run_check(c, ctx).passed for c in previous["checks"]):
@@ -266,13 +538,39 @@ class PreviewSession:
             return None
         return step["hints"][level - 1]
 
+    @property
+    def notices(self) -> list[str]:
+        """Thông báo thường của bước đang làm, theo thứ tự trong kịch bản."""
+        step = self.current_step
+        return [notice["text"] for notice in step.get("notices", [])] if step else []
+
+    def notice_highlights(self) -> list[Highlight]:
+        """Vị trí thông báo do giảng viên đặt: Thẻ yêu cầu (không nhãn, để gia sư đứng cạnh) rồi thông báo
+        thường (nhãn là câu thông báo rút gọn). Luôn hiện, không phụ thuộc cấp gợi ý."""
+        step = self.current_step
+        if step is None:
+            return []
+        found = []
+        if anchor := step.get("task_anchor"):
+            found.append(Highlight("", anchor["range"], anchor.get("sheet") or self.sheet, role="notice"))
+        for notice in step.get("notices", []):
+            if anchor := notice.get("anchor"):
+                text = notice["text"]
+                label = text if len(text) <= NOTICE_LABEL_LIMIT else text[: NOTICE_LABEL_LIMIT - 1] + "…"
+                found.append(
+                    Highlight(label, anchor["range"], anchor.get("sheet") or self.sheet, role="notice")
+                )
+        return found
+
     def highlights(self, show_targets: bool = False) -> list[Highlight]:
         """Vùng khoanh trên Excel: theo gợi ý cấp 3 khi đã xin tới cấp đó; `show_targets` để giảng viên xem
         luôn vùng mục tiêu, vùng nguồn của bước."""
         step = self.current_step
         if step is None:
             return []
-        found: list[Highlight] = []
+        if self.gate is not None and self.gate.flagged:
+            return list(self.gate.flagged)
+        found = self.notice_highlights()
         # Nhãn của vùng lấy theo vùng mục tiêu cùng địa chỉ; không có thì ghi chung, không in địa chỉ ô
         labels = {(c.get("sheet"), c["range"]): c.get("label") for c in step["targets"]["cells"]}
         hinted = set()

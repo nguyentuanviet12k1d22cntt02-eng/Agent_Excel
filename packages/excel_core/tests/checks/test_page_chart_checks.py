@@ -106,3 +106,11 @@ def test_observation_only_needs_learner_confirmation(kit):
     assert kit.run(check, kit.book()).status == CheckStatus.NOT_EVALUABLE
     assert kit.run(check, kit.book(), learner_confirmed=True).passed
     assert kit.run(check, kit.book(), learner_confirmed=False).code == "not_confirmed"
+
+
+def test_learner_answer_is_checked_only_in_a_live_session(kit):
+    check = {"type": "learner_answer", "answer": "B7"}
+    assert kit.run(check, kit.book()).status == CheckStatus.NOT_EVALUABLE
+    assert kit.run(check, kit.book(), learner_answer="  ").code == "answer_required"
+    assert kit.run(check, kit.book(), learner_answer="1988").code == "wrong_answer"
+    assert kit.run(check, kit.book(), learner_answer=" b7 ").passed

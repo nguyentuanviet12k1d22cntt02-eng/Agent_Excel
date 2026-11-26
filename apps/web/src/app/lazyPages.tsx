@@ -4,3 +4,7 @@ import { lazy } from "react";
 export const ScriptEditorPage = lazy(() =>
   import("@/features/script-editor/ScriptEditorPage").then((m) => ({ default: m.ScriptEditorPage })),
 );
+
+export const ManualScriptEditorPage = lazy(() =>
+  import("@/features/script-editor/ScriptEditorPage").then((m) => ({ default: m.ManualScriptEditorPage })),
+);

@@ -46,6 +46,47 @@ def _target_issues(path: str, step: Mapping[str, Any], default_sheet: str) -> It
                 yield ScriptIssue(where, f"nút {item['ui']['control']} không có trong targets.ui của bước")
 
 
+def _checkpoint_issues(path: str, step: Mapping[str, Any]) -> Iterator[ScriptIssue]:
+    """Red Flag chỉ dựa trên điều kiện chấm được của chính bước, đặt đúng chỗ trong chuỗi guide."""
+    by_id = {check["id"]: check for check in step["checks"] if "id" in check}
+    total = len(step.get("guide", []))
+    previous = -1
+    for c, checkpoint in enumerate(step.get("checkpoints", [])):
+        base = f"{path}/checkpoints/{c}"
+        after = checkpoint["after"]
+        if after > total:
+            yield ScriptIssue(
+                f"{base}/after", f"cờ đặt sau thao tác {after} nhưng guide chỉ có {total} thao tác"
+            )
+        if after < previous:
+            yield ScriptIssue(f"{base}/after", "các cờ phải theo thứ tự trong luồng (after tăng dần)")
+        previous = after
+        for i, check_id in enumerate(checkpoint["checks"]):
+            where = f"{base}/checks/{i}"
+            check = by_id.get(check_id)
+            if check is None:
+                yield ScriptIssue(where, f"không có điều kiện {check_id} trong checks của bước")
+            elif check["type"] == "observation_only":
+                yield ScriptIssue(
+                    where, "điểm kiểm tra không dựa vào observation_only vì không kiểm chứng được"
+                )
+
+
+def _notice_issues(path: str, step: Mapping[str, Any], default_sheet: str) -> Iterator[ScriptIssue]:
+    """Thông báo chỉ đặt được trên trang tính của bước: trang khác thì học viên không thấy."""
+    sheets = {cell.get("sheet") or default_sheet for cell in step["targets"]["cells"]}
+    anchors = [(f"{path}/task_anchor", step.get("task_anchor"))]
+    anchors += [
+        (f"{path}/notices/{i}/anchor", n.get("anchor")) for i, n in enumerate(step.get("notices", []))
+    ]
+    for where, anchor in anchors:
+        if anchor is None:
+            continue
+        sheet = anchor.get("sheet") or default_sheet
+        if sheet not in sheets:
+            yield ScriptIssue(where, f"thông báo đặt ở trang tính {sheet}, không thuộc vùng của bước")
+
+
 def _code_issues(path: str, step: Mapping[str, Any], global_codes: set[str]) -> Iterator[ScriptIssue]:
     """Mã lỗi trong feedback và immediate_codes phải là mã mà điều kiện thật sự trả về được."""
     codes = set(global_codes)
@@ -73,20 +114,86 @@ def _reference_issues(path: str, step: Mapping[str, Any], reference_ids: set[str
             yield ScriptIssue(path, f"không có nguồn trích dẫn {ref}")
 
 
+GUIDE_SELECTION_MESSAGE = (
+    "lần chọn vùng này cần một khối Red Flag ngay trước nó "
+    "(gia sư chỉ dẫn vùng mới khi đã kiểm xong các thao tác trước)"
+)
+GUIDE_SHEET_MESSAGE = (
+    "chọn trang tính phải đứng đầu chuỗi hoặc ngay sau một khối Red Flag "
+    "(gia sư mở trang tính trước rồi mới dẫn các thao tác trên trang đó)"
+)
+SELECTIONS = {"select", "select_cells", "select_sheet"}
+
+
+def _guide_issues(
+    path: str, owner: Mapping[str, Any], types: list[str], starts: frozenset[int] = frozenset()
+) -> Iterator[ScriptIssue]:
+    """Desktop dẫn mỗi đoạn của chuỗi (đoạn mở đầu bởi một Red Flag) từ thao tác chọn vùng ở đầu đoạn.
+
+    Chọn vùng ở giữa đoạn chỉ hợp lệ khi là thao tác cuối "quay lại vùng nhập" sau khi định dạng số đạt.
+    """
+    actions = [item["action"] for item in owner.get("guide", [])]
+    last = len(actions) - 1
+    for i, action in enumerate(actions):
+        if i == 0 or i in starts or action not in SELECTIONS:
+            continue
+        segment = max([0, *(start for start in starts if start < i)])
+        if all(previous == "select_sheet" for previous in actions[segment:i]):
+            continue  # mở trang tính rồi chọn vùng trên trang đó
+        if action == "select_sheet":
+            yield ScriptIssue(f"{path}/{i}", GUIDE_SHEET_MESSAGE)
+            continue
+        returns = i == last and action == "select_cells" and "click" in actions[segment:i]
+        if not returns:
+            yield ScriptIssue(f"{path}/{i}", GUIDE_SELECTION_MESSAGE)
+        elif "number_format" not in types:
+            yield ScriptIssue(path, "thêm điều kiện Định dạng số để biết khi nào quay lại vùng nhập")
+        elif all(kind == "number_format" for kind in types):
+            yield ScriptIssue(path, "thêm điều kiện nhập dữ liệu hoặc xác nhận để hoàn tất bước")
+
+
 def _step_issues(script: Script) -> Iterator[ScriptIssue]:
     default_sheet = script["exercise"]["sheet"]
     reference_ids = {r["id"] for r in script.get("references", [])}
     global_codes = {code for check in script.get("global_checks", []) for code in codes_for(check["type"])}
     for s, step in enumerate(script["steps"]):
         path = f"/steps/{s}"
+        types = [check["type"] for check in step["checks"]]
+        if types.count("learner_answer") > 1 or "learner_answer" in types and "observation_only" in types:
+            yield ScriptIssue(
+                f"{path}/checks", "bước có câu hỏi chỉ nhận một câu trả lời và không dùng Đã xong"
+            )
+        starts = frozenset(checkpoint["after"] for checkpoint in step.get("checkpoints", []))
+        yield from _guide_issues(f"{path}/guide", step, types, starts)
         for i, hint in enumerate(step["hints"], start=1):
             if hint.get("level") != i:
                 yield ScriptIssue(f"{path}/hints/{i - 1}", f"gợi ý thứ {i} có cấp {hint.get('level')}")
+            yield from _guide_issues(f"{path}/hints/{i - 1}/guide", hint, types)
         for c, check in enumerate(step["checks"]):
             yield from _check_issues(f"{path}/checks/{c}", check)
         yield from _target_issues(path, step, default_sheet)
+        yield from _notice_issues(path, step, default_sheet)
+        yield from _checkpoint_issues(path, step)
         yield from _code_issues(path, step, global_codes)
         yield from _reference_issues(path, step, reference_ids)
+
+
+def _sheet_group_issues(script: Script, step_ids: list[str]) -> Iterator[ScriptIssue]:
+    groups = script.get("sheet_groups")
+    if groups is None:
+        return
+    sheets = [group["sheet"] for group in groups for _ in group["step_ids"]]
+    for sheet in sorted(_duplicates([group["sheet"] for group in groups])):
+        yield ScriptIssue("/sheet_groups", f"trang tính {sheet} xuất hiện ở nhiều nhóm")
+    if [step_id for group in groups for step_id in group["step_ids"]] != step_ids:
+        yield ScriptIssue("/sheet_groups", "mỗi bước phải thuộc đúng một nhóm và giữ thứ tự trong steps")
+        return
+    for index, (step, sheet) in enumerate(zip(script["steps"], sheets, strict=True)):
+        cells = step["targets"]["cells"]
+        primary = next((cell for cell in cells if cell["role"] == "target"), cells[0])
+        actual = primary.get("sheet") or script["exercise"]["sheet"]
+        if actual != sheet:
+            yield ScriptIssue(f"/steps/{index}/targets/cells", f"trang tính chính {actual} khác nhóm {sheet}")
 
 
 def cross_reference_issues(script: Script) -> list[ScriptIssue]:
@@ -95,6 +202,7 @@ def cross_reference_issues(script: Script) -> list[ScriptIssue]:
     step_ids = [s["id"] for s in script["steps"]]
     for step_id in sorted(_duplicates(step_ids)):
         issues.append(ScriptIssue("/steps", f"trùng id bước {step_id}"))
+    issues.extend(_sheet_group_issues(script, step_ids))
     all_checks = [*script.get("global_checks", []), *(c for s in script["steps"] for c in s["checks"])]
     for check_id in sorted(_duplicates([c["id"] for c in all_checks if "id" in c])):
         issues.append(ScriptIssue("/", f"trùng id điều kiện {check_id}"))

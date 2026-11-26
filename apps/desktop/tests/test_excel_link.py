@@ -6,6 +6,7 @@ coi là lỗi thật và dừng luồng giám sát.
 
 import os
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 from unittest.mock import Mock
 
@@ -45,6 +46,28 @@ def test_excel_ignoring_a_call_counts_as_busy():
     assert not is_busy_error(CLOSED)
 
 
+def test_selection_watch_reads_only_requested_sheet_and_skips_busy_excel(app: QApplication):
+    watcher = ExcelWatcher(Path("bai.xlsx"))
+    watcher.set_selection_watch(3, ("Bài 01",))
+    link = Mock(is_busy=Mock(return_value=False), selection=Mock(return_value="$E$7:$E$10"))
+    observed = []
+    watcher.selection_observed.connect(lambda *args: observed.append(args))
+
+    watcher._observe_selection(link)
+    assert observed == [(3, "Bài 01", "$E$7:$E$10")]
+    link.selection.assert_called_once_with("Bài 01")
+    link.is_busy.return_value = True
+    watcher._observe_selection(link)
+    assert link.selection.call_count == 1
+    link.is_busy.return_value = False
+    link.selection.return_value = None
+    watcher._observe_selection(link)
+    assert len(observed) == 1
+    link.selection.side_effect = IGNORED
+    watcher._observe_selection(link)
+    assert len(observed) == 1
+
+
 def test_call_with_retry_waits_out_a_busy_excel():
     answers: list[Any] = [IGNORED, IGNORED, "Bài tập"]
 
@@ -78,14 +101,61 @@ def test_busy_excel_is_not_mistaken_for_a_closed_workbook():
         link.ensure_open()
 
 
+@pytest.mark.parametrize("state", [-4140, -4143, -4137], ids=["minimized", "normal", "maximized"])
+def test_interactive_open_recovers_drawing_and_preserves_non_minimized_layout(state, monkeypatch):
+    window = SimpleNamespace(Hwnd=123, Visible=False, WindowState=state, Activate=Mock())
+    workbook = SimpleNamespace(Windows=Mock(return_value=window), Activate=Mock())
+    excel = SimpleNamespace(Visible=False, ScreenUpdating=False, ActiveWindow=window)
+    link = ExcelLink(Path("bai-chay-thu.xlsx"), excel_factory=lambda: excel)
+    monkeypatch.setattr(link, "_find_open", lambda: workbook)
+    reveal = Mock()
+    monkeypatch.setattr(excel_link, "_reveal_window", reveal)
+
+    link.open(show_window=True)
+
+    assert excel.Visible and excel.ScreenUpdating and window.Visible
+    assert window.WindowState == (-4143 if state == -4140 else state)
+    window.Activate.assert_called_once()
+    reveal.assert_called_once_with(123)
+
+
+def test_background_open_does_not_change_excel_display_settings(monkeypatch):
+    window = SimpleNamespace(Hwnd=123, Visible=False, WindowState=-4140)
+    workbook = SimpleNamespace(Windows=Mock(return_value=window), Activate=Mock())
+    excel = SimpleNamespace(Visible=False, ScreenUpdating=False)
+    link = ExcelLink(Path("bai-chay-thu.xlsx"), excel_factory=lambda: excel)
+    monkeypatch.setattr(link, "_find_open", lambda: workbook)
+
+    link.open()
+
+    assert not excel.Visible and not excel.ScreenUpdating and not window.Visible
+    assert window.WindowState == -4140
+
+
+def test_interactive_open_rejects_a_window_that_excel_did_not_activate(monkeypatch):
+    window = SimpleNamespace(Hwnd=123, Visible=True, WindowState=-4143, Activate=Mock())
+    workbook = SimpleNamespace(Windows=Mock(return_value=window))
+    excel = SimpleNamespace(Visible=True, ScreenUpdating=True, ActiveWindow=None)
+    link = ExcelLink(Path("bai-chay-thu.xlsx"), excel_factory=lambda: excel)
+    monkeypatch.setattr(link, "_find_open", lambda: workbook)
+    reveal = Mock()
+    monkeypatch.setattr(excel_link, "_reveal_window", reveal)
+
+    with pytest.raises(OSError, match="cửa sổ"):
+        link.open(show_window=True)
+
+    reveal.assert_not_called()
+
+
 def test_revealing_a_minimized_window_restores_it_and_moves_it_onto_a_monitor(monkeypatch):
     hwnd = 123
     gui, api, flags = excel_link.win32gui, excel_link.win32api, excel_link.win32con
-    show, move = Mock(), Mock()
+    show, move, redraw = Mock(), Mock(), Mock()
     monkeypatch.setattr(gui, "IsIconic", lambda _: True)
     monkeypatch.setattr(gui, "ShowWindow", show)
     monkeypatch.setattr(gui, "GetWindowRect", lambda _: (-32000, -32000, -31200, -31400))
     monkeypatch.setattr(gui, "SetWindowPos", move)
+    monkeypatch.setattr(gui, "RedrawWindow", redraw)
     monkeypatch.setattr(gui, "SetForegroundWindow", Mock(side_effect=gui.error("Windows giữ focus")))
     monkeypatch.setattr(
         api, "MonitorFromRect", lambda _, flag: None if flag == flags.MONITOR_DEFAULTTONULL else 1
@@ -97,6 +167,9 @@ def test_revealing_a_minimized_window_restores_it_and_moves_it_onto_a_monitor(mo
     show.assert_called_once_with(hwnd, flags.SW_RESTORE)
     position_flags = flags.SWP_NOSIZE | flags.SWP_NOZORDER | flags.SWP_NOACTIVATE
     move.assert_called_once_with(hwnd, 0, 40, 50, 0, 0, position_flags)
+    redraw.assert_called_once_with(
+        hwnd, None, None, flags.RDW_INVALIDATE | flags.RDW_ALLCHILDREN | flags.RDW_UPDATENOW
+    )
 
 
 class _Link:

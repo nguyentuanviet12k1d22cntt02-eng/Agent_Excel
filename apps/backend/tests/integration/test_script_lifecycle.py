@@ -76,6 +76,20 @@ def test_full_lifecycle_and_starter_file(client: TestClient, setup, b22_script: 
     assert props == {"tutor_exercise_id": "b22-ham-tinh-tong", "tutor_script_revision": "1"}
 
 
+def test_selection_condition_is_saved_and_included_in_desktop_preview(client: TestClient, setup, b22_script):
+    condition = {"type": "range_selected", "sheet": "Bài 01", "range": "F9"}
+    b22_script["steps"][0]["checks"].append(condition)
+    saved = save(client, setup, b22_script)
+    assert saved.status_code == 201, saved.json()
+    version = saved.json()
+    assert version["content"]["steps"][0]["checks"][-1] == condition
+    assert any("range_selected" in warning for warning in version["self_check_report"]["warnings"])
+    headers, _ = setup
+    response = client.get(f"/api/v1/scripts/{version['id']}/preview-bundle", headers=headers)
+    assert response.status_code == 200
+    assert response.json()["content"]["steps"][0]["checks"][-1] == condition
+
+
 def test_publishing_new_revision_archives_old_one(client: TestClient, setup, b22_script: dict):
     first = save(client, setup, b22_script).json()
     for action in ("submit", "approve", "publish"):
@@ -234,3 +248,22 @@ def test_preview_bundle_and_original_starter_for_any_status(client: TestClient, 
     assert set(bundle["references"]) == {"starter", "solution"}
     assert original.status_code == 200 and original.content.startswith(b"PK")
     assert 'filename="b22-ham-tinh-tong-de.xlsx"' in original.headers["content-disposition"]
+
+
+def test_delete_draft_version_and_block_published_version(client: TestClient, setup, b22_script: dict):
+    headers, exercise = setup
+    first = save(client, setup, b22_script).json()
+    second = save(client, setup, b22_script, parent=first["id"]).json()
+    for action in ("submit", "approve", "publish"):
+        act(client, setup, second["id"], action)
+
+    blocked = client.delete(f"/api/v1/scripts/{second['id']}", headers=headers)
+    assert (blocked.status_code, blocked.json()["code"]) == (409, "script_published")
+
+    deleted = client.delete(f"/api/v1/scripts/{first['id']}", headers=headers)
+    assert deleted.status_code == 204
+    assert client.get(f"/api/v1/scripts/{first['id']}", headers=headers).status_code == 404
+
+    remaining = client.get(f"/api/v1/exercises/{exercise['id']}/scripts", headers=headers).json()
+    assert [v["id"] for v in remaining] == [second["id"]]
+    assert remaining[0]["parent_version_id"] is None

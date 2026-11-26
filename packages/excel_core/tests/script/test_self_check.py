@@ -2,6 +2,7 @@
 
 import copy
 import os
+import re
 from collections.abc import Callable
 from pathlib import Path
 
@@ -57,6 +58,30 @@ def test_check_failing_on_solution_is_an_error(b22_snapshots):
     report = run_mutated(b22_snapshots, wrong_function)
     assert not report.ok
     assert any("s1_first_total" in e and "không đạt trên đáp án" in e for e in report.errors)
+    # Trình soạn Web đọc đúng mẫu câu này để khoanh khối chứa điều kiện (saveReadiness.ts, REPORT_CHECK)
+    assert any(
+        re.match(r"^bước s1_first_total, điều kiện 1 \(formula_uses_function\): ", e) for e in report.errors
+    )
+
+
+def test_selection_condition_is_valid_and_warns_about_live_only_verification(b22_snapshots):
+    report = run_mutated(
+        b22_snapshots,
+        lambda script: script["steps"][0]["checks"].append({"type": "range_selected", "range": "F9"}),
+    )
+    assert report.ok, report.errors
+    assert any("range_selected" in warning and "không tự kiểm được" in warning for warning in report.warnings)
+
+
+def test_selection_requirement_keeps_a_step_meaningful_when_file_values_are_unchanged(b22_snapshots):
+    def select_source(script: dict) -> None:
+        script["steps"][0]["checks"] = [
+            {"type": "data_unchanged", "range": "C9:E19"},
+            {"type": "range_selected", "range": "C9:E19"},
+        ]
+
+    report = run_mutated(b22_snapshots, select_source)
+    assert report.ok, report.errors
 
 
 def test_step_already_done_on_starter_is_an_error(b22_snapshots):
@@ -65,6 +90,23 @@ def test_step_already_done_on_starter_is_an_error(b22_snapshots):
 
     report = run_mutated(b22_snapshots, only_guard)
     assert "bước s1_first_total: mọi điều kiện đã đạt sẵn trên file đề" in report.errors
+
+
+def test_red_flag_already_passing_on_starter_is_an_error(b22_snapshots):
+    def flags(s: dict) -> None:
+        step = s["steps"][0]
+        step["checks"].append({"type": "data_unchanged", "id": "s1_guard", "range": "C9:E19"})
+        step["checks"][2]["id"] = "s1_value"
+        step["checkpoints"] = [
+            {"after": 0, "checks": ["s1_guard"], "pass_message": "Dữ liệu gốc còn nguyên."},
+            {"after": 0, "checks": ["s1_value"], "pass_message": "Tổng tiền đúng."},
+        ]
+
+    errors = run_mutated(b22_snapshots, flags).errors
+    assert [e for e in errors if "Red Flag" in e] == [
+        "bước s1_first_total: cờ Red Flag 1 đã đạt sẵn trên file đề,"
+        " không chứng minh được học viên đã làm (chọn tiêu chí khác)"
+    ]
 
 
 def test_uncovered_diff_is_reported(b22_snapshots):

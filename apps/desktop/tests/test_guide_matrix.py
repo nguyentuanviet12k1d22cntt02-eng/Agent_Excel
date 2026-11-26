@@ -179,6 +179,24 @@ def test_first_ribbon_target_can_be_the_inactive_tab(app):
     assert (mark.role, mark.label) == ("tab", "2/2. Mở thẻ chứa nút trước: Bấm Format")
 
 
+def test_hidden_list_item_asks_to_scroll_instead_of_going_back(app):
+    guide = Guide(
+        (
+            GuideItem("select_cells", "Chọn F7:F10", range="F7:F10"),
+            GuideItem("click", "Mở danh sách định dạng số", control="NumberFormatGallery", tab="TabHome"),
+            GuideItem("click", "Chọn Text", control="NumberFormatText", tab="TabHome"),
+        ),
+        SHEET,
+    )
+    link = GridLink("cols")
+    link.address = "$F$7:$F$10"
+    link.controls.update({"NumberFormatGallery": "control", "NumberFormatText": "scroll"})
+    watcher = ExcelWatcher(Path("de.xlsx"))
+    (mark,) = watcher._guide_marks(link, guide, False)
+    assert watcher._guide_index == 2
+    assert (mark.role, mark.label) == ("location", "3/3. Cuộn danh sách để thấy: Chọn Text")
+
+
 def test_hidden_or_offscreen_headers_have_no_selection_mark(app):
     guide = Guide((GuideItem("select", "Bấm tiêu đề cột E", "cols", ("E",)),), SHEET)
     assert ExcelWatcher(Path("de.xlsx"))._guide_marks(GridLink("cols", {"E"}), guide, False) == []

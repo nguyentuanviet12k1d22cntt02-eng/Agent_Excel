@@ -18,6 +18,8 @@ erDiagram
     users ||--o{ exercises : "tạo"
     exercises ||--o{ generation_jobs : "sinh"
     exercises ||--o{ script_versions : "có các revision"
+    exercises ||--o{ script_drafts : "có bản đang soạn"
+    users ||--o{ script_drafts : "soạn"
     generation_jobs |o--o| script_versions : "tạo ra"
     script_versions |o--o{ script_versions : "sửa từ"
     users ||--o{ practice_sessions : "thực hành"
@@ -90,6 +92,13 @@ erDiagram
         int duration_ms
         text error
     }
+    script_drafts {
+        uuid exercise_id PK,FK
+        uuid author_id PK,FK
+        uuid edit_token
+        jsonb content
+        timestamptz updated_at
+    }
     script_versions {
         uuid id PK
         uuid exercise_id FK
@@ -153,7 +162,7 @@ erDiagram
     }
 ```
 
-Mọi bảng có `created_at` (và `updated_at` khi có sửa); sơ đồ lược bớt để dễ đọc.
+Sơ đồ lược bớt một số trường thời gian. `script_drafts` ghi thời điểm lưu gần nhất.
 
 ## 2. Mô tả các bảng
 
@@ -181,6 +190,7 @@ Mọi bảng có `created_at` (và `updated_at` khi có sửa); sơ đồ lượ
 |---|---|---|
 | `generation_jobs` | Lịch sử lượt sinh AI cũ | Giữ dữ liệu đánh giá kỹ thuật của luồng đã gỡ trong T5.5 |
 | `script_versions` | **Mỗi revision là một dòng, không sửa đè** | `content` là toàn bộ kịch bản JSON (đã qua lược đồ). `parent_version_id`: revision được sửa từ revision nào → so được AI sinh với giảng viên sửa. `self_check_report`: kết quả tự kiểm 3 tầng |
+| `script_drafts` | Một bản đang soạn cho mỗi cặp bài và giảng viên | `content` chấp nhận nội dung chưa hoàn chỉnh. `edit_token` phát hiện thay đổi từ tab khác và dùng để trả lại cùng revision khi gửi lại yêu cầu tạo phiên bản |
 
 Ràng buộc của `script_versions`:
 - `UNIQUE (exercise_id, revision)`; `revision` tăng dần theo bài.
@@ -216,4 +226,5 @@ Một đợt thực nghiệm: ~60 học viên × ~10 bài × ~150 sự kiện nh
 | `textbooks`, `textbook_chunks`, `exercise_textbooks` | `models/textbook.py` | `services/material_service.py`, `ai/rag.py` |
 | `exercises` | `models/exercise.py` | `services/exercise_service.py` |
 | `script_versions` | `models/script_version.py` | `services/script_service.py`, `services/publish_service.py` |
+| `script_drafts` | `models/script_draft.py` | `services/script_draft_service.py` |
 | `practice_sessions`, `step_progress`, `event_logs`, `skill_states`, `survey_responses` | `models/practice.py`… | `services/progress_service.py`, `services/report_service.py` |

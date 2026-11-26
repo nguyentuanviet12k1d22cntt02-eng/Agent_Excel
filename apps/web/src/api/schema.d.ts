@@ -1005,6 +1005,221 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/exercises/{exercise_id}/script-suggestions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                exercise_id: components["parameters"]["ExerciseId"];
+            };
+            cookie?: never;
+        };
+        /** Gợi ý bước từ chênh lệch đề và đáp án */
+        get: {
+            parameters: {
+                query?: {
+                    sheet?: string;
+                    offset?: number;
+                    /** @description Chỉ lấy thay đổi chạm vùng này (A1, không tên sheet), dùng cho "Lấy từ đáp án" của Red Flag. */
+                    range?: string;
+                };
+                header?: never;
+                path: {
+                    exercise_id: components["parameters"]["ExerciseId"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Chênh lệch và điều kiện kiểm chứng đã thử trên hai workbook */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["WorkbookSuggestions"];
+                    };
+                };
+                404: components["responses"]["NotFound"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/exercises/{exercise_id}/script-transfer-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                exercise_id: components["parameters"]["ExerciseId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Xem trước kịch bản nhập hoặc sao chép với ánh xạ của bài đích */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    exercise_id: components["parameters"]["ExerciseId"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ScriptTransferRequest"];
+                };
+            };
+            responses: {
+                /** @description Nội dung đã ánh xạ và các vị trí cần xem lại */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ScriptTransferPreview"];
+                    };
+                };
+                404: components["responses"]["NotFound"];
+                422: components["responses"]["Invalid"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/exercises/{exercise_id}/script-draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                exercise_id: components["parameters"]["ExerciseId"];
+            };
+            cookie?: never;
+        };
+        /** Mở bản kịch bản đang soạn của người đăng nhập */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    exercise_id: components["parameters"]["ExerciseId"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Bản đang soạn hoặc null nếu chưa lưu dở */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ScriptDraft"] | null;
+                    };
+                };
+                404: components["responses"]["NotFound"];
+            };
+        };
+        /** Lưu dở kịch bản thủ công */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    exercise_id: components["parameters"]["ExerciseId"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** @description Mã lần lưu đã đọc, null nếu tạo lần đầu. */
+                        expected_token: components["schemas"]["Id"] | null;
+                        content: components["schemas"]["ScriptDraftContent"];
+                    };
+                };
+            };
+            responses: {
+                /** @description Bản đang soạn đã lưu kèm mã dùng cho lần ghi tiếp theo */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ScriptDraft"];
+                    };
+                };
+                404: components["responses"]["NotFound"];
+                409: components["responses"]["Conflict"];
+                422: components["responses"]["Invalid"];
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/exercises/{exercise_id}/script-draft/finalize": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                exercise_id: components["parameters"]["ExerciseId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Lưu bản đang soạn thành revision nháp */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    exercise_id: components["parameters"]["ExerciseId"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        edit_token: components["schemas"]["Id"];
+                    };
+                };
+            };
+            responses: {
+                /** @description Revision nháp đã lưu. Gửi lại cùng mã lần lưu trả lại chính revision này. */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ScriptVersion"];
+                    };
+                };
+                404: components["responses"]["NotFound"];
+                409: components["responses"]["Conflict"];
+                422: components["responses"]["Invalid"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/scripts/{version_id}": {
         parameters: {
             query?: never;
@@ -1040,7 +1255,29 @@ export interface paths {
         };
         put?: never;
         post?: never;
-        delete?: never;
+        /** Xóa một bản kịch bản (không xóa được bản đang phát hành hoặc đã có phiên thực hành) */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    version_id: components["parameters"]["VersionId"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Đã xóa */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                404: components["responses"]["NotFound"];
+                409: components["responses"]["Conflict"];
+            };
+        };
         options?: never;
         head?: never;
         patch?: never;
@@ -1935,6 +2172,63 @@ export interface components {
             hidden_rows: number[];
             hidden_cols: string[];
         };
+        /** @description Cấu trúc kịch bản dùng trong trình soạn, cho phép trường còn trống và bước chưa hoàn chỉnh. */
+        ScriptDraftContent: {
+            [key: string]: unknown;
+        };
+        WorkbookSuggestions: {
+            total: number;
+            sheets: string[];
+            next_offset: number | null;
+            changes: {
+                index: number;
+                sheet: string;
+                kind: string;
+                range: string | null;
+                target_range: string;
+                before: string;
+                after: string;
+                checks: components["schemas"]["check"][];
+            }[];
+        };
+        ScriptTransferRequest: {
+            content: {
+                [key: string]: unknown;
+            };
+            sheet_map?: {
+                [key: string]: string;
+            };
+            range_map?: {
+                [key: string]: string;
+            };
+        };
+        ScriptTransferPreview: {
+            content: {
+                [key: string]: unknown;
+            };
+            source_code: string;
+            source_sheets: string[];
+            starter_sheets: string[];
+            solution_sheets: string[];
+            locations: {
+                path: string;
+                sheet: string;
+                range: string | null;
+                /** @enum {unknown} */
+                level: "error" | "warning" | null;
+                message: string | null;
+            }[];
+            reference_errors: {
+                path: string;
+                message: string;
+            }[];
+        };
+        ScriptDraft: {
+            edit_token: components["schemas"]["Id"];
+            /** Format: date-time */
+            updated_at: string;
+            content: components["schemas"]["ScriptDraftContent"];
+        };
         ScriptVersionSummary: {
             id: components["schemas"]["Id"];
             exercise_id: components["schemas"]["Id"];
@@ -1979,6 +2273,12 @@ export interface components {
                 fails_on_starter: boolean;
                 /** @description Mã lỗi khi chấm file đề */
                 code_on_starter?: string | null;
+                /** @enum {string} */
+                status_on_starter?: "passed" | "failed" | "not_evaluable";
+                /** @enum {string} */
+                status_on_solution?: "passed" | "failed" | "not_evaluable";
+                /** @description Chi tiết khi tự kiểm kết quả kỳ vọng */
+                detail_on_solution?: string | null;
             }[];
             diff_coverage?: number;
             uncovered_ranges?: string[];
@@ -2107,12 +2407,33 @@ export interface components {
         };
         /** @description Tên trang tính. Bỏ trống thì dùng exercise.sheet. */
         sheet_name: string;
-        /** @description Địa chỉ một vùng liền kề kiểu A1, không có tên sheet, không ghép nhiều vùng (quy tắc code 2.3 mục 7). Ví dụ: F10:F14, H10. */
-        range: string;
         /** @description Mã định danh trong kịch bản: chữ thường, số, gạch dưới. */
         id: string;
+        /** @description Địa chỉ một vùng liền kề kiểu A1, không có tên sheet, không ghép nhiều vùng (quy tắc code 2.3 mục 7). Ví dụ: F10:F14, H10. */
+        range: string;
         /** @description Câu chữ hiện cho học viên. Ngắn gọn, tiếng Việt. */
         message: string;
+        /** @description Ô hoặc vùng trên trang tính mà thông báo hiện cạnh. sheet bỏ trống thì lấy exercise.sheet. */
+        notice_anchor: {
+            sheet?: components["schemas"]["sheet_name"];
+            range: components["schemas"]["range"];
+        };
+        /** @description Một thông báo thường. Có anchor thì hiện cạnh vùng đó trên Excel; không có thì hiện trong cửa sổ gia sư. */
+        notice: {
+            text: components["schemas"]["message"];
+            anchor?: components["schemas"]["notice_anchor"];
+        };
+        /** @description Một Red Flag — cổng kiểm soát luồng đặt sau `after` thao tác đầu của guide. Mọi điều kiện được trỏ tới ĐẠT (chấm được) thì không dẫn lại các thao tác trước cờ; cờ ở cuối luồng (after = số thao tác của guide) đạt thì bước hoàn thành ngay. Cờ cuối KHÔNG ĐẠT sau khi học viên đã sửa bài thì gia sư chỉ đúng ô sai để sửa, không dẫn lại từ đầu. */
+        checkpoint: {
+            /** @description Số thao tác của guide đứng trước cờ (0 = trước thao tác đầu tiên). */
+            after: number;
+            /** @description id các điều kiện trong checks của bước làm bằng chứng. Không dùng observation_only (tự xác nhận, không kiểm chứng được). */
+            checks: components["schemas"]["id"][];
+            /** @description Câu báo khi kết quả tại cờ đã đúng. */
+            pass_message: components["schemas"]["message"];
+            /** @description Câu dẫn sửa khi kết quả chưa đúng. Bỏ trống thì dùng phản hồi theo mã lỗi hoặc câu mặc định. */
+            fail_message?: components["schemas"]["message"];
+        };
         /** @description Nhóm kỹ năng (ma trận T1.3), dùng cho luật giảm dần trợ giúp theo kỹ năng. */
         skills: ("data_entry" | "cell_formatting" | "number_formatting" | "sheet_structure" | "page_setup" | "formula_basics" | "function_math_stat" | "function_logical" | "function_text" | "function_datetime" | "function_lookup" | "sort" | "filter" | "chart")[];
         /** @description Vùng trên trang tính liên quan tới bước. */
@@ -2485,7 +2806,33 @@ export interface components {
             /** @description Câu hỏi/nhắc hiện cạnh nút Đã xong. */
             confirm_text: components["schemas"]["message"];
         };
-        check: components["schemas"]["check_common"] & (components["schemas"]["check_value_equals"] | components["schemas"]["check_value_type"] | components["schemas"]["check_data_unchanged"] | components["schemas"]["check_is_formula"] | components["schemas"]["check_formula_uses_function"] | components["schemas"]["check_formula_consistent"] | components["schemas"]["check_formula_matches_r1c1"] | components["schemas"]["check_number_format"] | components["schemas"]["check_alignment"] | components["schemas"]["check_font"] | components["schemas"]["check_fill"] | components["schemas"]["check_border"] | components["schemas"]["check_merged"] | components["schemas"]["check_row_col_hidden"] | components["schemas"]["check_row_col_size"] | components["schemas"]["check_layout_matches"] | components["schemas"]["check_sheet_exists"] | components["schemas"]["check_autofilter"] | components["schemas"]["check_visible_rows"] | components["schemas"]["check_sorted_by"] | components["schemas"]["check_page_setup"] | components["schemas"]["check_header_footer"] | components["schemas"]["check_chart"] | components["schemas"]["check_printed_to_pdf"] | components["schemas"]["check_observation_only"]);
+        /** @description Chấm câu trả lời nhập trên Desktop. Mã lỗi: answer_required, wrong_answer. */
+        check_learner_answer: {
+            /** @constant */
+            type: "learner_answer";
+            id?: unknown;
+            sheet?: unknown;
+            description?: unknown;
+            /** @description Câu hỏi hiện trên khung trả lời. */
+            prompt: components["schemas"]["message"];
+            /** @description Câu trả lời đúng, so không phân biệt hoa thường và bỏ khoảng trắng hai đầu. */
+            answer: string;
+            /** @description Lời chúc mừng và giải thích khi trả lời đúng. */
+            correct_message: components["schemas"]["message"];
+            /** @description Giải thích khi trả lời sai, giúp học viên thử lại. */
+            wrong_message: components["schemas"]["message"];
+        };
+        /** @description Học viên đã chọn đúng toàn bộ vùng ô trên đúng trang tính trong bước hiện tại. Ghi nhận đến khi rời bước; quay lại hoặc làm lại bước phải chọn lại. Chỉ chấm được trong phiên Desktop. Mã lỗi: range_not_selected. */
+        check_range_selected: {
+            /** @constant */
+            type: "range_selected";
+            id?: unknown;
+            sheet?: unknown;
+            description?: unknown;
+            /** @description Vùng ô phải được chọn đúng toàn bộ trong bước hiện tại. */
+            range: components["schemas"]["range"];
+        };
+        check: components["schemas"]["check_common"] & (components["schemas"]["check_value_equals"] | components["schemas"]["check_value_type"] | components["schemas"]["check_data_unchanged"] | components["schemas"]["check_is_formula"] | components["schemas"]["check_formula_uses_function"] | components["schemas"]["check_formula_consistent"] | components["schemas"]["check_formula_matches_r1c1"] | components["schemas"]["check_number_format"] | components["schemas"]["check_alignment"] | components["schemas"]["check_font"] | components["schemas"]["check_fill"] | components["schemas"]["check_border"] | components["schemas"]["check_merged"] | components["schemas"]["check_row_col_hidden"] | components["schemas"]["check_row_col_size"] | components["schemas"]["check_layout_matches"] | components["schemas"]["check_sheet_exists"] | components["schemas"]["check_autofilter"] | components["schemas"]["check_visible_rows"] | components["schemas"]["check_sorted_by"] | components["schemas"]["check_page_setup"] | components["schemas"]["check_header_footer"] | components["schemas"]["check_chart"] | components["schemas"]["check_printed_to_pdf"] | components["schemas"]["check_observation_only"] | components["schemas"]["check_learner_answer"] | components["schemas"]["check_range_selected"]);
         /** @description Mã lỗi do điều kiện kiểm chứng trả về (danh sách: docs/thiet-ke/danh-muc-dieu-kien.md). */
         error_code: string;
         /** @description Tham số tín hiệu riêng của bước. Bỏ trống thì dùng mặc định trong docs/thiet-ke/luat-goi-y.md. */
@@ -2513,6 +2860,14 @@ export interface components {
             };
         };
         guide_item: {
+            /**
+             * @description Mở trang tính (bấm tab ở đáy cửa sổ Excel). Đặt ở đầu chuỗi hoặc ngay sau một Red Flag.
+             * @constant
+             */
+            action: "select_sheet";
+            sheet: components["schemas"]["sheet_name"];
+            text: components["schemas"]["message"];
+        } | {
             /** @constant */
             action: "select";
             /** @enum {unknown} */
@@ -2522,8 +2877,14 @@ export interface components {
             text: components["schemas"]["message"];
         } | {
             /** @constant */
-            action: "click";
-            /** @description idMso của nút Ribbon, hoặc mã mục trong menu thả xuống (ColumnsUnhide, SheetColumnsDelete…: Desktop tra danh mục menu). */
+            action: "select_cells";
+            /** @description Vùng ô cần chọn đúng trên trang tính đang được hướng dẫn. */
+            range: components["schemas"]["range"];
+            text: components["schemas"]["message"];
+        } | {
+            /** @enum {unknown} */
+            action: "click" | "observe";
+            /** @description idMso của nút Ribbon, mã mục menu thả xuống hoặc NameBox để chỉ Hộp Tên của Excel. */
             control: string;
             /** @description Thẻ Ribbon chứa nút (nút chưa hiện thì chỉ vào thẻ). */
             tab?: string;
@@ -2576,6 +2937,8 @@ export interface components {
             text?: unknown;
             reference_ids?: unknown;
             actions: components["schemas"]["message"][];
+            /** @description Chuỗi thao tác dùng chung ở cấp 3 và 4. Sau khi chọn đúng vùng mới chỉ nút hoặc mục menu, mất vùng chọn thì trở lại thao tác chọn. */
+            guide?: components["schemas"]["guide_item"][];
             /** @description Cách làm khác (nếu có). */
             alternative?: components["schemas"]["message"];
         } & components["schemas"]["hint_base"];
@@ -2620,6 +2983,12 @@ export interface components {
             title: string;
             /** @description Thẻ yêu cầu: nói học viên phải đạt gì, KHÔNG nói cách làm. Luôn hiện khi đang ở bước này. */
             task: components["schemas"]["message"];
+            /** @description Vị trí hiện Thẻ yêu cầu: gia sư đứng cạnh vùng này. Bỏ trống thì gia sư đứng cạnh cửa sổ gia sư. */
+            task_anchor?: components["schemas"]["notice_anchor"];
+            /** @description Thông báo thường (lưu ý, ghi chú) hiện khi đang ở bước này, theo thứ tự. Không thay Thẻ yêu cầu. */
+            notices?: components["schemas"]["notice"][];
+            /** @description Red Flag — các điểm kiểm tra theo thứ tự trong luồng của bước (after tăng dần). */
+            checkpoints?: components["schemas"]["checkpoint"][];
             /** @description Ghi đè exercise.skills cho riêng bước này. */
             skills?: components["schemas"]["skills"];
             targets: {
@@ -2642,6 +3011,12 @@ export interface components {
                 components["schemas"]["hint_detailed"]
             ];
             reference_ids?: components["schemas"]["id"][];
+        };
+        sheet_group: {
+            /** @description Trang tính chính của nhóm. */
+            sheet: components["schemas"]["sheet_name"];
+            /** @description Mã các bước của nhóm theo thứ tự thực hiện. */
+            step_ids: components["schemas"]["id"][];
         };
         /** @description Đối chiếu tiêu chí của giảng viên với các bước (hiện khi hoàn thành bài). */
         completion: {
@@ -2671,8 +3046,16 @@ export interface components {
             global_checks?: components["schemas"]["global_check"][];
             /** @description Các bước theo thứ tự học viên nên làm. */
             steps: components["schemas"]["step"][];
+            /** @description Nhóm các bước theo trang tính. Ghép các danh sách step_ids theo thứ tự nhóm phải ra đúng thứ tự steps. */
+            sheet_groups?: components["schemas"]["sheet_group"][];
             completion?: components["schemas"]["completion"];
             $defs: {
+                sheet_group: {
+                    /** @description Trang tính chính của nhóm. */
+                    sheet: components["schemas"]["sheet_name"];
+                    /** @description Mã các bước của nhóm theo thứ tự thực hiện. */
+                    step_ids: components["schemas"]["id"][];
+                };
                 /** @description Mã định danh trong kịch bản: chữ thường, số, gạch dưới. */
                 id: string;
                 /** @description Mã lỗi do điều kiện kiểm chứng trả về (danh sách: docs/thiet-ke/danh-muc-dieu-kien.md). */
@@ -2700,6 +3083,27 @@ export interface components {
                     role: "target" | "source";
                     /** @description Tên gọi để hiện cho học viên, ví dụ "cột Số lượng". */
                     label?: string;
+                };
+                /** @description Một Red Flag — cổng kiểm soát luồng đặt sau `after` thao tác đầu của guide. Mọi điều kiện được trỏ tới ĐẠT (chấm được) thì không dẫn lại các thao tác trước cờ; cờ ở cuối luồng (after = số thao tác của guide) đạt thì bước hoàn thành ngay. Cờ cuối KHÔNG ĐẠT sau khi học viên đã sửa bài thì gia sư chỉ đúng ô sai để sửa, không dẫn lại từ đầu. */
+                checkpoint: {
+                    /** @description Số thao tác của guide đứng trước cờ (0 = trước thao tác đầu tiên). */
+                    after: number;
+                    /** @description id các điều kiện trong checks của bước làm bằng chứng. Không dùng observation_only (tự xác nhận, không kiểm chứng được). */
+                    checks: components["schemas"]["id"][];
+                    /** @description Câu báo khi kết quả tại cờ đã đúng. */
+                    pass_message: components["schemas"]["message"];
+                    /** @description Câu dẫn sửa khi kết quả chưa đúng. Bỏ trống thì dùng phản hồi theo mã lỗi hoặc câu mặc định. */
+                    fail_message?: components["schemas"]["message"];
+                };
+                /** @description Ô hoặc vùng trên trang tính mà thông báo hiện cạnh. sheet bỏ trống thì lấy exercise.sheet. */
+                notice_anchor: {
+                    sheet?: components["schemas"]["sheet_name"];
+                    range: components["schemas"]["range"];
+                };
+                /** @description Một thông báo thường. Có anchor thì hiện cạnh vùng đó trên Excel; không có thì hiện trong cửa sổ gia sư. */
+                notice: {
+                    text: components["schemas"]["message"];
+                    anchor?: components["schemas"]["notice_anchor"];
                 };
                 /** @description Thành phần giao diện Excel. Lưu bằng AutomationId (= idMso) để không phụ thuộc ngôn ngữ Office. Danh mục: spikes/t2-4-uia-ribbon/danh-muc-idmso.md. */
                 ui_target: {
@@ -2745,6 +3149,14 @@ export interface components {
                     quote?: string;
                 };
                 guide_item: {
+                    /**
+                     * @description Mở trang tính (bấm tab ở đáy cửa sổ Excel). Đặt ở đầu chuỗi hoặc ngay sau một Red Flag.
+                     * @constant
+                     */
+                    action: "select_sheet";
+                    sheet: components["schemas"]["sheet_name"];
+                    text: components["schemas"]["message"];
+                } | {
                     /** @constant */
                     action: "select";
                     /** @enum {unknown} */
@@ -2754,8 +3166,14 @@ export interface components {
                     text: components["schemas"]["message"];
                 } | {
                     /** @constant */
-                    action: "click";
-                    /** @description idMso của nút Ribbon, hoặc mã mục trong menu thả xuống (ColumnsUnhide, SheetColumnsDelete…: Desktop tra danh mục menu). */
+                    action: "select_cells";
+                    /** @description Vùng ô cần chọn đúng trên trang tính đang được hướng dẫn. */
+                    range: components["schemas"]["range"];
+                    text: components["schemas"]["message"];
+                } | {
+                    /** @enum {unknown} */
+                    action: "click" | "observe";
+                    /** @description idMso của nút Ribbon, mã mục menu thả xuống hoặc NameBox để chỉ Hộp Tên của Excel. */
                     control: string;
                     /** @description Thẻ Ribbon chứa nút (nút chưa hiện thì chỉ vào thẻ). */
                     tab?: string;
@@ -2781,6 +3199,12 @@ export interface components {
                     title: string;
                     /** @description Thẻ yêu cầu: nói học viên phải đạt gì, KHÔNG nói cách làm. Luôn hiện khi đang ở bước này. */
                     task: components["schemas"]["message"];
+                    /** @description Vị trí hiện Thẻ yêu cầu: gia sư đứng cạnh vùng này. Bỏ trống thì gia sư đứng cạnh cửa sổ gia sư. */
+                    task_anchor?: components["schemas"]["notice_anchor"];
+                    /** @description Thông báo thường (lưu ý, ghi chú) hiện khi đang ở bước này, theo thứ tự. Không thay Thẻ yêu cầu. */
+                    notices?: components["schemas"]["notice"][];
+                    /** @description Red Flag — các điểm kiểm tra theo thứ tự trong luồng của bước (after tăng dần). */
+                    checkpoints?: components["schemas"]["checkpoint"][];
                     /** @description Ghi đè exercise.skills cho riêng bước này. */
                     skills?: components["schemas"]["skills"];
                     targets: {
@@ -2860,6 +3284,8 @@ export interface components {
                     text?: unknown;
                     reference_ids?: unknown;
                     actions: components["schemas"]["message"][];
+                    /** @description Chuỗi thao tác dùng chung ở cấp 3 và 4. Sau khi chọn đúng vùng mới chỉ nút hoặc mục menu, mất vùng chọn thì trở lại thao tác chọn. */
+                    guide?: components["schemas"]["guide_item"][];
                     /** @description Cách làm khác (nếu có). */
                     alternative?: components["schemas"]["message"];
                 } & components["schemas"]["hint_base"];
@@ -2897,7 +3323,7 @@ export interface components {
                 };
                 /** @description Điều kiện toàn bài: chỉ các loại bảo vệ dữ liệu. */
                 global_check: components["schemas"]["check_common"] & (components["schemas"]["check_data_unchanged"] | components["schemas"]["check_is_formula"]);
-                check: components["schemas"]["check_common"] & (components["schemas"]["check_value_equals"] | components["schemas"]["check_value_type"] | components["schemas"]["check_data_unchanged"] | components["schemas"]["check_is_formula"] | components["schemas"]["check_formula_uses_function"] | components["schemas"]["check_formula_consistent"] | components["schemas"]["check_formula_matches_r1c1"] | components["schemas"]["check_number_format"] | components["schemas"]["check_alignment"] | components["schemas"]["check_font"] | components["schemas"]["check_fill"] | components["schemas"]["check_border"] | components["schemas"]["check_merged"] | components["schemas"]["check_row_col_hidden"] | components["schemas"]["check_row_col_size"] | components["schemas"]["check_layout_matches"] | components["schemas"]["check_sheet_exists"] | components["schemas"]["check_autofilter"] | components["schemas"]["check_visible_rows"] | components["schemas"]["check_sorted_by"] | components["schemas"]["check_page_setup"] | components["schemas"]["check_header_footer"] | components["schemas"]["check_chart"] | components["schemas"]["check_printed_to_pdf"] | components["schemas"]["check_observation_only"]);
+                check: components["schemas"]["check_common"] & (components["schemas"]["check_value_equals"] | components["schemas"]["check_value_type"] | components["schemas"]["check_data_unchanged"] | components["schemas"]["check_is_formula"] | components["schemas"]["check_formula_uses_function"] | components["schemas"]["check_formula_consistent"] | components["schemas"]["check_formula_matches_r1c1"] | components["schemas"]["check_number_format"] | components["schemas"]["check_alignment"] | components["schemas"]["check_font"] | components["schemas"]["check_fill"] | components["schemas"]["check_border"] | components["schemas"]["check_merged"] | components["schemas"]["check_row_col_hidden"] | components["schemas"]["check_row_col_size"] | components["schemas"]["check_layout_matches"] | components["schemas"]["check_sheet_exists"] | components["schemas"]["check_autofilter"] | components["schemas"]["check_visible_rows"] | components["schemas"]["check_sorted_by"] | components["schemas"]["check_page_setup"] | components["schemas"]["check_header_footer"] | components["schemas"]["check_chart"] | components["schemas"]["check_printed_to_pdf"] | components["schemas"]["check_observation_only"] | components["schemas"]["check_learner_answer"] | components["schemas"]["check_range_selected"]);
                 /** @description Giá trị vùng bằng giá trị kỳ vọng. Chữ so nguyên văn (khoảng trắng, hoa thường đều tính). Mã lỗi: stored_as_text, wrong_value, empty. */
                 check_value_equals: {
                     /** @constant */
@@ -3206,6 +3632,32 @@ export interface components {
                     id?: unknown;
                     sheet?: unknown;
                     description?: unknown;
+                };
+                /** @description Học viên đã chọn đúng toàn bộ vùng ô trên đúng trang tính trong bước hiện tại. Ghi nhận đến khi rời bước; quay lại hoặc làm lại bước phải chọn lại. Chỉ chấm được trong phiên Desktop. Mã lỗi: range_not_selected. */
+                check_range_selected: {
+                    /** @constant */
+                    type: "range_selected";
+                    id?: unknown;
+                    sheet?: unknown;
+                    description?: unknown;
+                    /** @description Vùng ô phải được chọn đúng toàn bộ trong bước hiện tại. */
+                    range: components["schemas"]["range"];
+                };
+                /** @description Chấm câu trả lời nhập trên Desktop. Mã lỗi: answer_required, wrong_answer. */
+                check_learner_answer: {
+                    /** @constant */
+                    type: "learner_answer";
+                    id?: unknown;
+                    sheet?: unknown;
+                    description?: unknown;
+                    /** @description Câu hỏi hiện trên khung trả lời. */
+                    prompt: components["schemas"]["message"];
+                    /** @description Câu trả lời đúng, so không phân biệt hoa thường và bỏ khoảng trắng hai đầu. */
+                    answer: string;
+                    /** @description Lời chúc mừng và giải thích khi trả lời đúng. */
+                    correct_message: components["schemas"]["message"];
+                    /** @description Giải thích khi trả lời sai, giúp học viên thử lại. */
+                    wrong_message: components["schemas"]["message"];
                 };
                 /** @description Bước quan sát/nhận xét, không chấm: học viên tự bấm "Đã xong". Mã lỗi: not_confirmed. */
                 check_observation_only: {

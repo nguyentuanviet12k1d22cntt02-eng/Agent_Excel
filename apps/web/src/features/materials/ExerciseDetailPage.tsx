@@ -39,6 +39,9 @@ export function ExerciseDetailPage() {
         }
         actions={
           <>
+            <Link className="btn btn--primary" to={`/exercises/${data.id}/compose`}>
+              Soạn thủ công
+            </Link>
             <button type="button" className="btn" onClick={() => setAssigning(true)}>
               Giao cho lớp
             </button>

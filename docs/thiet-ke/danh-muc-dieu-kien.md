@@ -81,6 +81,7 @@ Tên loại (`check`, `signal`) viết tiếng Anh theo [bảng thuật ngữ](.
 |---|---|---|---|
 | `printed_to_pdf` | Đã in ra file PDF, đúng trang, đúng số bản | b12, b13 | Không thấy trong trạng thái workbook. **Bắt bằng sự kiện `Application.WorkbookBeforePrint`** (T2.4: có báo khi in ra máy in PDF và khi Xuất PDF) + kiểm file PDF xuất hiện |
 | `observation_only` | Bước chỉ để học viên quan sát hoặc nhận xét | b15 bài 06, b27 | Gia sư hiện hướng dẫn, học viên tự bấm "Đã xong" |
+| `learner_answer` | Học viên nhập câu trả lời đúng trong cửa sổ gia sư | b07 | Hiện phản hồi theo đáp án, học viên đọc phản hồi rồi bấm tiếp tục |
 
 ## 3. Loại tín hiệu (`signal`)
 
@@ -148,8 +149,16 @@ Code: `packages/excel_core/src/excel_core/checks/`, mỗi loại một file. Mã
 | `chart` | `missing_chart`, `wrong_chart_type`, `wrong_data_range`, `missing_title` |
 | `printed_to_pdf` | `not_printed` |
 | `observation_only` | `not_confirmed` |
+| `learner_answer` | `answer_required`, `wrong_answer` |
+| `range_selected` | `range_not_selected` |
 
-Kết quả chấm có 3 trạng thái: `passed`, `failed`, `not_evaluable`. Trạng thái cuối dùng khi điều kiện không chấm được trong ngữ cảnh hiện có: `printed_to_pdf`, `observation_only` khi chấm trên file; thiếu file tham chiếu; tham số sai mà lược đồ không bắt được. Desktop gặp trạng thái này thì không tính bước là sai.
+`range_selected` yêu cầu học viên đã chọn đúng toàn bộ `range` trên `sheet` (mặc định `exercise.sheet`)
+trong bước hiện tại. Không nhận vùng con, vùng lớn hơn hoặc cùng địa chỉ trên trang tính khác. Desktop
+ghi nhận cho đến khi rời bước, kể cả khi học viên chuyển vùng chọn để làm tiếp; quay lại hoặc làm lại
+bước phải chọn lại. Theo dõi vùng chọn vẫn hoạt động khi tắt khoanh vùng. Tự kiểm và chấm trên file trả
+`not_evaluable`, vì file lưu không chứng minh được thao tác chọn vùng trong phiên học.
+
+Kết quả chấm gồm `passed`, `failed` và `not_evaluable`. Chấm trên file trả `not_evaluable` cho các điều kiện cần phiên Desktop như `printed_to_pdf`, `observation_only` và `learner_answer`. Kết quả này cũng áp dụng khi thiếu file tham chiếu hoặc tham số sai ngoài phạm vi lược đồ. Desktop gặp trạng thái này thì không tính bước là sai.
 
 **Các quyết định khi cài đặt:**
 

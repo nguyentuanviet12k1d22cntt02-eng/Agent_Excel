@@ -1,7 +1,6 @@
 # apps/web — Web quản trị (React + Vite + TypeScript)
 
-Dành cho giảng viên và quản trị viên: tải học liệu, xem, sửa, duyệt và phát hành kịch bản,
-theo dõi tiến độ học viên. Học viên không dùng Web (dùng ứng dụng Desktop).
+Dành cho giảng viên và quản trị viên: quản lý học liệu, lớp học và sơ đồ kịch bản. Học viên không dùng Web (dùng ứng dụng Desktop).
 
 - **Yêu cầu:** Node.js 22 LTS (≥ 22.22.2)
 - **Gọi Backend qua:** `/api/v1` cùng máy chủ. Khi chạy dev, Vite chuyển tiếp `/api` sang Backend
@@ -22,16 +21,21 @@ npm run dev          # mở http://localhost:5173
 
 ## Các trang
 
-| Trang                     | Ai dùng              | Việc                                                                                                                          |
-| ------------------------- | -------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| Bài tập `/exercises`      | Giảng viên           | Tạo bài với file đề, đáp án và trang tính mở đầu, xem lịch sử kịch bản, giao bài cho lớp                                      |
-| Trình sửa `/scripts/{id}` | Giảng viên           | Xem, sửa từng bước, kiểm lược đồ ngay, lưới mô phỏng trang tính, chấm thử bằng file Excel đã làm, gửi duyệt, duyệt, phát hành |
-| Giáo trình `/textbooks`   | Giảng viên           | Tải PDF/DOCX, theo dõi lập chỉ mục, thử tìm đoạn trích                                                                        |
-| Lớp học `/classes`        | Quản trị, giảng viên | Học viên và nhóm thực nghiệm / đối chứng, bài đã giao                                                                         |
-| Tài khoản `/users`        | Quản trị             | Thêm tài khoản, nhập CSV                                                                                                      |
+| Trang                                | Ai dùng              | Việc                                                                                     |
+| ------------------------------------ | -------------------- | ---------------------------------------------------------------------------------------- |
+| Bài tập `/exercises`                 | Giảng viên           | Tạo bài với file đề, đáp án và trang tính mở đầu, xem lịch sử kịch bản, giao bài cho lớp |
+| Sơ đồ `/scripts/{id}`                | Giảng viên           | Chỉ giữ sơ đồ kịch bản, thêm bước, kéo đổi thứ tự và lưu thành bản nháp mới              |
+| Soạn sơ đồ `/exercises/{id}/compose` | Giảng viên           | Bắt đầu sơ đồ mới, thêm bước, đổi thứ tự và lưu dở                                       |
+| Giáo trình `/textbooks`              | Giảng viên           | Tải PDF/DOCX, theo dõi lập chỉ mục, thử tìm đoạn trích                                   |
+| Lớp học `/classes`                   | Quản trị, giảng viên | Học viên và nhóm thực nghiệm / đối chứng, bài đã giao                                    |
+| Tài khoản `/users`                   | Quản trị             | Thêm tài khoản, nhập CSV                                                                 |
 
 Tài khoản quản trị đầu tiên vẫn tạo bằng dòng lệnh (`python -m tutor_backend create-admin`), các tài khoản sau
 tạo trên Web.
+
+Giao diện soạn đang được xây dựng lại từ sơ đồ. Các khu vực cấu hình bước, điều kiện, gợi ý, phản hồi,
+xem trước Excel, mẫu và công cụ chạy thử đã được gỡ. Dữ liệu của những kịch bản đã lưu được giữ nguyên;
+chọn một khối trên sơ đồ chỉ đánh dấu khối đang chọn, không mở lại biểu mẫu cũ.
 
 ## Lệnh
 

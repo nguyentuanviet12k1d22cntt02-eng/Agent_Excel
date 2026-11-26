@@ -30,6 +30,7 @@ export type Check = Schemas["check"];
 export type GlobalCheck = Schemas["global_check"];
 export type CellTarget = Schemas["cell_target"];
 export type UiTarget = Schemas["ui_target"];
+export type NoticeAnchor = Schemas["notice_anchor"];
 export type Feedback = Schemas["feedback"];
 export type Reference = Schemas["reference"];
 export type StepSignals = Schemas["step_signals"];

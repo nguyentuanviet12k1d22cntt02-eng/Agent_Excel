@@ -1,0 +1,219 @@
+import { useState, type DragEvent, type ReactNode } from "react";
+
+import { isAfterCard } from "./dragSlot";
+
+import type { Script, Step } from "@/api/types";
+
+import { DiagramCard } from "./components/DiagramCard";
+import { DiagramShell } from "./components/DiagramShell";
+import type { SheetStepGroup } from "./sheetGroups";
+
+import "./blockCanvas.css";
+
+type BlockDrag = { kind: "new" } | { kind: "step"; index: number };
+type DropSlot = { groupIndex: number; beforeIndex: number };
+
+export function BlockCanvas({
+  script,
+  errorCounts,
+  currentIndex,
+  groups,
+  onSelect,
+  onAdd,
+  onMove,
+  canAdd,
+  readOnly,
+  onDelete,
+  actions,
+  children,
+}: {
+  script: Script;
+  /** Số lỗi chặn lưu của từng bước (chỉ số bước → số lỗi): khối được khoanh đỏ. */
+  errorCounts?: Map<number, number>;
+  currentIndex: number;
+  groups: SheetStepGroup[];
+  onSelect: (index: number) => void;
+  onAdd: (slot?: DropSlot) => void;
+  onMove: (from: number, to: number) => void;
+  onDelete?: (index: number) => void;
+  canAdd: boolean;
+  readOnly: boolean;
+  actions?: ReactNode;
+  children?: ReactNode;
+}) {
+  const [drag, setDrag] = useState<BlockDrag | null>(null);
+  const [slot, setSlot] = useState<DropSlot | null>(null);
+  const [notice, setNotice] = useState("");
+
+  function start(event: DragEvent<HTMLElement>, block: BlockDrag) {
+    event.dataTransfer.setData("text/plain", block.kind === "new" ? "Khối bước mới" : "Khối kịch bản");
+    event.dataTransfer.effectAllowed = block.kind === "new" ? "copy" : "move";
+    setNotice("");
+    setDrag(block);
+  }
+
+  function end() {
+    setDrag(null);
+    setSlot(null);
+  }
+
+  function accepts(groupIndex: number) {
+    if (readOnly || drag === null) return false;
+    if (drag.kind === "new") return canAdd;
+    const group = groups[groupIndex];
+    return group !== undefined && drag.index >= group.start && drag.index < group.end;
+  }
+
+  function over(event: DragEvent<HTMLElement>, groupIndex: number, beforeIndex: number) {
+    if (!accepts(groupIndex) || drag === null) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = drag.kind === "new" ? "copy" : "move";
+    setSlot((previous) =>
+      previous?.groupIndex === groupIndex && previous.beforeIndex === beforeIndex
+        ? previous
+        : { groupIndex, beforeIndex },
+    );
+  }
+
+  function drop(event: DragEvent<HTMLElement>, groupIndex: number, beforeIndex: number) {
+    if (!accepts(groupIndex) || drag === null) return;
+    event.preventDefault();
+    end();
+    if (drag.kind === "new") onAdd({ groupIndex, beforeIndex });
+    else {
+      const target = beforeIndex > drag.index ? beforeIndex - 1 : beforeIndex;
+      if (target === drag.index) return;
+      onMove(drag.index, target);
+      const group = groups[groupIndex];
+      if (group) setNotice(`Đã chuyển khối tới vị trí ${String(target - group.start + 1)}.`);
+    }
+  }
+
+  function node(step: Step, index: number, order: number, groupIndex: number) {
+    const selected = currentIndex === index;
+    const title = step.title || "Bước chưa có tên";
+    const target = step.targets.cells.find(({ role }) => role === "target");
+    const before = slot?.groupIndex === groupIndex && slot.beforeIndex === index;
+    const after = slot?.groupIndex === groupIndex && slot.beforeIndex === index + 1;
+    const errors = errorCounts?.get(index) ?? 0;
+    return (
+      <li
+        key={step.id}
+        className="block-canvas__node"
+        data-invalid={errors > 0 || undefined}
+        data-dragging={drag?.kind === "step" && drag.index === index}
+        data-drop-before={before}
+        data-drop-after={after}
+        onDragOver={(event) => over(event, groupIndex, index + Number(isAfterCard(event)))}
+        onDrop={(event) => drop(event, groupIndex, index + Number(isAfterCard(event)))}
+      >
+        <DiagramCard
+          order={order}
+          title={title}
+          metadata={
+            <>
+              {target?.range && <code>{target.range}</code>}
+              {errors > 0 && <span className="step-process__problem">⚠ {errors} lỗi</span>}
+            </>
+          }
+          selected={selected}
+          draggable={!readOnly}
+          onDragStart={(event) => start(event, { kind: "step", index })}
+          onDragEnd={end}
+          onClick={() => onSelect(index)}
+        />
+        {onDelete && !readOnly && (
+          <button
+            type="button"
+            className="block-canvas__delete-btn"
+            title="Xóa bước này"
+            aria-label={`Xóa bước ${String(order)}: ${title}`}
+            onClick={(event) => {
+              event.stopPropagation();
+              onDelete(index);
+            }}
+          >
+            <svg
+              width="13"
+              height="13"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <polyline points="3 6 5 6 21 6" />
+              <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+            </svg>
+          </button>
+        )}
+      </li>
+    );
+  }
+
+  return (
+    <DiagramShell
+      label="Sơ đồ kịch bản"
+      title="Sơ đồ kịch bản"
+      description="Thêm bước và kéo khối để sắp xếp quy trình."
+      actions={
+        <>
+          <button
+            type="button"
+            className="btn btn--primary block-canvas__add"
+            draggable={canAdd}
+            disabled={!canAdd}
+            onDragStart={(event) => start(event, { kind: "new" })}
+            onDragEnd={end}
+            onClick={() => onAdd()}
+          >
+            <span aria-hidden="true">+</span> Thêm bước
+          </button>
+          {actions}
+        </>
+      }
+      status={children}
+    >
+      <div className="block-canvas__board">
+        {groups.length === 0 ? (
+          <div
+            className="block-canvas__empty"
+            data-drop={slot?.groupIndex === -1}
+            onDragOver={(event) => over(event, -1, 0)}
+            onDrop={(event) => drop(event, -1, 0)}
+          >
+            Thả khối <strong>Thêm bước</strong> vào đây để bắt đầu.
+          </div>
+        ) : (
+          groups.map(({ sheet, start: from, end: to }, groupIndex) => (
+            <section key={`${sheet}-${String(groupIndex)}`} className="block-canvas__lane" aria-label={sheet}>
+              <h3>
+                {sheet} <span>{to - from} khối</span>
+              </h3>
+              <ol className="block-canvas__nodes">
+                {script.steps
+                  .slice(from, to)
+                  .map((step, offset) => node(step, from + offset, offset + 1, groupIndex))}
+                {drag?.kind === "new" && (
+                  <li
+                    className="block-canvas__drop"
+                    data-drop={slot?.groupIndex === groupIndex && slot.beforeIndex === to}
+                    onDragOver={(event) => over(event, groupIndex, to)}
+                    onDrop={(event) => drop(event, groupIndex, to)}
+                  >
+                    Thêm ở cuối
+                  </li>
+                )}
+              </ol>
+            </section>
+          ))
+        )}
+      </div>
+      <p className="sr-only" aria-live="polite">
+        {notice}
+      </p>
+    </DiagramShell>
+  );
+}

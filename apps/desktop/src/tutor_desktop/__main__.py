@@ -19,7 +19,7 @@ from PyQt6.QtWidgets import QApplication, QDialog, QMessageBox
 
 from excel_core.address import CellRange, parse_range
 from excel_core.readers import full_request, read_workbook
-from excel_core.script.self_check import is_procedure
+from excel_core.script.self_check import procedure_sheets
 from excel_core.snapshot import PropertyGroup, RangeRequest, ReadRequest, WorkbookSnapshot
 from tutor_desktop.agent.preview_session import PreviewSession
 from tutor_desktop.api_client.client import ApiClient, ApiError
@@ -45,15 +45,17 @@ def _preview_copy(client: ApiClient, bundle: dict) -> Path:
 def layout_starter(path: Path, script: dict) -> WorkbookSnapshot | None:
     """File đề đọc từ A1 tới hết vùng đang dùng (giá trị + cấu trúc): dựng trạng thái mong đợi sau từng bước
     của kịch bản theo quy trình (báo bấm nhầm lệnh, quay lui khi hoàn tác). Đọc trước khi Excel mở file."""
-    sheet = script["exercise"]["sheet"]
-    if not is_procedure(script):
+    sheets = procedure_sheets(script)
+    if not sheets:
         return None
-    used = next((parse_range(r.range) for r in full_request(path).ranges if r.sheet == sheet), None)
-    if used is None:
-        return None
-    box = CellRange(1, 1, used.max_col, used.max_row)
     groups = frozenset({PropertyGroup.VALUES, PropertyGroup.STRUCTURE})
-    return read_workbook(path, ReadRequest((RangeRequest(sheet, str(box), groups),)))
+    ranges = tuple(
+        RangeRequest(read.sheet, str(CellRange(1, 1, used.max_col, used.max_row)), groups)
+        for read in full_request(path).ranges
+        if read.sheet in sheets
+        for used in (parse_range(read.range),)
+    )
+    return read_workbook(path, ReadRequest(ranges))
 
 
 def run_preview(app: QApplication, version_id: str | None) -> int:

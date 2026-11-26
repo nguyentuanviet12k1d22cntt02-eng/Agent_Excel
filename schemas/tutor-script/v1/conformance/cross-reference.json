@@ -1,0 +1,186 @@
+{
+  "description": "Bộ ca kiểm tầng 2 dùng chung: excel_core (Backend, Desktop) và trình soạn Web phải cùng phát hiện mỗi lỗi tại đúng chỗ. Mỗi ca sửa kịch bản mẫu `base` bằng các thao tác `set` (JSON Pointer, \"-\" là thêm vào cuối mảng); `expect` là các đường dẫn phải có lỗi (lỗi nằm đúng ở đó hoặc bên trong). Ca `expect` rỗng phải không có lỗi nào.",
+  "base": "../examples/b22-ham-tinh-tong.json",
+  "cases": [
+    { "name": "kịch bản mẫu hợp lệ", "set": [], "expect": [] },
+    {
+      "name": "trùng id bước",
+      "set": [["/steps/1/id", "s1_first_total"]],
+      "expect": ["/steps"]
+    },
+    {
+      "name": "trùng id điều kiện giữa hai bước",
+      "set": [
+        ["/steps/0/checks/0/id", "trung_id"],
+        ["/steps/1/checks/0/id", "trung_id"]
+      ],
+      "expect": ["/"]
+    },
+    {
+      "name": "gợi ý cấp 3 khoanh ngoài vùng của bước",
+      "set": [["/steps/0/hints/2/highlight", [{ "cells": { "range": "Z99", "role": "target" } }]]],
+      "expect": ["/steps/0/hints/2/highlight/0"]
+    },
+    {
+      "name": "gợi ý cấp 3 khoanh nút không có trong bước",
+      "set": [["/steps/0/hints/2/highlight", [{ "ui": { "control": "Bold" } }]]],
+      "expect": ["/steps/0/hints/2/highlight/0"]
+    },
+    {
+      "name": "thẻ yêu cầu đặt ở trang tính khác",
+      "set": [["/steps/0/task_anchor", { "sheet": "Trang khác", "range": "A1" }]],
+      "expect": ["/steps/0/task_anchor"]
+    },
+    {
+      "name": "thông báo đặt ở trang tính khác",
+      "set": [["/steps/0/notices", [{ "text": "Lưu ý.", "anchor": { "sheet": "Trang khác", "range": "A1" } }]]],
+      "expect": ["/steps/0/notices/0/anchor"]
+    },
+    {
+      "name": "cờ đặt sau thao tác không có",
+      "set": [
+        ["/steps/0/checks/2/id", "s1_value"],
+        ["/steps/0/checkpoints", [{ "after": 3, "checks": ["s1_value"], "pass_message": "Đạt." }]]
+      ],
+      "expect": ["/steps/0/checkpoints/0/after"]
+    },
+    {
+      "name": "các cờ không theo thứ tự trong luồng",
+      "set": [
+        ["/steps/0/checks/2/id", "s1_value"],
+        [
+          "/steps/0/guide",
+          [
+            { "action": "select_cells", "range": "F9", "text": "Chọn F9." },
+            { "action": "click", "control": "AutoSum", "text": "Bấm AutoSum." }
+          ]
+        ],
+        [
+          "/steps/0/checkpoints",
+          [
+            { "after": 2, "checks": ["s1_value"], "pass_message": "Đạt." },
+            { "after": 1, "checks": ["s1_value"], "pass_message": "Đạt." }
+          ]
+        ]
+      ],
+      "expect": ["/steps/0/checkpoints/1/after"]
+    },
+    {
+      "name": "cờ trỏ tới điều kiện không có",
+      "set": [["/steps/0/checkpoints", [{ "after": 0, "checks": ["khong_co"], "pass_message": "Đạt." }]]],
+      "expect": ["/steps/0/checkpoints/0/checks/0"]
+    },
+    {
+      "name": "cờ dựa vào xác nhận Đã xong",
+      "set": [
+        ["/steps/0/checks/-", { "id": "s1_ok", "type": "observation_only", "confirm_text": "Bấm Đã xong." }],
+        ["/steps/0/checkpoints", [{ "after": 0, "checks": ["s1_ok"], "pass_message": "Đạt." }]]
+      ],
+      "expect": ["/steps/0/checkpoints/0/checks/0"]
+    },
+    {
+      "name": "chọn vùng lần hai mà không có cờ trước nó",
+      "set": [
+        [
+          "/steps/0/guide",
+          [
+            { "action": "select_cells", "range": "F9", "text": "Chọn F9." },
+            { "action": "click", "control": "AutoSum", "text": "Bấm AutoSum." },
+            { "action": "select_cells", "range": "F9", "text": "Chọn lại F9." },
+            { "action": "click", "control": "AutoSum", "text": "Bấm lại." }
+          ]
+        ]
+      ],
+      "expect": ["/steps/0/guide/2"]
+    },
+    {
+      "name": "chọn trang tính giữa chuỗi",
+      "set": [
+        [
+          "/steps/0/guide",
+          [
+            { "action": "select_cells", "range": "F9", "text": "Chọn F9." },
+            { "action": "click", "control": "AutoSum", "text": "Bấm AutoSum." },
+            { "action": "select_sheet", "sheet": "Bài 01", "text": "Mở trang tính." }
+          ]
+        ]
+      ],
+      "expect": ["/steps/0/guide/2"]
+    },
+    {
+      "name": "mở trang tính rồi chọn vùng ở đầu chuỗi là hợp lệ",
+      "set": [
+        [
+          "/steps/0/guide",
+          [
+            { "action": "select_sheet", "sheet": "Bài 01", "text": "Mở trang tính." },
+            { "action": "select_cells", "range": "F9", "text": "Chọn F9." },
+            { "action": "click", "control": "AutoSum", "text": "Bấm AutoSum." }
+          ]
+        ]
+      ],
+      "expect": []
+    },
+    {
+      "name": "quay lại vùng nhập mà không có điều kiện định dạng số",
+      "set": [
+        [
+          "/steps/0/guide",
+          [
+            { "action": "select_cells", "range": "F9", "text": "Chọn F9." },
+            { "action": "click", "control": "AutoSum", "text": "Bấm AutoSum." },
+            { "action": "select_cells", "range": "F9", "text": "Nhập vào F9." }
+          ]
+        ]
+      ],
+      "expect": ["/steps/0/guide"]
+    },
+    {
+      "name": "vùng kỳ vọng khác kích thước vùng kiểm",
+      "set": [["/steps/0/checks/2/expected", { "from": "range", "range": "A1:B2" }]],
+      "expect": ["/steps/0/checks/2/expected"]
+    },
+    {
+      "name": "phản hồi cho mã lỗi mà điều kiện không trả về",
+      "set": [["/steps/0/feedback/-", { "code": "no_fill", "message": "Ô chưa được tô màu nền." }]],
+      "expect": ["/steps/0/feedback"]
+    },
+    {
+      "name": "câu hỏi kèm xác nhận Đã xong",
+      "set": [
+        ["/steps/0/checks/-", { "type": "observation_only", "confirm_text": "Bấm Đã xong." }],
+        [
+          "/steps/0/checks/-",
+          {
+            "type": "learner_answer",
+            "prompt": "Ô nào chứa tổng?",
+            "answer": "F9",
+            "correct_message": "Đúng.",
+            "wrong_message": "Chưa đúng."
+          }
+        ]
+      ],
+      "expect": ["/steps/0/checks"]
+    },
+    {
+      "name": "tiêu chí hoàn thành trỏ tới bước không có",
+      "set": [["/completion/criteria/0/step_ids", ["khong_co"]]],
+      "expect": ["/completion/criteria/0"]
+    },
+    {
+      "name": "trang tính chính của bước khác nhóm",
+      "set": [["/sheet_groups", [{ "sheet": "Bài 02", "step_ids": ["s1_first_total", "s2_copy_down", "s3_grand_total"] }]]],
+      "expect": ["/steps/0/targets/cells"]
+    },
+    {
+      "name": "nhóm trang tính đảo thứ tự bước",
+      "set": [["/sheet_groups", [{ "sheet": "Bài 01", "step_ids": ["s2_copy_down", "s1_first_total", "s3_grand_total"] }]]],
+      "expect": ["/sheet_groups"]
+    },
+    {
+      "name": "nguồn trích dẫn không có",
+      "set": [["/steps/0/reference_ids", ["khong_co"]]],
+      "expect": ["/steps/0"]
+    }
+  ]
+}

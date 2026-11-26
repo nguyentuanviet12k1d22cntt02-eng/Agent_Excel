@@ -95,6 +95,48 @@ def test_watcher_marks_only_the_current_place_and_reports_moves(app: QApplicatio
     assert moves == [0, 2, 0]  # bỏ chọn vùng: quay về bước chọn
 
 
+def test_verified_format_overlays_entry_cells_even_if_menu_is_closed(app: QApplication):
+    class EntryLink(FakeLink):
+        def cell_rect(self, address: str, sheet: str) -> tuple[int, int, int, int]:
+            assert (address, sheet) == ("E7:E10", SHEET)
+            return 100, 40, 260, 140
+
+    watcher = ExcelWatcher(Path("bai-09.xlsx"))
+    items = (
+        GuideItem("select_cells", "Chọn vùng định dạng.", range="E7:E10"),
+        GuideItem("click", "Mở Định dạng số.", control="NumberFormatGallery"),
+        GuideItem("click", "Chọn Số.", control="NumberFormatNumber"),
+        GuideItem("select_cells", "Nhập dữ liệu.", range="E7:E10"),
+    )
+    link = EntryLink()
+    (mark,) = watcher._guide_marks(link, Guide(items, SHEET, active_index=3), busy=False)  # type: ignore[arg-type]
+    assert (mark.label, mark.rect) == ("4/4. Nhập dữ liệu.", (100, 40, 260, 140))
+
+
+def test_unmerge_guide_moves_to_the_menu_item_and_back_when_closed(app: QApplication):
+    watcher = ExcelWatcher(Path("bai-07.xlsx"))
+    link = FakeLink()
+    link.address = "$B$20:$E$20"
+    link.open = {"MergeCenterMenu_Dropdown"}
+    guide = Guide(
+        (
+            GuideItem("select_cells", "Chọn ô đang gộp.", range="B20:E20"),
+            GuideItem("click", "Mở menu Gộp ô.", control="MergeCenterMenu_Dropdown"),
+            GuideItem("click", "Bấm Unmerge Cells.", control="UnmergeCells"),
+        ),
+        SHEET,
+    )
+    (arrow,) = watcher._guide_marks(link, guide, busy=False)  # type: ignore[arg-type]
+    assert arrow.role == "location" and arrow.label.startswith("2/3.")
+
+    link.open.add("UnmergeCells")
+    (item,) = watcher._guide_marks(link, guide, busy=False)  # type: ignore[arg-type]
+    assert item.role == "menu" and item.label == "3/3. Bấm Unmerge Cells."
+
+    link.open.remove("UnmergeCells")
+    assert watcher._guide_marks(link, guide, busy=False) == [arrow]  # type: ignore[arg-type]
+
+
 # ---------------------------------------------------------------- phiên chạy thử: bấm nhầm lệnh, hoàn tác
 def build(path: Path, gap: int, hidden: tuple[str, ...] = ()) -> Path:
     wb = openpyxl.Workbook()
@@ -152,7 +194,7 @@ BOX = ReadRequest((RangeRequest(SHEET, "A1:H6", frozenset({PropertyGroup.VALUES,
 def test_wrong_command_is_reported_and_undo_goes_back_a_step(tmp_path: Path):
     starter = build(tmp_path / "de.xlsx", gap=2, hidden=("E",))
     session = PreviewSession(SCRIPT, {}, read_workbook(starter, BOX))
-    assert session.layout_box is not None and session.guide()[0] == GuideItem(
+    assert session.layout_boxes and session.guide()[0] == GuideItem(
         "select", "Kéo chọn tiêu đề cột D → F", "cols", ("D", "E", "F")
     )
     assert session.guiding(show_targets=True) and not session.guiding()
@@ -230,3 +272,62 @@ def test_non_adjacent_columns_get_one_box_per_block(app: QApplication):
         ((100, 10, 300, 30), "1/2. Chọn D → E, giữ Ctrl chọn H"),
         ((500, 10, 560, 30), "+ giữ Ctrl: cột H"),
     ]
+
+
+def test_select_sheet_marks_the_sheet_tab_then_moves_on(app: QApplication):
+    class SheetLink(FakeLink):
+        def __init__(self) -> None:
+            super().__init__()
+            self.active = "Bài 01"
+
+        def selection(self, sheet: str) -> str | None:
+            return self.address if sheet == self.active else None
+
+        def sheet_tab_rect(self, name: str) -> tuple[int, int, int, int]:
+            assert name == "Bài 02"
+            return 252, 939, 347, 987
+
+        def cell_rect(self, address: str, sheet: str) -> tuple[int, int, int, int] | None:
+            return (10, 10, 50, 30) if sheet == self.active else None
+
+    watcher = ExcelWatcher(Path("bai-07.xlsx"))
+    moves: list[int] = []
+    watcher.guide_moved.connect(moves.append)
+    items = parse_guide(
+        {
+            "guide": [
+                {"action": "select_sheet", "sheet": "Bài 02", "text": "Mở trang tính Bài 02."},
+                {"action": "select_cells", "range": "B16:B17", "text": "Chọn B16:B17."},
+                {"action": "click", "control": "FormatCellsMenu", "text": "Bấm Format."},
+            ]
+        }
+    )
+    assert items[0].sheet == "Bài 02"
+    link, guide = SheetLink(), Guide(items, "Bài 02")
+    (tab,) = watcher._guide_marks(link, guide, busy=False)  # type: ignore[arg-type]
+    assert (tab.rect, tab.label) == ((252, 939, 347, 987), "1/3. Mở trang tính Bài 02.")
+    assert watcher._waiting_sheet == "Bài 02"
+    link.active = "Bài 02"
+    (cells,) = watcher._guide_marks(link, guide, busy=False)  # type: ignore[arg-type]
+    assert cells.label == "2/3. Chọn B16:B17."
+    link.address = "$B$16:$B$17"
+    (button,) = watcher._guide_marks(link, guide, busy=False)  # type: ignore[arg-type]
+    assert button.label == "3/3. Bấm Format."
+    assert moves == [0, 1, 2]
+
+
+def test_wrong_sheet_points_to_the_sheet_tab_without_a_sheet_step(app: QApplication):
+    class OtherSheet(FakeLink):
+        def selection(self, _sheet: str) -> None:
+            return None
+
+        def cell_rect(self, _address: str, _sheet: str) -> None:
+            return None
+
+        def sheet_tab_rect(self, name: str) -> tuple[int, int, int, int]:
+            return (1, 2, 3, 4) if name == "Bài 02" else (0, 0, 0, 0)
+
+    watcher = ExcelWatcher(Path("bai-07.xlsx"))
+    guide = Guide((GuideItem("select_cells", "Chọn B16:B17.", range="B16:B17"),), "Bài 02")
+    (tab,) = watcher._guide_marks(OtherSheet(), guide, busy=False)  # type: ignore[arg-type]
+    assert tab.rect == (1, 2, 3, 4) and "mở trang tính trước" in tab.label

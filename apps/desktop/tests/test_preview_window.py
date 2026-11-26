@@ -2,6 +2,8 @@
 
 import json
 import os
+from copy import deepcopy
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 from unittest.mock import Mock
@@ -15,7 +17,7 @@ from PyQt6.QtWidgets import QApplication  # noqa: E402
 
 from excel_core.checks import CheckStatus, reference_requests  # noqa: E402
 from excel_core.readers import full_request, read_workbook  # noqa: E402
-from excel_core.snapshot import snapshot_to_dict  # noqa: E402
+from excel_core.snapshot import parse_number_format, snapshot_to_dict  # noqa: E402
 from tutor_desktop.agent.preview_session import Evaluation, PreviewSession  # noqa: E402
 from tutor_desktop.monitor.watcher import MarkRect  # noqa: E402
 from tutor_desktop.ui.preview_window import PreviewWindow  # noqa: E402
@@ -34,9 +36,10 @@ class FakeWatcher(QObject):
     snapshot_ready = pyqtSignal(object)
     changed = pyqtSignal()
     printed = pyqtSignal()
-    marks_ready = pyqtSignal(list)
+    marks_ready = pyqtSignal(int, int, str, list)
     foreground_changed = pyqtSignal(bool)
     guide_moved = pyqtSignal(int)
+    selection_observed = pyqtSignal(int, str, str)
     closed = pyqtSignal()
     failed = pyqtSignal(str)
 
@@ -44,19 +47,26 @@ class FakeWatcher(QObject):
         super().__init__()
         self.requests: list[Any] = []
         self.highlights: list[Any] = []
+        self.visual_revision = 0
+        self.focus: Any = None
         self.reads = 0
+        self.selection_watch: tuple[int, tuple[str, ...]] = (0, ())
 
     def set_request(self, request: Any) -> None:
         self.requests.append(request)
 
-    def set_highlights(self, highlights: list[Any]) -> None:
+    def set_visuals(self, highlights: list[Any], guide: Any, focus: Any) -> int:
         self.highlights = highlights
-
-    def set_guide(self, guide: Any) -> None:
         self.guide = guide
+        self.focus = focus
+        self.visual_revision += 1
+        return self.visual_revision
 
     def request_read(self) -> None:
         self.reads += 1
+
+    def set_selection_watch(self, epoch: int, sheets: tuple[str, ...]) -> None:
+        self.selection_watch = (epoch, sheets)
 
     def stop(self) -> None: ...
 
@@ -69,17 +79,17 @@ def app() -> QApplication:
     return QApplication.instance() or QApplication([])  # type: ignore[return-value]
 
 
-def window(settings: QSettings | None = None) -> tuple[PreviewWindow, FakeWatcher]:
-    checks = [*SCRIPT["global_checks"], *(c for s in SCRIPT["steps"] for c in s["checks"])]
+def window(settings: QSettings | None = None, script: dict = SCRIPT) -> tuple[PreviewWindow, FakeWatcher]:
+    checks = [*script["global_checks"], *(c for s in script["steps"] for c in s["checks"])]
     files = {"starter": B22 / "de.xlsx", "solution": B22 / "dap-an.xlsx"}
     references = {
         source: snapshot_to_dict(read_workbook(files[source], request))
-        for source, request in reference_requests(checks, SCRIPT["exercise"]["sheet"]).items()
+        for source, request in reference_requests(checks, script["exercise"]["sheet"]).items()
     }
     bundle = {"exercise_title": "Hàm tính tổng SUM", "revision": 1, "status": "draft"}
     watcher = FakeWatcher()
     return PreviewWindow(
-        PreviewSession(SCRIPT, references), bundle, watcher, None, settings=settings
+        PreviewSession(script, references), bundle, watcher, None, settings=settings
     ), watcher  # type: ignore[arg-type]
 
 
@@ -92,6 +102,8 @@ def test_window_shows_step_card_hints_and_progress(app: QApplication):
     view, watcher = window()
     assert view.step_title.text() == "Bước 1/3: Tổng tiền ngày đầu tiên"
     assert "Chưa" not in view.status.text()
+    assert watcher.highlights == view.session.highlights(show_targets=True)
+    assert watcher.focus.range == "F9"
 
     watcher.snapshot_ready.emit(snapshot("de.xlsx"))
     assert "Chưa đạt" in view.status.text()
@@ -110,6 +122,26 @@ def test_window_shows_step_card_hints_and_progress(app: QApplication):
     assert view.session.hint_level == 0
     assert watcher.highlights == view.session.highlights(show_targets=True)
     assert len(watcher.requests) == 1  # đổi phần cần đọc theo bước mới
+
+
+def test_selection_condition_works_without_overlay_and_ignores_old_step_signals(app: QApplication):
+    script = deepcopy(SCRIPT)
+    script["steps"][0]["checks"].append({"type": "range_selected", "range": "F9"})
+    view, watcher = window(script=script)
+    view.show_targets.setChecked(False)
+    epoch, sheets = watcher.selection_watch
+    assert sheets == ("Bài 01",)
+    watcher.snapshot_ready.emit(snapshot("dap-an.xlsx"))
+    assert view.session.index == 0
+    watcher.selection_observed.emit(epoch, "Bài 01", "$F$9")
+    assert watcher.reads > 0
+    watcher.snapshot_ready.emit(snapshot("dap-an.xlsx"))
+    assert view.session.index == 1
+    view._navigate(view.session.back)
+    watcher.selection_observed.emit(epoch, "Bài 01", "F9")
+    watcher.snapshot_ready.emit(snapshot("dap-an.xlsx"))
+    assert view.session.index == 0
+    view.close()
 
 
 def test_window_reaches_completion_and_can_restart(app: QApplication):
@@ -167,10 +199,11 @@ def test_mascot_can_switch_in_a_transparent_overlay_without_losing_progress(
     overlay = Mock()
     overlay.screen_rect.return_value = (floating.screen(), target)
     view.overlay = overlay
-    watcher.marks_ready.emit([MarkRect((0, 0, 1, 1), "Vùng của bước", "target")])
+    marks = [MarkRect((0, 0, 1, 1), "Vùng của bước", "target")]
+    watcher.marks_ready.emit(watcher.visual_revision, -1, "", marks)
     assert floating.isVisible()
     assert not floating.geometry().intersects(target)
-    overlay.show.assert_called_with([])
+    overlay.show.assert_called_with(marks)
     watcher.foreground_changed.emit(False)
     assert not floating.isVisible()
     watcher.foreground_changed.emit(True)
@@ -205,6 +238,174 @@ def test_mascot_can_switch_in_a_transparent_overlay_without_losing_progress(
     view.close()
     assert not floating.isVisible()
     assert settings.value("mascot/character") == "glasses"
+
+
+def test_step_change_discards_old_marks_and_waits_for_the_target_sheet(app: QApplication) -> None:
+    view, watcher = window()
+    view.overlay = Mock()
+    view.show()
+    old_revision = watcher.visual_revision
+    view._go(1)
+    watcher.marks_ready.emit(old_revision, -1, "", [MarkRect((0, 0, 1, 1), "Vùng cũ", "target")])
+    view.overlay.show.assert_not_called()
+
+    watcher.marks_ready.emit(watcher.visual_revision, -1, "Bài 01", [])
+    assert "Mở trang tính Bài 01" in view.sheet_notice.text()
+    assert view.mascot_window.title.text() == view.sheet_notice.text()
+    watcher.marks_ready.emit(watcher.visual_revision, -1, "", [])
+    assert view.sheet_notice.isHidden()
+    assert view.mascot_window.title.text() == view.session.current_step["task"]
+    view.close()
+
+
+def test_mascot_keeps_the_entire_instruction_visible(app: QApplication) -> None:
+    view, _ = window()
+    floating = view.mascot_window
+    message = "Hãy quan sát vùng được khoanh và đọc từng mục. " * 9
+    floating.set_step(1, 2, message)
+    app.processEvents()
+    assert floating.title.text() == message
+    assert floating.title.height() >= floating.title.heightForWidth(floating.title.width())
+    view.close()
+
+
+def test_question_opens_after_selection_and_keeps_feedback_until_continue(app: QApplication) -> None:
+    script = deepcopy(SCRIPT)
+    step = script["steps"][0]
+    step["guide"] = [
+        {"action": "select_cells", "range": "F9", "text": "Chọn ô được khoanh."},
+        {"action": "observe", "control": "NameBox", "text": "Nhìn vào Hộp Tên."},
+    ]
+    step["checks"] = [
+        {
+            "type": "learner_answer",
+            "prompt": "Địa chỉ ô là gì?",
+            "answer": "F9",
+            "correct_message": "Chính xác!",
+            "wrong_message": "Đọc chữ cột rồi số dòng trong Hộp Tên.",
+        }
+    ]
+    view, watcher = window(script=script)
+    view.show()
+    floating = view.mascot_window
+    assert floating.answer_form.isHidden() and view.answer_form.isHidden()
+    watcher.marks_ready.emit(watcher.visual_revision, 1, "", [])
+    assert floating.title.text() == "Nhìn vào Hộp Tên."
+    form = floating.answer_form if floating.isVisible() else view.answer_form
+    assert form.isVisible() and view.confirm.isHidden()
+    if floating.isVisible():
+        assert not floating.windowFlags() & Qt.WindowType.WindowTransparentForInput
+
+    form.field.setText("1988")
+    form.button.click()
+    assert form.feedback.text() == "Đọc chữ cột rồi số dòng trong Hộp Tên."
+    assert form.button.text() == "Thử lại" and view.session.index == 0
+    form.field.setText(" f9 ")
+    form.button.click()
+    watcher.snapshot_ready.emit(snapshot("de.xlsx"))
+    assert form.feedback.text() == "Chính xác!"
+    assert form.button.text() == "Tiếp tục" and view.session.index == 0
+    form.button.click()
+    watcher.snapshot_ready.emit(snapshot("de.xlsx"))
+    assert view.session.index == 1
+    assert floating.answer_form.isHidden() and view.answer_form.isHidden()
+    assert floating.windowFlags() & Qt.WindowType.WindowTransparentForInput
+    view.close()
+
+
+def test_format_then_entry_hint_refocuses_and_waits_for_value(app: QApplication) -> None:
+    script = deepcopy(SCRIPT)
+    step = script["steps"][0]
+    step["hints"][3]["guide"] = [
+        {"action": "select_cells", "range": "F9", "text": "Chọn ô cần định dạng."},
+        {"action": "click", "control": "NumberFormatGallery", "text": "Mở Định dạng số."},
+        {"action": "click", "control": "NumberFormatNumber", "text": "Chọn Số."},
+        {"action": "select_cells", "range": "F10", "text": "Nhập dữ liệu vào ô được khoanh."},
+    ]
+    step["checks"] = [
+        {"type": "number_format", "range": "F9", "categories": ["number"]},
+        {"type": "value_equals", "range": "F10", "expected": {"from": "solution"}},
+    ]
+    step.pop("feedback", None)
+    starter = snapshot("de.xlsx")
+    sheet = starter.sheets["Bài 01"]
+
+    def with_format(code: str):
+        cells = {**sheet.cells, "F9": replace(sheet.cell("F9"), number_format=parse_number_format(code))}
+        return replace(starter, sheets={sheet.name: replace(sheet, cells=cells)})
+
+    view, watcher = window(script=script)
+    for _ in range(3):
+        view.hint_button.click()
+    watcher.snapshot_ready.emit(with_format("@"))
+    assert watcher.guide.active_index is None and watcher.focus.range == "F9"
+
+    watcher.snapshot_ready.emit(with_format("0.00"))
+    assert view.session.index == 0
+    assert watcher.guide.active_index == 3 and watcher.focus.range == "F10"
+    assert "Thao tác 4/4" in view.guide.text()
+    assert view.mascot_window.title.text() == "Nhập dữ liệu vào ô được khoanh."
+
+    watcher.snapshot_ready.emit(with_format("@"))
+    assert watcher.guide.active_index is None and watcher.focus.range == "F9"
+
+    watcher.snapshot_ready.emit(with_format("0.00"))
+    answer = snapshot("dap-an.xlsx").sheets[sheet.name].cell("F10").value
+    formatted = with_format("0.00")
+    entered = replace(sheet.cell("F10"), value=answer, value_kind="number")
+    current_sheet = formatted.sheets[sheet.name]
+    final = replace(
+        formatted, sheets={sheet.name: replace(current_sheet, cells={**current_sheet.cells, "F10": entered})}
+    )
+    watcher.snapshot_ready.emit(final)
+    assert view.session.index == 1
+    view.close()
+
+
+def test_location_and_detailed_hints_share_one_live_instruction_on_the_steps_sheet(app: QApplication) -> None:
+    script = deepcopy(SCRIPT)
+    step = script["steps"][0]
+    step["targets"]["cells"][0]["sheet"] = "Bài 02"
+    step["hints"][3]["guide"] = [
+        {"action": "select_cells", "range": "B16:B17", "text": "Chọn hai ô STT."},
+        {"action": "click", "control": "MergeCenter", "tab": "TabHome", "text": "Bấm Gộp và căn giữa."},
+    ]
+    view, watcher = window(script=script)
+    for _ in range(2):
+        view.hint_button.click()
+    assert watcher.guide is None
+    view.hint_button.click()
+    assert watcher.guide.sheet == "Bài 02" and watcher.focus.range == "B16:B17"
+    assert watcher.highlights == [] and view.hints.text() == ""
+    assert "Chọn hai ô STT." in view.guide.text() and "Bấm Gộp" not in view.guide.text()
+    assert "Gợi ý cấp 3" in view.guide.text()
+    assert view.guide_navigation.isHidden()
+
+    watcher.marks_ready.emit(watcher.visual_revision, 1, "", [])
+    assert "Thao tác 2/2" in view.guide.text() and "Chọn hai ô" not in view.guide.text()
+    assert view.mascot_window.title.text() == "Bấm Gộp và căn giữa."
+    revision = watcher.visual_revision
+    view.hint_button.click()
+    assert watcher.visual_revision == revision and watcher.highlights == []
+    assert "Gợi ý cấp 4 · Thao tác 2/2" in view.guide.text()
+    watcher.marks_ready.emit(watcher.visual_revision, 0, "", [])
+    assert "Thao tác 1/2" in view.guide.text()
+    assert view.mascot_window.title.text() == "Chọn hai ô STT."
+    view.close()
+
+
+def test_level_four_text_only_actions_can_be_read_one_at_a_time(app: QApplication) -> None:
+    view, watcher = window()
+    for _ in range(4):
+        view.hint_button.click()
+    first, second = SCRIPT["steps"][0]["hints"][3]["actions"]
+    assert view.mascot_window.title.text() == first
+    assert len(watcher.highlights) == 1 and watcher.highlights[0].control is None
+    view.guide_next.click()
+    assert view.mascot_window.title.text() == second
+    view.guide_previous.click()
+    assert view.mascot_window.title.text() == first
+    view.close()
 
 
 def test_mascot_warning_reacts_once_until_alert_clears(app: QApplication) -> None:

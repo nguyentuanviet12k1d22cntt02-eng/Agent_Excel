@@ -486,6 +486,118 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/ScriptVersion" }
         "422": { $ref: "#/components/responses/Invalid" }
+  /exercises/{exercise_id}/script-suggestions:
+    parameters: [{ $ref: "#/components/parameters/ExerciseId" }]
+    get:
+      tags: [scripts]
+      summary: Gợi ý bước từ chênh lệch đề và đáp án
+      x-roles: [admin, teacher]
+      parameters:
+        - name: sheet
+          in: query
+          schema: { type: string, maxLength: 31 }
+        - name: offset
+          in: query
+          schema: { type: integer, minimum: 0, default: 0 }
+        - name: range
+          in: query
+          description: Chỉ lấy thay đổi chạm vùng này (A1, không tên sheet), dùng cho "Lấy từ đáp án" của Red Flag.
+          schema: { type: string, maxLength: 30, pattern: '^\$?[A-Z]{1,3}\$?[1-9][0-9]{0,6}(:\$?[A-Z]{1,3}\$?[1-9][0-9]{0,6})?$' }
+      responses:
+        "200":
+          description: Chênh lệch và điều kiện kiểm chứng đã thử trên hai workbook
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WorkbookSuggestions" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /exercises/{exercise_id}/script-transfer-preview:
+    parameters: [{ $ref: "#/components/parameters/ExerciseId" }]
+    post:
+      tags: [scripts]
+      summary: Xem trước kịch bản nhập hoặc sao chép với ánh xạ của bài đích
+      x-roles: [admin, teacher]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ScriptTransferRequest" }
+      responses:
+        "200":
+          description: Nội dung đã ánh xạ và các vị trí cần xem lại
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ScriptTransferPreview" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/Invalid" }
+
+  /exercises/{exercise_id}/script-draft:
+    parameters: [{ $ref: "#/components/parameters/ExerciseId" }]
+    get:
+      tags: [scripts]
+      summary: Mở bản kịch bản đang soạn của người đăng nhập
+      x-roles: [admin, teacher]
+      responses:
+        "200":
+          description: Bản đang soạn hoặc null nếu chưa lưu dở
+          content:
+            application/json:
+              schema:
+                anyOf:
+                  - $ref: "#/components/schemas/ScriptDraft"
+                  - type: "null"
+        "404": { $ref: "#/components/responses/NotFound" }
+    put:
+      tags: [scripts]
+      summary: Lưu dở kịch bản thủ công
+      x-roles: [admin, teacher]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [expected_token, content]
+              properties:
+                expected_token:
+                  description: Mã lần lưu đã đọc, null nếu tạo lần đầu.
+                  anyOf:
+                    - $ref: "#/components/schemas/Id"
+                    - type: "null"
+                content: { $ref: "#/components/schemas/ScriptDraftContent" }
+      responses:
+        "200":
+          description: Bản đang soạn đã lưu kèm mã dùng cho lần ghi tiếp theo
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ScriptDraft" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "422": { $ref: "#/components/responses/Invalid" }
+  /exercises/{exercise_id}/script-draft/finalize:
+    parameters: [{ $ref: "#/components/parameters/ExerciseId" }]
+    post:
+      tags: [scripts]
+      summary: Lưu bản đang soạn thành revision nháp
+      x-roles: [admin, teacher]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [edit_token]
+              properties:
+                edit_token: { $ref: "#/components/schemas/Id" }
+      responses:
+        "201":
+          description: Revision nháp đã lưu. Gửi lại cùng mã lần lưu trả lại chính revision này.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ScriptVersion" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "422": { $ref: "#/components/responses/Invalid" }
   /scripts/{version_id}:
     parameters: [{ $ref: "#/components/parameters/VersionId" }]
     get:
@@ -499,6 +611,14 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/ScriptVersion" }
         "404": { $ref: "#/components/responses/NotFound" }
+    delete:
+      tags: [scripts]
+      summary: Xóa một bản kịch bản (không xóa được bản đang phát hành hoặc đã có phiên thực hành)
+      x-roles: [admin, teacher]
+      responses:
+        "204": { description: Đã xóa }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
   /scripts/{version_id}/preview-bundle:
     parameters: [{ $ref: "#/components/parameters/VersionId" }]
     get:
@@ -976,6 +1096,75 @@ components:
         row_heights: { type: object, additionalProperties: { type: number }, description: Dòng → điểm }
         hidden_rows: { type: array, items: { type: integer } }
         hidden_cols: { type: array, items: { type: string } }
+    ScriptDraftContent:
+      type: object
+      description: Cấu trúc kịch bản dùng trong trình soạn, cho phép trường còn trống và bước chưa hoàn chỉnh.
+      additionalProperties: true
+    WorkbookSuggestions:
+      type: object
+      required: [total, sheets, next_offset, changes]
+      properties:
+        total: { type: integer }
+        sheets: { type: array, items: { type: string } }
+        next_offset: { type: [integer, "null"] }
+        changes:
+          type: array
+          items:
+            type: object
+            required: [index, sheet, kind, range, target_range, before, after, checks]
+            properties:
+              index: { type: integer }
+              sheet: { type: string }
+              kind: { type: string }
+              range: { type: [string, "null"] }
+              target_range: { type: string }
+              before: { type: string }
+              after: { type: string }
+              checks:
+                type: array
+                items: { $ref: "../../schemas/tutor-script/v1/tutor-script.schema.json#/$defs/check" }
+    ScriptTransferRequest:
+      type: object
+      required: [content]
+      properties:
+        content: { type: object, additionalProperties: true }
+        sheet_map: { type: object, additionalProperties: { type: string } }
+        range_map: { type: object, additionalProperties: { type: string } }
+    ScriptTransferPreview:
+      type: object
+      required: [content, source_code, source_sheets, starter_sheets, solution_sheets, locations, reference_errors]
+      properties:
+        content: { type: object, additionalProperties: true }
+        source_code: { type: string }
+        source_sheets: { type: array, items: { type: string } }
+        starter_sheets: { type: array, items: { type: string } }
+        solution_sheets: { type: array, items: { type: string } }
+        locations:
+          type: array
+          items:
+            type: object
+            required: [path, sheet, range, level, message]
+            properties:
+              path: { type: string }
+              sheet: { type: string }
+              range: { type: [string, "null"] }
+              level: { enum: [error, warning, null] }
+              message: { type: [string, "null"] }
+        reference_errors:
+          type: array
+          items:
+            type: object
+            required: [path, message]
+            properties:
+              path: { type: string }
+              message: { type: string }
+    ScriptDraft:
+      type: object
+      required: [edit_token, updated_at, content]
+      properties:
+        edit_token: { $ref: "#/components/schemas/Id" }
+        updated_at: { type: string, format: date-time }
+        content: { $ref: "#/components/schemas/ScriptDraftContent" }
     ScriptVersionSummary:
       type: object
       required: [id, exercise_id, revision, status, origin]
@@ -1023,6 +1212,9 @@ components:
               passes_on_solution: { type: boolean }
               fails_on_starter: { type: boolean }
               code_on_starter: { type: [string, "null"], description: Mã lỗi khi chấm file đề }
+              status_on_starter: { type: string, enum: [passed, failed, not_evaluable] }
+              status_on_solution: { type: string, enum: [passed, failed, not_evaluable] }
+              detail_on_solution: { type: [string, "null"], description: Chi tiết khi tự kiểm kết quả kỳ vọng }
         diff_coverage: { type: number, minimum: 0, maximum: 1 }
         uncovered_ranges: { type: array, items: { type: string } }
         hint_text_issues:

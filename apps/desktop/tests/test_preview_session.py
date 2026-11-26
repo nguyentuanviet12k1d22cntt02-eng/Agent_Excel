@@ -1,13 +1,14 @@
 """Phiên chạy thử: chấm theo bước, tự chuyển bước, gợi ý từng cấp, nhắc khi phá dữ liệu gốc."""
 
 import json
+from copy import deepcopy
 from dataclasses import replace
 from pathlib import Path
 
-from excel_core.checks import CheckStatus, reference_requests
+from excel_core.checks import CheckResult, CheckStatus, reference_requests
 from excel_core.readers import full_request, read_workbook
-from excel_core.snapshot import CellSnapshot, snapshot_to_dict
-from tutor_desktop.agent.preview_session import PreviewSession
+from excel_core.snapshot import CellSnapshot, parse_number_format, snapshot_to_dict
+from tutor_desktop.agent.preview_session import GateState, PreviewSession
 
 REPO = Path(__file__).resolve().parents[3]
 B22 = REPO / "packages" / "excel_core" / "tests" / "fixtures" / "b22"
@@ -16,14 +17,14 @@ SCRIPT = json.loads(
 )
 
 
-def session() -> PreviewSession:
-    checks = [*SCRIPT["global_checks"], *(c for s in SCRIPT["steps"] for c in s["checks"])]
+def session(script: dict = SCRIPT) -> PreviewSession:
+    checks = [*script["global_checks"], *(c for s in script["steps"] for c in s["checks"])]
     files = {"starter": B22 / "de.xlsx", "solution": B22 / "dap-an.xlsx"}
     references = {
         source: snapshot_to_dict(read_workbook(files[source], request))
-        for source, request in reference_requests(checks, SCRIPT["exercise"]["sheet"]).items()
+        for source, request in reference_requests(checks, script["exercise"]["sheet"]).items()
     }
-    return PreviewSession(SCRIPT, references)
+    return PreviewSession(script, references)
 
 
 def read(name: str):
@@ -39,6 +40,155 @@ def test_untouched_file_stays_on_first_step_without_feedback():
     assert (result.step_index, result.status, result.advanced) == (0, CheckStatus.FAILED, False)
     assert result.feedback is None  # chưa sửa gì: không nhắc lỗi
     assert result.global_violations == ()
+
+
+def test_step_requires_selection_and_remembers_it_while_other_checks_are_pending():
+    script = deepcopy(SCRIPT)
+    script["steps"][0]["checks"].append({"type": "range_selected", "range": "F9"})
+    preview = session()
+    preview.script = script
+    epoch = preview.selection_epoch
+    assert preview.selection_sheets == ("Bài 01",)
+
+    assert not preview.evaluate(read("dap-an.xlsx")).advanced
+    assert not preview.note_selection(epoch, "Trang khác", "F9")
+    assert not preview.note_selection(epoch, "Bài 01", "F9:F10")
+    assert preview.note_selection(epoch, "Bài 01", "$F$9")
+    assert not preview.note_selection(epoch, "Bài 01", "F9")
+    assert not preview.evaluate(read("de.xlsx")).advanced
+    assert not preview.note_selection(epoch, "Bài 01", "G9")
+    assert preview.evaluate(read("dap-an.xlsx")).advanced
+
+    preview.back()
+    assert preview.selected_ranges == set()
+    assert not preview.note_selection(epoch, "Bài 01", "F9")
+    assert not preview.evaluate(read("dap-an.xlsx")).advanced
+    assert preview.note_selection(preview.selection_epoch, "Bài 01", "F9")
+    assert preview.evaluate(read("dap-an.xlsx")).advanced
+    preview.restart()
+    assert not preview.evaluate(read("dap-an.xlsx")).advanced
+
+
+def gated_script() -> dict:
+    """Bước 1 cần thêm chọn vùng, nhưng Red Flag chỉ lấy giá trị F9 làm bằng chứng."""
+    script = deepcopy(SCRIPT)
+    step = script["steps"][0]
+    step["checks"][2]["id"] = "s1_value"
+    step["checks"].append({"type": "range_selected", "range": "F9"})
+    step["checkpoints"] = [
+        {
+            "after": len(step.get("guide", [])),
+            "checks": ["s1_value"],
+            "pass_message": "Tổng tiền đã đúng.",
+            "fail_message": "Ô Tổng tiền chưa đúng, sửa ô được khoanh.",
+        }
+    ]
+    return script
+
+
+def test_checkpoint_pass_ends_the_step_without_waiting_for_the_rest():
+    preview = session(gated_script())
+    assert not preview.evaluate(read("de.xlsx")).advanced  # lần đọc đầu của bước: mốc so sánh
+
+    result = preview.evaluate(read("dap-an.xlsx"))
+
+    assert result.advanced and result.step_index == 0 and preview.index == 1
+    assert result.gate is not None and result.gate.state == GateState.PASSED
+    assert result.gate.message == "Tổng tiền đã đúng."
+    assert preview.gate is None and "s1_first_total" in preview.done
+
+
+def test_checkpoint_needs_learner_action_and_every_final_flag():
+    """Bài 09 bản 6: file đề đã định dạng Số sẵn nên cờ định dạng đạt ngay khi mở — không được hoàn thành."""
+    script = gated_script()
+    step = script["steps"][0]
+    step["checks"][0]["id"] = "s1_formula"
+    step["checkpoints"].append({"after": 0, "checks": ["s1_formula"], "pass_message": "Có công thức."})
+    preview = session(script)
+
+    # Mở đúng file đáp án (mọi cờ đạt sẵn): chưa có thao tác nào trong bước nên chưa tính
+    opened = preview.evaluate(read("dap-an.xlsx"))
+    assert not opened.advanced and opened.gate is None and preview.index == 0
+
+    # Một cờ cuối đạt mà cờ cuối khác chưa đạt: không hoàn thành, báo cờ chưa đạt
+    states = [
+        replace(state, result=CheckResult.fail("wrong_value", ["F9"]))
+        if state.check.get("id") == "s1_value"
+        else state
+        for state in preview.evaluate(read("de.xlsx")).checks
+    ]
+    states = [replace(s, result=CheckResult.ok()) if s.check.get("id") == "s1_formula" else s for s in states]
+    _, final = preview._gates(step, states, (), None, acted=True)
+    assert final is not None and final.state == GateState.FAILED
+
+    # Học viên làm tiếp tới khi đúng: bài khác mốc ban đầu nên cờ được tính, mọi cờ cuối đạt
+    preview.go_to(0)
+    assert not preview.evaluate(read("de.xlsx")).advanced
+    assert preview.evaluate(read("dap-an.xlsx")).advanced
+
+
+def test_checkpoint_fail_flags_only_wrong_cells_after_a_change():
+    preview = session(gated_script())
+    for _ in range(3):
+        preview.next_hint()
+
+    first = preview.evaluate(read("de.xlsx"))
+    assert first.gate is None and preview.gate is None  # chưa sửa gì: chưa gắn cờ, vẫn hướng dẫn
+
+    preview.note_change()
+    result = preview.evaluate(read("de.xlsx"))
+
+    assert not result.advanced and result.gate is not None
+    assert result.gate.state == GateState.FAILED
+    assert result.gate.message == "Ô Tổng tiền chưa đúng, sửa ô được khoanh."
+    marks = preview.highlights()
+    assert [(m.range, m.role) for m in marks] == [("F9", "flag")]  # bỏ khung gợi ý, chỉ chỉ ô sai
+
+
+def test_checkpoint_without_evidence_never_passes():
+    script = gated_script()
+    script["steps"][0]["checkpoints"][0]["checks"] = ["khong_co"]
+    preview = session(script)
+    preview.evaluate(read("de.xlsx"))
+
+    result = preview.evaluate(read("dap-an.xlsx"))
+
+    assert not result.advanced
+    assert result.gate is not None and result.gate.state == GateState.UNVERIFIED
+
+
+def test_flag_in_the_middle_skips_actions_before_it_only():
+    script = gated_script()
+    step = script["steps"][0]
+    step["guide"] = [
+        {"action": "select_cells", "range": "F9", "text": "Chọn ô Tổng tiền."},
+        {"action": "click", "control": "AutoSum", "tab": "TabHome", "text": "Bấm Tính tổng."},
+        {"action": "select_cells", "range": "F9", "text": "Kiểm lại ô Tổng tiền."},
+    ]
+    step["checks"][0]["id"] = "s1_formula"
+    step["checkpoints"] = [
+        {"after": 2, "checks": ["s1_formula"], "pass_message": "Đã có công thức."},
+        {"after": 3, "checks": ["s1_value", "s1_formula"], "pass_message": "Xong bước."},
+    ]
+    preview = session(script)
+    preview.hint_level = 3  # cấp chỉ vị trí: dẫn theo guide của bước
+    preview.note_change()
+    starter = preview.evaluate(read("de.xlsx"))
+    assert not starter.advanced and preview.guide_start == 0
+    assert len(preview.guide()) == 3
+
+    # Cờ giữa đạt (đã có công thức), cờ cuối chưa: bỏ hai thao tác trước cờ giữa, cờ cuối gắn cờ đỏ
+    states = [
+        replace(state, result=CheckResult.ok()) if state.check.get("id") == "s1_formula" else state
+        for state in starter.checks
+    ]
+    start, final = preview._gates(step, states, (), None, acted=True)
+    assert start == 2 and final is not None and final.state == GateState.FAILED
+    preview.guide_start = start
+    assert [item.text for item in preview.guide()] == ["Kiểm lại ô Tổng tiền."]
+
+    # Cờ cuối đạt: hoàn thành bước luôn
+    assert preview.evaluate(read("dap-an.xlsx")).advanced
 
 
 def test_finished_file_walks_through_every_step():
@@ -110,6 +260,30 @@ def test_hints_go_up_one_level_at_a_time_and_location_level_highlights():
     assert [(m.range, m.role) for m in targets[:2]] == [("F9", "target"), ("C9:E9", "source")]
 
 
+def test_notice_anchors_are_highlighted_before_hints():
+    script = deepcopy(SCRIPT)
+    step = script["steps"][0]
+    step["task_anchor"] = {"range": "F9"}
+    long_text = "Lưu ý: " + "chỉ dùng hàm SUM cho cả ba khoản tiền " * 3
+    step["notices"] = [
+        {"text": "Không sửa cột Đơn giá."},
+        {"text": long_text, "anchor": {"sheet": script["exercise"]["sheet"], "range": "C9:E9"}},
+    ]
+    preview = session(script)
+
+    assert preview.notices == ["Không sửa cột Đơn giá.", long_text]
+    marks = preview.highlights()
+    assert [(m.range, m.role) for m in marks] == [("F9", "notice"), ("C9:E9", "notice")]
+    assert marks[0].label == "" and marks[0].sheet == script["exercise"]["sheet"]
+    assert marks[1].label.endswith("…") and len(marks[1].label) == 60
+    # Gợi ý cấp 3 vẫn khoanh sau vị trí thông báo
+    for _ in range(3):
+        preview.next_hint()
+    assert [m.role for m in preview.highlights()][:3] == ["notice", "notice", "hint"]
+    preview.go_to(1)
+    assert preview.notices == [] and preview.highlights() == []
+
+
 def test_navigation_resets_hint_level():
     preview = session()
     preview.next_hint()
@@ -120,3 +294,119 @@ def test_navigation_resets_hint_level():
     assert preview.index == 0
     preview.go_to(99)
     assert preview.finished and preview.highlights() == []
+
+
+def test_number_format_controls_confirmation_and_retires_ribbon_guide():
+    starter = read("de.xlsx")
+    sheet = starter.sheets["Bài 01"]
+    starter = replace(
+        starter,
+        sheets={
+            sheet.name: replace(
+                sheet,
+                cells={**sheet.cells, "F9": CellSnapshot(number_format=parse_number_format("@"))},
+            )
+        },
+    )
+    formatted = replace(
+        starter,
+        sheets={
+            sheet.name: replace(
+                sheet,
+                cells={**sheet.cells, "F9": CellSnapshot(number_format=parse_number_format("0.00"))},
+            )
+        },
+    )
+    format_step = {
+        **SCRIPT["steps"][0],
+        "checks": [
+            {"type": "number_format", "range": "F9", "categories": ["number"]},
+            {"type": "observation_only", "confirm_text": "Bấm Đã xong."},
+        ],
+        "guide": [
+            {"action": "click", "control": "NumberFormatGallery", "text": "Mở Định dạng số."},
+            {"action": "click", "control": "NumberFormatNumber", "text": "Chọn Số."},
+        ],
+    }
+    preview = PreviewSession({**SCRIPT, "global_checks": [], "steps": [format_step, SCRIPT["steps"][1]]}, {})
+
+    preview.evaluate(starter)
+    preview.confirm()
+    assert not preview.confirmed and preview.guiding(show_targets=True)
+
+    assert not preview.evaluate(formatted).advanced
+    assert preview.ready_to_confirm and not preview.guiding(show_targets=True)
+
+    preview.confirm()
+    assert not preview.evaluate(starter).advanced
+    assert not preview.confirmed and preview.guiding(show_targets=True)
+
+    assert not preview.evaluate(formatted).advanced
+    preview.confirm()
+    assert preview.evaluate(formatted).advanced
+    assert preview.index == 1 and not preview.ready_to_confirm
+
+
+def test_merge_only_counts_as_learner_action_for_a_flag():
+    """Gộp ô không đổi giá trị ô nào (Excel cũng không báo sự kiện sửa ô): vẫn phải tính là đã thao tác."""
+    script = deepcopy(SCRIPT)
+    step = script["steps"][0]
+    step["checks"].append({"id": "s1_merge", "type": "merged", "range": "B16:B17"})
+    step["checkpoints"] = [
+        {"after": len(step.get("guide", [])), "checks": ["s1_merge"], "pass_message": "Đã gộp ô."}
+    ]
+    preview = session(script)
+    starter = read("de.xlsx")
+    sheet = starter.sheets["Bài 01"]
+    assert "B16:B17" not in sheet.merged
+    assert not preview.evaluate(starter).advanced  # mốc so sánh của bước
+
+    merged = replace(
+        starter, sheets={**starter.sheets, "Bài 01": replace(sheet, merged=(*sheet.merged, "B16:B17"))}
+    )
+    result = preview.evaluate(merged)
+    assert result.advanced and result.gate is not None and result.gate.state == GateState.PASSED
+    assert result.gate.message == "Đã gộp ô."
+
+
+def test_two_flags_like_lesson_07_guide_segment_by_segment():
+    """Bài 07 bản 2: gộp B16:B17 (cờ giữa) rồi gộp C16:C17 (cờ cuối). Gộp xong ô đầu thì dẫn tiếp ô sau,
+    không chấm sai cờ cuối khi học viên chưa làm tới; làm sai ở đoạn cuối thì mới khoanh đỏ."""
+    script = deepcopy(SCRIPT)
+    step = script["steps"][0]
+    step["guide"] = [
+        {"action": "select_cells", "range": "B16:B17", "text": "Bôi 2 ô này"},
+        {"action": "click", "control": "MergeCenter", "text": "Trộn ô lại"},
+        {"action": "select_cells", "range": "C16:C17", "text": "bôi"},
+        {"action": "click", "control": "MergeCenter", "text": "trộn lại"},
+    ]
+    step["checks"] = [
+        {"type": "observation_only", "confirm_text": "Bấm Đã xong."},
+        {"id": "cp1", "type": "merged", "range": "B16:B17"},
+        {"id": "cp2", "type": "merged", "range": "C16:C17"},
+    ]
+    step["checkpoints"] = [
+        {"after": 2, "checks": ["cp1"], "pass_message": "Đã gộp B16:B17."},
+        {"after": 4, "checks": ["cp2"], "pass_message": "Xong bước.", "fail_message": "Gộp lại C16:C17."},
+    ]
+    preview = session(script)
+    starter = read("de.xlsx")
+    sheet = starter.sheets["Bài 01"]
+
+    def with_merges(*areas: str):
+        return replace(
+            starter, sheets={**starter.sheets, "Bài 01": replace(sheet, merged=(*sheet.merged, *areas))}
+        )
+
+    assert not preview.evaluate(starter).advanced
+    first = preview.evaluate(with_merges("B16:B17"))
+    assert not first.advanced and first.gate is None and preview.gate is None  # không báo sai cờ cuối
+    assert [item.text for item in preview.guide()] == ["bôi", "trộn lại"]  # dẫn tiếp đoạn sau
+
+    # Làm sai ở đoạn cuối (gộp lệch C16:D17): lúc này mới khoanh đỏ đúng ô cần sửa
+    wrong = preview.evaluate(with_merges("B16:B17", "C16:D17"))
+    assert wrong.gate is not None and wrong.gate.state == GateState.FAILED
+    assert wrong.gate.message == "Gộp lại C16:C17."
+
+    done = preview.evaluate(with_merges("B16:B17", "C16:C17"))
+    assert done.advanced and done.gate is not None and done.gate.message == "Xong bước."

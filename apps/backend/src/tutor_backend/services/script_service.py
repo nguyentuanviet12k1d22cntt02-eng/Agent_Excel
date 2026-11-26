@@ -12,14 +12,14 @@ from pathlib import Path
 from typing import Any
 
 from openpyxl.utils.exceptions import InvalidFileException
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
 from excel_core.script import self_check_files, validate_script
 from excel_core.script.grade import grade_files
 from tutor_backend.core.errors import ConflictError, InvalidError, NotFoundError
 from tutor_backend.db.base import utcnow
-from tutor_backend.models import Exercise, ScriptVersion, User
+from tutor_backend.models import Exercise, PracticeSession, ScriptVersion, User
 from tutor_backend.models.enums import ScriptOrigin, ScriptStatus
 from tutor_backend.schemas.script import PreviewBundle
 from tutor_backend.services.storage import FileStore
@@ -50,11 +50,13 @@ def create_version(
     created_by: uuid.UUID | None,
     report: dict[str, Any] | None = None,
     parent_version_id: uuid.UUID | None = None,
+    version_id: uuid.UUID | None = None,
 ) -> ScriptVersion:
     """Lưu một revision nháp mới; `revision` trong nội dung khớp số revision trong CSDL."""
     revision = next_revision(db, exercise.id)
     content = {**content, "revision": revision}
     version = ScriptVersion(
+        id=version_id or uuid.uuid4(),
         exercise_id=exercise.id,
         revision=revision,
         schema_version=str(content.get("schema_version", "1")),
@@ -112,6 +114,8 @@ def save_revision(
     content: dict[str, Any],
     user: User,
     parent_version_id: uuid.UUID | None,
+    *,
+    version_id: uuid.UUID | None = None,
 ) -> ScriptVersion:
     """Giảng viên lưu bản mới (tạo hoặc sửa). Kiểm tầng 1–2 trước khi lưu; tầng 3 lưu vào báo cáo."""
     if content.get("exercise", {}).get("id") != exercise.code:
@@ -132,6 +136,8 @@ def save_revision(
         if parent.origin in (ScriptOrigin.AI, ScriptOrigin.AI_EDITED):
             origin = ScriptOrigin.AI_EDITED  # giữ nguồn gốc của bản nháp AI đã lưu
     report, _ = full_report(content, *_exercise_files(store, exercise))
+    # Đồng bộ cấp số revision giữa các giảng viên soạn cùng một bài trên PostgreSQL.
+    db.execute(select(Exercise.id).where(Exercise.id == exercise.id).with_for_update())
     version = create_version(
         db,
         exercise,
@@ -140,6 +146,7 @@ def save_revision(
         created_by=user.id,
         report=report,
         parent_version_id=parent_version_id,
+        version_id=version_id,
     )
     db.commit()
     return version
@@ -230,3 +237,22 @@ def review(
     db.commit()
     db.expire(version, ["reviewer"])  # quan hệ chỉ đọc: nạp lại theo người duyệt mới
     return version
+
+
+def delete_version(db: Session, version_id: uuid.UUID) -> None:
+    """Xóa một revision kịch bản nếu chưa phát hành và chưa có học viên làm."""
+    version = get_version(db, version_id)
+    if version.status == ScriptStatus.PUBLISHED:
+        raise ConflictError("Không xóa được bản kịch bản đang phát hành", code="script_published")
+    sessions = db.scalar(select(func.count()).where(PracticeSession.script_version_id == version.id)) or 0
+    if sessions:
+        raise ConflictError(
+            f"Bản kịch bản đã có {sessions} phiên thực hành, không xóa được", code="script_in_use"
+        )
+    db.execute(
+        update(ScriptVersion)
+        .where(ScriptVersion.parent_version_id == version.id)
+        .values(parent_version_id=None)
+    )
+    db.delete(version)
+    db.commit()

@@ -1,16 +1,18 @@
 import { useState } from "react";
 import { Link } from "react-router";
 
+import { errorMessage } from "@/api/errors";
 import type { Exercise, ScriptVersionSummary } from "@/api/types";
+import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { ErrorAlert } from "@/components/ErrorAlert";
 import { Loading } from "@/components/Loading";
 import { ScriptStatusBadge } from "@/components/ScriptStatusBadge";
 import { formatDateTime } from "@/lib/format";
-import { SCRIPT_ORIGIN_LABELS } from "@/lib/scriptLabels";
+import { SCRIPT_ORIGIN_LABELS, SCRIPT_STATUS_LABELS } from "@/lib/scriptLabels";
 
 import { CompareDialog } from "./CompareDialog";
 import { DownloadStarterButton } from "./DownloadStarterButton";
-import { useScriptVersions } from "./publishingApi";
+import { useDeleteScriptVersion, useScriptVersions } from "./publishingApi";
 
 /** Bản để so với: bản gốc nó được sửa từ, nếu không có thì bản ngay trước. */
 function baseOf(
@@ -24,7 +26,9 @@ function baseOf(
 /** Lịch sử revision của bài (FR-W10): ai tạo, ai duyệt, lúc nào, góp ý; mở, so sánh, tải file đề. */
 export function VersionHistory({ exercise }: { exercise: Exercise }) {
   const versions = useScriptVersions(exercise.id);
+  const remove = useDeleteScriptVersion(exercise.id);
   const [comparing, setComparing] = useState<[ScriptVersionSummary, ScriptVersionSummary] | null>(null);
+  const [deleting, setDeleting] = useState<ScriptVersionSummary | null>(null);
   const published = exercise.published_version;
 
   return (
@@ -99,6 +103,23 @@ export function VersionHistory({ exercise }: { exercise: Exercise }) {
                       <Link to={`/scripts/${v.id}`} className="btn btn--small">
                         Mở
                       </Link>
+                      <button
+                        type="button"
+                        className="btn btn--danger btn--small"
+                        disabled={v.status === "published"}
+                        title={
+                          v.status === "published"
+                            ? "Không xóa được bản đang phát hành"
+                            : `Xóa bản ${String(v.revision)}`
+                        }
+                        aria-label={`Xóa bản ${String(v.revision)}`}
+                        onClick={() => {
+                          remove.reset();
+                          setDeleting(v);
+                        }}
+                      >
+                        Xóa
+                      </button>
                     </td>
                   </tr>
                 );
@@ -109,6 +130,26 @@ export function VersionHistory({ exercise }: { exercise: Exercise }) {
       )}
       {comparing && (
         <CompareDialog before={comparing[0]} after={comparing[1]} onClose={() => setComparing(null)} />
+      )}
+      {deleting && (
+        <ConfirmDialog
+          title="Xóa bản kịch bản"
+          confirmLabel="Xóa bản"
+          danger
+          busy={remove.isPending}
+          error={remove.error ? errorMessage(remove.error) : null}
+          onCancel={() => setDeleting(null)}
+          onConfirm={() =>
+            remove.mutate(deleting.id, {
+              onSuccess: () => setDeleting(null),
+            })
+          }
+        >
+          <p>
+            Bạn có chắc chắn muốn xóa <strong>Bản {deleting.revision}</strong> (
+            {SCRIPT_STATUS_LABELS[deleting.status]})? Thao tác này không hoàn tác được.
+          </p>
+        </ConfirmDialog>
       )}
     </section>
   );

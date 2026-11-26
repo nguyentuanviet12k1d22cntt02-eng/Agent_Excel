@@ -8,7 +8,8 @@ import Ajv2020 from "ajv/dist/2020";
 import addFormats from "ajv-formats";
 
 import schema from "@schemas/tutor-script/v1/tutor-script.schema.json";
-import type { Step } from "@/api/types";
+import type { Script, Step } from "@/api/types";
+import { parseRange } from "@/lib/a1";
 
 import { describePath } from "./scriptPaths";
 
@@ -108,7 +109,9 @@ function messageFor(error: ErrorObject): string {
 
 const CHECK_PATH = /^(\/steps\/\d+\/checks\/\d+|\/global_checks\/\d+)/;
 const COMBINATORS = new Set(["oneOf", "anyOf", "allOf", "if"]);
-const GLOBAL_CHECK_TYPES = new Set(["data_unchanged", "is_formula"]);
+const GLOBAL_CHECK_TYPES = new Set(
+  schema.$defs.global_check.oneOf.map(({ $ref }) => $ref.slice("#/$defs/check_".length)),
+);
 
 function nodeAt(script: unknown, pointer: string): unknown {
   let node: unknown = script;
@@ -156,6 +159,67 @@ function collapseCombinators(errors: ErrorObject[]): ErrorObject[] {
   });
 }
 
+/** Lỗi của một biểu mẫu, giữ đường dẫn tới cả trường bắt buộc đang thiếu. */
+export function formIssues(def: string, value: unknown, checkType?: string) {
+  const errors = [
+    ...subschemaErrors(checkType ? `check_${checkType}` : def, value, ""),
+    ...(checkType ? subschemaErrors("check_common", value, "") : []),
+  ];
+  const expected = (value as { expected?: { from?: string } } | null)?.expected?.from;
+  const branch = ["solution", "range", "literal"].indexOf(expected ?? "");
+  const relevant = errors.filter(
+    (error) =>
+      !error.instancePath.startsWith("/expected") ||
+      branch === -1 ||
+      !error.schemaPath.includes("/oneOf/") ||
+      error.schemaPath.includes(`/oneOf/${String(branch)}/`),
+  );
+  const specific = collapseCombinators(relevant);
+  return (specific.length ? specific : relevant).map((error) => {
+    const params = error.params as Record<string, unknown>;
+    return {
+      path:
+        error.keyword === "required"
+          ? `${error.instancePath}/${String(params.missingProperty)}`
+          : error.instancePath,
+      message: error.keyword === "required" ? "Cần điền mục này." : messageFor(error),
+    };
+  });
+}
+
+export function operationIssues(operation: Partial<NonNullable<Step["operation"]>>) {
+  const errors = formIssues("operation", operation);
+  const lines = (operation.lines ?? []).filter(Boolean);
+  const axisPattern = operation.axis === "cols" ? /^[A-Z]{1,3}$/ : /^[1-9][0-9]{0,6}$/;
+  if (operation.axis && lines.some((line) => !axisPattern.test(line))) {
+    errors.push({ path: "/lines", message: "Các vị trí phải cùng loại dòng hoặc cột đã chọn." });
+  }
+  if (operation.action === "insert" && new Set(lines).size > 1) {
+    errors.push({ path: "/lines", message: "Chọn một vị trí bắt đầu và nhập số dòng hoặc cột cần chèn." });
+  }
+  if (operation.action === "resize" && lines.some((line) => operation.sizes?.[line] === undefined)) {
+    errors.push({ path: "/sizes", message: "Nhập kích thước cho từng dòng hoặc cột cần đổi." });
+  }
+  return errors;
+}
+
+export function checkWorkflowIssues(check: { type?: string; range?: unknown; expected?: unknown }) {
+  const expected = check.expected as { from?: string; range?: unknown } | undefined;
+  if (check.type === "visible_rows" && expected?.from && expected.from !== "solution") {
+    return [{ path: "/expected/from", message: "Điều kiện này dùng các dòng hiện trên file đáp án." }];
+  }
+  if (expected?.from !== "range" || typeof expected.range !== "string" || typeof check.range !== "string") {
+    return [];
+  }
+  const first = parseRange(check.range);
+  const second = parseRange(expected.range);
+  return first &&
+    second &&
+    (first.c2 - first.c1 !== second.c2 - second.c1 || first.r2 - first.r1 !== second.r2 - second.r1)
+    ? [{ path: "/expected/range", message: "Vùng kỳ vọng phải có cùng số dòng và cột với vùng kiểm chứng." }]
+    : [];
+}
+
 function relevantErrors(errors: ErrorObject[], script: unknown): ErrorObject[] {
   const checkPaths = new Set<string>();
   const others: ErrorObject[] = [];
@@ -170,8 +234,23 @@ function relevantErrors(errors: ErrorObject[], script: unknown): ErrorObject[] {
 
 export { describePath };
 
+/** Kiểm phần JSON đang sửa mà không xét các trường khác trong bản nháp. */
+export function validatePart(def: "step" | "check" | "global_check", value: unknown): string | undefined {
+  const errors =
+    def === "step"
+      ? relevantErrors(subschemaErrors(def, value, "/steps/0"), { steps: [value] })
+      : checkErrors(
+          {
+            [def === "check" ? "steps" : "global_checks"]: def === "check" ? [{ checks: [value] }] : [value],
+          },
+          def === "check" ? "/steps/0/checks/0" : "/global_checks/0",
+        );
+  const error = errors[0];
+  return error ? messageFor(error) : undefined;
+}
+
 export function validateScript(script: unknown): ScriptIssue[] {
-  if (validate(script)) return [];
+  if (validate(script)) return workflowIssues(script as Script);
   return relevantErrors(validate.errors ?? [], script)
     .map((error) => ({
       path: error.instancePath,
@@ -179,6 +258,213 @@ export function validateScript(script: unknown): ScriptIssue[] {
       message: messageFor(error),
     }))
     .sort((a, b) => a.path.localeCompare(b.path, "en", { numeric: true }));
+}
+
+/** Các ràng buộc thứ tự và tương tác được kiểm ngay trong biểu mẫu trước khi gửi Backend. */
+function workflowIssues(script: Script): ScriptIssue[] {
+  const issues: ScriptIssue[] = [];
+  const references = new Set(script.references?.map(({ id }) => id));
+  const stepIds = new Set(script.steps.map(({ id }) => id));
+  function add(path: string, message: string) {
+    issues.push({ path, where: describePath(path, script), message });
+  }
+  script.steps.forEach((step, index) => {
+    const base = `/steps/${String(index)}`;
+    if (script.steps.some((other, n) => n !== index && other.id === step.id)) {
+      add(`${base}/id`, "Mã bước đã được sử dụng.");
+    }
+    function checkReferences(ids: string[] | undefined, path: string) {
+      ids?.forEach((id, i) => {
+        if (!references.has(id)) add(`${path}/${String(i)}`, `Không tìm thấy nguồn trích dẫn “${id}”.`);
+      });
+    }
+    checkReferences(step.reference_ids, `${base}/reference_ids`);
+    step.hints.forEach((hint, i) =>
+      checkReferences(hint.reference_ids, `${base}/hints/${String(i)}/reference_ids`),
+    );
+    if (step.operation) {
+      for (const error of operationIssues(step.operation))
+        add(`${base}/operation${error.path}`, error.message);
+    }
+    step.checks.forEach((check, checkIndex) => {
+      for (const error of checkWorkflowIssues(check))
+        add(`${base}/checks/${String(checkIndex)}${error.path}`, error.message);
+    });
+    const sheet = script.exercise.sheet;
+    const boxes = step.targets.cells.map((cell) => ({
+      sheet: cell.sheet ?? sheet,
+      box: parseRange(cell.range),
+    }));
+    step.hints[2].highlight.forEach((mark, markIndex) => {
+      const path = `${base}/hints/2/highlight/${String(markIndex)}`;
+      if (mark.cells) {
+        const box = parseRange(mark.cells.range);
+        const markSheet = mark.cells.sheet ?? sheet;
+        if (
+          box &&
+          !boxes.some(
+            (target) =>
+              target.sheet === markSheet &&
+              target.box &&
+              target.box.r1 <= box.r1 &&
+              target.box.r2 >= box.r2 &&
+              target.box.c1 <= box.c1 &&
+              target.box.c2 >= box.c2,
+          )
+        ) {
+          add(path, "Vùng khoanh phải nằm trong một vùng liên quan của bước.");
+        }
+      } else if (mark.ui && !step.targets.ui?.some((target) => target.control === mark.ui?.control)) {
+        add(path, "Thêm mã điều khiển này vào Thành phần Excel ở phần Nội dung trước.");
+      }
+    });
+    const types = step.checks.map((check) => check.type);
+    stepRuleIssues(script, step, index, add);
+    const answers = types.filter((type) => type === "learner_answer").length;
+    if (answers > 1 || (answers === 1 && types.includes("observation_only"))) {
+      add(`${base}/checks`, "Bước có câu hỏi chỉ nhận một câu trả lời và không dùng xác nhận Đã xong.");
+    }
+    const starts = new Set((step.checkpoints ?? []).map(({ after }) => after));
+    for (const [path, guide, segments] of [
+      [`${base}/guide`, step.guide, starts],
+      [`${base}/hints/3/guide`, step.hints[3].guide, new Set<number>()],
+    ] as const) {
+      if (!guide) continue;
+      const actions = guide.map(({ action }) => action);
+      const last = actions.length - 1;
+      actions.forEach((action, i) => {
+        if (i === 0 || segments.has(i) || !["select", "select_cells", "select_sheet"].includes(action))
+          return;
+        const segment = Math.max(0, ...[...segments].filter((start) => start < i));
+        // Mở trang tính rồi chọn vùng trên trang đó
+        if (actions.slice(segment, i).every((previous) => previous === "select_sheet")) return;
+        if (action === "select_sheet") {
+          add(
+            `${path}/${String(i)}`,
+            "Chọn trang tính phải đứng đầu quy trình hoặc ngay sau một khối Red Flag.",
+          );
+          return;
+        }
+        const returns =
+          i === last && action === "select_cells" && actions.slice(segment, i).includes("click");
+        if (!returns) {
+          add(
+            `${path}/${String(i)}`,
+            "Lần chọn vùng này cần một khối Red Flag ngay trước nó (gia sư chỉ dẫn vùng mới khi đã kiểm xong các thao tác trước).",
+          );
+        } else if (!types.includes("number_format")) {
+          add(path, "Thêm điều kiện Định dạng số để biết khi nào quay lại vùng nhập.");
+        } else if (types.every((type) => type === "number_format")) {
+          add(path, "Thêm điều kiện nhập dữ liệu hoặc xác nhận để hoàn tất bước.");
+        }
+      });
+    }
+  });
+  scriptRuleIssues(script, add);
+  script.completion?.criteria?.forEach((criterion, index) => {
+    const missing = criterion.step_ids.filter((id) => !stepIds.has(id));
+    if (missing.length > 0)
+      add(`/completion/criteria/${String(index)}/step_ids`, `Không tìm thấy bước ${missing.join(", ")}.`);
+  });
+  return issues;
+}
+
+type AddIssue = (path: string, message: string) => void;
+
+/**
+ * Các luật tầng 2 của excel_core/script/cross_reference.py mà biểu mẫu chưa kiểm ở trên. Hai bên phải phát hiện
+ * cùng lỗi tại cùng chỗ: bộ ca dùng chung ở schemas/tutor-script/v1/conformance/cross-reference.json.
+ */
+function stepRuleIssues(script: Script, step: Step, index: number, add: AddIssue) {
+  const base = `/steps/${String(index)}`;
+  const defaultSheet = script.exercise.sheet;
+  // Thông báo chỉ đặt được trên trang tính của bước: trang khác thì học viên không thấy
+  const sheets = new Set(step.targets.cells.map((cell) => cell.sheet ?? defaultSheet));
+  const anchors: [string, { sheet?: string } | undefined][] = [
+    [`${base}/task_anchor`, step.task_anchor],
+    ...(step.notices ?? []).map((notice, i): [string, { sheet?: string } | undefined] => [
+      `${base}/notices/${String(i)}/anchor`,
+      notice.anchor,
+    ]),
+  ];
+  for (const [path, anchor] of anchors) {
+    const sheet = anchor ? (anchor.sheet ?? defaultSheet) : undefined;
+    if (sheet !== undefined && !sheets.has(sheet)) {
+      add(path, `Thông báo đặt ở trang tính ${sheet}, không thuộc vùng của bước: chọn trang tính của bước.`);
+    }
+  }
+  // Red Flag chỉ dựa trên điều kiện chấm được của chính bước, đặt đúng chỗ trong chuỗi thao tác
+  const byId = new Map(step.checks.filter((check) => check.id).map((check) => [check.id, check]));
+  const total = step.guide?.length ?? 0;
+  let previous = -1;
+  (step.checkpoints ?? []).forEach((checkpoint, c) => {
+    const at = `${base}/checkpoints/${String(c)}`;
+    if (checkpoint.after > total) {
+      add(
+        `${at}/after`,
+        `Cờ đặt sau thao tác ${String(checkpoint.after)} nhưng bước chỉ có ${String(total)} thao tác.`,
+      );
+    }
+    if (checkpoint.after < previous) add(`${at}/after`, "Các cờ phải theo thứ tự trong luồng.");
+    previous = checkpoint.after;
+    checkpoint.checks.forEach((id, i) => {
+      const check = byId.get(id);
+      if (!check) add(`${at}/checks/${String(i)}`, `Không có điều kiện ${id} trong bước.`);
+      else if (check.type === "observation_only") {
+        add(`${at}/checks/${String(i)}`, "Cờ không dựa vào xác nhận Đã xong vì không kiểm chứng được.");
+      }
+    });
+  });
+  // Mã lỗi trong phản hồi phải là mã mà điều kiện của bước (hoặc toàn bài) trả về được
+  const codes = new Set([
+    ...(script.global_checks ?? []).flatMap((check) => codesForCheckType(check.type)),
+    ...step.checks.flatMap((check) => codesForCheckType(check.type)),
+  ]);
+  const seen = new Set<string>();
+  (step.feedback ?? []).forEach((item, i) => {
+    if (seen.has(item.code)) add(`${base}/feedback`, `Mã ${item.code} có hơn một phản hồi.`);
+    seen.add(item.code);
+    if (!codes.has(item.code)) {
+      add(`${base}/feedback/${String(i)}/code`, `Không điều kiện nào của bước trả mã ${item.code}.`);
+    }
+  });
+  for (const code of step.signals?.immediate_codes ?? []) {
+    if (!codes.has(code))
+      add(`${base}/signals/immediate_codes`, `Không điều kiện nào của bước trả mã ${code}.`);
+  }
+}
+
+function scriptRuleIssues(script: Script, add: AddIssue) {
+  // id điều kiện duy nhất trong cả kịch bản (Red Flag và báo cáo trỏ theo id)
+  const ids = [...(script.global_checks ?? []), ...script.steps.flatMap((step) => step.checks)]
+    .map((check) => check.id)
+    .filter((id): id is string => Boolean(id));
+  const duplicated = [...new Set(ids.filter((id, i) => ids.indexOf(id) !== i))].sort();
+  for (const id of duplicated) add("/", `Trùng id điều kiện ${id}.`);
+  // Nhóm trang tính: mỗi bước đúng một nhóm, giữ thứ tự, trang tính chính của bước khớp nhóm
+  const groups = script.sheet_groups;
+  if (!groups) return;
+  const names = groups.map(({ sheet }) => sheet);
+  for (const sheet of [...new Set(names.filter((name, i) => names.indexOf(name) !== i))]) {
+    add("/sheet_groups", `Trang tính ${sheet} xuất hiện ở nhiều nhóm.`);
+  }
+  const order = groups.flatMap(({ step_ids }) => step_ids);
+  if (order.join("\n") !== script.steps.map(({ id }) => id).join("\n")) {
+    add("/sheet_groups", "Mỗi bước phải thuộc đúng một nhóm và giữ thứ tự các bước.");
+    return;
+  }
+  const sheetOf = groups.flatMap(({ sheet, step_ids }) => step_ids.map(() => sheet));
+  script.steps.forEach((step, index) => {
+    const cells = step.targets.cells;
+    const primary = cells.find((cell) => cell.role === "target") ?? cells[0];
+    const actual = primary?.sheet ?? script.exercise.sheet;
+    if (actual !== sheetOf[index]) {
+      add(
+        `/steps/${String(index)}/targets/cells`,
+        `Trang tính chính ${actual} khác nhóm ${sheetOf[index] ?? ""}: đổi trang tính ở khối Chọn vùng.`,
+      );
+    }
+  });
 }
 
 /** Lỗi ở đúng vị trí hoặc bên trong vị trí đó. */
