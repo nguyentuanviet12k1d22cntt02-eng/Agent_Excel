@@ -181,6 +181,43 @@ test("xóa bước từ nút trên thẻ có hộp thoại xác nhận và cập
   expect(saved.content.steps.map((s) => s.id)).toEqual([SCRIPT.steps[0]?.id, SCRIPT.steps[2]?.id]);
 });
 
+test("sửa tên bước từ nút bút chì hoặc bấm đúp trên khối bước", async () => {
+  const api = setup();
+  renderApp(`/scripts/${VERSION_ID}`);
+  const diagram = await canvas();
+  const user = userEvent.setup();
+
+  await user.click(diagram.getByRole("button", { name: /^Sửa bước 2/ }));
+  const modal = within(screen.getByRole("dialog", { name: "Sửa bước 2" }));
+  const input = modal.getByLabelText("Tên bước");
+  expect(input).toHaveValue(SCRIPT.steps[1]?.title);
+
+  // Tên trống không lưu được
+  await user.clear(input);
+  await user.click(modal.getByRole("button", { name: "Lưu" }));
+  expect(modal.getByText("Nhập tên bước.")).toBeInTheDocument();
+
+  await user.type(input, "Chép công thức xuống");
+  await user.click(modal.getByRole("button", { name: "Lưu" }));
+  expect(screen.queryByRole("dialog", { name: "Sửa bước 2" })).not.toBeInTheDocument();
+  expect(diagram.getByRole("button", { name: /^2\. Chép công thức xuống/ })).toBeInTheDocument();
+
+  // Bấm đúp vào khối cũng mở hộp sửa; Hủy thì giữ nguyên
+  await user.dblClick(diagram.getByRole("button", { name: /^1\. Tổng tiền/ }));
+  await user.click(
+    within(screen.getByRole("dialog", { name: "Sửa bước 1" })).getByRole("button", { name: "Hủy" }),
+  );
+
+  await user.click(diagram.getByRole("button", { name: "Lưu sơ đồ" }));
+  await waitFor(() => expect(api.callsTo("POST", `/exercises/${EXERCISE_ID}/scripts`)).toHaveLength(1));
+  const saved = api.callsTo("POST", `/exercises/${EXERCISE_ID}/scripts`)[0]?.body as { content: Script };
+  expect(saved.content.steps.map((s) => s.title)).toEqual([
+    SCRIPT.steps[0]?.title,
+    "Chép công thức xuống",
+    SCRIPT.steps[2]?.title,
+  ]);
+});
+
 test("xóa bước đang chọn từ nút xóa trên thanh công cụ", async () => {
   setup();
   renderApp(`/scripts/${VERSION_ID}`);

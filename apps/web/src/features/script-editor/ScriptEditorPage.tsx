@@ -11,6 +11,7 @@ import { useExercise } from "@/features/materials/materialsApi";
 
 import { AddStepDialog } from "./AddStepDialog";
 import { BlockCanvas } from "./BlockCanvas";
+import { EditStepDialog } from "./EditStepDialog";
 import { RunInExcelDialog } from "./RunInExcelDialog";
 import { StepDetailEditor } from "./StepDetailEditor";
 import {
@@ -94,6 +95,7 @@ function DiagramEditor({ exercise, version, working }: EditorProps) {
   const [detailHost, setDetailHost] = useState<HTMLDivElement | null>(null);
   const [adding, setAdding] = useState<{ groupIndex?: number; beforeIndex?: number } | null>(null);
   const [deletingIndex, setDeletingIndex] = useState<number | null>(null);
+  const [editingIndex, setEditingIndex] = useState<number | null>(null);
   const [runningInExcel, setRunningInExcel] = useState(false);
   const nodeStorageKey = stepNodesStorageKey(exercise.id, version?.id);
   const [stepNodeMap, setStepNodeMap] = useState<StepNodeMap>(() => loadStepNodeMap(nodeStorageKey));
@@ -229,6 +231,7 @@ function DiagramEditor({ exercise, version, working }: EditorProps) {
   const savedRevision = (location.state as { savedRevision?: number } | null)?.savedRevision;
   const group = groups[activeGroup];
   const stepToDelete = deletingIndex !== null ? (draft.steps[deletingIndex] ?? null) : null;
+  const stepToEdit = editingIndex !== null ? (draft.steps[editingIndex] ?? null) : null;
   const conflict =
     (saveWorking.error instanceof ApiError && saveWorking.error.code === "script_draft_conflict") ||
     (finalize.error instanceof ApiError && finalize.error.code === "script_draft_conflict");
@@ -268,6 +271,7 @@ function DiagramEditor({ exercise, version, working }: EditorProps) {
       onAdd={(slot) => setAdding(slot ?? {})}
       onMove={moveBlock}
       onDelete={setDeletingIndex}
+      onEdit={setEditingIndex}
       canAdd={!busy && draft.steps.length < MAX_STEPS}
       readOnly={busy}
       actions={
@@ -466,6 +470,21 @@ function DiagramEditor({ exercise, version, working }: EditorProps) {
             }
             setSelectedId(createdId);
             setAdding(null);
+          }}
+        />
+      )}
+      {stepToEdit && editingIndex !== null && (
+        <EditStepDialog
+          step={stepToEdit}
+          order={
+            editingIndex -
+            (groups.find(({ start, end }) => editingIndex >= start && editingIndex < end)?.start ?? 0) +
+            1
+          }
+          onClose={() => setEditingIndex(null)}
+          onSave={(title) => {
+            updateStep(editingIndex, (step) => ({ ...step, title }));
+            setEditingIndex(null);
           }}
         />
       )}

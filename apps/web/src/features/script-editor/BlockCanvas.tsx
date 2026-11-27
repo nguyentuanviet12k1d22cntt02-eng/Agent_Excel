@@ -24,6 +24,7 @@ export function BlockCanvas({
   canAdd,
   readOnly,
   onDelete,
+  onEdit,
   actions,
   expandSlot,
   children,
@@ -37,6 +38,8 @@ export function BlockCanvas({
   onAdd: (slot?: DropSlot) => void;
   onMove: (from: number, to: number) => void;
   onDelete?: (index: number) => void;
+  /** Sửa thông tin của khối bước (tên bước): nút bút chì hoặc bấm đúp vào khối. */
+  onEdit?: (index: number) => void;
   canAdd: boolean;
   readOnly: boolean;
   actions?: ReactNode;
@@ -126,7 +129,35 @@ export function BlockCanvas({
           onDragStart={(event) => start(event, { kind: "step", index })}
           onDragEnd={end}
           onClick={() => onSelect(index)}
+          onDoubleClick={onEdit && !readOnly ? () => onEdit(index) : undefined}
         />
+        {onEdit && !readOnly && (
+          <button
+            type="button"
+            className="block-canvas__edit-btn"
+            title="Sửa tên bước"
+            aria-label={`Sửa bước ${String(order)}: ${title}`}
+            onClick={(event) => {
+              event.stopPropagation();
+              onEdit(index);
+            }}
+          >
+            <svg
+              width="13"
+              height="13"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M12 20h9" />
+              <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" />
+            </svg>
+          </button>
+        )}
         {onDelete && !readOnly && (
           <button
             type="button"
