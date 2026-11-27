@@ -336,6 +336,10 @@ class PreviewWindow(QWidget):
         self._sync()
 
     def _go(self, index: int) -> None:
+        """Nhảy tới bước được bấm trong danh sách; bấm lại bước đang làm thì giữ nguyên tiến độ."""
+        if index == self.session.index:
+            self.steps.setCurrentRow(index)
+            return
         self._navigate(lambda: self.session.go_to(index))
 
     def _next_hint(self) -> None:

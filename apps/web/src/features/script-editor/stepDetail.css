@@ -1,13 +1,74 @@
-/* Bảng sơ đồ quy trình nội dung chi tiết của bước - đồng bộ 100% giao diện với Sơ đồ kịch bản */
-.step-detail-wrapper {
-  display: grid;
-  gap: 16px;
+/* Bảng cấu hình của khối đang chọn: nằm dưới sơ đồ kịch bản */
+.step-config-section {
   margin-top: 16px;
 }
 
+/* Sơ đồ nội dung của bước: lồng trong khung của bước đang chọn trên sơ đồ kịch bản */
 .step-process-canvas {
-  margin-top: 0;
+  min-width: 0;
+  margin-top: 4px;
+  background: white;
+  border: 1px solid var(--studio-line);
+  border-radius: var(--radius);
   transition: all 0.25s ease;
+}
+
+/* Khung của bước đang chọn: tiêu đề bước ở trên, sơ đồ nội dung lồng bên trong */
+.block-canvas__nodes[data-has-expanded] {
+  display: flex;
+  flex-wrap: wrap;
+  overflow-x: visible;
+}
+
+.block-canvas__nodes[data-has-expanded] > .block-canvas__node {
+  flex: 0 0 220px;
+}
+
+.block-canvas__nodes[data-has-expanded] > .block-canvas__node[data-expanded] {
+  flex: 1 1 100%;
+  min-width: 0;
+}
+
+/* Hàng bị ngắt dòng nên bỏ mũi tên nối quanh khung mở rộng */
+.block-canvas__node[data-expanded]::before,
+.block-canvas__node[data-expanded]::after,
+.block-canvas__node[data-expanded] + .block-canvas__node::before,
+.block-canvas__node[data-expanded] + .block-canvas__node::after {
+  display: none;
+}
+
+.block-canvas__node[data-expanded] {
+  padding: 4px 12px 14px;
+  border: 2px solid var(--studio-blue);
+  border-radius: 14px;
+  background: white;
+  box-shadow: 0 6px 18px rgb(33 79 180 / 12%);
+}
+
+.block-canvas__node[data-expanded][data-invalid] {
+  border-color: #dc2626;
+}
+
+.block-canvas__node[data-expanded] > .block-canvas__card {
+  /* Thẻ mặc định cao 100% khung: ở khung mở rộng nó chỉ là dòng tiêu đề, sơ đồ nội dung nằm dưới nó */
+  height: auto;
+  min-height: 0;
+  padding: 8px 40px 8px 4px;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.block-canvas__node[data-expanded] > .block-canvas__card > strong {
+  font-size: 1.15rem;
+}
+
+.block-canvas__node[data-expanded] > .block-canvas__card .block-canvas__grip {
+  display: none;
+}
+
+.block-canvas__expanded {
+  min-width: 0;
 }
 
 .step-process-canvas .block-canvas__card {
@@ -47,8 +108,8 @@
   z-index: 2;
 }
 
-.block-canvas__node:hover .step-process__card-actions,
-.block-canvas__node:focus-within .step-process__card-actions,
+.block-canvas__node:hover > .step-process__card-actions,
+.block-canvas__node:focus-within > .step-process__card-actions,
 .block-canvas__card[aria-current="true"] ~ .step-process__card-actions {
   opacity: 1;
 }

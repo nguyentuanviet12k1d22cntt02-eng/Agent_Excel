@@ -214,11 +214,11 @@
   opacity: 0.5;
 }
 
-.block-canvas__node[data-drop-before="true"] .block-canvas__card {
+.block-canvas__node[data-drop-before="true"] > .block-canvas__card {
   box-shadow: -4px 0 var(--studio-blue);
 }
 
-.block-canvas__node[data-drop-after="true"] .block-canvas__card {
+.block-canvas__node[data-drop-after="true"] > .block-canvas__card {
   box-shadow: 4px 0 var(--studio-blue);
 }
 

@@ -43,6 +43,9 @@ export function fixHint(path: string): string {
     if (last === "pass_message") return "Mở khối Red Flag, nhập “Câu báo khi PASS”.";
     return "Mở khối Red Flag được khoanh đỏ, kiểm lại tiêu chí và thứ tự cờ trong luồng.";
   }
+  if (named.length === 2 && last === "guide") {
+    return "Bước có quá nhiều thao tác Chọn vùng / Chức năng: tách bớt sang một bước mới.";
+  }
   if (named.includes("guide")) {
     return "Mở khối Vùng / Chức năng được khoanh đỏ: nhập vùng ô hợp lệ, chọn lại nút Ribbon hoặc nhập lời dẫn.";
   }
@@ -236,40 +239,4 @@ export function stepProblems(
     })),
   );
   return [...blocking, ...incomplete];
-}
-
-/** Báo cáo tự kiểm (tầng 3) Backend lưu kèm mỗi bản: chạy các điều kiện trên file đề và file đáp án. */
-export interface SelfCheckLines {
-  errors?: string[];
-  warnings?: string[];
-}
-
-const REPORT_CHECK = /^bước (\S+), điều kiện (\d+) \([^)]*\): (.*)$/;
-const REPORT_FLAG = /^bước (\S+): cờ Red Flag (\d+) (.*)$/;
-const REPORT_STEP = /^bước (\S+): (.*)$/;
-
-/**
- * Đổi các dòng lỗi của báo cáo tự kiểm thành lỗi có đường dẫn trong kịch bản, để khoanh đúng bước và khối
- * (điều kiện → khối Red Flag chứa nó, cờ → khối Red Flag). Dòng không gắn được bước thì để ở "/".
- */
-export function reportIssues(lines: string[], script: { steps: { id: string }[] }): ScriptIssue[] {
-  const indexOf = (id: string) => script.steps.findIndex((step) => step.id === id);
-  return lines.map((line) => {
-    const check = REPORT_CHECK.exec(line);
-    const flag = REPORT_FLAG.exec(line);
-    const step = REPORT_STEP.exec(line);
-    let path = "/";
-    let message = line;
-    if (check?.[1] && indexOf(check[1]) >= 0) {
-      path = `/steps/${String(indexOf(check[1]))}/checks/${check[2] ?? "0"}`;
-      message = `Tự kiểm: ${check[3] ?? line}`;
-    } else if (flag?.[1] && indexOf(flag[1]) >= 0) {
-      path = `/steps/${String(indexOf(flag[1]))}/checkpoints/${String(Number(flag[2] ?? "1") - 1)}`;
-      message = `Tự kiểm: cờ ${flag[3] ?? ""}`.trim();
-    } else if (step?.[1] && indexOf(step[1]) >= 0) {
-      path = `/steps/${String(indexOf(step[1]))}`;
-      message = `Tự kiểm: ${step[2] ?? line}`;
-    }
-    return { path, where: path, message };
-  });
 }

@@ -25,6 +25,7 @@ export function BlockCanvas({
   readOnly,
   onDelete,
   actions,
+  expandSlot,
   children,
 }: {
   script: Script;
@@ -39,6 +40,8 @@ export function BlockCanvas({
   canAdd: boolean;
   readOnly: boolean;
   actions?: ReactNode;
+  /** Có thì bước đang chọn mở thành khung và gọi hàm này với ô trống để vẽ sơ đồ nội dung của bước vào đó. */
+  expandSlot?: (element: HTMLDivElement | null) => void;
   children?: ReactNode;
 }) {
   const [drag, setDrag] = useState<BlockDrag | null>(null);
@@ -96,10 +99,12 @@ export function BlockCanvas({
     const before = slot?.groupIndex === groupIndex && slot.beforeIndex === index;
     const after = slot?.groupIndex === groupIndex && slot.beforeIndex === index + 1;
     const errors = errorCounts?.get(index) ?? 0;
+    const expanded = selected && expandSlot !== undefined;
     return (
       <li
         key={step.id}
         className="block-canvas__node"
+        data-expanded={expanded || undefined}
         data-invalid={errors > 0 || undefined}
         data-dragging={drag?.kind === "step" && drag.index === index}
         data-drop-before={before}
@@ -149,6 +154,7 @@ export function BlockCanvas({
             </svg>
           </button>
         )}
+        {expanded && <div className="block-canvas__expanded" ref={expandSlot} />}
       </li>
     );
   }
@@ -157,7 +163,7 @@ export function BlockCanvas({
     <DiagramShell
       label="Sơ đồ kịch bản"
       title="Sơ đồ kịch bản"
-      description="Thêm bước và kéo khối để sắp xếp quy trình."
+      description="Thêm bước và kéo khối để sắp xếp quy trình. Bước đang chọn mở ra sơ đồ nội dung ngay trong khung."
       actions={
         <>
           <button
@@ -192,7 +198,12 @@ export function BlockCanvas({
               <h3>
                 {sheet} <span>{to - from} khối</span>
               </h3>
-              <ol className="block-canvas__nodes">
+              <ol
+                className="block-canvas__nodes"
+                data-has-expanded={
+                  expandSlot !== undefined && currentIndex >= from && currentIndex < to ? true : undefined
+                }
+              >
                 {script.steps
                   .slice(from, to)
                   .map((step, offset) => node(step, from + offset, offset + 1, groupIndex))}

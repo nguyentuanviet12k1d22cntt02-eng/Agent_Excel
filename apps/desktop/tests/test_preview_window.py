@@ -124,6 +124,21 @@ def test_window_shows_step_card_hints_and_progress(app: QApplication):
     assert len(watcher.requests) == 1  # đổi phần cần đọc theo bước mới
 
 
+def test_clicking_current_step_in_list_keeps_progress(app: QApplication):
+    view, watcher = window()
+    view.hint_button.click()
+    view.hint_button.click()
+    revision = watcher.visual_revision
+    view.steps.itemClicked.emit(view.steps.item(0))
+    assert view.session.index == 0
+    assert view.session.hint_level == 2  # không bị đặt lại về đầu bước
+    assert watcher.visual_revision == revision
+    view.steps.itemClicked.emit(view.steps.item(1))
+    assert view.session.index == 1
+    assert view.session.hint_level == 0
+    view.close()
+
+
 def test_selection_condition_works_without_overlay_and_ignores_old_step_signals(app: QApplication):
     script = deepcopy(SCRIPT)
     script["steps"][0]["checks"].append({"type": "range_selected", "range": "F9"})

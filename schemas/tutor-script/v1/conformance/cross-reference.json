@@ -18,29 +18,51 @@
     },
     {
       "name": "gợi ý cấp 3 khoanh ngoài vùng của bước",
-      "set": [["/steps/0/hints/2/highlight", [{ "cells": { "range": "Z99", "role": "target" } }]]],
+      "set": [
+        [
+          "/steps/0/hints/2/highlight",
+          [{ "cells": { "range": "Z99", "role": "target" } }]
+        ]
+      ],
       "expect": ["/steps/0/hints/2/highlight/0"]
     },
     {
       "name": "gợi ý cấp 3 khoanh nút không có trong bước",
-      "set": [["/steps/0/hints/2/highlight", [{ "ui": { "control": "Bold" } }]]],
+      "set": [
+        ["/steps/0/hints/2/highlight", [{ "ui": { "control": "Bold" } }]]
+      ],
       "expect": ["/steps/0/hints/2/highlight/0"]
     },
     {
       "name": "thẻ yêu cầu đặt ở trang tính khác",
-      "set": [["/steps/0/task_anchor", { "sheet": "Trang khác", "range": "A1" }]],
+      "set": [
+        ["/steps/0/task_anchor", { "sheet": "Trang khác", "range": "A1" }]
+      ],
       "expect": ["/steps/0/task_anchor"]
     },
     {
       "name": "thông báo đặt ở trang tính khác",
-      "set": [["/steps/0/notices", [{ "text": "Lưu ý.", "anchor": { "sheet": "Trang khác", "range": "A1" } }]]],
+      "set": [
+        [
+          "/steps/0/notices",
+          [
+            {
+              "text": "Lưu ý.",
+              "anchor": { "sheet": "Trang khác", "range": "A1" }
+            }
+          ]
+        ]
+      ],
       "expect": ["/steps/0/notices/0/anchor"]
     },
     {
       "name": "cờ đặt sau thao tác không có",
       "set": [
         ["/steps/0/checks/2/id", "s1_value"],
-        ["/steps/0/checkpoints", [{ "after": 3, "checks": ["s1_value"], "pass_message": "Đạt." }]]
+        [
+          "/steps/0/checkpoints",
+          [{ "after": 3, "checks": ["s1_value"], "pass_message": "Đạt." }]
+        ]
       ],
       "expect": ["/steps/0/checkpoints/0/after"]
     },
@@ -66,15 +88,80 @@
       "expect": ["/steps/0/checkpoints/1/after"]
     },
     {
+      "name": "cờ kiểm gộp ô ngay sau chọn vùng (thiếu khối Chức năng Trộn)",
+      "set": [
+        ["/steps/0/checks/2/id", "s1_value"],
+        [
+          "/steps/0/checks/-",
+          {
+            "id": "s1_merge",
+            "type": "merged",
+            "range": "F10:G10",
+            "merged": true
+          }
+        ],
+        [
+          "/steps/0/guide",
+          [
+            { "action": "select_cells", "range": "F9", "text": "Chọn F9." },
+            { "action": "click", "control": "AutoSum", "text": "Bấm AutoSum." },
+            {
+              "action": "select_cells",
+              "range": "F10:G10",
+              "text": "Chọn F10:G10."
+            }
+          ]
+        ],
+        [
+          "/steps/0/checkpoints",
+          [
+            { "after": 2, "checks": ["s1_value"], "pass_message": "Đạt." },
+            { "after": 3, "checks": ["s1_merge"], "pass_message": "Đạt." }
+          ]
+        ]
+      ],
+      "expect": ["/steps/0/checkpoints/1"]
+    },
+    {
+      "name": "cờ kiểm giá trị ngay sau chọn vùng hợp lệ (học viên gõ vào ô, không cần nút)",
+      "set": [
+        ["/steps/0/checks/2/id", "s1_value"],
+        [
+          "/steps/0/guide",
+          [{ "action": "select_cells", "range": "F9", "text": "Chọn F9." }]
+        ],
+        [
+          "/steps/0/checkpoints",
+          [{ "after": 1, "checks": ["s1_value"], "pass_message": "Đạt." }]
+        ]
+      ],
+      "expect": []
+    },
+    {
       "name": "cờ trỏ tới điều kiện không có",
-      "set": [["/steps/0/checkpoints", [{ "after": 0, "checks": ["khong_co"], "pass_message": "Đạt." }]]],
+      "set": [
+        [
+          "/steps/0/checkpoints",
+          [{ "after": 0, "checks": ["khong_co"], "pass_message": "Đạt." }]
+        ]
+      ],
       "expect": ["/steps/0/checkpoints/0/checks/0"]
     },
     {
       "name": "cờ dựa vào xác nhận Đã xong",
       "set": [
-        ["/steps/0/checks/-", { "id": "s1_ok", "type": "observation_only", "confirm_text": "Bấm Đã xong." }],
-        ["/steps/0/checkpoints", [{ "after": 0, "checks": ["s1_ok"], "pass_message": "Đạt." }]]
+        [
+          "/steps/0/checks/-",
+          {
+            "id": "s1_ok",
+            "type": "observation_only",
+            "confirm_text": "Bấm Đã xong."
+          }
+        ],
+        [
+          "/steps/0/checkpoints",
+          [{ "after": 0, "checks": ["s1_ok"], "pass_message": "Đạt." }]
+        ]
       ],
       "expect": ["/steps/0/checkpoints/0/checks/0"]
     },
@@ -101,7 +188,11 @@
           [
             { "action": "select_cells", "range": "F9", "text": "Chọn F9." },
             { "action": "click", "control": "AutoSum", "text": "Bấm AutoSum." },
-            { "action": "select_sheet", "sheet": "Bài 01", "text": "Mở trang tính." }
+            {
+              "action": "select_sheet",
+              "sheet": "Bài 01",
+              "text": "Mở trang tính."
+            }
           ]
         ]
       ],
@@ -113,7 +204,11 @@
         [
           "/steps/0/guide",
           [
-            { "action": "select_sheet", "sheet": "Bài 01", "text": "Mở trang tính." },
+            {
+              "action": "select_sheet",
+              "sheet": "Bài 01",
+              "text": "Mở trang tính."
+            },
             { "action": "select_cells", "range": "F9", "text": "Chọn F9." },
             { "action": "click", "control": "AutoSum", "text": "Bấm AutoSum." }
           ]
@@ -137,18 +232,28 @@
     },
     {
       "name": "vùng kỳ vọng khác kích thước vùng kiểm",
-      "set": [["/steps/0/checks/2/expected", { "from": "range", "range": "A1:B2" }]],
+      "set": [
+        ["/steps/0/checks/2/expected", { "from": "range", "range": "A1:B2" }]
+      ],
       "expect": ["/steps/0/checks/2/expected"]
     },
     {
       "name": "phản hồi cho mã lỗi mà điều kiện không trả về",
-      "set": [["/steps/0/feedback/-", { "code": "no_fill", "message": "Ô chưa được tô màu nền." }]],
+      "set": [
+        [
+          "/steps/0/feedback/-",
+          { "code": "no_fill", "message": "Ô chưa được tô màu nền." }
+        ]
+      ],
       "expect": ["/steps/0/feedback"]
     },
     {
       "name": "câu hỏi kèm xác nhận Đã xong",
       "set": [
-        ["/steps/0/checks/-", { "type": "observation_only", "confirm_text": "Bấm Đã xong." }],
+        [
+          "/steps/0/checks/-",
+          { "type": "observation_only", "confirm_text": "Bấm Đã xong." }
+        ],
         [
           "/steps/0/checks/-",
           {
@@ -169,12 +274,32 @@
     },
     {
       "name": "trang tính chính của bước khác nhóm",
-      "set": [["/sheet_groups", [{ "sheet": "Bài 02", "step_ids": ["s1_first_total", "s2_copy_down", "s3_grand_total"] }]]],
+      "set": [
+        [
+          "/sheet_groups",
+          [
+            {
+              "sheet": "Bài 02",
+              "step_ids": ["s1_first_total", "s2_copy_down", "s3_grand_total"]
+            }
+          ]
+        ]
+      ],
       "expect": ["/steps/0/targets/cells"]
     },
     {
       "name": "nhóm trang tính đảo thứ tự bước",
-      "set": [["/sheet_groups", [{ "sheet": "Bài 01", "step_ids": ["s2_copy_down", "s1_first_total", "s3_grand_total"] }]]],
+      "set": [
+        [
+          "/sheet_groups",
+          [
+            {
+              "sheet": "Bài 01",
+              "step_ids": ["s2_copy_down", "s1_first_total", "s3_grand_total"]
+            }
+          ]
+        ]
+      ],
       "expect": ["/sheet_groups"]
     },
     {

@@ -221,7 +221,6 @@ export function createDefaultNode(
 
 /** Thao tác trong `guide` mà Sơ đồ nội dung diễn tả được: chọn vùng ô và bấm nút. */
 type GuideItem = NonNullable<Step["guide"]>[number];
-const MAX_GUIDE = 8;
 export const MAX_CHECKPOINTS = 8;
 
 /** guide chỉ gồm chọn vùng ô / bấm nút thì sơ đồ sinh lại được; có chọn cột-dòng hay quan sát thì giữ nguyên. */
@@ -432,7 +431,8 @@ function applyFlow(step: Step, nodes: StepContentNode[]): Pick<Step, "checks" | 
     const item = guideItemOf(node);
     if (item) generatedGuide.push(item);
   }
-  const guide = regenerate ? generatedGuide.slice(0, MAX_GUIDE) : step.guide;
+  // Không cắt bớt: vượt giới hạn của lược đồ thì báo lỗi chặn lưu, tránh mất thao tác mà không ai hay
+  const guide = regenerate ? generatedGuide : step.guide;
 
   const used = new Set(flagNodes.flatMap((n) => n.existing));
   const kept = step.checks

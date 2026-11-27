@@ -1,4 +1,5 @@
 import { type DragEvent, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 
 import type { Step } from "@/api/types";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
@@ -75,7 +76,10 @@ export function StepDetailEditor({
   onChangeNodes,
   onChange,
   onDeleteStep,
+  diagramHost,
 }: {
+  /** Ô trong khung của bước đang chọn (trên sơ đồ kịch bản): sơ đồ nội dung được vẽ lồng vào đó. */
+  diagramHost?: HTMLElement | null;
   exerciseId?: string;
   step: Step;
   index: number;
@@ -162,17 +166,17 @@ export function StepDetailEditor({
     setSelectedNodeId(nextNodes[0]?.id ?? null);
   }
 
-  return (
-    <div className="step-detail-wrapper">
+  const diagram = (
+    <>
       <div
-        className="block-canvas step-process-canvas"
+        className="step-process-canvas"
         role="region"
         aria-label={`Sơ đồ nội dung bước ${String(index + 1)}`}
       >
         <header className="block-canvas__toolbar">
           <div>
             <h2>
-              Sơ đồ nội dung: Bước {index + 1}. {step.title || "Bước chưa có tên"}
+              Sơ đồ nội dung của bước
               {isCollapsed && <span className="step-process__collapsed-badge">Đã thu gọn</span>}
             </h2>
             <p className="muted small">
@@ -395,21 +399,30 @@ export function StepDetailEditor({
           </div>
         </div>
       </div>
+    </>
+  );
 
-      {/* Giao diện cấu hình riêng dưới trang cho từng loại node */}
-      <div ref={configSectionRef}>
-        <NodeConfigPanel
-          exerciseId={exerciseId}
-          stepIndex={index}
-          node={activeNode}
-          fieldErrors={activeNode ? fieldErrors.get(activeNode.id) : undefined}
-          step={step}
-          nodes={nodes}
-          sheets={sheets}
-          readOnly={readOnly}
-          onChange={handleUpdateNode}
-        />
-      </div>
+  // Giao diện cấu hình riêng dưới trang cho từng loại node
+  const config = (
+    <div ref={configSectionRef} className="step-config-section">
+      <NodeConfigPanel
+        exerciseId={exerciseId}
+        stepIndex={index}
+        node={activeNode}
+        fieldErrors={activeNode ? fieldErrors.get(activeNode.id) : undefined}
+        step={step}
+        nodes={nodes}
+        sheets={sheets}
+        readOnly={readOnly}
+        onChange={handleUpdateNode}
+      />
+    </div>
+  );
+
+  return (
+    <>
+      {diagramHost ? createPortal(diagram, diagramHost) : diagram}
+      {config}
 
       {addAt !== null && (
         <AddNodeKindDialog
@@ -441,7 +454,7 @@ export function StepDetailEditor({
           </p>
         </ConfirmDialog>
       )}
-    </div>
+    </>
   );
 }
 

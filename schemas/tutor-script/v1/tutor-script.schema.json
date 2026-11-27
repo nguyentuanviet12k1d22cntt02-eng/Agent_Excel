@@ -127,7 +127,7 @@
           "description": "Số thao tác của guide đứng trước cờ (0 = trước thao tác đầu tiên).",
           "type": "integer",
           "minimum": 0,
-          "maximum": 8
+          "maximum": 20
         },
         "checks": {
           "description": "id các điều kiện trong checks của bước làm bằng chứng. Không dùng observation_only (tự xác nhận, không kiểm chứng được).",
@@ -365,7 +365,7 @@
           "description": "Chuỗi thao tác dẫn từng bước trên Excel: gia sư chỉ khoanh MỘT chỗ mỗi lúc (chọn vùng xong mới chỉ nút, mở menu xong mới chỉ mục trong menu); làm lệch (bỏ chọn, đóng menu) thì quay lại chỗ đó.",
           "type": "array",
           "minItems": 1,
-          "maxItems": 8,
+          "maxItems": 20,
           "items": { "$ref": "#/$defs/guide_item" }
         },
         "feedback": {
@@ -481,7 +481,7 @@
           "description": "Chuỗi thao tác dùng chung ở cấp 3 và 4. Sau khi chọn đúng vùng mới chỉ nút hoặc mục menu, mất vùng chọn thì trở lại thao tác chọn.",
           "type": "array",
           "minItems": 1,
-          "maxItems": 8,
+          "maxItems": 20,
           "items": { "$ref": "#/$defs/guide_item" }
         },
         "alternative": { "description": "Cách làm khác (nếu có).", "$ref": "#/$defs/message" }

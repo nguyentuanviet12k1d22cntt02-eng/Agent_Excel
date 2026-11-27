@@ -83,8 +83,9 @@ def test_selection_condition_is_saved_and_included_in_desktop_preview(client: Te
     assert saved.status_code == 201, saved.json()
     version = saved.json()
     assert version["content"]["steps"][0]["checks"][-1] == condition
-    assert any("range_selected" in warning for warning in version["self_check_report"]["warnings"])
     headers, _ = setup
+    report = client.post(f"/api/v1/scripts/{version['id']}/self-check", headers=headers).json()
+    assert any("range_selected" in warning for warning in report["warnings"])
     response = client.get(f"/api/v1/scripts/{version['id']}/preview-bundle", headers=headers)
     assert response.status_code == 200
     assert response.json()["content"]["steps"][0]["checks"][-1] == condition
@@ -121,17 +122,14 @@ def test_script_for_another_exercise_is_rejected(client: TestClient, setup, b22_
     assert save(client, setup, other).json()["code"] == "exercise_mismatch"
 
 
-def test_submit_requires_passing_self_check(client: TestClient, setup, b22_script: dict):
+def test_save_and_submit_do_not_grade_on_files(client: TestClient, setup, b22_script: dict):
     wrong = copy.deepcopy(b22_script)
-    # Hợp lệ lược đồ nhưng sai trên file đáp án: hàm yêu cầu không phải hàm đáp án dùng
+    # Hợp lệ lược đồ nhưng sai trên file đáp án: Web chỉ soạn quy trình nên vẫn lưu, gửi duyệt được
     wrong["steps"][0]["checks"][1]["functions"] = ["AVERAGE"]
     version = save(client, setup, wrong).json()
+    assert "errors" not in version["self_check_report"]
     response = act(client, setup, version["id"], "submit")
-    assert (response.status_code, response.json()["code"]) == (409, "self_check_failed")
-    assert any("không đạt trên đáp án" in e["message"] for e in response.json()["errors"])
-    headers, _ = setup
-    status = client.get(f"/api/v1/scripts/{version['id']}", headers=headers).json()["status"]
-    assert status == "draft"
+    assert (response.status_code, response.json()["status"]) == (200, "pending_review")
 
 
 def test_invalid_transitions_and_reject(client: TestClient, setup, b22_script: dict):

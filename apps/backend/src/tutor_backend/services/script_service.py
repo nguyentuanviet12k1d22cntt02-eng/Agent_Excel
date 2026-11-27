@@ -2,7 +2,8 @@
 
 - Mỗi lần lưu là một revision mới, không sửa đè; nội dung bản đã duyệt/phát hành không bao giờ đổi.
 - Trạng thái: draft → pending_review → approved → published → archived; từ chối: pending_review → draft.
-- NFR-13: chỉ gửi duyệt được khi kịch bản qua cả 3 tầng kiểm (lược đồ, tham chiếu chéo, tự kiểm trên file).
+- Gửi duyệt chỉ cần qua tầng 1–2 (lược đồ, tham chiếu chéo). Web chỉ soạn quy trình; tự kiểm trên file
+  (tầng 3) không chạy khi lưu hay gửi duyệt, chỉ chạy khi gọi tay `/self-check`.
 """
 
 import tempfile
@@ -88,15 +89,24 @@ def list_versions(db: Session, exercise_id: uuid.UUID) -> list[ScriptVersion]:
     return list(db.scalars(query))
 
 
-def full_report(content: dict[str, Any], starter: Path, solution: Path) -> tuple[dict[str, Any], list[str]]:
-    """Báo cáo 3 tầng (SelfCheckReport trong openapi.yaml) và danh sách lỗi chặn gửi duyệt."""
+def validation_report(content: dict[str, Any]) -> tuple[dict[str, Any], list[str]]:
+    """Báo cáo tầng 1–2 (lược đồ, tham chiếu chéo) và danh sách lỗi chặn gửi duyệt.
+
+    Web chỉ soạn quy trình nên lưu và gửi duyệt không mở file đề/đáp án; việc chấm trên file
+    do Desktop làm khi chạy thử.
+    """
     validation = validate_script(content)
     report: dict[str, Any] = {
         "schema_ok": validation.schema_ok,
         "cross_reference_errors": [str(i) for i in validation.cross_reference_issues],
     }
-    blocking = [str(i) for i in validation.schema_issues + validation.cross_reference_issues]
-    if validation.schema_ok:
+    return report, [str(i) for i in validation.schema_issues + validation.cross_reference_issues]
+
+
+def full_report(content: dict[str, Any], starter: Path, solution: Path) -> tuple[dict[str, Any], list[str]]:
+    """Báo cáo đủ 3 tầng (SelfCheckReport trong openapi.yaml), chỉ chạy khi gọi tay `/self-check`."""
+    report, blocking = validation_report(content)
+    if report["schema_ok"]:
         self_check = self_check_files(content, starter, solution)
         report |= self_check.to_dict()
         blocking += list(self_check.errors)
@@ -117,7 +127,7 @@ def save_revision(
     *,
     version_id: uuid.UUID | None = None,
 ) -> ScriptVersion:
-    """Giảng viên lưu bản mới (tạo hoặc sửa). Kiểm tầng 1–2 trước khi lưu; tầng 3 lưu vào báo cáo."""
+    """Giảng viên lưu bản mới (tạo hoặc sửa). Chỉ kiểm tầng 1–2, không chấm trên file."""
     if content.get("exercise", {}).get("id") != exercise.code:
         errors = [{"path": "/exercise/id", "message": f"phải là mã bài {exercise.code}"}]
         raise InvalidError("Kịch bản không thuộc bài tập này", code="exercise_mismatch", errors=errors)
@@ -135,7 +145,7 @@ def save_revision(
             raise InvalidError("Revision gốc thuộc bài khác", code="parent_mismatch")
         if parent.origin in (ScriptOrigin.AI, ScriptOrigin.AI_EDITED):
             origin = ScriptOrigin.AI_EDITED  # giữ nguồn gốc của bản nháp AI đã lưu
-    report, _ = full_report(content, *_exercise_files(store, exercise))
+    report, _ = validation_report(content)
     # Đồng bộ cấp số revision giữa các giảng viên soạn cùng một bài trên PostgreSQL.
     db.execute(select(Exercise.id).where(Exercise.id == exercise.id).with_for_update())
     version = create_version(
@@ -213,10 +223,7 @@ def transition(version: ScriptVersion, action: str) -> ScriptStatus:
 
 def submit(db: Session, store: FileStore, version: ScriptVersion) -> ScriptVersion:
     target = transition(version, "submit")
-    exercise = db.get(Exercise, version.exercise_id)
-    if exercise is None:
-        raise NotFoundError("Không tìm thấy bài tập", code="exercise_not_found")
-    report, blocking = full_report(version.content, *_exercise_files(store, exercise))
+    report, blocking = validation_report(version.content)
     version.self_check_report = report
     if blocking:
         db.commit()

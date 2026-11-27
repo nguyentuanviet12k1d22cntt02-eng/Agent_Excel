@@ -46,10 +46,20 @@ def _target_issues(path: str, step: Mapping[str, Any], default_sheet: str) -> It
                 yield ScriptIssue(where, f"nút {item['ui']['control']} không có trong targets.ui của bước")
 
 
+# Kết quả chỉ có được bằng lệnh trên Ribbon (không gõ vào ô được): cờ kiểm chúng mà đứng ngay sau chọn vùng
+# thì luồng thiếu khối Chức năng, gia sư dẫn tới chọn vùng rồi không còn gì để dẫn
+COMMAND_ONLY_CHECKS = frozenset({"merged", "alignment", "border", "fill"})
+FLAG_AFTER_SELECTION_MESSAGE = (
+    "cờ kiểm gộp ô / căn lề / kẻ khung / tô nền nhưng đặt ngay sau thao tác chọn vùng: gia sư dẫn tới chọn "
+    "vùng rồi không còn gì để dẫn; thêm khối Chức năng (ví dụ Trộn) trước cờ"
+)
+
+
 def _checkpoint_issues(path: str, step: Mapping[str, Any]) -> Iterator[ScriptIssue]:
     """Red Flag chỉ dựa trên điều kiện chấm được của chính bước, đặt đúng chỗ trong chuỗi guide."""
     by_id = {check["id"]: check for check in step["checks"] if "id" in check}
-    total = len(step.get("guide", []))
+    guide = step.get("guide", [])
+    total = len(guide)
     previous = -1
     for c, checkpoint in enumerate(step.get("checkpoints", [])):
         base = f"{path}/checkpoints/{c}"
@@ -61,6 +71,10 @@ def _checkpoint_issues(path: str, step: Mapping[str, Any]) -> Iterator[ScriptIss
         if after < previous:
             yield ScriptIssue(f"{base}/after", "các cờ phải theo thứ tự trong luồng (after tăng dần)")
         previous = after
+        if 0 < after <= total and guide[after - 1]["action"] in {"select", "select_cells"}:
+            types = {by_id[check_id]["type"] for check_id in checkpoint["checks"] if check_id in by_id}
+            if types & COMMAND_ONLY_CHECKS and "range_selected" not in types:
+                yield ScriptIssue(base, FLAG_AFTER_SELECTION_MESSAGE)
         for i, check_id in enumerate(checkpoint["checks"]):
             where = f"{base}/checks/{i}"
             check = by_id.get(check_id)

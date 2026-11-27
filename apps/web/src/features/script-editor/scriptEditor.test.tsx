@@ -238,6 +238,12 @@ test("chọn bước mở sơ đồ nội dung quy trình và cấu hình dướ
   // Sơ đồ nội dung quy trình của bước 1 xuất hiện với các khối
   const detailRegion = screen.getByRole("region", { name: /^Sơ đồ nội dung bước 1/ });
   expect(detailRegion).toBeInTheDocument();
+  // Sơ đồ nội dung lồng trong khung của bước đang chọn; bảng cấu hình thì nằm ngoài sơ đồ kịch bản
+  const stepFrame = diagram.getByRole("button", { name: /^1\. Tổng tiền/ }).closest("li");
+  expect(stepFrame).toHaveAttribute("data-expanded", "true");
+  expect(stepFrame).toContainElement(detailRegion);
+  const scriptRegion = screen.getByRole("region", { name: "Sơ đồ kịch bản" });
+  expect(scriptRegion).not.toContainElement(screen.getByRole("region", { name: "Cấu hình node bước 1" }));
   const detail = within(detailRegion);
   expect(detail.getByRole("button", { name: /^1\. Thông báo thường:/ })).toBeInTheDocument();
   expect(detail.getAllByRole("button", { name: /Chọn vùng/ }).length).toBeGreaterThan(0);
@@ -653,7 +659,7 @@ test("không kéo khối sang nhóm trang tính khác", async () => {
   expect(api.callsTo("POST", `/exercises/${EXERCISE_ID}/scripts`)).toEqual([]);
 });
 
-test("hiện kết quả tự kiểm của bản đang mở và khoanh bước, khối lỗi", async () => {
+test("không hiện kết quả tự kiểm trên file của bản cũ: Web chỉ soạn quy trình", async () => {
   const api = setup();
   api.on("GET", "/scripts/:id", {
     ...version(),
@@ -663,19 +669,14 @@ test("hiện kết quả tự kiểm của bản đang mở và khoanh bước, 
       errors: [
         "bước s1_first_total, điều kiện 2 (value_equals): không đạt trên đáp án (wrong_value: F9 = 5)",
       ],
-      warnings: ["bước s2_copy_down, điều kiện 0 (is_formula): đã đạt sẵn trên file đề (điều kiện giữ?)"],
+      warnings: [],
       hint_text_issues: [],
     },
   });
   renderApp(`/scripts/${VERSION_ID}`);
   const diagram = await canvas();
-  const report = within(screen.getByRole("region", { name: "Tự kiểm trên file đề và đáp án" }));
-  expect(report.getByText(/1 lỗi/)).toBeInTheDocument();
-  expect(report.getByText(/Tự kiểm: không đạt trên đáp án/)).toBeInTheDocument();
-  expect(report.getByText("1 điểm nên xem lại")).toBeInTheDocument();
-  expect(diagram.getByRole("button", { name: /^1\. Tổng tiền/ }).closest("li")).toHaveAttribute(
+  expect(screen.queryByText(/Tự kiểm/)).not.toBeInTheDocument();
+  expect(diagram.getByRole("button", { name: /^1\. Tổng tiền/ }).closest("li")).not.toHaveAttribute(
     "data-invalid",
   );
-  // Lỗi tự kiểm không chặn lưu bản mới (Backend kiểm lại khi lưu)
-  expect(screen.queryByRole("region", { name: "Chỗ cần sửa để lưu sơ đồ" })).not.toBeInTheDocument();
 });

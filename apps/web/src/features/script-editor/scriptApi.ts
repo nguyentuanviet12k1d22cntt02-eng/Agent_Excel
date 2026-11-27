@@ -155,16 +155,3 @@ export function useFinalizeWorkingScriptDraft(exerciseId: string) {
     },
   });
 }
-
-export function useRerunSelfCheck(versionId: string) {
-  const client = useQueryClient();
-  return useMutation({
-    mutationFn: () =>
-      unwrap(api.POST("/scripts/{version_id}/self-check", { params: { path: { version_id: versionId } } })),
-    onSuccess: (report) => {
-      client.setQueryData<ScriptVersion>(queryKeys.script(versionId), (version) =>
-        version ? { ...version, self_check_report: report } : version,
-      );
-    },
-  });
-}

@@ -52,6 +52,27 @@ def test_position_goes_forward_with_the_screen_and_back_when_it_changes():
     assert at(True, set()) == 1  # nút chưa hiện (đang ở thẻ khác): vẫn ở bước bấm nút (khung chỉ vào thẻ)
 
 
+def test_position_stays_in_first_select_click_pair_when_later_buttons_are_also_visible():
+    """Nhiều cặp chọn → bấm trong một guide (gộp B16:B17, C16:C17, rồi ngắt dòng): nút của cặp cuối cũng hiện
+    trên Ribbon, nhưng vùng đầu vừa chọn xong thì phải dẫn bấm nút của cặp đầu, không nhảy tới cuối."""
+    items = parse_guide(
+        {
+            "guide": [
+                {"action": "select_cells", "range": "B16:B17", "text": "Bôi 2 ô"},
+                {"action": "click", "control": "MergeCenter", "tab": "TabHome", "text": "Bấm Gộp"},
+                {"action": "select_cells", "range": "C16:C17", "text": "Bôi 2 ô"},
+                {"action": "click", "control": "MergeCenter", "tab": "TabHome", "text": "Bấm Gộp"},
+                {"action": "select_cells", "range": "C16", "text": "Chọn C16"},
+                {"action": "click", "control": "WrapText", "tab": "TabHome", "text": "Bấm Ngắt dòng"},
+            ]
+        }
+    )
+    everything = {1, 3, 5}
+    assert position(items, False, lambda i: i in everything) == 0
+    assert position(items, True, lambda i: i in everything) == 1
+    assert position(items, True, lambda i: False) == 1
+
+
 class FakeLink:
     """Excel giả cho luồng giám sát: vùng chọn, tiêu đề cột, nút/mục menu đang hiện."""
 

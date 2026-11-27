@@ -375,6 +375,9 @@ type AddIssue = (path: string, message: string) => void;
  * Các luật tầng 2 của excel_core/script/cross_reference.py mà biểu mẫu chưa kiểm ở trên. Hai bên phải phát hiện
  * cùng lỗi tại cùng chỗ: bộ ca dùng chung ở schemas/tutor-script/v1/conformance/cross-reference.json.
  */
+/** Kết quả chỉ có được bằng lệnh trên Ribbon (không gõ vào ô được), cùng danh sách với excel_core. */
+const COMMAND_ONLY_CHECKS = new Set(["merged", "alignment", "border", "fill"]);
+
 function stepRuleIssues(script: Script, step: Step, index: number, add: AddIssue) {
   const base = `/steps/${String(index)}`;
   const defaultSheet = script.exercise.sheet;
@@ -407,6 +410,19 @@ function stepRuleIssues(script: Script, step: Step, index: number, add: AddIssue
     }
     if (checkpoint.after < previous) add(`${at}/after`, "Các cờ phải theo thứ tự trong luồng.");
     previous = checkpoint.after;
+    // Cờ kiểm gộp ô / căn lề / kẻ khung / tô nền ngay sau chọn vùng: luồng thiếu khối Chức năng (ví dụ Trộn)
+    const before = step.guide?.[checkpoint.after - 1]?.action;
+    if (
+      checkpoint.after > 0 &&
+      (before === "select" || before === "select_cells") &&
+      checkpoint.checks.some((id) => COMMAND_ONLY_CHECKS.has(byId.get(id)?.type ?? "")) &&
+      !checkpoint.checks.some((id) => byId.get(id)?.type === "range_selected")
+    ) {
+      add(
+        at,
+        "Cờ kiểm gộp ô / căn lề / kẻ khung / tô nền nhưng đặt ngay sau khối Chọn vùng: gia sư dẫn tới chọn vùng rồi không còn gì để dẫn. Thêm khối Chức năng (ví dụ Trộn) trước cờ.",
+      );
+    }
     checkpoint.checks.forEach((id, i) => {
       const check = byId.get(id);
       if (!check) add(`${at}/checks/${String(i)}`, `Không có điều kiện ${id} trong bước.`);

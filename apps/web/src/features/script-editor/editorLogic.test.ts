@@ -11,7 +11,7 @@ import {
   sameCriterion,
   summarizeCriterion,
 } from "./criteriaCatalog";
-import { nodeProblems, reportIssues, stepIndexOf } from "./saveReadiness";
+import { fixHint, nodeProblems, stepIndexOf } from "./saveReadiness";
 import { codesForCheckType, describePath, formIssues, stepCodes, validateScript } from "./scriptSchema";
 import {
   applyNodesToStep,
@@ -484,6 +484,42 @@ test("khối Chọn trang tính lưu thành thao tác select_sheet ở đầu ch
   ]);
 });
 
+test("bước nhiều thao tác giữ đủ chuỗi dẫn, vượt giới hạn lược đồ thì báo lỗi thay vì cắt bớt", () => {
+  const script = clone(b22) as unknown as Script;
+  const step = script.steps[0];
+  if (!step) throw new Error("thiếu bước");
+  const sheet = script.exercise.sheet;
+  const base = resolveStepNodes(step, [sheet]);
+  const flow = base.filter((n) => n.kind === "range" || n.kind === "function");
+  const repeat = (times: number) =>
+    Array.from({ length: times }, (_, round) =>
+      flow.map((n) => ({ ...n, id: `${n.id}_${String(round)}` })),
+    ).flat();
+  // Có khối Chọn trang tính thì chuỗi dẫn luôn sinh lại từ luồng trên sơ đồ
+  const notices = [
+    ...base.filter((n) => n.kind === "notice"),
+    createDefaultNode("sheet", base, step, [sheet]),
+  ];
+  const guideLength = (rounds: number) =>
+    applyNodesToStep(step, [...notices, ...repeat(rounds)]).guide?.length ?? 0;
+  const actionsPerRound = guideLength(1) - 1;
+  expect(actionsPerRound).toBeGreaterThan(0);
+
+  const rounds = Math.floor(15 / actionsPerRound);
+  const long = applyNodesToStep(step, [...notices, ...repeat(rounds)]);
+  expect(long.guide).toHaveLength(1 + rounds * actionsPerRound);
+  expect(long.guide?.length).toBeGreaterThan(8);
+  script.steps[0] = long;
+  // (Các lỗi khác của luồng lặp — thiếu Red Flag giữa hai lần chọn vùng — không thuộc phạm vi test này)
+  expect(validateScript(script).some((issue) => issue.path === "/steps/0/guide")).toBe(false);
+
+  const tooLong = applyNodesToStep(step, [...notices, ...repeat(Math.ceil(21 / actionsPerRound))]);
+  expect(tooLong.guide?.length).toBeGreaterThan(20);
+  script.steps[0] = tooLong;
+  expect(validateScript(script).some((issue) => issue.path === "/steps/0/guide")).toBe(true);
+  expect(fixHint("/steps/0/guide")).toContain("tách bớt sang một bước mới");
+});
+
 describe("bộ ca kiểm tầng 2 dùng chung với excel_core (Backend, Desktop)", async () => {
   const { default: suite } = await import("@schemas/tutor-script/v1/conformance/cross-reference.json");
   const setAt = (root: unknown, pointer: string, value: unknown) => {
@@ -513,19 +549,4 @@ describe("bộ ca kiểm tầng 2 dùng chung với excel_core (Backend, Desktop
       }
     });
   }
-});
-
-test("đổi dòng lỗi tự kiểm thành đường dẫn trong kịch bản", () => {
-  const script = { steps: [{ id: "s1" }, { id: "s2" }] };
-  expect(
-    reportIssues(
-      [
-        "bước s2, điều kiện 3 (merged): không đạt trên đáp án (not_merged: vùng chưa gộp)",
-        "bước s1: cờ Red Flag 2 đã đạt sẵn trên file đề, không chứng minh được học viên đã làm (chọn tiêu chí khác)",
-        "bước s1: mọi điều kiện đã đạt sẵn trên file đề",
-        "điều kiện toàn bài, điều kiện 0 (data_unchanged): không đạt trên file đề (source_modified)",
-      ],
-      script,
-    ).map((issue) => issue.path),
-  ).toEqual(["/steps/1/checks/3", "/steps/0/checkpoints/1", "/steps/0", "/"]);
 });

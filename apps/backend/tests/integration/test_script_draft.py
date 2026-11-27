@@ -206,4 +206,5 @@ def test_authoring_suggests_checks_and_remaps_a_source_without_writing_it(
         f"{draft_url}/finalize", headers=headers, json={"edit_token": draft.json()["edit_token"]}
     )
     assert finalized.status_code == 201, finalized.json()
-    assert finalized.json()["self_check_report"]["checks"][0]["passes_on_solution"]
+    # Lưu chỉ kiểm tầng 1–2, không chấm trên file đề/đáp án
+    assert finalized.json()["self_check_report"] == {"schema_ok": True, "cross_reference_errors": []}

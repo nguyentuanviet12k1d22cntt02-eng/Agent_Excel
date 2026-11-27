@@ -13,6 +13,7 @@ from typing import Any
 from excel_core.address import AddressError, column_index, column_letter, parse_range
 
 _AREA = re.compile(r"^([A-Z]{1,3})?([1-9][0-9]*)?(?::([A-Z]{1,3})?([1-9][0-9]*)?)?$")
+_SELECT_ACTIONS = {"select", "select_cells", "select_sheet"}
 WHOLE = "*"  # vùng chọn cả dòng khi đang xét cột (hoặc cả cột khi xét dòng): phủ mọi cột/dòng
 
 
@@ -112,7 +113,10 @@ def position(items: Sequence[GuideItem], selection_ok: bool, shown: Callable[[in
     (mục trong menu chỉ hiện khi menu cha đang mở). `shown(i)` hỏi mục i có đang hiện không."""
     if items and items[0].action in {"select", "select_cells"} and not selection_ok:
         return 0
-    controls = [i for i, item in enumerate(items) if item.action in {"click", "observe"}]
+    # Chỉ xét cặp "chọn → bấm" đầu: các cặp sau (chọn vùng khác rồi bấm nút khác) do cờ kiểm tra đưa tới,
+    # nếu không thì nút của cặp cuối cũng đang hiện trên Ribbon sẽ kéo chỗ dẫn nhảy thẳng tới cuối.
+    end = next((i for i, item in enumerate(items) if i > 0 and item.action in _SELECT_ACTIONS), len(items))
+    controls = [i for i, item in enumerate(items[:end]) if item.action in {"click", "observe"}]
     for index in reversed(controls):
         if shown(index):
             return index
