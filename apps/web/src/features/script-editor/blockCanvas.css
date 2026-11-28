@@ -57,6 +57,42 @@
   overflow-wrap: anywhere;
 }
 
+.block-canvas__lane-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 3px;
+}
+
+.block-canvas__lane-head h3 {
+  margin: 0;
+}
+
+.block-canvas__lane-head h3[draggable="true"] {
+  cursor: grab;
+}
+
+.block-canvas__lane-actions {
+  display: inline-flex;
+  gap: 4px;
+}
+
+.block-canvas__lane-actions .btn {
+  min-width: 26px;
+  padding: 0 6px;
+  line-height: 1.4;
+}
+
+.block-canvas__lane[data-dragging] {
+  opacity: 0.5;
+}
+
+.block-canvas__lane[data-drop] {
+  outline: 2px dashed var(--studio-blue);
+  outline-offset: 4px;
+  border-radius: 8px;
+}
+
 .block-canvas__lane h3 > span {
   margin-inline-start: 6px;
   color: var(--studio-muted);

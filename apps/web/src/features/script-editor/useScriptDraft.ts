@@ -146,6 +146,56 @@ export function moveWithinSheet(script: Script, index: number, delta: number): S
   };
 }
 
+/**
+ * Đưa bước vào nhóm của trang tính chính (trang tính của vùng mục tiêu, chọn ở khối Chọn vùng): đổi trang tính
+ * thì bước rời nhóm cũ, nối vào cuối nhóm của trang mới (chưa có thì mở nhóm mới ở cuối). Thứ tự `steps` đi
+ * theo nhóm như excel_core/script/cross_reference.py yêu cầu. Kịch bản cũ chưa ghi nhóm thì lấy nhóm suy ra
+ * từ `before` (trước khi sửa); bản cũ quay lại cùng trang tính ở đoạn sau thì giữ nguyên.
+ */
+export function followStepSheet(before: Script, script: Script, index: number): Script {
+  const step = script.steps[index];
+  if (!step) return script;
+  const groups =
+    script.sheet_groups ??
+    sheetStepGroups(before).map(({ sheet, start, end }) => ({
+      sheet,
+      step_ids: script.steps.slice(start, end).map(({ id }) => id),
+    }));
+  if (new Set(groups.map(({ sheet }) => sheet)).size !== groups.length) return script;
+  const cells = step.targets.cells;
+  const sheet = (cells.find((cell) => cell.role === "target") ?? cells[0])?.sheet ?? script.exercise.sheet;
+  const current = groups.find(({ step_ids }) => step_ids.includes(step.id));
+  if (!current || current.sheet === sheet) return script;
+  const left = groups
+    .map((group) => ({ ...group, step_ids: group.step_ids.filter((id) => id !== step.id) }))
+    .filter((group) => group.step_ids.length > 0);
+  const target = left.find((group) => group.sheet === sheet);
+  const sheetGroups = target
+    ? left.map((group) => (group === target ? { ...group, step_ids: [...group.step_ids, step.id] } : group))
+    : [...left, { sheet, step_ids: [step.id] }];
+  const byId = new Map(script.steps.map((item) => [item.id, item]));
+  const steps = sheetGroups.flatMap(({ step_ids }) => step_ids.map((id) => byId.get(id) as Step));
+  return { ...script, steps, sheet_groups: sheetGroups };
+}
+
+/**
+ * Đổi thứ tự ưu tiên giữa các nhóm trang tính (cả quy trình của một trang lên trước / xuống sau), giữ nguyên
+ * thứ tự các bước trong từng nhóm. Kịch bản cũ chưa ghi nhóm thì ghi ra `sheet_groups`; bản cũ quay lại cùng
+ * trang tính ở đoạn sau thì chỉ đổi thứ tự bước, không ghi nhóm (nhóm trùng trang là lỗi tầng 2).
+ */
+export function moveSheetGroup(script: Script, from: number, to: number): Script {
+  const groups = sheetStepGroups(script).map(({ sheet, start, end }) => ({
+    sheet,
+    step_ids: script.steps.slice(start, end).map(({ id }) => id),
+  }));
+  if (from === to || !groups[from] || to < 0 || to >= groups.length) return script;
+  const ordered = move(groups, from, to - from);
+  const byId = new Map(script.steps.map((step) => [step.id, step]));
+  const steps = ordered.flatMap(({ step_ids }) => step_ids.map((id) => byId.get(id) as Step));
+  if (new Set(ordered.map(({ sheet }) => sheet)).size !== ordered.length) return { ...script, steps };
+  return { ...script, steps, sheet_groups: ordered };
+}
+
 function withStep(script: Script, index: number, step: Step): Script {
   const previousId = script.steps[index]?.id;
   const steps = replaceAt(script.steps, index, step);
@@ -192,7 +242,7 @@ export function useScriptDraft(versionId: string, initial: Script): ScriptDraft 
     dirty,
     update,
     updateStep: (index, change) => {
-      update((s) => withStep(s, index, change(s.steps[index] as Step)));
+      update((s) => followStepSheet(s, withStep(s, index, change(s.steps[index] as Step)), index));
     },
     moveStep: (index, delta) => {
       update((s) => moveWithinSheet(s, index, delta));

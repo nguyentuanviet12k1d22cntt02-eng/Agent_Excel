@@ -10,7 +10,7 @@ import type { SheetStepGroup } from "./sheetGroups";
 
 import "./blockCanvas.css";
 
-type BlockDrag = { kind: "new" } | { kind: "step"; index: number };
+type BlockDrag = { kind: "new" } | { kind: "step"; index: number } | { kind: "group"; index: number };
 type DropSlot = { groupIndex: number; beforeIndex: number };
 
 export function BlockCanvas({
@@ -21,6 +21,7 @@ export function BlockCanvas({
   onSelect,
   onAdd,
   onMove,
+  onMoveGroup,
   canAdd,
   readOnly,
   onDelete,
@@ -37,6 +38,8 @@ export function BlockCanvas({
   onSelect: (index: number) => void;
   onAdd: (slot?: DropSlot) => void;
   onMove: (from: number, to: number) => void;
+  /** Đổi thứ tự ưu tiên của cả nhóm trang tính (vị trí nhóm cũ → mới). */
+  onMoveGroup?: (from: number, to: number) => void;
   onDelete?: (index: number) => void;
   /** Sửa thông tin của khối bước (tên bước): nút bút chì hoặc bấm đúp vào khối. */
   onEdit?: (index: number) => void;
@@ -49,10 +52,14 @@ export function BlockCanvas({
 }) {
   const [drag, setDrag] = useState<BlockDrag | null>(null);
   const [slot, setSlot] = useState<DropSlot | null>(null);
+  const [laneSlot, setLaneSlot] = useState<number | null>(null);
   const [notice, setNotice] = useState("");
 
   function start(event: DragEvent<HTMLElement>, block: BlockDrag) {
-    event.dataTransfer.setData("text/plain", block.kind === "new" ? "Khối bước mới" : "Khối kịch bản");
+    event.dataTransfer.setData(
+      "text/plain",
+      block.kind === "new" ? "Khối bước mới" : block.kind === "group" ? "Nhóm trang tính" : "Khối kịch bản",
+    );
     event.dataTransfer.effectAllowed = block.kind === "new" ? "copy" : "move";
     setNotice("");
     setDrag(block);
@@ -61,10 +68,33 @@ export function BlockCanvas({
   function end() {
     setDrag(null);
     setSlot(null);
+    setLaneSlot(null);
+  }
+
+  const canMoveGroups = onMoveGroup !== undefined && !readOnly && groups.length > 1;
+
+  function overLane(event: DragEvent<HTMLElement>, groupIndex: number) {
+    if (!canMoveGroups || drag?.kind !== "group") return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = "move";
+    setLaneSlot(groupIndex);
+  }
+
+  function dropLane(event: DragEvent<HTMLElement>, groupIndex: number) {
+    if (!canMoveGroups || drag?.kind !== "group") return;
+    event.preventDefault();
+    end();
+    moveGroup(drag.index, groupIndex);
+  }
+
+  function moveGroup(from: number, to: number) {
+    if (!onMoveGroup || from === to || to < 0 || to >= groups.length) return;
+    onMoveGroup(from, to);
+    setNotice(`Đã chuyển nhóm ${groups[from]?.sheet ?? ""} tới vị trí ${String(to + 1)}.`);
   }
 
   function accepts(groupIndex: number) {
-    if (readOnly || drag === null) return false;
+    if (readOnly || drag === null || drag.kind === "group") return false;
     if (drag.kind === "new") return canAdd;
     const group = groups[groupIndex];
     return group !== undefined && drag.index >= group.start && drag.index < group.end;
@@ -225,10 +255,51 @@ export function BlockCanvas({
           </div>
         ) : (
           groups.map(({ sheet, start: from, end: to }, groupIndex) => (
-            <section key={`${sheet}-${String(groupIndex)}`} className="block-canvas__lane" aria-label={sheet}>
-              <h3>
-                {sheet} <span>{to - from} khối</span>
-              </h3>
+            <section
+              key={`${sheet}-${String(groupIndex)}`}
+              className="block-canvas__lane"
+              aria-label={sheet}
+              data-dragging={(drag?.kind === "group" && drag.index === groupIndex) || undefined}
+              data-drop={
+                (laneSlot === groupIndex && drag?.kind === "group" && drag.index !== groupIndex) || undefined
+              }
+              onDragOver={(event) => overLane(event, groupIndex)}
+              onDrop={(event) => dropLane(event, groupIndex)}
+            >
+              <div className="block-canvas__lane-head">
+                <h3
+                  draggable={canMoveGroups}
+                  title={canMoveGroups ? "Kéo tên nhóm để đổi thứ tự ưu tiên giữa các trang tính" : undefined}
+                  onDragStart={(event) => start(event, { kind: "group", index: groupIndex })}
+                  onDragEnd={end}
+                >
+                  {sheet} <span>{to - from} khối</span>
+                </h3>
+                {canMoveGroups && (
+                  <span className="block-canvas__lane-actions">
+                    <button
+                      type="button"
+                      className="btn btn--small"
+                      disabled={groupIndex === 0}
+                      aria-label={`Đưa nhóm ${sheet} lên trước`}
+                      title="Đưa cả nhóm lên trước (ưu tiên làm trước)"
+                      onClick={() => moveGroup(groupIndex, groupIndex - 1)}
+                    >
+                      ↑
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn--small"
+                      disabled={groupIndex === groups.length - 1}
+                      aria-label={`Đưa nhóm ${sheet} xuống sau`}
+                      title="Đưa cả nhóm xuống sau"
+                      onClick={() => moveGroup(groupIndex, groupIndex + 1)}
+                    >
+                      ↓
+                    </button>
+                  </span>
+                )}
+              </div>
               <ol
                 className="block-canvas__nodes"
                 data-has-expanded={

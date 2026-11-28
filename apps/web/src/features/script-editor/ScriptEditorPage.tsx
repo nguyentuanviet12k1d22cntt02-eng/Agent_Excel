@@ -36,7 +36,7 @@ import {
 } from "./scriptApi";
 import { validateScript } from "./scriptSchema";
 import { sheetStepGroups } from "./sheetGroups";
-import { insertStep, MAX_STEPS, useScriptDraft } from "./useScriptDraft";
+import { insertStep, MAX_STEPS, moveSheetGroup, useScriptDraft } from "./useScriptDraft";
 
 import "./editor.css";
 
@@ -125,9 +125,15 @@ function DiagramEditor({ exercise, version, working }: EditorProps) {
   }
   const groups = useMemo(() => sheetStepGroups(draft), [draft]);
   const issues = useMemo(() => validateScript(draft), [draft]);
-  const preview = useSheetPreview(adding ? exercise.id : undefined, "starter", draft.exercise.sheet);
   const activeIndex = draft.steps.findIndex(({ id }) => id === selectedId);
   const activeStep = activeIndex >= 0 ? (draft.steps[activeIndex] ?? null) : null;
+  // Danh sách trang tính của file đề: cần khi thêm bước và khi sửa node con của bước (chọn trang tính
+  // làm việc). Mở trang mà chưa chọn bước thì không tải file.
+  const preview = useSheetPreview(
+    adding || activeStep ? exercise.id : undefined,
+    "starter",
+    draft.exercise.sheet,
+  );
   const activeGroup = groups.findIndex(({ start, end }) => activeIndex >= start && activeIndex < end);
   const busy = save.isPending || saveWorking.isPending || finalize.isPending;
   const sheetNames = preview.data?.sheet_names ?? [
@@ -270,6 +276,7 @@ function DiagramEditor({ exercise, version, working }: EditorProps) {
       onSelect={(index) => setSelectedId(draft.steps[index]?.id ?? null)}
       onAdd={(slot) => setAdding(slot ?? {})}
       onMove={moveBlock}
+      onMoveGroup={(from, to) => update((current) => moveSheetGroup(current, from, to))}
       onDelete={setDeletingIndex}
       onEdit={setEditingIndex}
       canAdd={!busy && draft.steps.length < MAX_STEPS}

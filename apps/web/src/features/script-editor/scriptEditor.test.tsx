@@ -89,7 +89,9 @@ test("chỉ còn sơ đồ; chọn khối không mở các khu vực cấu hình
   expect(
     api.calls.filter(({ method, path }) => method !== "GET" && !path.startsWith("/api/v1/auth/")),
   ).toEqual([]);
-  expect(api.callsTo("GET", `/exercises/${EXERCISE_ID}/sheet-preview`)).toEqual([]);
+  // Chọn bước thì chỉ đọc danh sách trang tính của file đề (để node con chọn trang tính làm việc)
+  const previews = api.callsTo("GET", `/exercises/${EXERCISE_ID}/sheet-preview`);
+  expect(previews.every(({ search }) => search.includes("file=starter"))).toBe(true);
 });
 
 test("kéo đổi thứ tự và lưu thành bản mới, giữ nguyên dữ liệu và điều kiện của từng bước", async () => {
@@ -179,6 +181,88 @@ test("xóa bước từ nút trên thẻ có hộp thoại xác nhận và cập
   const saved = api.callsTo("POST", `/exercises/${EXERCISE_ID}/scripts`)[0]?.body as { content: Script };
   expect(saved.content.steps).toHaveLength(2);
   expect(saved.content.steps.map((s) => s.id)).toEqual([SCRIPT.steps[0]?.id, SCRIPT.steps[2]?.id]);
+});
+
+test("khối Chọn vùng chọn được mọi trang tính của file đề; đổi trang tính thì bước sang nhóm trang đó", async () => {
+  const api = setup();
+  renderApp(`/scripts/${VERSION_ID}`);
+  const diagram = await canvas();
+  const user = userEvent.setup();
+  await user.click(diagram.getByRole("button", { name: /^2\. Sao chép công thức/ }));
+  const detail = within(screen.getByRole("region", { name: /^Sơ đồ nội dung bước 2/ }));
+  await user.click(detail.getAllByRole("button", { name: /Chọn vùng/ })[0]!);
+  const config = within(screen.getByRole("region", { name: "Cấu hình node bước 2" }));
+  const select = config.getByLabelText("Trang tính làm việc");
+  // Danh sách lấy từ file đề (hai trang), không chỉ các trang đã có trong kịch bản
+  expect(await within(select).findByRole("option", { name: "Bài 02" })).toBeInTheDocument();
+  await user.selectOptions(select, "Bài 02");
+
+  const lane = within(diagram.getByRole("region", { name: "Bài 02" }));
+  expect(lane.getByRole("button", { name: /^1\. Sao chép công thức/ })).toHaveAttribute(
+    "aria-current",
+    "true",
+  );
+  expect(diagram.getByRole("button", { name: /^2\. Dòng TỔNG CỘNG/ })).toBeInTheDocument();
+
+  await user.click(diagram.getByRole("button", { name: "Lưu sơ đồ" }));
+  await waitFor(() => expect(api.callsTo("POST", `/exercises/${EXERCISE_ID}/scripts`)).toHaveLength(1));
+  const saved = api.callsTo("POST", `/exercises/${EXERCISE_ID}/scripts`)[0]?.body as { content: Script };
+  expect(validateScript(saved.content)).toEqual([]);
+  expect(saved.content.sheet_groups).toEqual([
+    { sheet: "Bài 01", step_ids: [SCRIPT.steps[0]?.id, SCRIPT.steps[2]?.id] },
+    { sheet: "Bài 02", step_ids: [SCRIPT.steps[1]?.id] },
+  ]);
+});
+
+test("đưa cả nhóm trang tính lên trước bằng nút hoặc kéo tên nhóm", async () => {
+  const api = setup();
+  renderApp(`/scripts/${VERSION_ID}`);
+  const diagram = await canvas();
+  const user = userEvent.setup();
+  // Một nhóm thì không có nút đổi thứ tự nhóm
+  expect(diagram.queryByRole("button", { name: /^Đưa nhóm/ })).not.toBeInTheDocument();
+  // Tạo nhóm Bài 02 bằng cách đổi trang tính ở khối Chọn vùng của bước 2
+  await user.click(diagram.getByRole("button", { name: /^2\. Sao chép công thức/ }));
+  const detail = within(screen.getByRole("region", { name: /^Sơ đồ nội dung bước 2/ }));
+  await user.click(detail.getAllByRole("button", { name: /Chọn vùng/ })[0]!);
+  const select = within(screen.getByRole("region", { name: "Cấu hình node bước 2" })).getByLabelText(
+    "Trang tính làm việc",
+  );
+  await within(select).findByRole("option", { name: "Bài 02" });
+  await user.selectOptions(select, "Bài 02");
+
+  const lanes = () =>
+    diagram
+      .getAllByRole("region")
+      .filter(
+        (el) =>
+          el.classList.contains("block-canvas__lane") &&
+          el.getAttribute("aria-label") !== "Quy trình nội dung bước",
+      );
+  expect(lanes().map((el) => el.getAttribute("aria-label"))).toEqual(["Bài 01", "Bài 02"]);
+  expect(diagram.getByRole("button", { name: "Đưa nhóm Bài 01 lên trước" })).toBeDisabled();
+  await user.click(diagram.getByRole("button", { name: "Đưa nhóm Bài 02 lên trước" }));
+  expect(lanes().map((el) => el.getAttribute("aria-label"))).toEqual(["Bài 02", "Bài 01"]);
+
+  // Kéo tên nhóm Bài 01 thả vào nhóm Bài 02: Bài 01 về lại đầu
+  const transfer = { setData: vi.fn(), effectAllowed: "none", dropEffect: "none" };
+  const [first, second] = lanes();
+  fireEvent.dragStart(within(second!).getByRole("heading", { name: /Bài 01/ }), { dataTransfer: transfer });
+  fireEvent.dragOver(first!, { dataTransfer: transfer });
+  fireEvent.drop(first!, { dataTransfer: transfer });
+  expect(lanes().map((el) => el.getAttribute("aria-label"))).toEqual(["Bài 01", "Bài 02"]);
+  await user.click(diagram.getByRole("button", { name: "Đưa nhóm Bài 02 lên trước" }));
+
+  await user.click(diagram.getByRole("button", { name: "Lưu sơ đồ" }));
+  await waitFor(() => expect(api.callsTo("POST", `/exercises/${EXERCISE_ID}/scripts`)).toHaveLength(1));
+  const saved = api.callsTo("POST", `/exercises/${EXERCISE_ID}/scripts`)[0]?.body as { content: Script };
+  expect(validateScript(saved.content)).toEqual([]);
+  expect(saved.content.steps.map((s) => s.id)).toEqual([
+    SCRIPT.steps[1]?.id,
+    SCRIPT.steps[0]?.id,
+    SCRIPT.steps[2]?.id,
+  ]);
+  expect(saved.content.sheet_groups?.map((g) => g.sheet)).toEqual(["Bài 02", "Bài 01"]);
 });
 
 test("sửa tên bước từ nút bút chì hoặc bấm đúp trên khối bước", async () => {

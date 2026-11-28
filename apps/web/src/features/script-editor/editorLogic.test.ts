@@ -26,7 +26,14 @@ import {
   resolveStepNodes,
   type StepContentNode,
 } from "./stepContentNodes";
-import { insertStep, move, moveWithinSheet, withoutStep } from "./useScriptDraft";
+import {
+  followStepSheet,
+  insertStep,
+  move,
+  moveSheetGroup,
+  moveWithinSheet,
+  withoutStep,
+} from "./useScriptDraft";
 
 const clone = <T>(value: T): T => structuredClone(value);
 
@@ -132,6 +139,59 @@ test("đổi thứ tự trong nhóm và xóa bước giữ danh sách nhóm kh�
   expect(moved.sheet_groups?.[0]?.step_ids).toEqual(["s2_copy_down", "s1_first_total"]);
   expect(moved.sheet_groups?.flatMap((g) => g.step_ids)).toEqual(moved.steps.map((s) => s.id));
   expect(withoutStep(moved, 2).sheet_groups).toEqual([moved.sheet_groups?.[0]]);
+});
+
+test("đổi trang tính chính của bước thì bước chuyển sang nhóm của trang đó", () => {
+  const script = clone(b22) as unknown as Script;
+  const ids = script.steps.map((s) => s.id);
+  const onSheet = (s: Script, index: number, sheet: string): Script => {
+    const next = clone(s);
+    next.steps[index]!.targets.cells[0]!.sheet = sheet;
+    return followStepSheet(s, next, index);
+  };
+  // Không đổi trang tính: giữ nguyên, không tự ghi nhóm cho bản cũ
+  const same = clone(script);
+  expect(followStepSheet(script, same, 1)).toBe(same);
+
+  // Bản cũ chưa ghi nhóm: bước giữa sang Bài 02 thành nhóm mới ở cuối
+  const moved = onSheet(script, 1, "Bài 02");
+  expect(moved.steps.map((s) => s.id)).toEqual([ids[0], ids[2], ids[1]]);
+  expect(moved.sheet_groups).toEqual([
+    { sheet: "Bài 01", step_ids: [ids[0], ids[2]] },
+    { sheet: "Bài 02", step_ids: [ids[1]] },
+  ]);
+  // Nhóm khớp trang tính chính (gợi ý cấp 3 do sơ đồ nội dung tự đồng bộ, không xét ở đây)
+  expect(
+    validateScript(moved).filter(({ path }) => path === "/sheet_groups" || path.endsWith("/targets/cells")),
+  ).toEqual([]);
+
+  // Quay lại Bài 01: nối cuối nhóm cũ, nhóm Bài 02 rỗng thì bỏ
+  const back = onSheet(moved, 2, "Bài 01");
+  expect(back.sheet_groups).toEqual([{ sheet: "Bài 01", step_ids: [ids[0], ids[2], ids[1]] }]);
+  expect(back.steps.map((s) => s.id)).toEqual([ids[0], ids[2], ids[1]]);
+});
+
+test("đổi thứ tự ưu tiên giữa các nhóm trang tính, giữ thứ tự bước trong nhóm", () => {
+  const script = clone(b22) as unknown as Script;
+  const ids = script.steps.map((s) => s.id);
+  script.steps[2]!.targets.cells[0]!.sheet = "Bài 02";
+  // Bản cũ chưa ghi nhóm: đưa Bài 02 lên trước thì ghi nhóm ra, bước đi theo nhóm
+  const moved = moveSheetGroup(script, 1, 0);
+  expect(moved.steps.map((s) => s.id)).toEqual([ids[2], ids[0], ids[1]]);
+  expect(moved.sheet_groups).toEqual([
+    { sheet: "Bài 02", step_ids: [ids[2]] },
+    { sheet: "Bài 01", step_ids: [ids[0], ids[1]] },
+  ]);
+  expect(validateScript(moved).filter(({ path }) => path === "/sheet_groups")).toEqual([]);
+  // Ngoài phạm vi hoặc không đổi chỗ: giữ nguyên
+  expect(moveSheetGroup(moved, 0, 0)).toBe(moved);
+  expect(moveSheetGroup(moved, 1, 2)).toBe(moved);
+  // Bản cũ quay lại cùng trang tính: chỉ đổi thứ tự bước, không ghi nhóm trùng trang
+  const legacy = clone(b22) as unknown as Script;
+  legacy.steps[1]!.targets.cells[0]!.sheet = "Bài 02";
+  const swapped = moveSheetGroup(legacy, 1, 0);
+  expect(swapped.steps.map((s) => s.id)).toEqual([ids[1], ids[0], ids[2]]);
+  expect(swapped.sheet_groups).toBeUndefined();
 });
 
 test("thêm bước vào nhóm của bản cũ rồi tạo nhóm cho trang tính mới", () => {
