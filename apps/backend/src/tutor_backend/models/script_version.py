@@ -39,6 +39,8 @@ class ScriptVersion(CreatedAtMixin, Base):
     status: Mapped[str] = mapped_column(String(20), default=ScriptStatus.DRAFT)
     origin: Mapped[str] = mapped_column(String(12))
     content: Mapped[dict[str, Any]]
+    # Tài liệu soạn sinh ra bản này (trình soạn thủ công); null với bản cũ hoặc bản AI, mở thì chuyển ngược
+    authoring: Mapped[dict[str, Any] | None]
     self_check_report: Mapped[dict[str, Any] | None]
     parent_version_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("script_versions.id", ondelete="SET NULL")

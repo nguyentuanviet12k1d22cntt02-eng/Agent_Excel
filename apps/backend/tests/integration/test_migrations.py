@@ -62,3 +62,56 @@ def test_only_one_published_version_per_exercise_is_enforced(database_url: str):
     finally:
         engine.dispose()
     assert indexes["uq_script_versions_one_published"]["unique"]
+
+
+def test_0003_marks_existing_drafts_as_legacy_and_downgrades_cleanly(tmp_path: Path):
+    """Bản nháp lưu trước 0003 là kịch bản v1: giữ nội dung, đánh dấu tutor-script/1 (soan-thu-cong 5.1)."""
+    import json
+    import uuid
+
+    from sqlalchemy import text
+
+    url = f"sqlite:///{(tmp_path / 'legacy.db').as_posix()}"
+    upgrade_database(url, "0002", configure_logger=False)
+    content = {"schema_version": "1", "steps": []}
+    engine = create_engine(url)  # SQLite chưa bật PRAGMA foreign_keys: chèn thẳng một hàng bản nháp cũ
+    try:
+        with engine.begin() as conn:
+            conn.execute(
+                text(
+                    "INSERT INTO script_drafts (exercise_id, author_id, edit_token, content, updated_at)"
+                    " VALUES (:e, :u, :t, :c, '2026-11-28 00:00:00')"
+                ),
+                {
+                    "e": uuid.uuid4().hex,
+                    "u": uuid.uuid4().hex,
+                    "t": uuid.uuid4().hex,
+                    "c": json.dumps(content),
+                },
+            )
+    finally:
+        engine.dispose()
+    upgrade_database(url, configure_logger=False)
+    engine = create_engine(url)
+    try:
+        with engine.connect() as conn:
+            query = "SELECT format, content, issues, saved_count, base_version_id FROM script_drafts"
+            fmt, stored, issues, count, base = conn.execute(text(query)).one()
+        assert (fmt, json.loads(stored), json.loads(issues), count, base) == (
+            "tutor-script/1",
+            content,
+            [],
+            0,
+            None,
+        )
+        assert "authoring" in {c["name"] for c in inspect(engine).get_columns("script_versions")}
+    finally:
+        engine.dispose()
+    downgrade_database(url, "0002")
+    engine = create_engine(url)
+    try:
+        assert "format" not in {c["name"] for c in inspect(engine).get_columns("script_drafts")}
+        with engine.connect() as conn:
+            assert conn.execute(text("SELECT count(*) FROM script_drafts")).scalar_one() == 1
+    finally:
+        engine.dispose()
