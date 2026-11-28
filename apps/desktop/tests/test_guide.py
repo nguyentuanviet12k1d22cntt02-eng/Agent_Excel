@@ -18,7 +18,15 @@ from PyQt6.QtWidgets import QApplication  # noqa: E402
 
 from excel_core.readers import read_workbook  # noqa: E402
 from excel_core.snapshot import PropertyGroup, RangeRequest, ReadRequest  # noqa: E402
-from tutor_desktop.agent.guide import Guide, GuideItem, parse_guide, position, selected_lines  # noqa: E402
+from tutor_desktop.agent.guide import (  # noqa: E402
+    UNSUPPORTED,
+    UNSUPPORTED_NOTE,
+    Guide,
+    GuideItem,
+    parse_guide,
+    position,
+    selected_lines,
+)
 from tutor_desktop.agent.preview_session import Highlight, PreviewSession  # noqa: E402
 from tutor_desktop.monitor.watcher import ExcelWatcher  # noqa: E402
 
@@ -37,6 +45,47 @@ def test_selected_lines_reads_whole_columns_cells_and_several_areas():
     assert selected_lines("$D:$E,$H:$H", "cols") == {"D", "E", "H"}
     assert selected_lines("$5:$7", "rows") == {"5", "6", "7"}
     assert selected_lines("$5:$7", "cols") == {"*"}  # chọn cả dòng: phủ mọi cột, không khớp bước chọn cột
+
+
+def test_parse_guide_keeps_valid_items_as_they_are():
+    items = parse_guide({"guide": GUIDE})
+    assert [item.action for item in items] == ["select", "click", "click", "click"]
+    assert items[0].lines == ("D", "E", "F")
+
+
+@pytest.mark.parametrize(
+    "item",
+    [
+        {"action": "select", "text": "Chọn", "lines": ["D"]},  # thiếu trục
+        {"action": "select", "text": "Chọn", "axis": "rows", "lines": ["D"]},  # dòng phải là số
+        {"action": "select", "text": "Chọn", "axis": "rows", "lines": ["0"]},
+        {"action": "select", "text": "Chọn", "axis": "cols", "lines": ["XFE"]},  # vượt cột cuối XFD
+        {"action": "select", "text": "Chọn", "axis": "cols", "lines": "D"},
+        {"action": "select_cells", "text": "Chọn", "range": "Z0"},
+        {"action": "select_cells", "text": "Chọn"},
+        {"action": "select_sheet", "text": "Mở trang", "sheet": " "},
+        {"action": "click", "text": "Bấm", "control": "1Nut"},
+        {"action": "enter_formula", "text": "Gõ =SUM(C9:E9)", "range": "F9"},  # loại thao tác chưa biết
+        {"action": "click", "control": "Bold"},  # thiếu lời dẫn
+        "không phải đối tượng",
+    ],
+)
+def test_parse_guide_turns_malformed_items_into_unsupported_placeholders(item: Any):
+    # PH-12: mục hỏng không làm sập luồng giám sát; giữ đúng vị trí để checkpoints[].after vẫn đếm đúng
+    first, bad, last = parse_guide({"guide": [GUIDE[1], item, GUIDE[3]]})
+    assert (first.control, last.control) == ("FormatCellsMenu", "ColumnsUnhide")
+    assert bad.action == UNSUPPORTED
+    assert bad.text.endswith(UNSUPPORTED_NOTE)
+
+
+def test_unsupported_item_keeps_its_text_for_the_tutor_window():
+    (item,) = parse_guide({"guide": [{"action": "enter_formula", "text": "Gõ =SUM(C9:E9)", "range": "F9"}]})
+    assert item.text == f"Gõ =SUM(C9:E9) {UNSUPPORTED_NOTE}"
+
+
+def test_position_skips_unsupported_items_when_looking_for_the_button_on_screen():
+    items = parse_guide({"guide": [GUIDE[0], {"action": "dialog", "text": "Chọn tab Number"}, GUIDE[1]]})
+    assert position(items, True, lambda i: i == 2) == 2
 
 
 def test_position_goes_forward_with_the_screen_and_back_when_it_changes():

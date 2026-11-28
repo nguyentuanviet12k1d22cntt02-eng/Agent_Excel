@@ -24,7 +24,7 @@ from PyQt6.QtCore import QThread, pyqtSignal
 
 from excel_core.ribbon_catalog import ribbon_locator
 from excel_core.snapshot import ReadRequest
-from tutor_desktop.agent.guide import Guide, line_blocks, position, selection_matches
+from tutor_desktop.agent.guide import UNSUPPORTED, Guide, line_blocks, position, selection_matches
 from tutor_desktop.agent.preview_session import Highlight
 from tutor_desktop.monitor.excel_link import (
     UIA_ERRORS,
@@ -319,6 +319,9 @@ class ExcelWatcher(QThread):
             self.guide_moved.emit(index)
         item = items[index]
         label = f"{index + 1}/{total}. {item.text}"
+        if item.action == UNSUPPORTED:
+            # Mục guide hỏng hoặc chưa hỗ trợ: không khoanh, lời dẫn vẫn hiện ở cửa sổ gia sư
+            return []
         if item.action == "select_cells" and item.range:
             # Ô cần chọn nằm trên trang đang được dẫn (trang của thao tác "mở trang tính" đầu chuỗi nếu có)
             rect = link.cell_rect(item.range, sheet)
