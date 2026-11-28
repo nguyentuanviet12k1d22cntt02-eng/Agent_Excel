@@ -1,80 +1,14 @@
 /**
- * Vì sao sơ đồ chưa lưu được: gom lỗi lược đồ của kịch bản (chặn lưu) và các khối chưa hoàn chỉnh trên Sơ đồ
- * nội dung (không chặn lưu nhưng không được ghi vào kịch bản), gắn về đúng bước và đúng khối để giảng viên sửa.
+ * Vì sao chưa lưu thành phiên bản được: lỗi và cảnh báo Backend trả về khi lưu dở (gắn khối, ô bằng `block_id`
+ * và `path` trong tài liệu soạn), cộng các ô còn trống phát hiện ngay trên Web trong lúc chờ lần lưu kế tiếp.
  */
-import type { Step } from "@/api/types";
 import { parseRange } from "@/lib/a1";
 
+import { type AuthoringIssue, fixHint } from "./authoring";
 import { criterionIssues } from "./criteriaCatalog";
-import { describePath } from "./scriptPaths";
-import type { ScriptIssue } from "./scriptSchema";
-import {
-  checkpointPrefix,
-  normalizeCheckpoint,
-  type StepContentNode,
-  summarizeNode,
-} from "./stepContentNodes";
+import { normalizeCheckpoint, type StepContentNode, summarizeNode } from "./stepContentNodes";
 
 const CONTROL_PATTERN = /^[A-Za-z][A-Za-z0-9_]{1,63}$/;
-
-/** Chỉ số bước của một lỗi ("/steps/2/checks/0" → 2), hoặc `undefined` khi lỗi thuộc cả kịch bản. */
-export function stepIndexOf(path: string): number | undefined {
-  const match = /^\/steps\/(\d+)(?:\/|$)/.exec(path);
-  return match?.[1] !== undefined ? Number(match[1]) : undefined;
-}
-
-/** Cách sửa một lỗi lược đồ, theo mục bị lỗi (câu ngắn, chỉ đúng chỗ trên giao diện). */
-export function fixHint(path: string): string {
-  const parts = path.split("/").filter(Boolean);
-  const named = parts.filter((p) => !/^\d+$/.test(p));
-  const last = named.at(-1) ?? "";
-  const parent = named.at(-2) ?? "";
-  if (named.length === 2 && last === "task") {
-    return "Bước chưa có yêu cầu cho học viên: thêm khối “Hiển thị thông báo thường” và nhập yêu cầu.";
-  }
-  if (named.length === 2 && last === "title") return "Bước chưa có tên: đặt tên cho bước.";
-  if (last === "task_anchor" || parent === "task_anchor") {
-    return "Mở khối thông báo Yêu cầu bước, sửa “Vị trí thông báo” thành địa chỉ ô hợp lệ (hoặc để trống).";
-  }
-  if (parent === "notices" || last === "notices" || parent === "anchor") {
-    return "Mở khối thông báo thường được khoanh đỏ, nhập nội dung hoặc sửa vị trí thông báo.";
-  }
-  if (named.includes("checkpoints")) {
-    if (last === "pass_message") return "Mở khối Red Flag, nhập “Câu báo khi PASS”.";
-    return "Mở khối Red Flag được khoanh đỏ, kiểm lại tiêu chí và thứ tự cờ trong luồng.";
-  }
-  if (named.length === 2 && last === "guide") {
-    return "Bước có quá nhiều thao tác Chọn vùng / Chức năng: tách bớt sang một bước mới.";
-  }
-  if (named.includes("guide")) {
-    return "Mở khối Vùng / Chức năng được khoanh đỏ: nhập vùng ô hợp lệ, chọn lại nút Ribbon hoặc nhập lời dẫn.";
-  }
-  if (named.includes("highlight")) {
-    return "Gợi ý cấp 3 đang khoanh một vùng không còn thuộc bước: tải lại trang để hệ thống tự khoanh theo vùng hiện tại, hoặc sửa địa chỉ ở khối Chọn vùng.";
-  }
-  if (named.includes("hints")) return "Gợi ý của bước còn thiếu nội dung: nhập lời gợi ý cho cấp bị báo.";
-  if (named.includes("checks")) {
-    return "Điều kiện chấm của bước chưa hợp lệ: mở khối Red Flag chứa tiêu chí này và sửa tiêu chí có nhãn “Cần sửa”.";
-  }
-  if (named.includes("targets")) return "Mở khối Chọn vùng, nhập địa chỉ vùng ô hợp lệ (ví dụ E7:E10).";
-  return "Sửa mục được nêu rồi lưu lại.";
-}
-
-/** Vị trí lỗi trong bước, bỏ phần "Bước N “…”" ở đầu (đã hiện ở tên bước). */
-export function issuePlace(path: string, script: unknown): string {
-  const where = describePath(path, script);
-  return stepIndexOf(path) === undefined ? where : where.split(" › ").slice(1).join(" › ") || "Bước";
-}
-
-/** Số lỗi chặn lưu theo từng bước (chỉ số bước → số lỗi). */
-export function issueCountByStep(issues: ScriptIssue[]): Map<number, number> {
-  const counts = new Map<number, number>();
-  for (const issue of issues) {
-    const index = stepIndexOf(issue.path);
-    if (index !== undefined) counts.set(index, (counts.get(index) ?? 0) + 1);
-  }
-  return counts;
-}
 
 /** Ô trong bảng cấu hình khối có thể bị thiếu / sai (để tô đỏ đúng ô). */
 export type NodeField =
@@ -106,6 +40,7 @@ export function nodeProblems(node: StepContentNode): NodeProblem[] {
       ? []
       : [{ field: "range", message: "Chưa nhập vùng ô hợp lệ (ví dụ E7:E10)." }];
   }
+  if (node.kind === "locked") return [];
   if (node.kind === "function") {
     return CONTROL_PATTERN.test(node.control.trim())
       ? []
@@ -123,61 +58,10 @@ export function nodeProblems(node: StepContentNode): NodeProblem[] {
   return problems;
 }
 
-/** Ô của khối ứng với một lỗi lược đồ của bước. */
-export function fieldOfIssue(path: string): NodeField {
-  const named = path.split("/").filter((p) => p && !/^\d+$/.test(p));
-  const last = named.at(-1) ?? "";
-  if (named.includes("task_anchor") || named.includes("anchor")) return "anchor";
-  if (last === "pass_message") return "passMessage";
-  if (last === "fail_message") return "failMessage";
-  if (last === "control" || last === "tab") return "control";
-  if (last === "task" || (named.includes("notices") && last === "text")) return "message";
-  if (named.includes("checkpoints") || named.includes("checks")) return "criteria";
-  if (last === "range" || last === "guide" || named.includes("cells")) return "range";
-  return "message";
-}
-
-/** Khối trên Sơ đồ nội dung gây ra lỗi lược đồ của bước (theo đường dẫn lỗi), nếu xác định được. */
-export function nodeForIssue(step: Step, stepIndex: number, nodes: StepContentNode[], path: string) {
-  const rest = path.slice(`/steps/${String(stepIndex)}`.length);
-  const [, field = "", position = ""] = rest.split("/");
-  const at = Number(position);
-  const nth = (kind: StepContentNode["kind"], filter: (n: StepContentNode) => boolean = () => true) =>
-    nodes.filter((n) => n.kind === kind && filter(n))[at];
-  switch (field) {
-    case "task":
-    case "task_anchor":
-      return nodes.find((n) => n.kind === "notice" && n.role === "task");
-    case "notices":
-      return nth("notice", (n) => n.kind === "notice" && n.role === "note" && Boolean(n.message.trim()));
-    case "checkpoints":
-      return nth("checkpoint");
-    case "checks": {
-      const id = step.checks[at]?.id ?? "";
-      const flags = nodes.filter((n) => n.kind === "checkpoint");
-      return flags.find((_, index) => id.startsWith(checkpointPrefix(step, index)));
-    }
-    case "guide":
-      return nodes.filter(
-        (n) =>
-          (n.kind === "sheet" && Boolean(n.sheet)) ||
-          (n.kind === "range" && n.role === "target") ||
-          (n.kind === "function" && Boolean(n.control)),
-      )[at];
-    case "targets": {
-      const [, , kind = "", index = ""] = rest.split("/");
-      const list = nodes.filter((n) => n.kind === (kind === "ui" ? "function" : "range"));
-      return list[Number(index)];
-    }
-    default:
-      return undefined;
-  }
-}
-
 export interface StepProblem {
   /** Ô của khối bị thiếu / sai. */
   field?: NodeField;
-  /** Đường dẫn lỗi lược đồ (rỗng với khối chưa hoàn chỉnh). */
+  /** Vị trí lỗi trong tài liệu soạn (rỗng với khối chưa hoàn chỉnh phát hiện ngay trên Web). */
   path?: string;
   /** Cách sửa. */
   fix?: string;
@@ -186,7 +70,7 @@ export interface StepProblem {
   /** Tên khối hoặc vị trí trong bước. */
   where: string;
   message: string;
-  /** true: lỗi chặn lưu; false: khối chưa hoàn chỉnh, sẽ không được ghi vào kịch bản. */
+  /** true: lỗi chặn lưu thành phiên bản; false: cảnh báo hoặc khối đang nhập dở. */
   blocking: boolean;
 }
 
@@ -204,39 +88,46 @@ export function fieldErrorsByNode(problems: StepProblem[]): Map<string, Partial<
   return map;
 }
 
-/** Mọi vấn đề của một bước: lỗi lược đồ (chặn lưu) và khối chưa hoàn chỉnh. */
-export function stepProblems(
-  step: Step,
-  stepIndex: number,
-  nodes: StepContentNode[],
-  issues: ScriptIssue[],
-): StepProblem[] {
+/** Ô của khối ứng với vị trí lỗi trong tài liệu soạn (".../blocks/3/pass_message" → passMessage). */
+export function fieldOfPath(path: string): NodeField {
+  const named = path.split("/").filter((p) => p && !/^\d+$/.test(p));
+  const last = named.at(-1) ?? "";
+  if (named.includes("anchor")) return "anchor";
+  if (last === "pass_message") return "passMessage";
+  if (last === "fail_message") return "failMessage";
+  if (last === "control" || last === "tab") return "control";
+  if (last === "sheet") return "sheet";
+  if (last === "range" || last === "blocks") return "range";
+  if (named.includes("criteria") || named.includes("uses") || named.includes("checks")) return "criteria";
+  return "message";
+}
+
+/** Mọi vấn đề của một bước: lỗi, cảnh báo của Backend (đã lọc theo bước) và ô còn trống trên Web. */
+export function stepProblems(nodes: StepContentNode[], issues: AuthoringIssue[]): StepProblem[] {
   const label = (node: StepContentNode) =>
     `Khối ${String(nodes.indexOf(node) + 1)} · ${summarizeNode(node).tag}`;
-  const blocking = issues
-    .filter((issue) => stepIndexOf(issue.path) === stepIndex)
-    .map((issue): StepProblem => {
-      const node = nodeForIssue(step, stepIndex, nodes, issue.path);
-      const base = {
-        path: issue.path,
-        field: fieldOfIssue(issue.path),
-        fix: fixHint(issue.path),
-        message: issue.message,
-        blocking: true,
-      };
-      const place = issue.where.split(" › ").slice(1).join(" › ");
-      return node
-        ? { ...base, nodeId: node.id, where: `${label(node)}${place ? ` (${place})` : ""}` }
-        : { ...base, where: place || issue.where };
-    });
-  const incomplete = nodes.flatMap((node) =>
-    nodeProblems(node).map(({ field, message }) => ({
-      nodeId: node.id,
-      field,
-      where: label(node),
-      message,
-      blocking: false,
-    })),
+  const fromServer = issues.map((issue): StepProblem => {
+    const node = issue.block_id ? nodes.find((n) => n.id === issue.block_id) : undefined;
+    const base = {
+      path: issue.path,
+      field: fieldOfPath(issue.path),
+      fix: fixHint(issue),
+      message: issue.message,
+      blocking: issue.level === "error",
+    };
+    return node ? { ...base, nodeId: node.id, where: label(node) } : { ...base, where: "Bước" };
+  });
+  const covered = new Set(fromServer.map((p) => `${p.nodeId ?? ""}:${p.field ?? ""}`));
+  const local = nodes.flatMap((node) =>
+    nodeProblems(node)
+      .filter(({ field }) => !covered.has(`${node.id}:${field}`))
+      .map(({ field, message }) => ({
+        nodeId: node.id,
+        field,
+        where: label(node),
+        message,
+        blocking: false,
+      })),
   );
-  return [...blocking, ...incomplete];
+  return [...fromServer, ...local];
 }

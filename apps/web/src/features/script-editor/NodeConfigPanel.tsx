@@ -20,7 +20,15 @@ import { type RibbonBrowse, RibbonColumns } from "./RibbonColumns";
 import { CheckpointNodeConfig } from "./CheckpointNodeConfig";
 import { useSheetPreview } from "./scriptApi";
 import type { NodeField } from "./saveReadiness";
-import type { FunctionNode, NoticeNode, RangeNode, SheetNode, StepContentNode } from "./stepContentNodes";
+import type {
+  FunctionNode,
+  LockedNode,
+  NoticeNode,
+  RangeNode,
+  SheetNode,
+  StepContentNode,
+} from "./stepContentNodes";
+import { summarizeNode } from "./stepContentNodes";
 
 /** Ô thiếu / sai của khối (tô đỏ, chặn lưu hoặc sẽ không được ghi vào kịch bản). */
 type FieldErrors = Partial<Record<NodeField, string>>;
@@ -103,6 +111,7 @@ export function NodeConfigPanel({
           onChange={onChange}
         />
       )}
+      {node.kind === "locked" && <LockedNodeView node={node} />}
       {node.kind === "range" && (
         <RangeNodeConfig
           exerciseId={exerciseId}
@@ -113,6 +122,30 @@ export function NodeConfigPanel({
           onChange={onChange}
         />
       )}
+    </div>
+  );
+}
+
+/** Khối chưa có biểu mẫu trên Web: hiện nội dung để giảng viên biết bước đang có gì, không sửa được. */
+function LockedNodeView({ node }: { node: LockedNode }) {
+  const summary = summarizeNode(node);
+  const content = Object.fromEntries(
+    Object.entries(node.block).filter(([key]) => key !== "id" && key !== "kind"),
+  );
+  return (
+    <div className="node-config">
+      <header className="node-config__header">
+        <div>
+          <span className="node-config__badge">{summary.tag}</span>
+          <p className="muted small">
+            Khối này giữ nguyên từ kịch bản (chỉ đọc). Biểu mẫu để sửa loại khối này sẽ có ở giai đoạn sau của
+            trình soạn; hiện có thể xóa khối hoặc đổi vị trí.
+          </p>
+        </div>
+      </header>
+      <pre className="node-config__locked" aria-label="Nội dung khối chỉ đọc">
+        {JSON.stringify(content, null, 2)}
+      </pre>
     </div>
   );
 }

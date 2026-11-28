@@ -114,3 +114,9 @@ def test_roundtripped_b22_passes_the_same_self_check_on_the_real_files(b22_files
     before = self_check_files(original, starter, solution)
     after = self_check_files(roundtrip(original), starter, solution)
     assert after.ok and after.to_dict() == before.to_dict()
+
+
+def test_b22_example_document_matches_decompile_output():
+    """examples/b22-chuyen-nguoc.json là tài liệu soạn mà Web dùng trong test: phải đúng như decompile ra."""
+    example = json.loads((AUTHORING / "examples" / "b22-chuyen-nguoc.json").read_text(encoding="utf-8"))
+    assert decompile_script(b22()) == example

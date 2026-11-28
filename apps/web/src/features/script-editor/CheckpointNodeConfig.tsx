@@ -22,9 +22,7 @@ import type { NodeField } from "./saveReadiness";
 import { useWorkbookSuggestions } from "./scriptApi";
 import {
   type CheckpointNode,
-  existingCheckId,
   type FunctionNode,
-  isGeneratedCheck,
   normalizeCheckpoint,
   type StepContentNode,
 } from "./stepContentNodes";
@@ -65,10 +63,12 @@ export function CheckpointNodeConfig({
   const rangeBox = parseRange(node.range.trim());
   const allSheets = [...new Set([...sheets, node.sheet].filter(Boolean))];
   const scope = { sheet: node.sheet, range: node.range };
+  // Điều kiện có mã của các khối khác trong bước (Red Flag khác, Kiểm chứng, Câu hỏi...) dùng thêm làm bằng chứng
+  const own = `${node.id}_`;
   const existing = (step?.checks ?? [])
-    .filter((c) => !step || !isGeneratedCheck(step, c))
-    .map((check, index) => ({ check, id: step ? existingCheckId(step, check, index) : "" }))
-    .filter(({ check }) => check.type !== "observation_only");
+    .filter((check): check is typeof check & { id: string } => typeof check.id === "string")
+    .filter((check) => !check.id.startsWith(own) && check.type !== "observation_only")
+    .map((check) => ({ check, id: check.id }));
   const invalid = node.criteria.filter((c) => criterionIssues(c).length > 0).length;
   const total = node.criteria.length - invalid + node.existing.length;
   const ready = total > 0 && Boolean(node.passMessage.trim());

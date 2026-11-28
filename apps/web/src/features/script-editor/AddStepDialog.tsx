@@ -5,7 +5,7 @@ import { Modal } from "@/components/Modal";
 import { parseRange } from "@/lib/a1";
 
 import type { SheetStepGroup } from "./sheetGroups";
-import type { NewStep } from "./useScriptDraft";
+import type { NewStep } from "./authoring";
 
 export function AddStepDialog({
   groups,

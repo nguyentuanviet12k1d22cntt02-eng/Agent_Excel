@@ -1,9 +1,12 @@
-import type { CellTarget, Check, NoticeAnchor, Step, UiTarget } from "@/api/types";
+import type { CellTarget, Step, UiTarget } from "@/api/types";
 import { parseRange } from "@/lib/a1";
 
-import { type Criterion, criterionIssues, newCriterion } from "./criteriaCatalog";
+import { type Criterion, newCriterion } from "./criteriaCatalog";
 
 export type StepNodeKind = "notice" | "sheet" | "function" | "range" | "checkpoint";
+
+/** Khối của tài liệu soạn chưa có biểu mẫu trên Web (kiểm chứng, Đã xong, câu hỏi, phần giữ nguyên): chỉ đọc. */
+export type LockedBlockKind = "verify" | "confirm" | "question" | "raw";
 
 export interface NoticeNode {
   id: string;
@@ -32,6 +35,10 @@ export interface FunctionNode {
   tab?: string;
   label: string;
   instruction: string;
+  /** Ghi vào targets.ui (mặc định có). */
+  inTargets?: boolean;
+  /** Thêm thao tác bấm nút vào luồng (mặc định có). */
+  inGuide?: boolean;
 }
 
 export interface RangeNode {
@@ -42,6 +49,10 @@ export interface RangeNode {
   role: "target" | "source";
   label: string;
   instruction: string;
+  /** Ghi vào targets.cells (mặc định có). */
+  inTargets?: boolean;
+  /** Thêm thao tác chọn vùng vào luồng (mặc định: có với vùng mục tiêu, không với vùng nguồn). */
+  inGuide?: boolean;
 }
 
 /** Red Flag: điểm kiểm tra kiểm soát luồng của bước (lưu thành `step.checkpoints` + điều kiện chấm). */
@@ -66,7 +77,7 @@ interface LegacyCheckpoint {
   format?: string;
 }
 
-/** Đổi khối Red Flag dạng cũ (lưu ở localStorage) sang danh sách tiêu chí. */
+/** Đổi khối Red Flag dạng cũ (3 ô tick giá trị / công thức / định dạng số) sang danh sách tiêu chí. */
 export function normalizeCheckpoint(node: CheckpointNode): CheckpointNode {
   if (Array.isArray((node as Partial<CheckpointNode>).criteria)) return node;
   const legacy = node as CheckpointNode & LegacyCheckpoint;
@@ -84,11 +95,17 @@ export function normalizeCheckpoint(node: CheckpointNode): CheckpointNode {
   return { ...(rest as unknown as CheckpointNode), criteria };
 }
 
-export type StepContentNode = NoticeNode | SheetNode | FunctionNode | RangeNode | CheckpointNode;
+/** Khối chỉ đọc: giữ nguyên khối của tài liệu soạn để không mất dữ liệu khi sửa các khối khác. */
+export interface LockedNode {
+  id: string;
+  kind: "locked";
+  block: { id: string; kind: LockedBlockKind } & Record<string, unknown>;
+}
+
+export type StepContentNode = NoticeNode | SheetNode | FunctionNode | RangeNode | CheckpointNode | LockedNode;
 
 /** Lược đồ cho tối đa 5 thông báo thường mỗi bước. */
 export const MAX_NOTICES = 5;
-export type StepNodeMap = Record<string, StepContentNode[]>;
 
 export const NODE_KIND_META: Record<StepNodeKind, { label: string; shortDesc: string }> = {
   notice: {
@@ -115,43 +132,15 @@ export const NODE_KIND_META: Record<StepNodeKind, { label: string; shortDesc: st
   },
 };
 
-export function stepNodesStorageKey(exerciseId: string, versionId?: string): string {
-  return versionId ? `tutor-step-nodes-v2:v:${versionId}` : `tutor-step-nodes-v2:draft:${exerciseId}`;
-}
-
-export function loadStepNodeMap(storageKey: string): StepNodeMap {
-  try {
-    const raw = localStorage.getItem(storageKey);
-    if (!raw) return {};
-    const parsed: unknown = JSON.parse(raw);
-    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return {};
-    return parsed as StepNodeMap;
-  } catch {
-    return {};
+/** Mã khối mới theo tài liệu soạn: "b" + 6 chữ thường/số, không trùng `taken` (soan-thu-cong.md mục 2.3). */
+export function newBlockId(taken: Iterable<string> = []): string {
+  const used = new Set(taken);
+  const alphabet = "abcdefghijklmnopqrstuvwxyz0123456789";
+  for (;;) {
+    const bytes = crypto.getRandomValues(new Uint8Array(6));
+    const id = `b${Array.from(bytes, (b) => alphabet[b % alphabet.length] ?? "a").join("")}`;
+    if (!used.has(id)) return id;
   }
-}
-
-export function saveStepNodeMap(storageKey: string, map: StepNodeMap): void {
-  try {
-    localStorage.setItem(storageKey, JSON.stringify(map));
-  } catch {
-    // Bỏ qua khi trình duyệt chặn ghi localStorage
-  }
-}
-
-export function clearStepNodeMap(storageKey: string): void {
-  try {
-    localStorage.removeItem(storageKey);
-  } catch {
-    // Bỏ qua khi trình duyệt chặn xóa localStorage
-  }
-}
-
-export function nextNodeId(nodes: StepContentNode[], kind: StepNodeKind): string {
-  const existing = new Set(nodes.map((node) => node.id));
-  let idx = 1;
-  while (existing.has(`${kind}_${String(idx)}`)) idx++;
-  return `${kind}_${String(idx)}`;
 }
 
 export function createDefaultNode(
@@ -160,7 +149,7 @@ export function createDefaultNode(
   step: Step,
   sheets: string[],
 ): StepContentNode {
-  const id = nextNodeId(nodes, kind);
+  const id = newBlockId(nodes.map((node) => node.id));
   if (kind === "notice") {
     const hasTaskNode = nodes.some((n) => n.kind === "notice" && n.role === "task");
     return {
@@ -219,8 +208,6 @@ export function createDefaultNode(
   };
 }
 
-/** Thao tác trong `guide` mà Sơ đồ nội dung diễn tả được: chọn vùng ô và bấm nút. */
-type GuideItem = NonNullable<Step["guide"]>[number];
 export const MAX_CHECKPOINTS = 8;
 
 /** guide chỉ gồm chọn vùng ô / bấm nút thì sơ đồ sinh lại được; có chọn cột-dòng hay quan sát thì giữ nguyên. */
@@ -231,6 +218,9 @@ function isFlowGuide(guide: Step["guide"]): boolean {
 }
 
 /**
+ * Chỉ dùng để XEM phiên bản cũ chưa có tài liệu soạn (trang phiên bản, chỉ đọc). Trình soạn dùng khối của
+ * tài liệu soạn (authoring.ts).
+ *
  * Dựng danh sách node của Sơ đồ nội dung:
  * - Khi có `savedNodes` (ví dụ `[]` lúc mới tạo bước từ Sơ đồ kịch bản), giữ nguyên danh sách đó.
  * - Khi `savedNodes` là `undefined` (bước đã có sẵn từ phiên bản lưu trước), suy ra từ `step`:
@@ -334,8 +324,6 @@ export function resolveStepNodes(
   return derived;
 }
 
-const CONTROL_PATTERN = /^[A-Za-z][A-Za-z0-9_]{1,63}$/;
-
 /** Gốc id của điều kiện do các khối Red Flag tạo ra (id tối đa 40 ký tự, duy nhất trong cả kịch bản). */
 function checkpointBase(step: Step): string {
   return `${step.id.slice(0, 26)}_cp`;
@@ -344,16 +332,6 @@ function checkpointBase(step: Step): string {
 /** Tiền tố id điều kiện của Red Flag thứ `index` (đếm từ 0) trong bước. */
 export function checkpointPrefix(step: Step, index: number): string {
   return `${checkpointBase(step)}${String(index + 1)}_`;
-}
-
-/** Điều kiện do khối Red Flag tạo ra (bị thay mỗi lần lưu sơ đồ). */
-export function isGeneratedCheck(step: Step, check: Check): boolean {
-  return new RegExp(`^${checkpointBase(step)}\\d+_`).test(check.id ?? "");
-}
-
-/** id của điều kiện sẵn có; điều kiện chưa có id thì đặt theo vị trí để Red Flag trỏ tới được. */
-export function existingCheckId(step: Step, check: Check, index: number): string {
-  return check.id ?? `${step.id.slice(0, 32)}_c${String(index + 1)}`;
 }
 
 function checkpointNode(step: Step, index: number, defaultSheet: string): CheckpointNode {
@@ -378,205 +356,37 @@ function checkpointNode(step: Step, index: number, defaultSheet: string): Checkp
   };
 }
 
-/** Tiêu chí hợp lệ của cờ (tiêu chí còn lỗi không được lưu vào kịch bản). */
-export function validCriteria(node: CheckpointNode): Criterion[] {
-  return normalizeCheckpoint(node).criteria.filter((c) => criterionIssues(c).length === 0);
-}
-
-/** Thao tác của một node trên luồng: vùng mục tiêu → chọn vùng ô, chức năng → bấm nút. */
-function guideItemOf(node: StepContentNode): GuideItem | undefined {
-  if (node.kind === "sheet" && node.sheet.trim()) {
-    const sheet = node.sheet.trim();
-    return {
-      action: "select_sheet",
-      sheet,
-      text: node.instruction.trim() || `Bấm vào trang tính ${sheet} ở đáy cửa sổ Excel.`,
-    };
-  }
-  if (node.kind === "range" && node.role === "target" && parseRange(node.range.trim())) {
-    const range = node.range.trim().toUpperCase();
-    return {
-      action: "select_cells",
-      range,
-      text: node.instruction.trim() || `Chọn vùng ${node.label.trim() || range}.`,
-    };
-  }
-  if (node.kind === "function" && CONTROL_PATTERN.test(node.control.trim())) {
-    const control = node.control.trim();
-    return {
-      action: "click",
-      control,
-      ...(node.tab?.trim() ? { tab: node.tab.trim() } : {}),
-      text: node.instruction.trim() || `Bấm ${node.label.trim() || control}.`,
-    };
-  }
-  return undefined;
-}
-
-/**
- * Đổi luồng trên sơ đồ thành `guide` + `checkpoints` + điều kiện chấm của các Red Flag.
- * guide chỉ sinh lại khi bước đã dùng guide dạng chọn vùng / bấm nút hoặc có Red Flag (cần vị trí trong luồng).
- */
-function applyFlow(step: Step, nodes: StepContentNode[]): Pick<Step, "checks" | "checkpoints" | "guide"> {
-  const flagNodes = nodes
-    .filter((n): n is CheckpointNode => n.kind === "checkpoint")
-    .slice(0, MAX_CHECKPOINTS);
-  const flowGuide = isFlowGuide(step.guide);
-  const regenerate =
-    flowGuide && (step.guide !== undefined || flagNodes.length > 0 || nodes.some((n) => n.kind === "sheet"));
-  const generatedGuide: GuideItem[] = [];
-  const positions = new Map<CheckpointNode, number>();
-  for (const node of nodes) {
-    if (node.kind === "checkpoint") positions.set(node, generatedGuide.length);
-    const item = guideItemOf(node);
-    if (item) generatedGuide.push(item);
-  }
-  // Không cắt bớt: vượt giới hạn của lược đồ thì báo lỗi chặn lưu, tránh mất thao tác mà không ai hay
-  const guide = regenerate ? generatedGuide : step.guide;
-
-  const used = new Set(flagNodes.flatMap((n) => n.existing));
-  const kept = step.checks
-    .filter((c) => !isGeneratedCheck(step, c))
-    .map((c, i) => (used.has(existingCheckId(step, c, i)) ? { ...c, id: existingCheckId(step, c, i) } : c));
-  const generated: Check[] = [];
-  const checkpoints: NonNullable<Step["checkpoints"]> = [];
-  flagNodes.forEach((node, index) => {
-    const prefix = checkpointPrefix(step, index);
-    const own = validCriteria(node).map((criterion, i): Check => ({
-      ...criterion,
-      id: `${prefix}${String(i + 1)}`,
-    }));
-    generated.push(...own);
-    const ids = [
-      ...node.existing.filter((id) => kept.some((c) => c.id === id && c.type !== "observation_only")),
-      ...own.map((c) => c.id ?? ""),
-    ];
-    if (ids.length === 0 || !node.passMessage.trim()) return;
-    checkpoints.push({
-      after: Math.min(positions.get(node) ?? 0, guide?.length ?? 0),
-      checks: ids,
-      pass_message: node.passMessage.trim(),
-      ...(node.failMessage.trim() ? { fail_message: node.failMessage.trim() } : {}),
-    });
-  });
-  const checks = [...kept, ...generated];
-  return {
-    checks: checks.length > 0 ? checks : step.checks,
-    ...(checkpoints.length > 0 ? { checkpoints } : {}),
-    ...(guide && guide.length > 0 ? { guide } : {}),
-  };
-}
-
-/** Vị trí hợp lệ của khối thông báo theo lược đồ, hoặc `undefined` khi để trống / sai địa chỉ. */
-export function noticeAnchor(node: NoticeNode): NoticeAnchor | undefined {
-  const range = node.anchor?.trim().toUpperCase() ?? "";
-  if (!parseRange(range)) return undefined;
-  return { ...(node.sheet ? { sheet: node.sheet } : {}), range };
-}
-
-/** Đồng bộ cấu hình từ các node trên Sơ đồ nội dung về dữ liệu `Step` chuẩn lược đồ v1. */
-export function applyNodesToStep(step: Step, nodes: StepContentNode[]): Step {
-  const taskNode = nodes.find((n): n is NoticeNode => n.kind === "notice" && n.role === "task");
-  const firstNote = nodes.find((n): n is NoticeNode => n.kind === "notice" && Boolean(n.message.trim()));
-  // Bước luôn có yêu cầu: không có khối Yêu cầu bước thì lấy thông báo đầu tiên, rồi yêu cầu cũ, rồi tên bước
-  const nextTask =
-    taskNode?.message.trim() ||
-    firstNote?.message.trim() ||
-    step.task.trim() ||
-    step.title.trim() ||
-    "Thực hiện bước này.";
-
-  const rangeNodes = nodes.filter((n): n is RangeNode => n.kind === "range");
-  const validCells: CellTarget[] = rangeNodes
-    .filter((n) => Boolean(parseRange(n.range.trim())))
-    .map((n) => ({
-      sheet: n.sheet,
-      range: n.range.trim().toUpperCase(),
-      role: n.role,
-      ...(n.label.trim() ? { label: n.label.trim() } : {}),
-    }));
-
-  const nextCells =
-    validCells.length > 0 ? validCells : rangeNodes.length > 0 ? step.targets.cells : step.targets.cells;
-
-  const uiTargets: UiTarget[] = nodes
-    .filter((n): n is FunctionNode => n.kind === "function" && CONTROL_PATTERN.test(n.control.trim()))
-    .map((n) => ({
-      control: n.control.trim(),
-      ...(n.tab?.trim() ? { tab: n.tab.trim() } : {}),
-      ...(n.label.trim() ? { label: n.label.trim() } : {}),
-    }));
-
-  const taskAnchor = taskNode ? noticeAnchor(taskNode) : undefined;
-  const notices = nodes
-    .filter((n): n is NoticeNode => n.kind === "notice" && n.role === "note" && Boolean(n.message.trim()))
-    .slice(0, MAX_NOTICES)
-    .map((n) => {
-      const anchor = noticeAnchor(n);
-      return { text: n.message.trim(), ...(anchor ? { anchor } : {}) };
-    });
-  const rest: Step = { ...step };
-  delete rest.task_anchor;
-  delete rest.notices;
-  delete rest.checkpoints;
-  delete rest.guide;
-  const flow = applyFlow(step, nodes);
-
-  return {
-    ...rest,
-    task: nextTask,
-    ...(taskAnchor ? { task_anchor: taskAnchor } : {}),
-    ...(notices.length > 0 ? { notices } : {}),
-    ...flow,
-    hints: syncLocationHint(step.hints, nextCells, uiTargets),
-    targets: {
-      cells: nextCells,
-      ...(uiTargets.length > 0 ? { ui: uiTargets } : {}),
-    },
-  };
-}
-
-/** Vùng a nằm trong vùng b (cùng trang tính; thiếu tên trang tính coi là trang tính của bài). */
-function inside(a: CellTarget, b: CellTarget, defaultSheet?: string): boolean {
-  const boxA = parseRange(a.range);
-  const boxB = parseRange(b.range);
-  const sheetA = a.sheet ?? defaultSheet;
-  const sheetB = b.sheet ?? defaultSheet;
-  if (!boxA || !boxB || (sheetA && sheetB && sheetA !== sheetB)) return false;
-  return boxB.r1 <= boxA.r1 && boxB.r2 >= boxA.r2 && boxB.c1 <= boxA.c1 && boxB.c2 >= boxA.c2;
-}
-
-/**
- * Gợi ý cấp 3 (chỉ vị trí) khoanh theo vùng và nút hiện tại của sơ đồ: bỏ chỗ khoanh đã không còn thuộc bước
- * (ví dụ vừa đổi vùng ở khối Chọn vùng); không còn chỗ nào thì khoanh vùng mục tiêu và nút đầu tiên.
- */
-function syncLocationHint(
-  hints: Step["hints"],
-  cells: CellTarget[],
-  ui: UiTarget[],
-  defaultSheet?: string,
-): Step["hints"] {
-  const [orientation, tool, location, detailed] = hints;
-  const kept = location.highlight.filter((mark) =>
-    mark.cells
-      ? cells.some((cell) => inside(mark.cells as CellTarget, cell, defaultSheet))
-      : ui.some((u) => u.control === mark.ui?.control),
-  );
-  // Mọi chỗ khoanh còn đúng: giữ nguyên (mở trang không tự đổi kịch bản)
-  if (kept.length === location.highlight.length) return hints;
-  // Có chỗ khoanh cũ bị bỏ (ví dụ vừa đổi địa chỉ): khoanh thêm vùng mục tiêu chưa được khoanh
-  const uncovered = cells
-    .filter((cell) => cell.role === "target")
-    .filter((cell) => !kept.some((mark) => mark.cells && inside(cell, mark.cells, defaultSheet)))
-    .map((cell) => ({ cells: cell }));
-  const highlight: Step["hints"][2]["highlight"] = [...uncovered, ...kept];
-  if (highlight.length === 0 && ui[0]) highlight.push({ ui: ui[0] });
-  if (highlight.length === 0 || JSON.stringify(highlight) === JSON.stringify(location.highlight))
-    return hints;
-  return [orientation, tool, { ...location, highlight }, detailed];
-}
+const LOCKED_LABELS: Record<LockedBlockKind, string> = {
+  verify: "Kiểm chứng kết quả",
+  confirm: "Học viên bấm Đã xong",
+  question: "Câu hỏi trả lời trên Desktop",
+  raw: "Phần giữ nguyên từ bản cũ",
+};
 
 export function summarizeNode(node: StepContentNode): { tag: string; title: string; meta: string } {
+  if (node.kind === "locked") {
+    const block = node.block;
+    const count = (key: string) => (Array.isArray(block[key]) ? (block[key] as unknown[]).length : 0);
+    const title =
+      block.kind === "verify"
+        ? `${String(count("criteria"))} điều kiện`
+        : block.kind === "confirm"
+          ? typeof block.confirm_text === "string"
+            ? block.confirm_text
+            : ""
+          : block.kind === "question"
+            ? typeof block.prompt === "string"
+              ? block.prompt
+              : ""
+            : [
+                count("guide_items") ? `${String(count("guide_items"))} thao tác` : "",
+                count("checks") ? `${String(count("checks"))} điều kiện` : "",
+                block.operation ? "thao tác cấu trúc" : "",
+              ]
+                .filter(Boolean)
+                .join(", ");
+    return { tag: LOCKED_LABELS[block.kind], title: title || "(trống)", meta: "Chỉ đọc · chưa có biểu mẫu" };
+  }
   if (node.kind === "notice") {
     return {
       tag: "Thông báo thường",
@@ -620,14 +430,4 @@ export function summarizeNode(node: StepContentNode): { tag: string; title: stri
     title: node.range.trim() || "(Chưa chọn vùng)",
     meta: node.sheet ? `Sheet: ${node.sheet}` : "Chưa chọn trang tính",
   };
-}
-
-/**
- * Sửa tự động những chỗ giảng viên không sửa được trên sơ đồ (dữ liệu cũ hoặc sinh ngầm): yêu cầu bước trống,
- * gợi ý cấp 3 còn khoanh vùng / nút đã không thuộc bước. Không đổi gì thì trả lại đúng `step`.
- */
-export function repairStep(step: Step, defaultSheet: string): Step {
-  const task = step.task.trim() ? step.task : step.title.trim() || "Thực hiện bước này.";
-  const hints = syncLocationHint(step.hints, step.targets.cells, step.targets.ui ?? [], defaultSheet);
-  return task === step.task && hints === step.hints ? step : { ...step, task, hints };
 }

@@ -174,7 +174,9 @@ Thêm `authoring` (JSON null). Phiên bản tạo từ trình soạn mới luôn
 | `POST /exercises/{id}/script-draft/finalize` | `{ edit_token }` | `ScriptVersionSummary` | 409 `script_draft_conflict`; 422 `script_draft_invalid` kèm `issues` |
 | `POST /exercises/{id}/script-draft/self-check` (GĐ8) | `{ edit_token }` | báo cáo tầng 3 gắn khối | 422 khi còn lỗi biên dịch |
 
-**Chuyển tiếp:** PUT vẫn nhận bản soạn kiểu cũ (không có `format`, lưu là `tutor-script/1`) để Web hiện tại chạy tới khi bước 1.6 chuyển hẳn sang tài liệu soạn; sau đó bỏ nhánh kiểu cũ.
+**Bản soạn kiểu cũ:** từ bước 1.6, PUT chỉ nhận tài liệu soạn (khác thì 422 `script_draft_format`). Bản kiểu cũ lưu trước đó (`tutor-script/1`) vẫn đọc được (`as_authoring` chuyển ngược nếu đủ cấu trúc), chốt được và bỏ được; Web báo và cho bỏ nếu bản đó còn dở không chuyển được.
+
+**Trang phiên bản** (`/scripts/{id}`) chỉ để xem và chạy thử; nút “Sửa bản này” gọi `from-version` rồi mở trang soạn. Khối chưa có biểu mẫu (`verify`, `confirm`, `question`, `raw`) hiện chỉ đọc trên sơ đồ cho tới GĐ2–3.
 
 ```json
 // DraftOut

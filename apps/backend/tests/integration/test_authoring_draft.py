@@ -262,19 +262,35 @@ def test_from_version_of_another_exercise_is_not_found(client, teacher, urls):
     assert response.status_code == 404
 
 
-def test_legacy_draft_can_be_read_as_authoring_without_rewriting_it(client, teacher, urls):
+def test_legacy_draft_converted_on_read_is_rewritten_as_authoring(client, teacher, urls, app):
+    import uuid
+
+    from tutor_backend.models import ScriptDraft, User
+    from tutor_backend.models.script_draft import LEGACY_FORMAT
+
     doc = authoring_doc()
     token = put(client, urls["draft"], teacher, doc, None).json()["edit_token"]
     version = client.post(f"{urls['draft']}/finalize", headers=teacher, json={"edit_token": token}).json()
-    legacy = put(client, urls["draft"], teacher, version["content"], None).json()
-    assert (legacy["format"], legacy["compiled_ok"], legacy["issues"]) == ("tutor-script/1", False, [])
+    with app.state.session_factory() as session:
+        author = session.get(User, uuid.UUID(version["created_by"]))
+        assert author is not None
+        session.add(
+            ScriptDraft(
+                exercise_id=uuid.UUID(version["exercise_id"]),
+                author_id=author.id,
+                edit_token=uuid.uuid4(),
+                format=LEGACY_FORMAT,
+                content=version["content"],
+            )
+        )
+        session.commit()
 
     converted = client.get(urls["draft"], headers=teacher, params={"as_authoring": True}).json()
     assert (converted["format"], converted["compiled_ok"]) == ("authoring/1", True)
-    assert converted["edit_token"] == legacy["edit_token"]
-    assert client.get(urls["draft"], headers=teacher).json()["format"] == "tutor-script/1"  # chưa ghi lại
+    assert client.get(urls["draft"], headers=teacher).json()["format"] == LEGACY_FORMAT  # chưa ghi lại
     rewritten = put(client, urls["draft"], teacher, converted["content"], converted["edit_token"]).json()
     assert rewritten["format"] == "authoring/1"
+    assert put(client, urls["draft"], teacher, version["content"], rewritten["edit_token"]).status_code == 422
 
 
 def test_discard_draft_is_idempotent(client, teacher, urls):

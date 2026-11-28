@@ -1,20 +1,31 @@
+/**
+ * Trình soạn thủ công trên tài liệu soạn authoring/1 (bước 1.6): mọi thứ trên sơ đồ lưu lên máy chủ, tải lại là
+ * mở đúng bản đó; xung đột hai cửa sổ, mất mạng, lỗi gắn khối, chốt thành phiên bản; trang phiên bản chỉ xem.
+ */
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
+import b22Doc from "@schemas/authoring/v1/examples/b22-chuyen-nguoc.json";
 import b22 from "@schemas/tutor-script/v1/examples/b22-ham-tinh-tong.json";
 import type { Script, ScriptVersion } from "@/api/types";
-import { installFakeApi, json, problem } from "@/test/fakeApi";
+import { installFakeApi, json, noContent, problem } from "@/test/fakeApi";
 import { exercise, EXERCISE_ID, VERSION_ID } from "@/test/fixtures";
 import { renderApp, signIn } from "@/test/renderApp";
 
-import type { WorkingScriptDraft } from "./scriptApi";
-import { validateScript } from "./scriptSchema";
+import { type AuthoringDoc, type AuthoringIssue, flatSteps } from "./authoring";
 
-const SCRIPT = b22 as unknown as Script;
 const NEW_VERSION_ID = "88888888-8888-4888-8888-888888888888";
 const COMPOSE = `/exercises/${EXERCISE_ID}/compose`;
+const BLOCK_ID = /^b[a-z0-9]{6}$/;
 
-function version(content = SCRIPT): ScriptVersion {
+/** Bản b22 chuyển ngược, ghi nhóm trang tính như bản soạn mới (emit_sheet_groups mặc định). */
+function draftDoc(): AuthoringDoc {
+  const doc = structuredClone(b22Doc) as AuthoringDoc;
+  delete doc.emit_sheet_groups;
+  return doc;
+}
+
+function version(overrides: Partial<ScriptVersion> = {}): ScriptVersion {
   return {
     id: VERSION_ID,
     exercise_id: EXERCISE_ID,
@@ -22,7 +33,7 @@ function version(content = SCRIPT): ScriptVersion {
     status: "draft",
     origin: "teacher",
     created_at: "2026-11-21T03:00:00Z",
-    content,
+    content: b22 as unknown as Script,
     self_check_report: {
       schema_ok: true,
       cross_reference_errors: [],
@@ -30,26 +41,88 @@ function version(content = SCRIPT): ScriptVersion {
       warnings: [],
       hint_text_issues: [],
     },
+    ...overrides,
   };
 }
 
-function setup(content = SCRIPT) {
+interface Server {
+  doc: AuthoringDoc | null;
+  token: string | null;
+  saves: number;
+  issues: AuthoringIssue[];
+  format: "authoring/1" | "tutor-script/1";
+}
+
+function setup({
+  draft = draftDoc(),
+  issues = [],
+}: { draft?: AuthoringDoc | null; issues?: AuthoringIssue[] } = {}) {
   const api = installFakeApi();
-  api.on("GET", "/scripts/:id", version(content));
+  const server: Server = {
+    doc: draft,
+    token: draft ? "token-0" : null,
+    saves: 0,
+    issues,
+    format: "authoring/1",
+  };
+  const out = () =>
+    server.doc && {
+      edit_token: server.token,
+      updated_at: "2026-11-28T03:00:00Z",
+      format: server.format,
+      content: server.doc,
+      base_version_id: null,
+      saved_count: server.saves,
+      compiled_ok: !server.issues.some((issue) => issue.level === "error"),
+      issues: server.issues,
+    };
   api.on("GET", "/exercises/:id", exercise());
   api.on("GET", "/exercises/:id/sheet-preview", { sheet_names: ["Bài 01", "Bài 02"] });
-  api.on("GET", "/exercises/:id/script-draft", json(null));
-  api.on("POST", "/exercises/:id/scripts", (_req, _params, body) => {
-    const { content: saved } = body as { content: Script };
-    return { ...version(saved), id: NEW_VERSION_ID, revision: 2 };
+  api.on("GET", "/scripts/:id", version());
+  api.on("GET", "/exercises/:id/script-draft", () => json(out()));
+  api.on("PUT", "/exercises/:id/script-draft", (_req, _params, body) => {
+    const { content, expected_token } = body as { content: AuthoringDoc; expected_token: string | null };
+    if (expected_token !== server.token) {
+      return problem(409, "script_draft_conflict", "Bản đang soạn đã thay đổi ở một cửa sổ khác.");
+    }
+    server.saves += 1;
+    server.doc = content;
+    server.token = `token-${String(server.saves)}`;
+    server.format = "authoring/1";
+    return out();
+  });
+  api.on("DELETE", "/exercises/:id/script-draft", () => {
+    server.doc = null;
+    server.token = null;
+    return noContent();
+  });
+  api.on("POST", "/exercises/:id/script-draft/finalize", (_req, _params, body) => {
+    const { edit_token } = body as { edit_token: string };
+    if (edit_token !== server.token) return problem(409, "script_draft_conflict", "Bản đã đổi.");
+    const authoring = server.doc;
+    server.doc = null;
+    return version({
+      id: NEW_VERSION_ID,
+      revision: 2,
+      authoring: authoring as unknown as ScriptVersion["authoring"],
+    });
   });
   signIn();
-  return api;
+  return { api, server };
 }
 
 async function canvas() {
   return within(await screen.findByRole("region", { name: "Sơ đồ kịch bản" }, { timeout: 5000 }));
 }
+
+async function saveNow(server: Server, user: ReturnType<typeof userEvent.setup>) {
+  const before = server.saves;
+  await user.click(screen.getByRole("button", { name: "Lưu ngay" }));
+  await waitFor(() => expect(server.saves).toBeGreaterThan(before));
+  await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Đã lưu trên máy chủ."));
+}
+
+const stepIds = (doc: AuthoringDoc | null) => (doc ? flatSteps(doc).map(({ step }) => step.id) : []);
 
 async function addStep(user: ReturnType<typeof userEvent.setup>, title = "Quan sát dữ liệu") {
   await user.click(screen.getByRole("button", { name: "Thêm bước" }));
@@ -60,43 +133,31 @@ async function addStep(user: ReturnType<typeof userEvent.setup>, title = "Quan s
   await user.click(modal.getByRole("button", { name: "Tạo bước" }));
 }
 
-test("chỉ còn sơ đồ; chọn khối không mở các khu vực cấu hình cũ hoặc sửa dữ liệu", async () => {
-  const api = setup();
-  const { container } = renderApp(`/scripts/${VERSION_ID}`);
+async function openStep(diagram: Awaited<ReturnType<typeof canvas>>, name: RegExp, index: number) {
+  await userEvent.setup().click(diagram.getByRole("button", { name }));
+  return within(screen.getByRole("region", { name: new RegExp(`^Sơ đồ nội dung bước ${String(index)}`) }));
+}
+
+test("mở bản đang soạn trên máy chủ: chỉ đọc, không ghi gì khi chỉ mở và không dùng localStorage", async () => {
+  const setItem = vi.spyOn(Storage.prototype, "setItem");
+  const { api } = setup();
+  renderApp(COMPOSE);
   const diagram = await canvas();
-  const user = userEvent.setup();
-  await user.click(diagram.getByRole("button", { name: /^1\. Tổng tiền/ }));
-  expect(diagram.getByRole("button", { name: /^1\. Tổng tiền/ })).toHaveAttribute("aria-current", "true");
-  expect(container.querySelectorAll(".script-studio > section")).toHaveLength(1);
-  for (const name of [
-    "Cấu hình khối",
-    "Chuỗi thao tác trên Excel",
-    "Điều kiện qua bước",
-    "Quy tắc chuyển bước",
-  ]) {
-    expect(screen.queryByRole("region", { name })).not.toBeInTheDocument();
-  }
-  for (const name of [
-    "Tổng quan và kiểm tra",
-    "Xem trước trang tính",
-    "Chạy thử trên Excel",
-    "Dùng mẫu",
-    "Thiết lập bài",
-  ]) {
-    expect(screen.queryByRole("button", { name })).not.toBeInTheDocument();
-  }
-  expect(diagram.getByRole("button", { name: "Lưu sơ đồ" })).toBeDisabled();
+  expect(diagram.getByRole("button", { name: /^1\. Tổng tiền/ })).toBeInTheDocument();
+  expect(diagram.getByRole("button", { name: /^3\. Dòng TỔNG CỘNG/ })).toBeInTheDocument();
+  expect(screen.getByRole("status")).toHaveTextContent("Đã lưu trên máy chủ.");
+  const reads = api.callsTo("GET", `/exercises/${EXERCISE_ID}/script-draft`);
+  expect(reads[0]?.search).toContain("as_authoring=true");
   expect(
     api.calls.filter(({ method, path }) => method !== "GET" && !path.startsWith("/api/v1/auth/")),
   ).toEqual([]);
-  // Chọn bước thì chỉ đọc danh sách trang tính của file đề (để node con chọn trang tính làm việc)
-  const previews = api.callsTo("GET", `/exercises/${EXERCISE_ID}/sheet-preview`);
-  expect(previews.every(({ search }) => search.includes("file=starter"))).toBe(true);
+  expect(setItem.mock.calls.filter(([key]) => key.startsWith("tutor-step-nodes"))).toEqual([]);
+  setItem.mockRestore();
 });
 
-test("kéo đổi thứ tự và lưu thành bản mới, giữ nguyên dữ liệu và điều kiện của từng bước", async () => {
-  const api = setup();
-  const { router } = renderApp(`/scripts/${VERSION_ID}`);
+test("kéo đổi thứ tự bước rồi tự lưu lên máy chủ với đúng mã lần lưu", async () => {
+  const { api, server } = setup();
+  renderApp(COMPOSE);
   const diagram = await canvas();
   const first = diagram.getByRole("button", { name: /^1\. Tổng tiền/ });
   const third = diagram.getByRole("button", { name: /^3\. Dòng TỔNG CỘNG/ });
@@ -108,378 +169,101 @@ test("kéo đổi thứ tự và lưu thành bản mới, giữ nguyên dữ li�
     "aria-current",
     "true",
   );
-  await userEvent.click(diagram.getByRole("button", { name: "Lưu sơ đồ" }));
-  await waitFor(() => expect(router.state.location.pathname).toBe(`/scripts/${NEW_VERSION_ID}`));
-  const saved = api.callsTo("POST", `/exercises/${EXERCISE_ID}/scripts`)[0]?.body as {
-    content: Script;
-    parent_version_id: string;
+  // Tự lưu (không bấm gì)
+  await waitFor(() => expect(server.saves).toBe(1), { timeout: 4000 });
+  const put = api.callsTo("PUT", `/exercises/${EXERCISE_ID}/script-draft`)[0]?.body as {
+    expected_token: string;
   };
-  expect(saved.parent_version_id).toBe(VERSION_ID);
-  expect(saved.content).toEqual({ ...SCRIPT, steps: [SCRIPT.steps[2], SCRIPT.steps[0], SCRIPT.steps[1]] });
-  expect(await screen.findByText("Đã lưu thành bản 2.")).toBeVisible();
+  expect(put.expected_token).toBe("token-0");
+  expect(stepIds(server.doc)).toEqual(["s3_grand_total", "s1_first_total", "s2_copy_down"]);
 });
 
-test("thêm bước từ sơ đồ rồi lưu được mà không cần mở biểu mẫu cấu hình đã gỡ", async () => {
-  const api = setup();
-  renderApp(`/scripts/${VERSION_ID}`);
-  const diagram = await canvas();
+test("thêm bước: có sẵn khối Yêu cầu bước và Chọn vùng, lưu lên máy chủ, tải lại trang vẫn còn", async () => {
+  const { server } = setup();
+  const view = renderApp(COMPOSE);
+  await canvas();
   const user = userEvent.setup();
   await addStep(user);
-  expect(diagram.getByRole("button", { name: "4. Quan sát dữ liệu" })).toHaveAttribute(
-    "aria-current",
-    "true",
-  );
-  await user.click(diagram.getByRole("button", { name: "Lưu sơ đồ" }));
-  await waitFor(() => expect(api.callsTo("POST", `/exercises/${EXERCISE_ID}/scripts`)).toHaveLength(1));
-  const saved = api.callsTo("POST", `/exercises/${EXERCISE_ID}/scripts`)[0]?.body as { content: Script };
-  expect(validateScript(saved.content)).toEqual([]);
-  expect(saved.content.steps.slice(0, 3)).toEqual(SCRIPT.steps);
-  expect(saved.content.steps.at(-1)?.title).toBe("Quan sát dữ liệu");
+  const detail = within(screen.getByRole("region", { name: /^Sơ đồ nội dung bước 4/ }));
+  expect(detail.getByText("2 khối quy trình")).toBeInTheDocument();
+  expect(detail.getByRole("button", { name: /^2\. Chọn vùng: F16/ })).toBeInTheDocument();
+  await saveNow(server, user);
+  const created = flatSteps(server.doc as AuthoringDoc).at(-1)?.step;
+  expect(created?.title).toBe("Quan sát dữ liệu");
+  expect(created?.blocks.map((b) => b.kind)).toEqual(["task", "range"]);
+  for (const block of created?.blocks ?? []) expect(block.id).toMatch(BLOCK_ID);
+
+  view.unmount();
+  renderApp(COMPOSE);
+  expect((await canvas()).getByRole("button", { name: /^4\. Quan sát dữ liệu/ })).toBeInTheDocument();
 });
 
-test("đổi thứ tự bằng nút và bỏ thay đổi trở lại nguyên sơ đồ đã lưu", async () => {
-  setup();
-  renderApp(`/scripts/${VERSION_ID}`);
+test("sửa Yêu cầu bước chỉ đổi đúng khối đó; khối chưa có biểu mẫu hiện chỉ đọc và được giữ nguyên", async () => {
+  const { server } = setup();
+  renderApp(COMPOSE);
   const diagram = await canvas();
   const user = userEvent.setup();
-  await user.click(diagram.getByRole("button", { name: /^1\. Tổng tiền/ }));
-  await user.click(diagram.getByRole("button", { name: "Sau →" }));
-  expect(diagram.getByRole("button", { name: /^2\. Tổng tiền/ })).toHaveAttribute("aria-current", "true");
-  await user.click(diagram.getByRole("button", { name: "Bỏ thay đổi" }));
-  expect(diagram.getByRole("button", { name: /^1\. Tổng tiền/ })).toHaveAttribute("aria-current", "true");
-  expect(diagram.getByRole("button", { name: "Lưu sơ đồ" })).toBeDisabled();
-});
-
-test("xóa bước từ nút trên thẻ có hộp thoại xác nhận và cập nhật lại sơ đồ", async () => {
-  const api = setup();
-  renderApp(`/scripts/${VERSION_ID}`);
-  const diagram = await canvas();
-  const user = userEvent.setup();
-
-  // Bấm nút xóa trên thẻ bước 2
-  await user.click(diagram.getByRole("button", { name: /^Xóa bước 2/ }));
-  const modal = within(screen.getByRole("dialog", { name: "Xóa bước khỏi kịch bản?" }));
-  expect(modal.getByText(/Sao chép công thức/)).toBeInTheDocument();
-
-  // Bấm Hủy thì không xóa
-  await user.click(modal.getByRole("button", { name: "Hủy" }));
-  expect(screen.queryByRole("dialog", { name: "Xóa bước khỏi kịch bản?" })).not.toBeInTheDocument();
-  expect(diagram.getByRole("button", { name: /^2\. Sao chép công thức/ })).toBeInTheDocument();
-
-  // Bấm xóa lại và xác nhận
-  await user.click(diagram.getByRole("button", { name: /^Xóa bước 2/ }));
-  const confirmModal = within(screen.getByRole("dialog", { name: "Xóa bước khỏi kịch bản?" }));
-  await user.click(confirmModal.getByRole("button", { name: "Xóa bước" }));
-
-  // Bước 3 cũ đôn lên thành bước 2
-  expect(diagram.getByRole("button", { name: /^2\. Dòng TỔNG CỘNG/ })).toBeInTheDocument();
-  expect(diagram.queryByRole("button", { name: /Sao chép công thức/ })).not.toBeInTheDocument();
-
-  // Lưu sơ đồ sau khi xóa
-  await user.click(diagram.getByRole("button", { name: "Lưu sơ đồ" }));
-  await waitFor(() => expect(api.callsTo("POST", `/exercises/${EXERCISE_ID}/scripts`)).toHaveLength(1));
-  const saved = api.callsTo("POST", `/exercises/${EXERCISE_ID}/scripts`)[0]?.body as { content: Script };
-  expect(saved.content.steps).toHaveLength(2);
-  expect(saved.content.steps.map((s) => s.id)).toEqual([SCRIPT.steps[0]?.id, SCRIPT.steps[2]?.id]);
-});
-
-test("khối Chọn vùng chọn được mọi trang tính của file đề; đổi trang tính thì bước sang nhóm trang đó", async () => {
-  const api = setup();
-  renderApp(`/scripts/${VERSION_ID}`);
-  const diagram = await canvas();
-  const user = userEvent.setup();
-  await user.click(diagram.getByRole("button", { name: /^2\. Sao chép công thức/ }));
-  const detail = within(screen.getByRole("region", { name: /^Sơ đồ nội dung bước 2/ }));
-  await user.click(detail.getAllByRole("button", { name: /Chọn vùng/ })[0]!);
-  const config = within(screen.getByRole("region", { name: "Cấu hình node bước 2" }));
-  const select = config.getByLabelText("Trang tính làm việc");
-  // Danh sách lấy từ file đề (hai trang), không chỉ các trang đã có trong kịch bản
-  expect(await within(select).findByRole("option", { name: "Bài 02" })).toBeInTheDocument();
-  await user.selectOptions(select, "Bài 02");
-
-  const lane = within(diagram.getByRole("region", { name: "Bài 02" }));
-  expect(lane.getByRole("button", { name: /^1\. Sao chép công thức/ })).toHaveAttribute(
-    "aria-current",
-    "true",
-  );
-  expect(diagram.getByRole("button", { name: /^2\. Dòng TỔNG CỘNG/ })).toBeInTheDocument();
-
-  await user.click(diagram.getByRole("button", { name: "Lưu sơ đồ" }));
-  await waitFor(() => expect(api.callsTo("POST", `/exercises/${EXERCISE_ID}/scripts`)).toHaveLength(1));
-  const saved = api.callsTo("POST", `/exercises/${EXERCISE_ID}/scripts`)[0]?.body as { content: Script };
-  expect(validateScript(saved.content)).toEqual([]);
-  expect(saved.content.sheet_groups).toEqual([
-    { sheet: "Bài 01", step_ids: [SCRIPT.steps[0]?.id, SCRIPT.steps[2]?.id] },
-    { sheet: "Bài 02", step_ids: [SCRIPT.steps[1]?.id] },
-  ]);
-});
-
-test("đưa cả nhóm trang tính lên trước bằng nút hoặc kéo tên nhóm", async () => {
-  const api = setup();
-  renderApp(`/scripts/${VERSION_ID}`);
-  const diagram = await canvas();
-  const user = userEvent.setup();
-  // Một nhóm thì không có nút đổi thứ tự nhóm
-  expect(diagram.queryByRole("button", { name: /^Đưa nhóm/ })).not.toBeInTheDocument();
-  // Tạo nhóm Bài 02 bằng cách đổi trang tính ở khối Chọn vùng của bước 2
-  await user.click(diagram.getByRole("button", { name: /^2\. Sao chép công thức/ }));
-  const detail = within(screen.getByRole("region", { name: /^Sơ đồ nội dung bước 2/ }));
-  await user.click(detail.getAllByRole("button", { name: /Chọn vùng/ })[0]!);
-  const select = within(screen.getByRole("region", { name: "Cấu hình node bước 2" })).getByLabelText(
-    "Trang tính làm việc",
-  );
-  await within(select).findByRole("option", { name: "Bài 02" });
-  await user.selectOptions(select, "Bài 02");
-
-  const lanes = () =>
-    diagram
-      .getAllByRole("region")
-      .filter(
-        (el) =>
-          el.classList.contains("block-canvas__lane") &&
-          el.getAttribute("aria-label") !== "Quy trình nội dung bước",
-      );
-  expect(lanes().map((el) => el.getAttribute("aria-label"))).toEqual(["Bài 01", "Bài 02"]);
-  expect(diagram.getByRole("button", { name: "Đưa nhóm Bài 01 lên trước" })).toBeDisabled();
-  await user.click(diagram.getByRole("button", { name: "Đưa nhóm Bài 02 lên trước" }));
-  expect(lanes().map((el) => el.getAttribute("aria-label"))).toEqual(["Bài 02", "Bài 01"]);
-
-  // Kéo tên nhóm Bài 01 thả vào nhóm Bài 02: Bài 01 về lại đầu
-  const transfer = { setData: vi.fn(), effectAllowed: "none", dropEffect: "none" };
-  const [first, second] = lanes();
-  fireEvent.dragStart(within(second!).getByRole("heading", { name: /Bài 01/ }), { dataTransfer: transfer });
-  fireEvent.dragOver(first!, { dataTransfer: transfer });
-  fireEvent.drop(first!, { dataTransfer: transfer });
-  expect(lanes().map((el) => el.getAttribute("aria-label"))).toEqual(["Bài 01", "Bài 02"]);
-  await user.click(diagram.getByRole("button", { name: "Đưa nhóm Bài 02 lên trước" }));
-
-  await user.click(diagram.getByRole("button", { name: "Lưu sơ đồ" }));
-  await waitFor(() => expect(api.callsTo("POST", `/exercises/${EXERCISE_ID}/scripts`)).toHaveLength(1));
-  const saved = api.callsTo("POST", `/exercises/${EXERCISE_ID}/scripts`)[0]?.body as { content: Script };
-  expect(validateScript(saved.content)).toEqual([]);
-  expect(saved.content.steps.map((s) => s.id)).toEqual([
-    SCRIPT.steps[1]?.id,
-    SCRIPT.steps[0]?.id,
-    SCRIPT.steps[2]?.id,
-  ]);
-  expect(saved.content.sheet_groups?.map((g) => g.sheet)).toEqual(["Bài 02", "Bài 01"]);
-});
-
-test("sửa tên bước từ nút bút chì hoặc bấm đúp trên khối bước", async () => {
-  const api = setup();
-  renderApp(`/scripts/${VERSION_ID}`);
-  const diagram = await canvas();
-  const user = userEvent.setup();
-
-  await user.click(diagram.getByRole("button", { name: /^Sửa bước 2/ }));
-  const modal = within(screen.getByRole("dialog", { name: "Sửa bước 2" }));
-  const input = modal.getByLabelText("Tên bước");
-  expect(input).toHaveValue(SCRIPT.steps[1]?.title);
-
-  // Tên trống không lưu được
-  await user.clear(input);
-  await user.click(modal.getByRole("button", { name: "Lưu" }));
-  expect(modal.getByText("Nhập tên bước.")).toBeInTheDocument();
-
-  await user.type(input, "Chép công thức xuống");
-  await user.click(modal.getByRole("button", { name: "Lưu" }));
-  expect(screen.queryByRole("dialog", { name: "Sửa bước 2" })).not.toBeInTheDocument();
-  expect(diagram.getByRole("button", { name: /^2\. Chép công thức xuống/ })).toBeInTheDocument();
-
-  // Bấm đúp vào khối cũng mở hộp sửa; Hủy thì giữ nguyên
-  await user.dblClick(diagram.getByRole("button", { name: /^1\. Tổng tiền/ }));
-  await user.click(
-    within(screen.getByRole("dialog", { name: "Sửa bước 1" })).getByRole("button", { name: "Hủy" }),
-  );
-
-  await user.click(diagram.getByRole("button", { name: "Lưu sơ đồ" }));
-  await waitFor(() => expect(api.callsTo("POST", `/exercises/${EXERCISE_ID}/scripts`)).toHaveLength(1));
-  const saved = api.callsTo("POST", `/exercises/${EXERCISE_ID}/scripts`)[0]?.body as { content: Script };
-  expect(saved.content.steps.map((s) => s.title)).toEqual([
-    SCRIPT.steps[0]?.title,
-    "Chép công thức xuống",
-    SCRIPT.steps[2]?.title,
-  ]);
-});
-
-test("xóa bước đang chọn từ nút xóa trên thanh công cụ", async () => {
-  setup();
-  renderApp(`/scripts/${VERSION_ID}`);
-  const diagram = await canvas();
-  const user = userEvent.setup();
-
-  // Chọn bước 1
-  await user.click(diagram.getByRole("button", { name: /^1\. Tổng tiền/ }));
-  expect(diagram.getByRole("button", { name: "Xóa bước" })).toBeInTheDocument();
-
-  // Bấm nút Xóa bước trên thanh công cụ
-  await user.click(diagram.getByRole("button", { name: "Xóa bước" }));
-  const modal = within(screen.getByRole("dialog", { name: "Xóa bước khỏi kịch bản?" }));
-  expect(modal.getByText(/Tổng tiền/)).toBeInTheDocument();
-  await user.click(modal.getByRole("button", { name: "Xóa bước" }));
-
-  // Bước 1 đã bị xóa, bước 2 cũ thành bước 1
-  expect(diagram.getByRole("button", { name: /^1\. Sao chép công thức/ })).toBeInTheDocument();
-  expect(diagram.queryByRole("button", { name: "Xóa bước" })).not.toBeInTheDocument();
-});
-
-test("xóa được bước có thẻ yêu cầu và vùng làm bài còn trống từ sơ đồ nội dung", async () => {
-  const content = structuredClone(SCRIPT);
-  const first = content.steps[0];
-  if (!first) throw new Error("Thiếu bước mẫu");
-  first.task = "";
-  first.targets.cells = [];
-  first.targets.ui = [];
-  setup(content);
-  renderApp(`/scripts/${VERSION_ID}`);
-  const diagram = await canvas();
-  const user = userEvent.setup();
-
-  await user.click(diagram.getByRole("button", { name: /^1\. Tổng tiền/ }));
-  // Thẻ yêu cầu trống được tự điền bằng tên bước, nên xóa bằng nút Xóa bước của Sơ đồ kịch bản
-  const deleteButton = diagram.getByRole("button", { name: "Xóa bước" });
-  expect(deleteButton).toBeEnabled();
-  await user.click(deleteButton);
-
-  const confirmDialog = within(screen.getByRole("dialog", { name: "Xóa bước khỏi kịch bản?" }));
-  await user.click(confirmDialog.getByRole("button", { name: "Xóa bước" }));
-  expect(diagram.getByRole("button", { name: /^1\. Sao chép công thức/ })).toBeInTheDocument();
-  expect(screen.queryByRole("region", { name: /^Sơ đồ nội dung bước 1/ })).not.toBeInTheDocument();
-});
-
-test("chọn bước mở sơ đồ nội dung quy trình và cấu hình dưới trang đồng bộ lên kịch bản", async () => {
-  const api = setup();
-  renderApp(`/scripts/${VERSION_ID}`);
-  const diagram = await canvas();
-  const user = userEvent.setup();
-
-  // Chọn bước 1 trên sơ đồ
-  await user.click(diagram.getByRole("button", { name: /^1\. Tổng tiền/ }));
-
-  // Sơ đồ nội dung quy trình của bước 1 xuất hiện với các khối
-  const detailRegion = screen.getByRole("region", { name: /^Sơ đồ nội dung bước 1/ });
-  expect(detailRegion).toBeInTheDocument();
-  // Sơ đồ nội dung lồng trong khung của bước đang chọn; bảng cấu hình thì nằm ngoài sơ đồ kịch bản
+  const detail = await openStep(diagram, /^1\. Tổng tiền/, 1);
   const stepFrame = diagram.getByRole("button", { name: /^1\. Tổng tiền/ }).closest("li");
-  expect(stepFrame).toHaveAttribute("data-expanded", "true");
-  expect(stepFrame).toContainElement(detailRegion);
-  const scriptRegion = screen.getByRole("region", { name: "Sơ đồ kịch bản" });
-  expect(scriptRegion).not.toContainElement(screen.getByRole("region", { name: "Cấu hình node bước 1" }));
-  const detail = within(detailRegion);
-  expect(detail.getByRole("button", { name: /^1\. Thông báo thường:/ })).toBeInTheDocument();
-  expect(detail.getAllByRole("button", { name: /Chọn vùng/ }).length).toBeGreaterThan(0);
+  expect(stepFrame).toContainElement(screen.getByRole("region", { name: /^Sơ đồ nội dung bước 1/ }));
+  expect(detail.getByText("5 khối quy trình")).toBeInTheDocument();
 
-  // Nút Thêm, Cấu hình, Xóa và icon đóng mở xuất hiện trên thanh công cụ
-  expect(detail.getByRole("button", { name: "Thêm" })).toBeInTheDocument();
-  expect(detail.getByRole("button", { name: "Cấu hình" })).toBeInTheDocument();
-  const toggleBtn = detail.getByRole("button", { name: "Thu gọn sơ đồ nội dung" });
-  expect(toggleBtn).toBeInTheDocument();
+  await user.click(detail.getByRole("button", { name: /^5\. Kiểm chứng kết quả: 3 điều kiện/ }));
+  const locked = within(screen.getByRole("region", { name: "Cấu hình node bước 1" }));
+  expect(locked.getByText(/chỉ đọc/)).toBeInTheDocument();
+  expect(locked.getByLabelText("Nội dung khối chỉ đọc")).toHaveTextContent("formula_uses_function");
 
-  // Bấm vào icon thu gọn có chuyển trạng thái mượt mà
-  await user.click(toggleBtn);
-  expect(detail.getByRole("button", { name: "Mở rộng sơ đồ nội dung" })).toBeInTheDocument();
-  await user.click(detail.getByRole("button", { name: "Mở rộng sơ đồ nội dung" }));
-
-  // Giao diện cấu hình riêng dưới trang cho node Thông báo thường đang chọn
-  const configRegion = within(screen.getByRole("region", { name: "Cấu hình node bước 1" }));
-  const messageInput = configRegion.getByLabelText("Nội dung thông báo");
-  expect(messageInput).toHaveValue(SCRIPT.steps[0]?.task);
-
-  await user.clear(messageInput);
-  await user.type(messageInput, "Tính Tổng tiền bằng hàm SUM cho ngày đầu tiên.");
-
-  // Node trên sơ đồ cập nhật tức thì
+  await user.click(detail.getByRole("button", { name: /^1\. Thông báo thường:/ }));
+  const config = within(screen.getByRole("region", { name: "Cấu hình node bước 1" }));
+  const message = config.getByLabelText("Nội dung thông báo");
+  await user.clear(message);
+  await user.type(message, "Tính Tổng tiền bằng hàm SUM cho ngày đầu tiên.");
   expect(
     detail.getByRole("button", { name: /^1\. Thông báo thường: Tính Tổng tiền bằng hàm SUM/ }),
   ).toBeInTheDocument();
-
-  // Lưu sơ đồ
-  await user.click(diagram.getByRole("button", { name: "Lưu sơ đồ" }));
-  await waitFor(() => expect(api.callsTo("POST", `/exercises/${EXERCISE_ID}/scripts`)).toHaveLength(1));
-  const saved = api.callsTo("POST", `/exercises/${EXERCISE_ID}/scripts`)[0]?.body as { content: Script };
-  expect(saved.content.steps[0]?.task).toBe("Tính Tổng tiền bằng hàm SUM cho ngày đầu tiên.");
+  await saveNow(server, user);
+  const before = flatSteps(draftDoc())[0]?.step.blocks ?? [];
+  const after = flatSteps(server.doc as AuthoringDoc)[0]?.step.blocks ?? [];
+  expect(after[0]).toEqual({ ...before[0], text: "Tính Tổng tiền bằng hàm SUM cho ngày đầu tiên." });
+  expect(after.slice(1)).toEqual(before.slice(1));
 });
 
 test("thêm 3 loại node và cấu hình riêng dưới trang rồi xóa khối", async () => {
   setup();
-  renderApp(`/scripts/${VERSION_ID}`);
+  renderApp(COMPOSE);
   const diagram = await canvas();
   const user = userEvent.setup();
-
-  await user.click(diagram.getByRole("button", { name: /^1\. Tổng tiền/ }));
-  const detail = within(screen.getByRole("region", { name: /^Sơ đồ nội dung bước 1/ }));
+  const detail = await openStep(diagram, /^1\. Tổng tiền/, 1);
   await user.click(detail.getByRole("button", { name: "Thêm" }));
   const addDialog = within(screen.getByRole("dialog", { name: "Thêm khối mới vào Bước 1" }));
-
-  // Đúng 3 lựa chọn
   expect(addDialog.getByRole("radio", { name: /Hiển thị thông báo thường/ })).toBeInTheDocument();
-  expect(addDialog.getByRole("radio", { name: /Chọn chức năng/ })).toBeInTheDocument();
   expect(addDialog.getByRole("radio", { name: /Chọn vùng/ })).toBeInTheDocument();
-
-  // Thêm node Chọn chức năng
   await user.click(addDialog.getByRole("radio", { name: /Chọn chức năng/ }));
   await user.click(addDialog.getByRole("button", { name: "Thêm khối" }));
 
-  // Dưới trang hiện giao diện cấu hình Chọn chức năng, hỗ trợ lọc Tiếng Việt / Tiếng Anh
   const configRegion = within(screen.getByRole("region", { name: "Cấu hình node bước 1" }));
-  // Duyệt theo cột: Thẻ › Nhóm › Chức năng › Chức năng con
   await user.click(configRegion.getByRole("button", { name: "Tiếng Anh" }));
-  const tabs = configRegion.getByRole("listbox", { name: "Tab" });
-  expect(within(tabs).getByRole("option", { name: "Home" })).toBeInTheDocument();
+  expect(
+    within(configRegion.getByRole("listbox", { name: "Tab" })).getByRole("option", { name: "Home" }),
+  ).toBeInTheDocument();
   await user.click(configRegion.getByRole("button", { name: "Tiếng Việt" }));
-  await user.click(
-    within(configRegion.getByRole("listbox", { name: "Thẻ" })).getByRole("option", { name: "Trang đầu" }),
-  );
-  await user.click(
-    within(configRegion.getByRole("listbox", { name: "Nhóm · Trang đầu" })).getByRole("option", {
-      name: /^Ô/,
-    }),
-  );
-  const commands = configRegion.getByRole("listbox", { name: "Chức năng · Ô" });
-  await user.click(within(commands).getByRole("option", { name: /^Menu định dạng ô/ }));
-  const inside = configRegion.getByRole("listbox", { name: /^Bên trong · Menu định dạng ô/ });
-  await user.click(within(inside).getByRole("option", { name: /^Ẩn và hiện/ }));
-  await user.click(
-    within(configRegion.getByRole("listbox", { name: /^Bên trong · Ẩn và hiện/ })).getByRole("option", {
-      name: /^Ẩn cột/,
-    }),
-  );
-  expect(detail.getByRole("button", { name: /Chọn chức năng: Ẩn cột/ })).toBeInTheDocument();
-
   const searchInput = configRegion.getByLabelText("Tìm chức năng Excel");
-  await user.clear(searchInput);
   await user.type(searchInput, "In đậm");
   await user.click(configRegion.getByRole("button", { name: /Bold/ }));
   expect(detail.getByRole("button", { name: /Chọn chức năng: In đậm/ })).toBeInTheDocument();
 
-  // Xóa node vừa thêm
   await user.click(detail.getByRole("button", { name: "Xóa" }));
-  const confirmDialog = within(screen.getByRole("dialog", { name: "Xóa Chọn chức năng" }));
-  await user.click(confirmDialog.getByRole("button", { name: "Xóa khối" }));
-
+  await user.click(
+    within(screen.getByRole("dialog", { name: "Xóa Chọn chức năng" })).getByRole("button", {
+      name: "Xóa khối",
+    }),
+  );
   expect(detail.queryByRole("button", { name: /Chọn chức năng: In đậm/ })).not.toBeInTheDocument();
-  expect(detail.getByText("4 khối quy trình")).toBeInTheDocument();
+  expect(detail.getByText("5 khối quy trình")).toBeInTheDocument();
 });
 
-test("mở hướng dẫn chạy thử bản kịch bản trên Desktop", async () => {
-  setup();
-  renderApp(`/scripts/${VERSION_ID}`);
-  await canvas();
-  const user = userEvent.setup();
-
-  await user.click(screen.getByRole("button", { name: /Chạy thử trên Desktop/ }));
-  const dialog = within(screen.getByRole("dialog", { name: "Chạy thử trên Desktop" }));
-  expect(
-    dialog.getByText(String.raw`.venv\Scripts\python -m tutor_desktop --version ` + VERSION_ID),
-  ).toBeInTheDocument();
-  const [closeButton] = dialog.getAllByRole("button", { name: "Đóng" }).slice(-1);
-  if (!closeButton) throw new Error("thiếu nút Đóng");
-  await user.click(closeButton);
-  expect(screen.queryByRole("dialog", { name: "Chạy thử trên Desktop" })).not.toBeInTheDocument();
-});
-
-test("thêm nhiều khối Red Flag vào một quy trình và cấu hình tiêu chí", async () => {
-  const api = setup();
+test("thêm Red Flag và cấu hình tiêu chí; cờ lưu thành khối checkpoint có tiêu chí", async () => {
+  const { api, server } = setup();
   api.on("GET", "/exercises/:id/script-suggestions", {
     total: 1,
     sheets: ["Bài 01"],
@@ -497,70 +281,48 @@ test("thêm nhiều khối Red Flag vào một quy trình và cấu hình tiêu 
       },
     ],
   });
-  renderApp(`/scripts/${VERSION_ID}`);
+  renderApp(COMPOSE);
   const diagram = await canvas();
   const user = userEvent.setup();
-
-  await user.click(diagram.getByRole("button", { name: /^1\. Tổng tiền/ }));
-  const detail = within(screen.getByRole("region", { name: /^Sơ đồ nội dung bước 1/ }));
-  const addGate = async () => {
-    await user.click(detail.getByRole("button", { name: "Thêm" }));
-    return within(screen.getByRole("dialog", { name: "Thêm khối mới vào Bước 1" }));
-  };
-  let dialog = await addGate();
+  const detail = await openStep(diagram, /^1\. Tổng tiền/, 1);
+  await user.click(detail.getByRole("button", { name: "Thêm" }));
+  const dialog = within(screen.getByRole("dialog", { name: "Thêm khối mới vào Bước 1" }));
   await user.click(dialog.getByRole("radio", { name: /Red Flag/ }));
   await user.click(dialog.getByRole("button", { name: "Thêm khối" }));
 
   const config = within(screen.getByRole("region", { name: "Cấu hình node bước 1" }));
-  expect(config.getByText(/Cổng kiểm soát luồng/)).toBeInTheDocument();
   expect(config.getByText(/Đang bật: 1 tiêu chí/)).toBeInTheDocument();
-  // Thêm thủ công: chọn nhóm rồi loại, form mở ngay
   await user.click(config.getByRole("tab", { name: "Thêm thủ công" }));
   await user.click(config.getByRole("option", { name: "Công thức" }));
   await user.click(config.getByRole("button", { name: /\+ Là công thức/ }));
   expect(config.getByText(/Đang bật: 2 tiêu chí/)).toBeInTheDocument();
-  // Gộp ô thiếu vùng: báo cần sửa và không tính vào cờ
-  await user.click(config.getByRole("option", { name: "Định dạng ô" }));
-  await user.click(config.getByRole("button", { name: /\+ Gộp ô/ }));
-  await user.clear(config.getByLabelText("Vùng ô"));
-  expect(config.getByText("Cần sửa")).toBeInTheDocument();
-  expect(config.getByText(/1 tiêu chí còn lỗi sẽ không được lưu/)).toBeInTheDocument();
-  await user.type(config.getByLabelText("Vùng ô"), "a1:e1");
-  expect(config.getByText(/Đang bật: 3 tiêu chí/)).toBeInTheDocument();
-  await user.click(config.getByRole("button", { name: /Xóa tiêu chí Gộp ô · A1:E1/ }));
-  expect(config.getByText(/Đang bật: 2 tiêu chí/)).toBeInTheDocument();
-
-  // Lấy từ đáp án: hỏi Backend thay đổi trong vùng của cờ
   await user.click(config.getByRole("tab", { name: "Lấy từ đáp án" }));
   await user.click(config.getByRole("button", { name: "Tìm thay đổi trong vùng" }));
   await user.click(await config.findByRole("checkbox", { name: /Gộp ô · A1:E1/ }));
   await user.click(config.getByRole("button", { name: "Thêm 1 tiêu chí đã chọn" }));
   expect(config.getByText(/Đang bật: 3 tiêu chí/)).toBeInTheDocument();
-  const asked = api.callsTo("GET", `/exercises/${EXERCISE_ID}/script-suggestions`)[0];
-  expect(asked?.search).toMatch(/range=[A-Z]+\d+/);
-  expect(detail.getByRole("button", { name: /Red Flag: Điểm kiểm tra/ })).toBeInTheDocument();
 
-  // Thêm cờ thứ hai trong cùng quy trình
-  dialog = await addGate();
-  await user.click(dialog.getByRole("radio", { name: /Red Flag/ }));
-  await user.click(dialog.getByRole("button", { name: "Thêm khối" }));
-  expect(detail.getAllByRole("button", { name: /Red Flag: Điểm kiểm tra/ })).toHaveLength(2);
+  await saveNow(server, user);
+  const flag = flatSteps(server.doc as AuthoringDoc)[0]?.step.blocks.find((b) => b.kind === "checkpoint");
+  expect(flag?.id).toMatch(BLOCK_ID);
+  expect((flag as { criteria: { type: string }[] }).criteria.map((c) => c.type)).toEqual([
+    "value_equals",
+    "is_formula",
+    "merged",
+  ]);
 });
 
-test("nút + trên mũi tên chèn khối mới vào giữa hai khối", async () => {
+test("nút + chèn khối mới vào giữa hai khối", async () => {
   setup();
-  renderApp(`/scripts/${VERSION_ID}`);
+  renderApp(COMPOSE);
   const diagram = await canvas();
   const user = userEvent.setup();
-
-  await user.click(diagram.getByRole("button", { name: /^1\. Tổng tiền/ }));
-  const detail = within(screen.getByRole("region", { name: /^Sơ đồ nội dung bước 1/ }));
+  const detail = await openStep(diagram, /^1\. Tổng tiền/, 1);
   const total = detail.getAllByRole("button", { name: /^\d+\. / }).length;
   await user.click(detail.getByRole("button", { name: "Chèn khối giữa khối 1 và 2" }));
   const dialog = within(screen.getByRole("dialog", { name: "Thêm khối mới vào Bước 1" }));
   await user.click(dialog.getByRole("radio", { name: /Red Flag/ }));
   await user.click(dialog.getByRole("button", { name: "Thêm khối" }));
-
   const cards = detail.getAllByRole("button", { name: /^\d+\. / });
   expect(cards).toHaveLength(total + 1);
   expect(cards[1]).toHaveAccessibleName(/^2\. Red Flag/);
@@ -568,17 +330,14 @@ test("nút + trên mũi tên chèn khối mới vào giữa hai khối", async (
 
 test("khối thông báo có ô nhập vị trí hiển thị", async () => {
   setup();
-  renderApp(`/scripts/${VERSION_ID}`);
+  renderApp(COMPOSE);
   const diagram = await canvas();
   const user = userEvent.setup();
-
-  await user.click(diagram.getByRole("button", { name: /^1\. Tổng tiền/ }));
-  const detail = within(screen.getByRole("region", { name: /^Sơ đồ nội dung bước 1/ }));
+  const detail = await openStep(diagram, /^1\. Tổng tiền/, 1);
   await user.click(detail.getByRole("button", { name: "Thêm" }));
   const addDialog = within(screen.getByRole("dialog", { name: "Thêm khối mới vào Bước 1" }));
   await user.click(addDialog.getByRole("radio", { name: /Hiển thị thông báo thường/ }));
   await user.click(addDialog.getByRole("button", { name: "Thêm khối" }));
-
   const config = within(screen.getByRole("region", { name: "Cấu hình node bước 1" }));
   const position = config.getByLabelText("Vị trí thông báo");
   await user.type(position, "zz");
@@ -586,30 +345,23 @@ test("khối thông báo có ô nhập vị trí hiển thị", async () => {
   await user.clear(position);
   await user.type(position, "f9");
   expect(position).toHaveValue("F9");
-  expect(config.getByText(/Thông báo hiện cạnh F9/)).toBeInTheDocument();
   expect(detail.getAllByText(/Tại .*F9/).length).toBeGreaterThan(0);
 });
 
 test("đổi thứ tự khối trên sơ đồ nội dung bằng nút và kéo thả", async () => {
   setup();
-  renderApp(`/scripts/${VERSION_ID}`);
+  renderApp(COMPOSE);
   const diagram = await canvas();
   const user = userEvent.setup();
-
-  await user.click(diagram.getByRole("button", { name: /^1\. Tổng tiền/ }));
-  const detail = within(screen.getByRole("region", { name: /^Sơ đồ nội dung bước 1/ }));
+  const detail = await openStep(diagram, /^1\. Tổng tiền/, 1);
   const cardNames = () =>
     detail
       .getAllByRole("button", { name: /^\d+\. / })
       .map((card) => card.getAttribute("aria-label")?.replace(/^\d+\. /, ""));
   const before = cardNames();
-  expect(before.length).toBeGreaterThan(1);
   expect(detail.getByRole("button", { name: "Đưa khối 1 lên trước" })).toBeDisabled();
-
   await user.click(detail.getByRole("button", { name: "Đưa khối 1 ra sau" }));
   expect(cardNames()).toEqual([before[1], before[0], ...before.slice(2)]);
-
-  // Kéo khối cuối thả vào trước khối đầu tiên
   const swapped = cardNames();
   const cards = detail.getAllByRole("button", { name: /^\d+\. / });
   const last = cards[cards.length - 1];
@@ -618,195 +370,272 @@ test("đổi thứ tự khối trên sơ đồ nội dung bằng nút và kéo t
   fireEvent.dragStart(last, { dataTransfer: { setData: () => undefined, effectAllowed: "" } });
   fireEvent.dragOver(firstNode, { clientX: 0, dataTransfer: { dropEffect: "" } });
   fireEvent.drop(firstNode, { clientX: 0 });
-  const afterDrag = cardNames();
-  expect(afterDrag).toEqual([swapped[swapped.length - 1], ...swapped.slice(0, -1)]);
+  expect(cardNames()).toEqual([swapped[swapped.length - 1], ...swapped.slice(0, -1)]);
 });
 
-test("bước mới tạo trên sơ đồ kịch bản bắt đầu không có node nào ở sơ đồ nội dung và chỉ có khi tự tạo", async () => {
+test("xóa bước có hộp xác nhận; sửa tên bước bằng bút chì", async () => {
+  const { server } = setup();
+  renderApp(COMPOSE);
+  const diagram = await canvas();
+  const user = userEvent.setup();
+  await user.click(diagram.getByRole("button", { name: /^Xóa bước 2/ }));
+  const modal = within(screen.getByRole("dialog", { name: "Xóa bước khỏi kịch bản?" }));
+  await user.click(modal.getByRole("button", { name: "Hủy" }));
+  expect(diagram.getByRole("button", { name: /^2\. Sao chép công thức/ })).toBeInTheDocument();
+  await user.click(diagram.getByRole("button", { name: /^Xóa bước 2/ }));
+  await user.click(
+    within(screen.getByRole("dialog", { name: "Xóa bước khỏi kịch bản?" })).getByRole("button", {
+      name: "Xóa bước",
+    }),
+  );
+  expect(diagram.getByRole("button", { name: /^2\. Dòng TỔNG CỘNG/ })).toBeInTheDocument();
+
+  await user.click(diagram.getByRole("button", { name: /^Sửa bước 2/ }));
+  const edit = within(screen.getByRole("dialog", { name: "Sửa bước 2" }));
+  await user.clear(edit.getByLabelText("Tên bước"));
+  await user.type(edit.getByLabelText("Tên bước"), "Cộng cả cột");
+  await user.click(edit.getByRole("button", { name: "Lưu" }));
+  await saveNow(server, user);
+  expect(flatSteps(server.doc as AuthoringDoc).map(({ step }) => [step.id, step.title])).toEqual([
+    ["s1_first_total", "Tổng tiền ngày đầu tiên"],
+    ["s3_grand_total", "Cộng cả cột"],
+  ]);
+});
+
+test("đổi trang tính ở khối Chọn vùng thì bước sang nhóm trang đó; đổi thứ tự nhóm; không kéo bước sang nhóm khác", async () => {
+  const { server } = setup();
+  renderApp(COMPOSE);
+  const diagram = await canvas();
+  const user = userEvent.setup();
+  const detail = await openStep(diagram, /^2\. Sao chép công thức/, 2);
+  await user.click(detail.getAllByRole("button", { name: /Chọn vùng/ })[0]!);
+  const select = within(screen.getByRole("region", { name: "Cấu hình node bước 2" })).getByLabelText(
+    "Trang tính làm việc",
+  );
+  await within(select).findByRole("option", { name: "Bài 02" });
+  await user.selectOptions(select, "Bài 02");
+  const lane = within(diagram.getByRole("region", { name: "Bài 02" }));
+  expect(lane.getByRole("button", { name: /^1\. Sao chép công thức/ })).toHaveAttribute(
+    "aria-current",
+    "true",
+  );
+
+  // Không kéo được bước của nhóm Bài 01 sang nhóm Bài 02
+  const transfer = { setData: vi.fn(), effectAllowed: "none", dropEffect: "none" };
+  fireEvent.dragStart(diagram.getByRole("button", { name: /^1\. Tổng tiền/ }), { dataTransfer: transfer });
+  fireEvent.dragOver(lane.getByRole("button", { name: /^1\. Sao chép công thức/ }), {
+    dataTransfer: transfer,
+    clientX: 0,
+  });
+  fireEvent.drop(lane.getByRole("button", { name: /^1\. Sao chép công thức/ }), {
+    dataTransfer: transfer,
+    clientX: 0,
+  });
+
+  await user.click(diagram.getByRole("button", { name: "Đưa nhóm Bài 02 lên trước" }));
+  await saveNow(server, user);
+  const doc = server.doc as AuthoringDoc;
+  expect(doc.groups.map((g) => [g.sheet, g.steps.map((s) => s.id)])).toEqual([
+    ["Bài 02", ["s2_copy_down"]],
+    ["Bài 01", ["s1_first_total", "s3_grand_total"]],
+  ]);
+});
+
+test("lỗi Backend gắn khối: khoanh bước và khối, Lưu thành bản kịch bản chỉ ra chỗ sửa, không chốt", async () => {
+  const issues: AuthoringIssue[] = [
+    {
+      level: "error",
+      code: "range_invalid",
+      path: "/groups/0/steps/1/blocks/1/range",
+      message: "Địa chỉ 'F9:' không phải một ô hoặc vùng liền kề kiểu A1.",
+      block_id: "b000007",
+    },
+    {
+      level: "warning",
+      code: "hint_default_text",
+      path: "/groups/0/steps/0/hints/1",
+      message: "Gợi ý trống.",
+    },
+  ];
+  const { api } = setup({ issues });
+  renderApp(COMPOSE);
+  const diagram = await canvas();
+  const user = userEvent.setup();
+  expect(diagram.getByRole("button", { name: /^2\. Sao chép công thức/ }).closest("li")).toHaveAttribute(
+    "data-invalid",
+  );
+  await user.click(screen.getByRole("button", { name: /Lưu thành bản kịch bản/ }));
+  expect(api.callsTo("POST", `/exercises/${EXERCISE_ID}/script-draft/finalize`)).toEqual([]);
+  const problems = within(screen.getByRole("region", { name: "Chỗ cần sửa để lưu thành bản kịch bản" }));
+  expect(problems.getByText(/không phải một ô hoặc vùng liền kề/)).toBeInTheDocument();
+  await user.click(problems.getByRole("button", { name: "Mở chỗ cần sửa" }));
+  const detail = within(screen.getByRole("region", { name: /^Sơ đồ nội dung bước 2/ }));
+  expect(detail.getByRole("button", { name: /^2\. Chọn vùng/ }).closest("li")).toHaveAttribute(
+    "data-invalid",
+  );
+});
+
+test("lưu thành bản kịch bản: gửi nốt phần chưa lưu, chốt bằng mã lần lưu mới, sang trang phiên bản", async () => {
+  const { api, server } = setup();
+  const { router } = renderApp(COMPOSE);
+  const diagram = await canvas();
+  const user = userEvent.setup();
+  await user.click(diagram.getByRole("button", { name: /^1\. Tổng tiền/ }));
+  await user.click(diagram.getByRole("button", { name: "Sau →" }));
+  await user.click(screen.getByRole("button", { name: /Lưu thành bản kịch bản/ }));
+  await waitFor(() => expect(router.state.location.pathname).toBe(`/scripts/${NEW_VERSION_ID}`));
+  expect(server.saves).toBe(1);
+  const finalize = api.callsTo("POST", `/exercises/${EXERCISE_ID}/script-draft/finalize`)[0]?.body;
+  expect(finalize).toEqual({ edit_token: "token-1" });
+  expect(await screen.findByText("Đã lưu thành bản 2.")).toBeVisible();
+});
+
+test("xung đột hai cửa sổ: ghi đè bằng bản đang thấy hoặc tải bản mới nhất", async () => {
+  const { server } = setup();
+  renderApp(COMPOSE);
+  const diagram = await canvas();
+  const user = userEvent.setup();
+  server.token = "token-cua-so-khac"; // cửa sổ khác vừa lưu
+  await user.click(diagram.getByRole("button", { name: /^1\. Tổng tiền/ }));
+  await user.click(diagram.getByRole("button", { name: "Sau →" }));
+  await user.click(screen.getByRole("button", { name: "Lưu ngay" }));
+  const modal = within(
+    await screen.findByRole("dialog", { name: "Bản đang soạn đã thay đổi ở cửa sổ khác" }),
+  );
+  await user.click(modal.getByRole("button", { name: "Ghi đè bằng bản ở cửa sổ này" }));
+  await waitFor(() => expect(server.saves).toBe(1));
+  expect(stepIds(server.doc)).toEqual(["s2_copy_down", "s1_first_total", "s3_grand_total"]);
+
+  // Lần này cửa sổ khác đổi tên bài: tải bản mới nhất thì bỏ phần đang sửa ở đây
+  server.token = "token-khac-nua";
+  server.doc = { ...draftDoc(), exercise: { ...draftDoc().exercise, title: "Bản từ cửa sổ khác" } };
+  await user.click(diagram.getByRole("button", { name: "Trước ←".replace("Trước ←", "← Trước") }));
+  await user.click(screen.getByRole("button", { name: "Lưu ngay" }));
+  const again = within(
+    await screen.findByRole("dialog", { name: "Bản đang soạn đã thay đổi ở cửa sổ khác" }),
+  );
+  await user.click(again.getByRole("button", { name: "Tải bản mới nhất" }));
+  await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Đã lưu trên máy chủ."));
+  expect(diagram.getByRole("button", { name: /^1\. Tổng tiền/ })).toBeInTheDocument();
+  expect(server.doc.exercise.title).toBe("Bản từ cửa sổ khác");
+});
+
+test("mất kết nối khi lưu: báo đang thử lại, giữ nguyên sơ đồ, lưu được khi có mạng", async () => {
+  const { api, server } = setup();
+  let down = true;
+  api.on("PUT", "/exercises/:id/script-draft", (_req, _params, body) => {
+    if (down) return problem(503, "unavailable", "Máy chủ đang bận.");
+    const { content } = body as { content: AuthoringDoc };
+    server.saves += 1;
+    server.doc = content;
+    server.token = "token-1";
+    return {
+      edit_token: "token-1",
+      updated_at: "2026-11-28T03:00:00Z",
+      format: "authoring/1",
+      content,
+      base_version_id: null,
+      saved_count: 1,
+      compiled_ok: true,
+      issues: [],
+    };
+  });
+  renderApp(COMPOSE);
+  const diagram = await canvas();
+  const user = userEvent.setup();
+  await user.click(diagram.getByRole("button", { name: /^1\. Tổng tiền/ }));
+  await user.click(diagram.getByRole("button", { name: "Sau →" }));
+  await user.click(screen.getByRole("button", { name: "Lưu ngay" }));
+  expect(await screen.findByText(/Lưu chưa được/)).toBeVisible();
+  expect(diagram.getByRole("button", { name: /^2\. Tổng tiền/ })).toBeVisible();
+  down = false;
+  await user.click(screen.getByRole("button", { name: "Thử lại ngay" }));
+  await waitFor(() => expect(server.saves).toBe(1));
+  expect(screen.getByRole("status")).toHaveTextContent("Đã lưu trên máy chủ.");
+});
+
+test("bản kiểu cũ còn dở: báo rõ và cho bỏ để soạn lại từ đầu", async () => {
+  const { api, server } = setup();
+  server.format = "tutor-script/1";
+  renderApp(COMPOSE);
+  expect(await screen.findByText(/lưu theo trình soạn cũ và còn dở/)).toBeVisible();
+  await userEvent.setup().click(screen.getByRole("button", { name: "Bỏ bản cũ và soạn lại" }));
+  await waitFor(() =>
+    expect(api.callsTo("DELETE", `/exercises/${EXERCISE_ID}/script-draft`)).toHaveLength(1),
+  );
+  const diagram = await canvas();
+  expect(diagram.queryByRole("button", { name: /^1\. / })).not.toBeInTheDocument();
+});
+
+test("dọn dữ liệu trình soạn cũ trong trình duyệt và báo một lần", async () => {
+  localStorage.setItem(`tutor-step-nodes-v2:draft:${EXERCISE_ID}`, "{}");
   setup();
   renderApp(COMPOSE);
   await canvas();
-  const user = userEvent.setup();
-
-  // Tạo bước mới trên sơ đồ kịch bản
-  await addStep(user, "Bước thực hành mới");
-
-  // Sơ đồ nội dung ở dưới chưa có node nào
-  const detailRegion = screen.getByRole("region", { name: /^Sơ đồ nội dung bước 1/ });
-  const detail = within(detailRegion);
-  expect(detail.getByText("0 khối quy trình")).toBeInTheDocument();
-  expect(detail.queryByRole("list")).not.toBeInTheDocument();
-  expect(detail.getByRole("button", { name: "Cấu hình" })).toBeDisabled();
-
-  // Tự bấm + Thêm ở sơ đồ nội dung và chọn "Chọn vùng"
-  await user.click(detail.getByRole("button", { name: "Thêm" }));
-  const addDialog = within(screen.getByRole("dialog", { name: "Thêm khối mới vào Bước 1" }));
-  await user.click(addDialog.getByRole("radio", { name: /Chọn vùng/ }));
-  await user.click(addDialog.getByRole("button", { name: "Thêm khối" }));
-
-  // Node mới xuất hiện và dưới trang mở giao diện cấu hình Chọn vùng
-  expect(detail.getByText("1 khối quy trình")).toBeInTheDocument();
-  expect(detail.getByRole("button", { name: /^1\. Chọn vùng:/ })).toBeInTheDocument();
-  expect(detail.getByRole("button", { name: "Cấu hình" })).toBeEnabled();
-
-  const configRegion = within(screen.getByRole("region", { name: "Cấu hình node bước 1" }));
-  expect(configRegion.getByLabelText("Địa chỉ vùng ô (A1)")).toHaveValue("F16");
-  expect(configRegion.getByRole("button", { name: "Tải bảng để chọn ô" })).toBeInTheDocument();
+  expect(screen.getByText(/Sơ đồ giờ được lưu trên máy chủ/)).toBeVisible();
+  expect(localStorage.getItem(`tutor-step-nodes-v2:draft:${EXERCISE_ID}`)).toBeNull();
 });
 
-test("sơ đồ mới tự lưu dở và mở lại được với bước vừa thêm", async () => {
-  const api = setup();
-  let saved: WorkingScriptDraft | null = null;
-  api.on("GET", "/exercises/:id/script-draft", () => json(saved));
-  api.on("PUT", "/exercises/:id/script-draft", (_req, _params, body) => {
-    const { content } = body as { content: Script };
-    saved = {
-      content,
-      edit_token: "token-1",
-      updated_at: "2026-11-21T03:00:00Z",
-      format: "tutor-script/1",
-      base_version_id: null,
-      saved_count: 1,
-      compiled_ok: false,
+test("trang phiên bản chỉ xem; Sửa bản này mở bản đang soạn (hỏi trước khi thay bản đang có) rồi sang trang soạn", async () => {
+  const { api } = setup();
+  let first = true;
+  api.on("POST", "/exercises/:id/script-draft/from-version/:vid", (_req, _params, body) => {
+    const { replace } = body as { replace: boolean };
+    if (first && !replace) {
+      first = false;
+      return problem(409, "script_draft_exists", "Bạn đang có một bản đang soạn khác cho bài này.");
+    }
+    return {
+      edit_token: "token-5",
+      updated_at: "2026-11-28T03:00:00Z",
+      format: "authoring/1",
+      content: draftDoc(),
+      base_version_id: VERSION_ID,
+      saved_count: 0,
+      compiled_ok: true,
       issues: [],
     };
-    return saved;
   });
-  const view = renderApp(COMPOSE);
+  const { router } = renderApp(`/scripts/${VERSION_ID}`);
+  const diagram = await canvas();
+  expect(diagram.getByRole("button", { name: "Thêm bước" })).toBeDisabled();
+  expect(screen.getByRole("status")).toHaveTextContent("Bản 1 (chỉ xem)");
+  const user = userEvent.setup();
+  // Bản cũ chưa có tài liệu soạn: vẫn xem được các khối suy ra từ kịch bản
+  const detail = await openStep(diagram, /^1\. Tổng tiền/, 1);
+  expect(detail.getAllByRole("button", { name: /Chọn vùng/ }).length).toBeGreaterThan(0);
+  expect(detail.queryByRole("button", { name: "Thêm" })).not.toBeInTheDocument();
+
+  await user.click(screen.getByRole("button", { name: "Sửa bản này" }));
+  const ask = within(await screen.findByRole("dialog", { name: "Thay bản đang soạn?" }));
+  await user.click(ask.getByRole("button", { name: "Thay bằng bản này" }));
+  await waitFor(() => expect(router.state.location.pathname).toBe(COMPOSE));
+  const calls = api.callsTo("POST", `/exercises/${EXERCISE_ID}/script-draft/from-version/${VERSION_ID}`);
+  expect(calls.map((call) => call.body)).toEqual([{ replace: false }, { replace: true }]);
+});
+
+test("mở hướng dẫn chạy thử bản kịch bản trên Desktop từ trang phiên bản", async () => {
+  setup();
+  renderApp(`/scripts/${VERSION_ID}`);
   await canvas();
-  await addStep(userEvent.setup());
-  await waitFor(() => expect(api.callsTo("PUT", `/exercises/${EXERCISE_ID}/script-draft`)).toHaveLength(1));
-  // Bản nháp đã tự lưu nhưng vẫn lưu được thành bản kịch bản (trước đây nút bị mờ, không có đường lưu)
-  await waitFor(() => expect(screen.getByRole("button", { name: /Lưu thành bản kịch bản/ })).toBeEnabled());
-  view.unmount();
+  const user = userEvent.setup();
+  await user.click(screen.getByRole("button", { name: /Chạy thử trên Desktop/ }));
+  const dialog = within(screen.getByRole("dialog", { name: "Chạy thử trên Desktop" }));
+  expect(
+    dialog.getByText(String.raw`.venv\Scripts\python -m tutor_desktop --version ` + VERSION_ID),
+  ).toBeInTheDocument();
+});
+
+test("sửa rồi trả về đúng nội dung đã lưu thì không gửi lại và báo đã lưu", async () => {
+  const { server } = setup();
   renderApp(COMPOSE);
   const diagram = await canvas();
-  expect(diagram.getByRole("button", { name: "1. Quan sát dữ liệu" })).toBeVisible();
-
-  api.on("POST", "/exercises/:id/script-draft/finalize", (_req, _params, body) => {
-    expect(body).toEqual({ edit_token: "token-1" });
-    return { ...version(saved?.content ?? SCRIPT), id: NEW_VERSION_ID, revision: 1 };
-  });
-  await userEvent.setup().click(screen.getByRole("button", { name: /Lưu thành bản kịch bản/ }));
-  await waitFor(() =>
-    expect(api.callsTo("POST", `/exercises/${EXERCISE_ID}/script-draft/finalize`)).toHaveLength(1),
-  );
-  expect(await screen.findByText("Đã lưu thành bản 1.")).toBeVisible();
-});
-
-test("bước mất yêu cầu được tự điền, không chặn lưu", async () => {
-  const content = structuredClone(SCRIPT);
-  const first = content.steps[0];
-  if (!first) throw new Error("Thiếu bước mẫu");
-  first.task = "";
-  const api = setup(content);
-  renderApp(`/scripts/${VERSION_ID}`);
-  await canvas();
-  expect(screen.queryByRole("region", { name: "Chỗ cần sửa để lưu sơ đồ" })).not.toBeInTheDocument();
-  await userEvent.setup().click(screen.getByRole("button", { name: "Lưu sơ đồ" }));
-  await waitFor(() => expect(api.callsTo("POST", `/exercises/${EXERCISE_ID}/scripts`)).toHaveLength(1));
-  const saved = api.callsTo("POST", `/exercises/${EXERCISE_ID}/scripts`)[0]?.body as { content: Script };
-  expect(saved.content.steps[0]?.task).toBe(first.title);
-});
-
-test("bấm Lưu khi còn lỗi: chỉ ra bước lỗi, khối lỗi nhấp nhô, sửa xong thì lưu được", async () => {
-  const content = structuredClone(SCRIPT);
-  const first = content.steps[0];
-  if (!first) throw new Error("Thiếu bước mẫu");
-  // Chọn vùng lần hai ở giữa chuỗi mà không có Red Flag trước nó: Desktop không dẫn được
-  first.guide = [
-    { action: "select_cells", range: "F9", text: "Chọn ô F9." },
-    { action: "click", control: "AutoSum", tab: "TabHome", text: "Bấm AutoSum." },
-    { action: "select_cells", range: "F9", text: "Chọn lại ô F9." },
-    { action: "click", control: "AutoSum", tab: "TabHome", text: "Bấm AutoSum lần nữa." },
-  ];
-  const api = setup(content);
-  renderApp(`/scripts/${VERSION_ID}`);
-  const diagram = await canvas();
   const user = userEvent.setup();
   await user.click(diagram.getByRole("button", { name: /^1\. Tổng tiền/ }));
   await user.click(diagram.getByRole("button", { name: "Sau →" }));
-
-  const save = screen.getByRole("button", { name: /Lưu sơ đồ/ });
-  expect(save).toBeEnabled();
-  expect(screen.getByRole("status")).toHaveTextContent(/Chưa lưu được: còn \d+ lỗi/);
-  await user.click(save);
-  expect(api.callsTo("POST", `/exercises/${EXERCISE_ID}/scripts`)).toEqual([]);
-  const problems = within(screen.getByRole("region", { name: "Chỗ cần sửa để lưu sơ đồ" }));
-  expect(problems.getByText(/cần một khối Red Flag ngay trước nó/)).toBeInTheDocument();
-  await user.click(problems.getByRole("button", { name: "Mở chỗ cần sửa" }));
-
-  // Khối Chọn vùng thứ hai bị đánh dấu (nhấp nhô), ô địa chỉ vùng báo đỏ
-  const detail = within(screen.getByRole("region", { name: /^Sơ đồ nội dung bước 2/ }));
-  const third = detail.getByRole("button", { name: /^4\. Chọn vùng/ });
-  expect(third.closest("li")).toHaveAttribute("data-invalid");
-  await user.click(third);
-  const config = within(screen.getByRole("region", { name: "Cấu hình node bước 2" }));
-  expect(config.getByLabelText("Địa chỉ vùng ô (A1)")).toHaveAttribute("aria-invalid", "true");
-
-  // Chèn Red Flag ngay trước khối đó: hết lỗi, lưu được
-  await user.click(detail.getByRole("button", { name: "Chèn khối giữa khối 3 và 4" }));
-  const dialog = within(screen.getByRole("dialog", { name: "Thêm khối mới vào Bước 2" }));
-  await user.click(dialog.getByRole("radio", { name: /Red Flag/ }));
-  await user.click(dialog.getByRole("button", { name: "Thêm khối" }));
-  expect(screen.queryByRole("region", { name: "Chỗ cần sửa để lưu sơ đồ" })).not.toBeInTheDocument();
-  await user.click(screen.getByRole("button", { name: "Lưu sơ đồ" }));
-  await waitFor(() => expect(api.callsTo("POST", `/exercises/${EXERCISE_ID}/scripts`)).toHaveLength(1));
-});
-
-test("lỗi lưu giữ nguyên sơ đồ và cho thử lại", async () => {
-  const api = setup();
-  api.on("POST", "/exercises/:id/scripts", problem(500, "server_error", "Không lưu được sơ đồ."));
-  renderApp(`/scripts/${VERSION_ID}`);
-  const diagram = await canvas();
-  const user = userEvent.setup();
-  await user.click(diagram.getByRole("button", { name: /^1\. Tổng tiền/ }));
-  await user.click(diagram.getByRole("button", { name: "Sau →" }));
-  await user.click(diagram.getByRole("button", { name: "Lưu sơ đồ" }));
-  expect(await screen.findByText("Không lưu được sơ đồ.")).toBeVisible();
-  expect(diagram.getByRole("button", { name: /^2\. Tổng tiền/ })).toBeVisible();
-  expect(diagram.getByRole("button", { name: "Lưu sơ đồ" })).toBeEnabled();
-});
-
-test("không kéo khối sang nhóm trang tính khác", async () => {
-  const content = structuredClone(SCRIPT);
-  const last = content.steps[2];
-  if (!last) throw new Error("Thiếu bước mẫu");
-  last.targets.cells = last.targets.cells.map((cell) => ({ ...cell, sheet: "Bài 02" }));
-  last.hints[2].highlight = last.hints[2].highlight.map((mark) =>
-    mark.cells ? { cells: { ...mark.cells, sheet: "Bài 02" } } : mark,
-  );
-  const api = setup(content);
-  renderApp(`/scripts/${VERSION_ID}`);
-  const diagram = await canvas();
-  const first = diagram.getByRole("button", { name: /^1\. Tổng tiền/ });
-  const other = diagram.getByRole("button", { name: /^1\. Dòng TỔNG CỘNG/ });
-  const transfer = { setData: vi.fn(), effectAllowed: "none", dropEffect: "none" };
-  fireEvent.dragStart(first, { dataTransfer: transfer });
-  fireEvent.dragOver(other, { dataTransfer: transfer, clientX: 0 });
-  fireEvent.drop(other, { dataTransfer: transfer, clientX: 0 });
-  expect(diagram.getByRole("button", { name: "Lưu sơ đồ" })).toBeDisabled();
-  expect(api.callsTo("POST", `/exercises/${EXERCISE_ID}/scripts`)).toEqual([]);
-});
-
-test("không hiện kết quả tự kiểm trên file của bản cũ: Web chỉ soạn quy trình", async () => {
-  const api = setup();
-  api.on("GET", "/scripts/:id", {
-    ...version(),
-    self_check_report: {
-      schema_ok: true,
-      cross_reference_errors: [],
-      errors: [
-        "bước s1_first_total, điều kiện 2 (value_equals): không đạt trên đáp án (wrong_value: F9 = 5)",
-      ],
-      warnings: [],
-      hint_text_issues: [],
-    },
+  await user.click(diagram.getByRole("button", { name: "← Trước" }));
+  await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Đã lưu trên máy chủ."), {
+    timeout: 4000,
   });
-  renderApp(`/scripts/${VERSION_ID}`);
-  const diagram = await canvas();
-  expect(screen.queryByText(/Tự kiểm/)).not.toBeInTheDocument();
-  expect(diagram.getByRole("button", { name: /^1\. Tổng tiền/ }).closest("li")).not.toHaveAttribute(
-    "data-invalid",
-  );
+  expect(server.saves).toBe(0);
 });

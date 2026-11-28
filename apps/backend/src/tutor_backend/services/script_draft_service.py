@@ -3,8 +3,8 @@
 Bản đang soạn có hai định dạng:
 - `authoring/1`: tài liệu soạn của trình soạn mới. Mỗi lần lưu được biên dịch bằng `excel_core.authoring`;
   lỗi gắn khối trả về cho Web, kịch bản v1 biên dịch được lưu trong `compiled`.
-- `tutor-script/1`: bản soạn kiểu cũ (kịch bản v1 cho phép còn trống). Vẫn nhận để Web cũ chạy tới khi chuyển
-  hẳn (bước 1.6); trình soạn mới mở bằng `as_authoring` thì được chuyển ngược.
+- `tutor-script/1`: bản soạn kiểu cũ (kịch bản v1 cho phép còn trống), chỉ còn trong dữ liệu lưu trước
+  bước 1.6: đọc được (`as_authoring` chuyển ngược), chốt được, không nhận lưu thêm.
 """
 
 import json
@@ -115,10 +115,14 @@ def _check_size(content: Json) -> None:
 
 def _prepare(content: Json, exercise: Exercise) -> _Prepared:
     """Kiểm và biên dịch nội dung gửi lên theo định dạng của nó."""
-    if content.get("format") != FORMAT:
-        validate_draft_content(content, exercise.code)
-        return _Prepared(LEGACY_FORMAT, None, [])
     _check_size(content)
+    if content.get("format") != FORMAT:
+        # Trình soạn cũ (lưu kịch bản v1 còn dở) đã thay bằng tài liệu soạn từ bước 1.6; bản cũ trong CSDL vẫn
+        # mở được (chuyển ngược) và chốt được, chỉ không nhận lưu thêm theo kiểu cũ.
+        raise InvalidError(
+            "Trình soạn chỉ nhận tài liệu soạn authoring/1. Tải lại trang để dùng trình soạn mới.",
+            code="script_draft_format",
+        )
     structure = authoring_schema_issues(content)
     if structure:
         raise InvalidError(
