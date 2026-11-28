@@ -1,0 +1,149 @@
+{
+  "description": "Bộ dữ liệu thử của trình soạn thủ công (kế hoạch xây dựng lại, bước 0.3). Mỗi nhóm: các điều kiện phải đạt trên đáp án và bài làm đúng; mỗi bài làm sai phải trượt đúng điều kiện với đúng mã lỗi. starter_fails: mọi điều kiện đều trượt trên file đề.",
+  "groups": [
+    {
+      "id": "dia-chi-nhieu-trang",
+      "title": "Địa chỉ ô và nhiều trang tính",
+      "sheet": "Ban_hang",
+      "diff_kinds": ["merged", "value"],
+      "starter_fails": true,
+      "checks": [
+        { "type": "merged", "range": "B2:F2", "merged": true },
+        { "type": "value_equals", "sheet": "Danh_muc", "range": "C4:C6", "expected": { "from": "solution" } }
+      ],
+      "attempts": {
+        "dung": [],
+        "sai-chua-gop": [{ "check": 0, "code": "not_merged" }],
+        "sai-nhap-nham-trang": [{ "check": 1, "code": "empty" }]
+      }
+    },
+    {
+      "id": "nhap-lieu-dinh-dang",
+      "title": "Nhập liệu và định dạng",
+      "sheet": "Nhap_lieu",
+      "diff_kinds": ["value", "number_format", "font", "fill", "border"],
+      "starter_fails": true,
+      "checks": [
+        { "type": "value_type", "range": "C4:C6", "kind": "date" },
+        { "type": "value_type", "range": "D4:D6", "kind": "number" },
+        { "type": "value_equals", "range": "D4:D6", "expected": { "from": "solution" } },
+        { "type": "number_format", "range": "E4:E6", "categories": ["percent"], "decimals": 1 },
+        { "type": "font", "range": "A3:E3", "bold": true },
+        { "type": "fill", "range": "A3:E3", "color": "any" },
+        { "type": "border", "range": "A3:E6", "sides": ["outline", "inside"] }
+      ],
+      "attempts": {
+        "dung": [],
+        "sai-so-dang-chu": [
+          { "check": 1, "code": "stored_as_text" },
+          { "check": 2, "code": "stored_as_text" }
+        ],
+        "sai-dinh-dang": [{ "check": 3, "code": "wrong_category" }],
+        "sai-thieu-vien": [{ "check": 6, "code": "missing_border" }]
+      }
+    },
+    {
+      "id": "cong-thuc",
+      "title": "Công thức",
+      "sheet": "Bang_luong",
+      "formulas": true,
+      "diff_kinds": ["formula"],
+      "starter_fails": true,
+      "checks": [
+        { "type": "is_formula", "range": "E4:G9" },
+        { "type": "formula_uses_function", "range": "E4:E9", "functions": ["VLOOKUP"] },
+        { "type": "formula_uses_function", "range": "F4:F9", "functions": ["SUM"], "forbid_operator_only": true },
+        { "type": "formula_consistent", "range": "E4:E9" },
+        { "type": "formula_consistent", "range": "F4:F9" },
+        { "type": "value_equals", "range": "E4:G9", "expected": { "from": "solution" } }
+      ],
+      "attempts": {
+        "dung": [],
+        "sai-go-cung": [{ "check": 0, "code": "hardcoded_value" }],
+        "sai-cong-tung-o": [{ "check": 2, "code": "used_operator_instead" }],
+        "sai-thieu-tuyet-doi": [{ "check": 5, "code": "wrong_value" }]
+      }
+    },
+    {
+      "id": "cau-truc",
+      "title": "Cấu trúc trang tính",
+      "sheet": "Cau_truc",
+      "diff_kinds": ["col_hidden", "col_width"],
+      "starter_fails": true,
+      "checks": [
+        { "type": "row_col_hidden", "cols": "D:D", "hidden": true },
+        { "type": "row_col_size", "cols": "B:B", "equals": 30, "tolerance": 1 }
+      ],
+      "attempts": {
+        "dung": [],
+        "sai-an-nham-cot": [{ "check": 0, "code": "wrong_visibility" }],
+        "sai-do-rong": [{ "check": 1, "code": "wrong_size" }]
+      }
+    },
+    {
+      "id": "sap-xep-loc",
+      "title": "Sắp xếp và lọc",
+      "sheet": "Nhan_vien",
+      "diff_kinds": ["value", "autofilter", "row_hidden"],
+      "starter_fails": true,
+      "checks": [
+        { "type": "sorted_by", "range": "A3:D9", "key_column": "Lương", "order": "desc" },
+        { "type": "autofilter", "range": "A3:D9", "column": "Phòng", "criteria": ["Kinh doanh"] },
+        { "type": "visible_rows", "range": "A3:D9", "expected": { "from": "solution" } }
+      ],
+      "attempts": {
+        "dung": [],
+        "sai-sap-mot-cot": [{ "check": 0, "code": "rows_broken" }],
+        "sai-xoa-dong": [{ "check": 1, "code": "no_filter" }]
+      }
+    },
+    {
+      "id": "trang-in",
+      "title": "Trang in",
+      "sheet": "Bao_cao",
+      "diff_kinds": ["page_setup"],
+      "starter_fails": true,
+      "checks": [
+        {
+          "type": "page_setup",
+          "orientation": "landscape",
+          "paper_size": "A4",
+          "fit_to_pages_wide": 1,
+          "print_area": "A1:F20"
+        },
+        { "type": "header_footer", "position": "footer_center", "contains": "&P" }
+      ],
+      "attempts": {
+        "dung": [],
+        "sai-giay-doc": [{ "check": 0, "code": "wrong_orientation" }],
+        "sai-thieu-so-trang": [{ "check": 1, "code": "missing_page_number" }]
+      }
+    },
+    {
+      "id": "bieu-do",
+      "title": "Biểu đồ",
+      "sheet": "Doanh_thu",
+      "diff_kinds": ["chart"],
+      "starter_fails": true,
+      "checks": [{ "type": "chart", "chart_types": ["column"], "has_title": true }],
+      "attempts": {
+        "dung": [],
+        "sai-bieu-do-duong": [{ "check": 0, "code": "wrong_chart_type" }],
+        "sai-thieu-tieu-de": [{ "check": 0, "code": "missing_title" }]
+      }
+    },
+    {
+      "id": "quan-sat-tuong-tac",
+      "title": "Quan sát và tương tác",
+      "sheet": "Quan_sat",
+      "diff_kinds": [],
+      "starter_fails": false,
+      "checks": [{ "type": "data_unchanged", "range": "A4:B7" }],
+      "attempts": {
+        "dung": [],
+        "sai-sua-du-lieu": [{ "check": 0, "code": "source_modified" }],
+        "sai-xoa-o": [{ "check": 0, "code": "source_modified" }]
+      }
+    }
+  ]
+}
