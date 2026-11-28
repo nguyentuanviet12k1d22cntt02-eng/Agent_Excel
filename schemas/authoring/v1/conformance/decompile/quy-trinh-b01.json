@@ -1,0 +1,724 @@
+{
+  "schema_version": "1",
+  "exercise": {
+    "id": "quy-trinh-b01",
+    "title": "Bảng kê hàng hóa",
+    "sheet": "Bài tập",
+    "summary": "Thao tác với cột.",
+    "skills": [
+      "sheet_structure"
+    ]
+  },
+  "revision": 1,
+  "meta": {
+    "origin": "ai",
+    "model": "fake-model",
+    "generated_at": "2026-11-10T05:02:17+00:00",
+    "notes": "Sinh tự động từ diff đề/đáp án (6 thay đổi)."
+  },
+  "steps": [
+    {
+      "id": "s1_thao_tac_1",
+      "title": "Thao tác 1",
+      "task": "Thao tác 1.",
+      "targets": {
+        "cells": [
+          {
+            "range": "D2:F10",
+            "role": "target",
+            "label": "cột D–F (kẹp cột E đang ẩn)"
+          }
+        ],
+        "ui": [
+          {
+            "tab": "TabHome",
+            "control": "FormatCellsMenu",
+            "label": "Format (chiều cao dòng, độ rộng cột, ẩn/hiện)"
+          }
+        ]
+      },
+      "checks": [
+        {
+          "type": "row_col_hidden",
+          "cols": "E",
+          "hidden": false,
+          "description": "Cột E đang hiện."
+        }
+      ],
+      "hints": [
+        {
+          "level": 1,
+          "text": "Nhớ lại yêu cầu của đề."
+        },
+        {
+          "level": 2,
+          "text": "Dùng nhóm Cells trên thẻ Home."
+        },
+        {
+          "level": 3,
+          "text": "Chọn vùng được khoanh rồi bấm nút được khoanh.",
+          "highlight": [
+            {
+              "cells": {
+                "range": "D2:F10",
+                "role": "target"
+              }
+            },
+            {
+              "ui": {
+                "tab": "TabHome",
+                "control": "FormatCellsMenu"
+              }
+            }
+          ]
+        },
+        {
+          "level": 4,
+          "text": "Làm như sau:",
+          "actions": [
+            "Kéo chọn các cột được khoanh.",
+            "Bấm lệnh trên thẻ Home."
+          ]
+        }
+      ],
+      "operation": {
+        "action": "unhide",
+        "axis": "cols",
+        "lines": [
+          "E"
+        ]
+      },
+      "guide": [
+        {
+          "action": "select",
+          "axis": "cols",
+          "lines": [
+            "D",
+            "E",
+            "F"
+          ],
+          "text": "Kéo chọn tiêu đề cột D → F (bao cả cột E đang ẩn, không giữ Ctrl)"
+        },
+        {
+          "action": "click",
+          "control": "FormatCellsMenu",
+          "text": "Bấm nút Format (thẻ Home, nhóm Cells)",
+          "tab": "TabHome"
+        },
+        {
+          "action": "click",
+          "control": "HideUnhideMenu",
+          "text": "Trỏ vào Hide & Unhide"
+        },
+        {
+          "action": "click",
+          "control": "ColumnsUnhide",
+          "text": "Chọn Unhide Columns"
+        }
+      ]
+    },
+    {
+      "id": "s2_thao_tac_2",
+      "title": "Thao tác 2",
+      "task": "Thao tác 2.",
+      "targets": {
+        "cells": [
+          {
+            "range": "H2:H10",
+            "role": "target",
+            "label": "cột H (chèn vào trước cột này)"
+          }
+        ],
+        "ui": [
+          {
+            "tab": "TabHome",
+            "control": "FormatCellsMenu",
+            "label": "Format (chiều cao dòng, độ rộng cột, ẩn/hiện)"
+          }
+        ]
+      },
+      "checks": [
+        {
+          "type": "value_equals",
+          "range": "G4",
+          "expected": {
+            "from": "literal",
+            "value": "Đơn vị"
+          },
+          "description": "“Đơn vị” nằm đúng chỗ sau khi chèn (G4)."
+        },
+        {
+          "type": "value_equals",
+          "range": "I4",
+          "expected": {
+            "from": "literal",
+            "value": "Số lượng"
+          },
+          "description": "“Số lượng” nằm đúng chỗ sau khi chèn (I4)."
+        },
+        {
+          "type": "value_equals",
+          "range": "J4",
+          "expected": {
+            "from": "literal",
+            "value": "Đơn giá"
+          },
+          "description": "“Đơn giá” nằm đúng chỗ sau khi chèn (J4)."
+        },
+        {
+          "type": "value_equals",
+          "range": "K4",
+          "expected": {
+            "from": "literal",
+            "value": "Thành tiền"
+          },
+          "description": "“Thành tiền” nằm đúng chỗ sau khi chèn (K4)."
+        },
+        {
+          "type": "value_equals",
+          "range": "L4",
+          "expected": {
+            "from": "literal",
+            "value": "Ghi chú"
+          },
+          "description": "“Ghi chú” nằm đúng chỗ sau khi chèn (L4)."
+        }
+      ],
+      "hints": [
+        {
+          "level": 1,
+          "text": "Nhớ lại yêu cầu của đề."
+        },
+        {
+          "level": 2,
+          "text": "Dùng nhóm Cells trên thẻ Home."
+        },
+        {
+          "level": 3,
+          "text": "Chọn vùng được khoanh rồi bấm nút được khoanh.",
+          "highlight": [
+            {
+              "cells": {
+                "range": "H2:H10",
+                "role": "target"
+              }
+            },
+            {
+              "ui": {
+                "tab": "TabHome",
+                "control": "FormatCellsMenu"
+              }
+            }
+          ]
+        },
+        {
+          "level": 4,
+          "text": "Làm như sau:",
+          "actions": [
+            "Kéo chọn các cột được khoanh.",
+            "Bấm lệnh trên thẻ Home."
+          ]
+        }
+      ],
+      "operation": {
+        "action": "insert",
+        "axis": "cols",
+        "lines": [
+          "H"
+        ]
+      },
+      "guide": [
+        {
+          "action": "select",
+          "axis": "cols",
+          "lines": [
+            "H"
+          ],
+          "text": "Bấm tiêu đề cột H (cột mới sẽ chèn vào trước)"
+        },
+        {
+          "action": "click",
+          "control": "InsertCellstMenu_Dropdown",
+          "text": "Bấm mũi tên ▾ của nút Insert (thẻ Home)",
+          "tab": "TabHome"
+        },
+        {
+          "action": "click",
+          "control": "SheetColumnsInsert",
+          "text": "Chọn Insert Sheet Columns"
+        }
+      ]
+    },
+    {
+      "id": "s3_thao_tac_3",
+      "title": "Thao tác 3",
+      "task": "Thao tác 3.",
+      "targets": {
+        "cells": [
+          {
+            "range": "H2:H10",
+            "role": "target",
+            "label": "cột H"
+          }
+        ],
+        "ui": [
+          {
+            "tab": "TabHome",
+            "control": "FormatCellsMenu",
+            "label": "Format (chiều cao dòng, độ rộng cột, ẩn/hiện)"
+          }
+        ]
+      },
+      "checks": [
+        {
+          "type": "row_col_hidden",
+          "cols": "H",
+          "hidden": true,
+          "description": "Cột H đang ẩn."
+        }
+      ],
+      "hints": [
+        {
+          "level": 1,
+          "text": "Nhớ lại yêu cầu của đề."
+        },
+        {
+          "level": 2,
+          "text": "Dùng nhóm Cells trên thẻ Home."
+        },
+        {
+          "level": 3,
+          "text": "Chọn vùng được khoanh rồi bấm nút được khoanh.",
+          "highlight": [
+            {
+              "cells": {
+                "range": "H2:H10",
+                "role": "target"
+              }
+            },
+            {
+              "ui": {
+                "tab": "TabHome",
+                "control": "FormatCellsMenu"
+              }
+            }
+          ]
+        },
+        {
+          "level": 4,
+          "text": "Làm như sau:",
+          "actions": [
+            "Kéo chọn các cột được khoanh.",
+            "Bấm lệnh trên thẻ Home."
+          ]
+        }
+      ],
+      "operation": {
+        "action": "hide",
+        "axis": "cols",
+        "lines": [
+          "H"
+        ]
+      },
+      "guide": [
+        {
+          "action": "select",
+          "axis": "cols",
+          "lines": [
+            "H"
+          ],
+          "text": "Bấm tiêu đề cột H"
+        },
+        {
+          "action": "click",
+          "control": "FormatCellsMenu",
+          "text": "Bấm nút Format (thẻ Home, nhóm Cells)",
+          "tab": "TabHome"
+        },
+        {
+          "action": "click",
+          "control": "HideUnhideMenu",
+          "text": "Trỏ vào Hide & Unhide"
+        },
+        {
+          "action": "click",
+          "control": "ColumnsHide",
+          "text": "Chọn Hide Columns"
+        }
+      ]
+    },
+    {
+      "id": "s4_thao_tac_4",
+      "title": "Thao tác 4",
+      "task": "Thao tác 4.",
+      "targets": {
+        "cells": [
+          {
+            "range": "I2:J10",
+            "role": "target",
+            "label": "cột I, J"
+          }
+        ],
+        "ui": [
+          {
+            "tab": "TabHome",
+            "control": "FormatCellsMenu",
+            "label": "Format (chiều cao dòng, độ rộng cột, ẩn/hiện)"
+          }
+        ]
+      },
+      "checks": [
+        {
+          "type": "row_col_size",
+          "cols": "I",
+          "equals": 14.92,
+          "description": "Cột I rộng 14,92 như mẫu."
+        },
+        {
+          "type": "row_col_size",
+          "cols": "J",
+          "equals": 14.92,
+          "description": "Cột J rộng 14,92 như mẫu."
+        }
+      ],
+      "hints": [
+        {
+          "level": 1,
+          "text": "Nhớ lại yêu cầu của đề."
+        },
+        {
+          "level": 2,
+          "text": "Dùng nhóm Cells trên thẻ Home."
+        },
+        {
+          "level": 3,
+          "text": "Chọn vùng được khoanh rồi bấm nút được khoanh.",
+          "highlight": [
+            {
+              "cells": {
+                "range": "I2:J10",
+                "role": "target"
+              }
+            },
+            {
+              "ui": {
+                "tab": "TabHome",
+                "control": "FormatCellsMenu"
+              }
+            }
+          ]
+        },
+        {
+          "level": 4,
+          "text": "Làm như sau:",
+          "actions": [
+            "Kéo chọn các cột được khoanh.",
+            "Bấm lệnh trên thẻ Home."
+          ]
+        }
+      ],
+      "operation": {
+        "action": "resize",
+        "axis": "cols",
+        "lines": [
+          "I",
+          "J"
+        ],
+        "sizes": {
+          "I": 14.92,
+          "J": 14.92
+        }
+      },
+      "guide": [
+        {
+          "action": "select",
+          "axis": "cols",
+          "lines": [
+            "I",
+            "J"
+          ],
+          "text": "Kéo chọn tiêu đề cột I → J"
+        },
+        {
+          "action": "click",
+          "control": "FormatCellsMenu",
+          "text": "Bấm nút Format (thẻ Home, nhóm Cells)",
+          "tab": "TabHome"
+        },
+        {
+          "action": "click",
+          "control": "ColumnWidth",
+          "text": "Chọn Column Width…, nhập 14,92 rồi bấm OK"
+        }
+      ]
+    },
+    {
+      "id": "s5_thao_tac_5",
+      "title": "Thao tác 5",
+      "task": "Thao tác 5.",
+      "targets": {
+        "cells": [
+          {
+            "range": "G2:I10",
+            "role": "target",
+            "label": "cột G–I (kẹp cột H đang ẩn)"
+          }
+        ],
+        "ui": [
+          {
+            "tab": "TabHome",
+            "control": "FormatCellsMenu",
+            "label": "Format (chiều cao dòng, độ rộng cột, ẩn/hiện)"
+          }
+        ]
+      },
+      "checks": [
+        {
+          "type": "row_col_hidden",
+          "cols": "H",
+          "hidden": false,
+          "description": "Cột H đang hiện."
+        }
+      ],
+      "hints": [
+        {
+          "level": 1,
+          "text": "Nhớ lại yêu cầu của đề."
+        },
+        {
+          "level": 2,
+          "text": "Dùng nhóm Cells trên thẻ Home."
+        },
+        {
+          "level": 3,
+          "text": "Chọn vùng được khoanh rồi bấm nút được khoanh.",
+          "highlight": [
+            {
+              "cells": {
+                "range": "G2:I10",
+                "role": "target"
+              }
+            },
+            {
+              "ui": {
+                "tab": "TabHome",
+                "control": "FormatCellsMenu"
+              }
+            }
+          ]
+        },
+        {
+          "level": 4,
+          "text": "Làm như sau:",
+          "actions": [
+            "Kéo chọn các cột được khoanh.",
+            "Bấm lệnh trên thẻ Home."
+          ]
+        }
+      ],
+      "operation": {
+        "action": "unhide",
+        "axis": "cols",
+        "lines": [
+          "H"
+        ]
+      },
+      "guide": [
+        {
+          "action": "select",
+          "axis": "cols",
+          "lines": [
+            "G",
+            "H",
+            "I"
+          ],
+          "text": "Kéo chọn tiêu đề cột G → I (bao cả cột H đang ẩn, không giữ Ctrl)"
+        },
+        {
+          "action": "click",
+          "control": "FormatCellsMenu",
+          "text": "Bấm nút Format (thẻ Home, nhóm Cells)",
+          "tab": "TabHome"
+        },
+        {
+          "action": "click",
+          "control": "HideUnhideMenu",
+          "text": "Trỏ vào Hide & Unhide"
+        },
+        {
+          "action": "click",
+          "control": "ColumnsUnhide",
+          "text": "Chọn Unhide Columns"
+        }
+      ]
+    },
+    {
+      "id": "s6_thao_tac_6",
+      "title": "Thao tác 6",
+      "task": "Thao tác 6.",
+      "targets": {
+        "cells": [
+          {
+            "range": "D2:E10",
+            "role": "target",
+            "label": "cột D, E, H"
+          },
+          {
+            "range": "H2:H10",
+            "role": "target",
+            "label": "cột D, E, H"
+          }
+        ],
+        "ui": [
+          {
+            "tab": "TabHome",
+            "control": "FormatCellsMenu",
+            "label": "Format (chiều cao dòng, độ rộng cột, ẩn/hiện)"
+          }
+        ]
+      },
+      "checks": [
+        {
+          "type": "value_equals",
+          "range": "C4",
+          "expected": {
+            "from": "literal",
+            "value": "Tên hàng"
+          },
+          "description": "“Tên hàng” nằm đúng chỗ sau khi xóa (C4)."
+        },
+        {
+          "type": "value_equals",
+          "range": "D4",
+          "expected": {
+            "from": "literal",
+            "value": "Nhóm"
+          },
+          "description": "“Nhóm” nằm đúng chỗ sau khi xóa (D4)."
+        },
+        {
+          "type": "value_equals",
+          "range": "E4",
+          "expected": {
+            "from": "literal",
+            "value": "Đơn vị"
+          },
+          "description": "“Đơn vị” nằm đúng chỗ sau khi xóa (E4)."
+        },
+        {
+          "type": "value_equals",
+          "range": "F4",
+          "expected": {
+            "from": "literal",
+            "value": "Số lượng"
+          },
+          "description": "“Số lượng” nằm đúng chỗ sau khi xóa (F4)."
+        },
+        {
+          "type": "value_equals",
+          "range": "G4",
+          "expected": {
+            "from": "literal",
+            "value": "Đơn giá"
+          },
+          "description": "“Đơn giá” nằm đúng chỗ sau khi xóa (G4)."
+        },
+        {
+          "type": "value_equals",
+          "range": "H4",
+          "expected": {
+            "from": "literal",
+            "value": "Thành tiền"
+          },
+          "description": "“Thành tiền” nằm đúng chỗ sau khi xóa (H4)."
+        },
+        {
+          "type": "value_equals",
+          "range": "I4",
+          "expected": {
+            "from": "literal",
+            "value": "Ghi chú"
+          },
+          "description": "“Ghi chú” nằm đúng chỗ sau khi xóa (I4)."
+        }
+      ],
+      "hints": [
+        {
+          "level": 1,
+          "text": "Nhớ lại yêu cầu của đề."
+        },
+        {
+          "level": 2,
+          "text": "Dùng nhóm Cells trên thẻ Home."
+        },
+        {
+          "level": 3,
+          "text": "Chọn vùng được khoanh rồi bấm nút được khoanh.",
+          "highlight": [
+            {
+              "cells": {
+                "range": "D2:E10",
+                "role": "target"
+              }
+            },
+            {
+              "cells": {
+                "range": "H2:H10",
+                "role": "target"
+              }
+            },
+            {
+              "ui": {
+                "tab": "TabHome",
+                "control": "FormatCellsMenu"
+              }
+            }
+          ]
+        },
+        {
+          "level": 4,
+          "text": "Làm như sau:",
+          "actions": [
+            "Kéo chọn các cột được khoanh.",
+            "Bấm lệnh trên thẻ Home."
+          ]
+        }
+      ],
+      "operation": {
+        "action": "delete",
+        "axis": "cols",
+        "lines": [
+          "D",
+          "E",
+          "H"
+        ]
+      },
+      "guide": [
+        {
+          "action": "select",
+          "axis": "cols",
+          "lines": [
+            "D",
+            "E",
+            "H"
+          ],
+          "text": "Chọn tiêu đề cột D → E, giữ Ctrl rồi chọn thêm cột H"
+        },
+        {
+          "action": "click",
+          "control": "TableDeleteRowsAndColumnsMenu_Dropdown",
+          "text": "Bấm mũi tên ▾ của nút Delete (thẻ Home)",
+          "tab": "TabHome"
+        },
+        {
+          "action": "click",
+          "control": "SheetColumnsDelete",
+          "text": "Chọn Delete Sheet Columns"
+        }
+      ]
+    }
+  ],
+  "completion": {
+    "message": "Xong rồi!"
+  }
+}

@@ -12,7 +12,7 @@ schemas/
    └─ v1/
       ├─ authoring.schema.json
       ├─ examples/            Tài liệu soạn mẫu: hoàn chỉnh và đang soạn dở
-      └─ conformance/         Bộ ca biên dịch dùng chung (đầu vào → kịch bản hoặc lỗi mong đợi)
+      └─ conformance/         compile.json: bộ ca biên dịch dùng chung; decompile/: kịch bản v1 mẫu cho test khứ hồi
 ```
 
 Tài liệu soạn chỉ do Web và Backend dùng; Desktop chỉ đọc tutor-script. Thiết kế: [docs/thiet-ke/soan-thu-cong.md](../docs/thiet-ke/soan-thu-cong.md).

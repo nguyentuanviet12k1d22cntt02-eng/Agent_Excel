@@ -1,0 +1,116 @@
+"""Chuyển ngược kịch bản v1 → tài liệu soạn (bước 1.3): không mất dữ liệu khi biên dịch lại."""
+
+import copy
+import json
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from excel_core.authoring import authoring_schema_issues, compile_authoring, decompile_script
+from excel_core.script import find_schema_file, validate_script
+
+AUTHORING = Path(__file__).resolve().parents[4] / "schemas" / "authoring" / "v1"
+V1_SCRIPTS = sorted(find_schema_file().parent.glob("examples/*.json")) + sorted(
+    (AUTHORING / "conformance" / "decompile").glob("*.json")
+)
+COMPILE_SUITE = json.loads((AUTHORING / "conformance" / "compile.json").read_text(encoding="utf-8"))
+
+
+def canonical(script: dict[str, Any]) -> dict[str, Any]:
+    """Bỏ danh sách tùy chọn rỗng (notices, targets.ui): có hay không đều cùng nghĩa với Desktop."""
+    script = copy.deepcopy(script)
+    for step in script["steps"]:
+        if step.get("notices") == []:
+            del step["notices"]
+        if step["targets"].get("ui") == []:
+            del step["targets"]["ui"]
+    return script
+
+
+def roundtrip(script: dict[str, Any]) -> dict[str, Any]:
+    doc = decompile_script(script)
+    assert authoring_schema_issues(doc) == []
+    result = compile_authoring(doc, script["exercise"]["id"], script["revision"])
+    assert result.errors == ()
+    return result.script
+
+
+@pytest.mark.parametrize("path", V1_SCRIPTS, ids=lambda p: p.name)
+def test_v1_script_survives_decompile_and_compile(path: Path):
+    script = json.loads(path.read_text(encoding="utf-8"))
+    assert validate_script(script).ok
+    assert roundtrip(script) == canonical(script)
+
+
+@pytest.mark.parametrize(
+    "case",
+    [case for case in COMPILE_SUITE["cases"] if not case["expect"]["errors"]],
+    ids=lambda case: case["name"],
+)
+def test_compiled_conformance_scripts_survive_a_second_round(case: dict):
+    script = compile_authoring(case["doc"], COMPILE_SUITE["exercise_code"]).script
+    assert roundtrip(script) == canonical(script)
+
+
+def b22() -> dict[str, Any]:
+    return json.loads(
+        (find_schema_file().parent / "examples" / "b22-ham-tinh-tong.json").read_text(encoding="utf-8")
+    )
+
+
+def test_b22_becomes_editable_blocks_not_raw():
+    doc = decompile_script(b22())
+    first = doc["groups"][0]["steps"][0]
+    kinds = [block["kind"] for block in first["blocks"]]
+    assert kinds == ["task", "range", "range", "ribbon", "verify"]
+    assert first["blocks"][-1]["criteria"][1] == {
+        "type": "formula_uses_function",
+        "range": "F9",
+        "functions": ["SUM"],
+    }
+    assert first["hints"]["3"]["auto"] is False and first["hints"]["4"]["auto"] is False
+    assert doc["emit_sheet_groups"] is False  # b22 cũ chưa có sheet_groups
+
+
+def test_procedure_step_keeps_unsupported_parts_in_a_raw_block():
+    script = json.loads(
+        (AUTHORING / "conformance" / "decompile" / "quy-trinh-b01.json").read_text(encoding="utf-8")
+    )
+    step = decompile_script(script)["groups"][0]["steps"][0]
+    raws = [block for block in step["blocks"] if block["kind"] == "raw"]
+    assert any("operation" in block for block in raws)
+    assert any(item["action"] == "select" for block in raws for item in block.get("guide_items", []))
+
+
+def test_checkpoint_between_actions_lands_at_its_position():
+    script = b22()
+    step = script["steps"][0]
+    step["guide"] = [
+        {"action": "select_cells", "range": "F9", "text": "Chọn F9."},
+        {"action": "click", "control": "AutoSum", "tab": "TabHome", "text": "Bấm AutoSum."},
+    ]
+    step["checks"][0]["id"] = "co_cong_thuc"
+    step["checkpoints"] = [{"after": 1, "checks": ["co_cong_thuc"], "pass_message": "Đã chọn đúng ô."}]
+    assert validate_script(script).ok
+    blocks = decompile_script(script)["groups"][0]["steps"][0]["blocks"]
+    assert [b["kind"] for b in blocks][:5] == ["task", "range", "checkpoint", "ribbon", "range"]
+    assert blocks[2]["uses"] == ["co_cong_thuc"]
+    assert roundtrip(script) == canonical(script)
+
+
+def test_decompile_gives_stable_unique_block_ids():
+    doc = decompile_script(b22())
+    ids = [b["id"] for g in doc["groups"] for s in g["steps"] for b in s["blocks"]]
+    assert len(ids) == len(set(ids)) and ids[0] == "b000001"
+    assert decompile_script(b22()) == doc
+
+
+def test_roundtripped_b22_passes_the_same_self_check_on_the_real_files(b22_files):
+    from excel_core.script import self_check_files
+
+    original = b22()
+    starter, solution = b22_files
+    before = self_check_files(original, starter, solution)
+    after = self_check_files(roundtrip(original), starter, solution)
+    assert after.ok and after.to_dict() == before.to_dict()
