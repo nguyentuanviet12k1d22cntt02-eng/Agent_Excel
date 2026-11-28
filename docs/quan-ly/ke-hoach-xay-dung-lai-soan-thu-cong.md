@@ -1,0 +1,245 @@
+# Kế hoạch xây dựng lại trình soạn kịch bản thủ công
+
+**Lập ngày 28/11/2026.** Thiết kế chi tiết: [soan-thu-cong.md](../thiet-ke/soan-thu-cong.md). Kế hoạch này chi tiết hóa mục 6–8 của [kế hoạch soạn bài thủ công](ke-hoach-soan-bai-thu-cong.md) thành các bước làm được ngay. Mỗi bước có phần **kiểm thử ngay** phải đạt trước khi sang bước sau. Trạng thái chung vẫn theo dõi ở [kế hoạch triển khai](ke-hoach-trien-khai.md) (task T6.8–T6.12, T5.9, T7.6–T7.7, T8.6).
+
+## 1. Vì sao phải làm lại
+
+Rà soát code ngày 28/11/2026 (nhánh `feature/T7.7-dong-bo-huong-dan`) cho thấy:
+
+| # | Vấn đề | Chỗ trong code |
+|---|---|---|
+| 1 | Sơ đồ nội dung của bước (các khối) chỉ lưu trong `localStorage` của trình duyệt. Đổi máy, đổi trình duyệt hoặc xóa dữ liệu duyệt web thì mất khối chưa hoàn chỉnh. Khóa của bản nháp chỉ theo bài nên hai người soạn có thể đè nhau | `apps/web/src/features/script-editor/stepContentNodes.ts` (`stepNodesStorageKey`, `saveStepNodeMap`) |
+| 2 | Sơ đồ được **suy ngược** từ kịch bản v1 nên mất thông tin: vùng nguồn, thứ tự khối, khối chưa đủ trường. Bước có `guide` chọn cột/dòng hay `observe` thì sơ đồ hiện trống và không sửa được | `resolveStepNodes`, `isFlowGuide` |
+| 3 | Sửa một phiên bản đã lưu không có lưu dở trên máy chủ, chỉ giữ trong bộ nhớ trang | `ScriptEditorPage.tsx` (nhánh `version`) |
+| 4 | Không soạn được gợi ý 4 cấp, phản hồi theo mã lỗi, tín hiệu, nguồn trích dẫn, điều kiện toàn bài, màn hình hoàn thành, kỹ năng. Bước mới mang 4 câu gợi ý mặc định chung chung | `useScriptDraft.ts` (`insertStep`) |
+| 5 | Chưa có khối chọn cột/dòng, thao tác cấu trúc (`operation`), nhập công thức, sao chép công thức, thao tác trong hộp thoại | `guideItemOf`, lược đồ `guide_item` |
+| 6 | Chưa soạn được quy trình dùng hàm: không khai báo tham số, không phản hồi theo tham số, "Lấy từ đáp án" chỉ đề xuất `is_formula` + `value_equals` | `excel_core/script/suggestions.py` |
+| 7 | Web đã bỏ tự kiểm trên file khi lưu; tiêu chí sai chỉ lộ ra khi chạy Desktop. Chưa ghi kết quả chạy thử Desktop theo phiên bản | commit `2fe404c` |
+| 8 | Watcher Desktop sập khi `guide` sai định dạng (xfail PH-12): mở rộng loại thao tác mà chưa sửa thì rủi ro cao | `apps/desktop/tests/test_guide_matrix.py` |
+
+## 2. Quyết định thiết kế
+
+| Mã | Quyết định | Lý do | Phương án đã cân nhắc |
+|---|---|---|---|
+| **D1** | Có hai loại tài liệu. **Tài liệu soạn** (`authoring`, lược đồ mới `schemas/authoring/v1/`) là thứ giảng viên sửa, lưu đúng như trên màn hình kể cả khối chưa đủ trường. **Kịch bản chạy** (`tutor-script` v1) là kết quả biên dịch, Desktop chỉ đọc loại này | Hết suy ngược, không mất dữ liệu; kịch bản chạy giữ chặt chẽ | Nhét dữ liệu giao diện vào kịch bản v1: làm bẩn hợp đồng với Desktop, lược đồ đang cấm trường lạ |
+| **D2** | **Chỉ một bộ biên dịch**, viết bằng Python trong `packages/excel_core/src/excel_core/authoring/`. Web không tự biên dịch; mỗi lần lưu dở, Backend trả về lỗi đã gắn với khối và trường | Một nguồn sự thật, không phải giữ hai bản TS/Python khớp nhau | Biên dịch cả ở Web: phản hồi nhanh hơn ~100 ms nhưng phải đồng bộ hai bản |
+| **D3** | Toàn bộ trạng thái soạn lưu trong CSDL: `script_drafts.content` (tài liệu soạn) và cột mới `script_versions.authoring`. Web **không dùng `localStorage`** cho nội dung soạn. Chỉ còn hoàn tác/làm lại nằm trong bộ nhớ trang | Yêu cầu lưu trữ thật, mở lại ở máy khác vẫn đủ | — |
+| **D4** | Mở rộng lược đồ kịch bản **trong v1, chỉ thêm** (loại thao tác và loại điều kiện mới, trường tùy chọn) theo [lược đồ kịch bản §4.1](../thiet-ke/luoc-do-kich-ban.md). Desktop gặp loại lạ thì bỏ qua và báo, không sập | Kịch bản cũ vẫn hợp lệ; Desktop chưa phát cho học viên | Lên v2: tốn công chuyển đổi, chưa cần |
+| **D5** | Danh mục dùng chung (loại điều kiện + mã lỗi, lệnh Ribbon, hộp thoại, hàm Excel) là **file dữ liệu có phiên bản trong `excel_core/data/`**, Backend phát qua API `/catalog/*`. Mẫu kịch bản (do người dùng tạo) mới là bảng CSDL | Danh mục đi cùng bộ chấm, CI kiểm được độ phủ | Bảng CSDL cho danh mục: khó giữ khớp với code chấm |
+| **D6** | Bước nào làm sau khi đã có bằng chứng: hộp thoại và theo dõi lúc đang gõ công thức phải qua **spike có giới hạn thời gian** trước khi đưa vào lược đồ | Hai việc này phụ thuộc UI Automation, chưa đo | — |
+
+### 2.1. Mô hình tài liệu soạn (`authoring` v1)
+
+```
+AuthoringDoc
+├─ format: "authoring/1"
+├─ exercise: { title, summary, sheet, skills[] }          (mã bài do hệ thống gắn)
+├─ references[]: { id, kind, title, location, quote, textbook_chunk_id? }
+├─ global_checks[]: Criterion
+├─ completion: { message, criteria[]: { text, step_ids[] } }
+└─ groups[]: { id, sheet, steps[] }                        (nhóm theo trang tính, theo thứ tự)
+   └─ Step: { id, title, skills[], reference_ids[],
+              blocks[]: Block,                              (thứ tự đúng như trên sơ đồ)
+              hints: { 1..4: { text, reference_ids[], auto: bool } },
+              feedback[]: { code, message, severity },
+              signals: { idle_seconds?, immediate_codes[], max_auto_level? } }
+
+Block = { id, kind, ...trường theo loại }   — được phép thiếu trường khi còn là bản đang soạn
+kind: task | notice | sheet | range | select_lines | ribbon | observe | operation
+      | formula | fill | dialog | checkpoint | confirm | question | raw
+```
+
+- Mỗi khối có `id` ổn định (`blk_<chuỗi>`), lỗi biên dịch trỏ về `groups/<g>/steps/<s>/blocks/<id>/<trường>`.
+- `raw` giữ nguyên phần kịch bản cũ không chuyển được sang khối (chỉ đọc, có nút "Chuyển thành khối" khi đã hỗ trợ), bảo đảm chuyển đổi không làm mất dữ liệu.
+- Gợi ý có cờ `auto`: cấp 3 (vùng khoanh) và cấp 4 (các thao tác) được sinh từ khối cho tới khi giảng viên tự sửa.
+
+### 2.2. Biên dịch `authoring → tutor-script v1`
+
+| Khối | Sinh ra trong kịch bản chạy |
+|---|---|
+| `task`, `notice` | `step.task` (+ `task_anchor`), `step.notices[]` |
+| `sheet` | `guide: select_sheet` |
+| `range` (vai trò mục tiêu) | `targets.cells[]` + `guide: select_cells`; vai trò nguồn chỉ vào `targets.cells[]` |
+| `select_lines` | `guide: select` (trục cột/dòng, cho phép không liền nhau) |
+| `ribbon`, `observe` | `targets.ui[]` + `guide: click` / `observe` |
+| `operation` | `step.operation` + điều kiện trạng thái sau thao tác (mô phỏng bằng `excel_core.procedure`) |
+| `formula` | `guide: enter_formula` (mới) + `is_formula`, `formula_uses_function`, `formula_arguments` (mới), `value_equals` theo lựa chọn |
+| `fill` | `guide: fill` (mới) + `formula_consistent` |
+| `dialog` | `guide: dialog` (mới, sau spike) |
+| `checkpoint` | `step.checkpoints[]` với `after` = số thao tác đứng trước + điều kiện của cờ |
+| `confirm`, `question` | `observation_only`, `learner_answer` |
+
+Biên dịch tất định: cùng tài liệu ra cùng JSON (sắp khóa ổn định, id điều kiện sinh theo id khối). Đi kèm `decompile(tutor-script) → authoring` để mở các phiên bản cũ; phần không nhận ra thành khối `raw`.
+
+### 2.3. Thay đổi CSDL (migration `0003_authoring`)
+
+| Bảng | Thay đổi |
+|---|---|
+| `script_drafts` | Thêm `format` (`authoring/1`), `base_version_id` (FK `script_versions`, null = soạn mới), `compiled` (JSON, null khi chưa biên dịch được), `issues` (JSON), `saved_count`. Giữ khóa (`exercise_id`, `author_id`) và `edit_token` hiện có. Hàng cũ đặt `format = tutor-script/1`, được `decompile` khi đọc và ghi lại dạng `authoring/1` ở lần lưu kế tiếp (migration không import `excel_core`) |
+| `script_versions` | Thêm `authoring` (JSON, null với bản cũ, mở bản cũ thì `decompile`) |
+| `script_preview_runs` (mới, bước 8.3) | `id`, `version_id`, `user_id`, `started_at`, `finished_at`, `excel_build`, `ui_language`, `results` (JSON theo bước/khối) |
+| `script_templates` (mới, giai đoạn 9) | `id`, `title`, `skills`, `authoring`, `created_by`, `created_at`, `archived_at` |
+
+### 2.4. API (cập nhật `docs/thiet-ke/openapi.yaml`, chạy `npm run gen:api`)
+
+| Phương thức | Đường dẫn | Ghi chú |
+|---|---|---|
+| GET | `/exercises/{id}/script-draft` | Trả tài liệu soạn, `edit_token`, `issues`, `compiled_ok`, `base_version_id` |
+| PUT | `/exercises/{id}/script-draft` | Lưu dở. Kiểm kiểu và giới hạn (1 MB), biên dịch, trả lỗi gắn khối. Sai `expected_token` → 409 `script_draft_conflict`. Gửi lặp cùng nội dung → trả bản đã lưu |
+| POST | `/exercises/{id}/script-draft/from-version/{version_id}` | Mở một phiên bản để sửa: tạo bản đang soạn có `base_version_id`. Đang có bản dở khác thì 409, kèm lựa chọn ghi đè |
+| DELETE | `/exercises/{id}/script-draft` | Bỏ bản đang soạn |
+| POST | `/exercises/{id}/script-draft/finalize` | Biên dịch ở máy chủ, bắt buộc qua tầng 1–2, lưu phiên bản mới với `content` + `authoring`, `parent_version_id = base_version_id` |
+| POST | `/exercises/{id}/script-draft/self-check` | Tự kiểm tầng 3 trên file đề/đáp án **không cần lưu phiên bản**, lỗi gắn khối |
+| GET | `/catalog/checks`, `/catalog/ribbon`, `/catalog/functions`, `/catalog/dialogs` | Danh mục từ `excel_core/data/` kèm phiên bản danh mục |
+| POST/GET | `/scripts/{version_id}/preview-runs` | Desktop ghi, Web đọc kết quả chạy thử (bước 8.3) |
+
+## 3. Quy tắc làm và kiểm thử cho mọi bước
+
+1. Mỗi bước là **một nhánh và một PR** (`feature/<mã-task>-<mô-tả>`), commit `T6.x: ...`. PR không gộp nhiều bước.
+2. Trước khi mở PR, chạy đủ:
+   ```powershell
+   .venv\Scripts\ruff format --check .
+   .venv\Scripts\ruff check .
+   .venv\Scripts\pytest
+   cd apps\web; npm run check:api; npm run lint; npm test; npm run build
+   ```
+3. Bước có chạm Desktop hoặc COM: chạy thêm `EXCEL_TESTS=1` trên máy có Excel và ghi kết quả vào mô tả PR.
+4. Bước có lỗi đã biết: viết test `xfail(strict=True)` trước, sửa xong thì bỏ `xfail`.
+5. "Xong khi" của bước là điều kiện để sang bước sau. Ghi trạng thái vào cột TT của task tương ứng.
+6. Dữ liệu thử đưa vào repo do nhóm tự tạo (repo public), sinh bằng script để tái tạo được.
+
+## 4. Các bước triển khai
+
+Ước lượng tính theo ngày công của một người. Cột **Kiểm thử ngay** nêu test phải viết và chạy trong chính bước đó.
+
+### Giai đoạn 0 — Dọn nền (≈ 4 ngày)
+
+| Bước | Việc | Kiểm thử ngay | Xong khi |
+|---|---|---|---|
+| **0.1** | Commit phần đang dở trên `feature/T7.7-dong-bo-huong-dan`, tách và merge các nhánh chồng nhau (T5.5, T5.9, T7.6, T7.7, T7.8) vào `main` qua PR | Toàn bộ lệnh ở mục 3 trên `main` sau mỗi lần merge | `git branch --no-merged main` chỉ còn nhánh đang làm |
+| **0.2** | Sửa PH-12: `parse_guide` và watcher bỏ qua mục `guide` hỏng hoặc có `action` lạ, ghi log, hiện "Thao tác này chưa hỗ trợ" thay vì sập | Bỏ `xfail` hai ca PH-12 trong `test_guide_matrix.py`; thêm ca `action` chưa biết | Watcher chạy tiếp với kịch bản có mục lạ |
+| **0.3** | Bộ dữ liệu thử tự tạo cho 8 nhóm bài của ma trận nghiệm thu: `scripts/build_authoring_fixtures.py` sinh cặp đề/đáp án + bài làm đúng/sai vào `packages/excel_core/tests/fixtures/authoring/` | `packages/excel_core/tests/test_authoring_fixtures.py` kiểm mỗi cặp có diff đúng loại thay đổi mong đợi | Đủ 8 nhóm, mỗi nhóm có bài làm đúng và ít nhất 2 bài làm sai |
+| **0.4** | Viết `docs/thiet-ke/soan-thu-cong.md` từ mục 2 của tài liệu này (mô hình, bảng biên dịch, CSDL, API), trình nhóm và GVHD | Review chéo trong PR | Thiết kế được duyệt, ghi biên bản |
+
+**Tiến độ GĐ0 (28/11/2026):** 0.1 đã commit phần dở, các nhánh chờ mở PR theo thứ tự chồng nhau; 0.2 xong trên `feature/T7.7-guide-hong-khong-sap`; 0.3 xong trên `feature/T6.9-du-lieu-thu-soan` (42 file, 67 ca test đạt); 0.4 có bản nháp [soan-thu-cong.md](../thiet-ke/soan-thu-cong.md), chờ nhóm và GVHD duyệt.
+
+### Giai đoạn 1 — Mô hình dữ liệu và lưu trữ thật (T6.8, ≈ 11 ngày)
+
+| Bước | Việc | Kiểm thử ngay | Xong khi |
+|---|---|---|---|
+| **1.1** | Lược đồ `schemas/authoring/v1/authoring.schema.json` cho các khối đang có (`task`, `notice`, `sheet`, `range`, `ribbon`, `checkpoint`, `confirm`, `question`, `raw`) + gợi ý, phản hồi, tín hiệu, phần toàn bài. Ví dụ trong `examples/` | `test_authoring_schema.py`: ví dụ hợp lệ; tài liệu thiếu trường khối vẫn hợp lệ ở chế độ đang soạn | Lược đồ có `description` tiếng Việt cho mọi trường |
+| **1.2** | `excel_core/authoring/compile.py`: biên dịch theo bảng 2.2 cho các khối ở 1.1, trả `(script, issues)` với đường dẫn tới khối | Bộ ca dùng chung `schemas/authoring/v1/conformance/compile.json` (đầu vào → kịch bản hoặc lỗi mong đợi), test tất định (biên dịch 2 lần ra cùng JSON), kịch bản sinh ra qua tầng 1–2 hiện có | Mọi ca conformance đạt; b09, b22 biên dịch ra kịch bản hợp lệ |
+| **1.3** | `excel_core/authoring/decompile.py`: kịch bản v1 → tài liệu soạn; phần không nhận ra thành `raw` | Thuộc tính khứ hồi: `compile(decompile(s)) == s` cho 2 ví dụ v1, các kịch bản trong `tests/fixtures`, và kịch bản bài 06 có `select`/`operation` (giữ ở `raw`) | Không ca nào mất dữ liệu |
+| **1.4** | Migration `0003_authoring` theo bảng 2.3 (chưa có `script_preview_runs`, `script_templates`), hàng cũ đánh dấu `format = tutor-script/1` | Test migration lên/xuống trên SQLite và PostgreSQL 16 (job CI có sẵn); test đọc một bản nháp v1 cũ ra tài liệu soạn và lưu lại thành `authoring/1` | `alembic upgrade head` và `downgrade -1` chạy sạch |
+| **1.5** | API bản đang soạn theo bảng 2.4 (GET, PUT, from-version, DELETE, finalize); cập nhật `openapi.yaml`, `npm run gen:api` | `apps/backend/tests/test_script_draft_api.py`: quyền (học viên 403, giảng viên A không đọc bản của B), 409 khi hai tab, gửi lặp không tạo token mới, quá 1 MB → 413/422, finalize có lỗi → 422 kèm danh sách, finalize đặt `parent_version_id`; chạy với biến môi trường LLM trống | Mọi ca đạt; `npm run check:api` đạt |
+| **1.6** | Web: lớp lưu mới `useAuthoringDraft` dùng API 1.5, **xóa toàn bộ `localStorage` của trình soạn**. Trạng thái "Đang lưu / Đã lưu / Lỗi lưu", nút "Lưu ngay", hộp xung đột (tải bản mới hoặc giữ bản của tôi), thử lại khi mất mạng. Lần đầu mở mà trình duyệt còn khóa `tutor-step-nodes-v2:*` thì nhập một lần lên máy chủ rồi xóa khóa | Vitest với API giả có sẵn (`src/test/fakeApi.ts`): tải lại trang vẫn còn khối chưa hoàn chỉnh; hai tab → hộp xung đột; mạng lỗi rồi có lại → lưu thành công; test bắt `localStorage.setItem` không bị gọi với khóa soạn | Không còn `localStorage` trong `features/script-editor` (`grep` trong CI) |
+| **1.7** | Hoàn tác/làm lại trong bộ nhớ (lịch sử 100 thao tác, `Ctrl+Z`, `Ctrl+Y`), không đẩy lịch sử lên máy chủ | Vitest: thêm, sửa, xóa khối rồi hoàn tác về đúng tài liệu cũ | — |
+| **1.8** | Kiểm thử đầu cuối bằng Playwright (thư viện mới, ghi lý do trong PR): đăng nhập → soạn hai bước → đóng trình duyệt → mở trình duyệt khác → còn đủ → lưu thành phiên bản | `npm run e2e` chạy trên Backend thật (SQLite) trong CI | Ca chạy ổn định 10 lần liên tiếp |
+
+### Giai đoạn 2 — Khung trình soạn trên mô hình mới (T6.8, T6.9, ≈ 8 ngày)
+
+| Bước | Việc | Kiểm thử ngay | Xong khi |
+|---|---|---|---|
+| **2.1** | Sơ đồ kịch bản: nhóm theo trang tính; thêm, đổi tên, xóa, nhân bản bước; kéo đổi thứ tự trong nhóm **và sang nhóm khác**; đổi thứ tự nhóm | Vitest cho từng thao tác trên tài liệu soạn; khứ hồi lưu → tải lại | Thao tác bằng chuột và bàn phím đều được |
+| **2.2** | Sơ đồ nội dung bước: thêm, kéo đổi thứ tự, nhân bản, xóa, thu gọn khối; khối thiếu trường có dấu cảnh báo; lỗi từ máy chủ hiện đúng khối/trường; nút "Đến chỗ lỗi" | Vitest: lỗi `.../blocks/blk_x/range` làm sáng đúng ô nhập; xóa khối thì lỗi của nó biến mất sau lần lưu | — |
+| **2.3** | Chuyển các khối hiện có sang mô hình mới: Yêu cầu bước, Thông báo, Chọn trang tính, Chọn vùng (mục tiêu/nguồn), Chọn chức năng (bộ chọn Ribbon có tìm kiếm, đọc `/catalog/ribbon`), Red Flag (biểu mẫu tiêu chí, đọc `/catalog/checks`), Xác nhận, Câu hỏi | Chuyển các ca Vitest hiện có của trình soạn (`editorLogic.test.ts`, `scriptEditor.test.tsx`, `ribbonCatalog.test.ts`) sang mô hình mới; thêm ca biên dịch cho từng khối vào conformance 1.2 | Bài 07 (hai trang tính, Hộp Tên, gộp/bỏ gộp) soạn lại hoàn toàn bằng giao diện, chạy thử Desktop dẫn đúng |
+| **2.4** | Chọn vùng trên lưới xem trước file đề/đáp án (kéo hai góc, đổi trang tính), nhập tay A1 vẫn được | Vitest: kéo chọn ra đúng địa chỉ, sai trang tính báo tại chỗ | — |
+| **2.5** | Xóa code cũ: `resolveStepNodes`, `applyNodesToStep`, `isFlowGuide`, `repairStep`, khóa lưu trình duyệt | `npm test`, `npm run lint` (không còn export thừa) | Không còn đường suy ngược kịch bản → sơ đồ trên Web |
+
+### Giai đoạn 3 — Phần sư phạm: gợi ý, phản hồi, tín hiệu (T6.9, T7.6, ≈ 8 ngày)
+
+| Bước | Việc | Kiểm thử ngay | Xong khi |
+|---|---|---|---|
+| **3.1** | Danh mục mã lỗi: mỗi loại điều kiện trong `excel_core/checks/` công bố `CODES` kèm mô tả tiếng Việt; xuất qua `/catalog/checks` | Test CI: mỗi loại trong lược đồ có trong danh mục; mã mà hàm `evaluate` trả ra nằm trong `CODES` (chạy trên fixtures 0.3) | Danh mục khớp [danh mục điều kiện](../thiet-ke/danh-muc-dieu-kien.md) |
+| **3.2** | Ô soạn **gợi ý 4 cấp** cho mỗi bước: cấp 1–2 do giảng viên viết; cấp 3 tự khoanh theo khối (`auto`, sửa được); cấp 4 tự ghép từ lời dẫn của các khối (sửa được); gắn nguồn cho từng cấp. Bỏ 4 câu mặc định: biên dịch báo **cảnh báo** khi cấp 1–2 trống | Vitest biểu mẫu; ca conformance: cấp 3 khoanh đúng vùng của khối `range`/`ribbon`; cấp 4 đúng thứ tự khối | Desktop chạy thử hiện đúng chữ giảng viên viết ở cả 4 cấp |
+| **3.3** | **Phản hồi theo mã lỗi**: danh sách mã chỉ gồm mã mà điều kiện của bước có thể trả; mức độ lỗi/nhắc nhẹ | Tầng 2 báo `feedback.code` không thuộc điều kiện nào của bước (ca conformance); Vitest gợi ý đúng mã | — |
+| **3.4** | **Tín hiệu**: thời gian dừng, mã lỗi báo ngay, cấp gợi ý tự đưa tối đa. Desktop chạy thử áp dụng theo [luật gợi ý](../thiet-ke/luat-goi-y.md) | Test Desktop với đồng hồ giả: dừng quá `idle_seconds` thì lên cấp, không vượt `max_auto_level`; mã trong `immediate_codes` hiện ngay | Giảng viên thấy gia sư tăng cấp đúng khi chạy thử |
+| **3.5** | Cảnh báo bước **không có kiểm chứng tự động** (chỉ "Đã xong") khi lưu và khi gửi duyệt | Ca conformance + Vitest | — |
+
+### Giai đoạn 4 — Chọn cột/dòng và thao tác cấu trúc (T5.9, T6.9, ≈ 7 ngày)
+
+| Bước | Việc | Kiểm thử ngay | Xong khi |
+|---|---|---|---|
+| **4.1** | Khối **Chọn cột/dòng** (trục, danh sách cột/dòng, cho phép không liền nhau như D, E, H) và khối **Quan sát nút** (`observe`) | Ca conformance biên dịch/khứ hồi; Vitest biểu mẫu; khối `raw` của bài 06 chuyển được thành khối | — |
+| **4.2** | Khối **Thao tác cấu trúc** (ẩn, hiện, chèn, xóa, đổi kích thước): mô phỏng bằng `excel_core.procedure`, hiện trạng thái mong đợi sau thao tác, tự đề xuất Red Flag theo trạng thái đó | Test `excel_core`: trạng thái mô phỏng khớp đáp án bài 06 sau đủ 6 bước; xem lại PH-01, PH-02 (xfail) có ảnh hưởng không | Bài 06 soạn lại hoàn toàn bằng giao diện, tự kiểm đạt |
+| **4.3** | Chạy thử bài 06 trên Excel thật: dẫn đúng từng bước, quay lui khi lệch | `EXCEL_TESTS=1 pytest apps/desktop/tests/test_procedure_preview_matrix.py`; xử lý PH-20, PH-21, PH-22 hoặc ghi lý do còn để lại | Kết quả Excel thật ghi trong PR |
+
+### Giai đoạn 5 — Quy trình dùng hàm (T6.9, T7.7, ≈ 14 ngày)
+
+| Bước | Việc | Kiểm thử ngay | Xong khi |
+|---|---|---|---|
+| **5.1** | **Spike S1** (tối đa 2 ngày, `spikes/t6-9-cong-thuc-uia/`): đọc nội dung thanh công thức khi học viên đang gõ qua UI Automation; nhận diện hộp thoại Insert Function và Function Arguments, các ô tham số (Excel tiếng Anh và tiếng Việt) | README spike ghi đọc được gì, độ trễ, giới hạn | Quyết định có làm phản hồi lúc đang gõ (5.7) hay không |
+| **5.2** | `excel_core/formula.py`: `function_calls(formula)` tách lời gọi hàm, tham số (kể cả hàm lồng, tham chiếu sheet khác, `$`, chuỗi có dấu phẩy) | Test đơn vị ≥ 30 ca công thức thật lấy từ đáp án các bài mẫu | — |
+| **5.3** | Điều kiện mới **`formula_arguments`** (thêm vào lược đồ v1): hàm, danh sách tham số `{vị trí, vùng hoặc giá trị mong đợi, yêu cầu tuyệt đối $}`, so theo R1C1 để áp cho cả vùng đã sao chép. Mã lỗi: `wrong_function`, `argument_missing`, `argument_wrong_range`, `argument_not_absolute`, `argument_wrong_value`, `hard_coded_value` | Test từng mã lỗi trên fixtures nhóm "Công thức" (0.3); ví dụ lược đồ mới trong `examples/`; Desktop gặp loại này với phiên bản cũ thì bỏ qua và báo | Tự kiểm: đạt trên đáp án, trượt trên đề |
+| **5.4** | Danh mục hàm `excel_core/data/functions.json`: tên, nhóm (5 nhóm hàm trong phạm vi), mô tả tiếng Việt, tên và kiểu tham số; phát qua `/catalog/functions` | Test CI: mọi hàm dùng trong đáp án các bài mẫu đều có trong danh mục | — |
+| **5.5** | "Lấy từ đáp án" cho ô công thức: đề xuất `formula_uses_function` (đúng hàm đang dùng), `formula_consistent` (khi R1C1 giống nhau trong vùng), `formula_arguments` (từ ô đầu vùng); giảng viên chọn mức chặt | Test `suggestions.py` trên b22 và fixtures công thức | Đề xuất trên b22 khớp kịch bản viết tay |
+| **5.6** | Khối **Nhập công thức** trên Web: chọn ô/vùng, chọn hàm từ danh mục, từng tham số chọn vùng trên lưới hoặc nhập giá trị, đánh dấu `$`; sinh lời dẫn, gợi ý cấp 2–4 và Red Flag. Khối **Sao chép công thức** (ô nguồn → vùng đích, Fill Handle hoặc Copy/Paste). Thêm `guide: enter_formula` và `guide: fill` vào lược đồ v1 | Ca conformance biên dịch; Vitest biểu mẫu; b22 soạn lại bằng giao diện ra kịch bản qua tự kiểm | b22 và một bài có VLOOKUP hoặc IF soạn hoàn toàn bằng giao diện |
+| **5.7** | Desktop: `enter_formula` khoanh ô và hiện mẫu công thức; `fill` khoanh góc Fill Handle của ô nguồn và vùng đích. Nếu spike S1 đạt: đọc thanh công thức lúc đang gõ để báo sai hàm/tham số sớm; nếu không: chấm sau Enter qua `SheetChange` | Test đơn vị `guide.py` cho hai loại mới; `EXCEL_TESTS=1` chạy b22: sai tham số → phản hồi đúng mã lỗi, sửa lại → qua bước | Chạy thử b22 trên Excel thật đạt |
+| **5.8** | Hàm lồng nhau: tham số của khối Nhập công thức có thể là "hàm con", biên dịch thành `formula_arguments` lồng; mẫu bước tách nhỏ (IF với AND/OR) | Ca conformance + test `formula_arguments` lồng | Một bài IF lồng AND soạn được |
+
+### Giai đoạn 6 — Hộp thoại và menu (T6.10, T7.7, ≈ 8 ngày)
+
+| Bước | Việc | Kiểm thử ngay | Xong khi |
+|---|---|---|---|
+| **6.1** | **Spike S2** (tối đa 2 ngày): mã UI Automation của Format Cells (các tab Number, Alignment, Border, Fill), Sort, Page Setup, Insert Chart; Excel tiếng Anh và tiếng Việt | README spike + `excel_core/data/dialogs.json` | Danh mục có ít nhất 4 hộp thoại đã kiểm trên Excel thật |
+| **6.2** | Thêm `guide: dialog` (hộp thoại, tab, điều khiển) vào lược đồ v1; Desktop khoanh đúng điều khiển trong hộp thoại, đóng hộp thoại thì quay về nút mở | Test đơn vị vị trí dẫn; `EXCEL_TESTS=1` cho Format Cells → Number → Currency | — |
+| **6.3** | Khối **Trong hộp thoại** trên Web, chọn từ `/catalog/dialogs` | Ca conformance + Vitest | Bước định dạng số dẫn được qua Format Cells |
+| **6.4** | Mục con trong menu thả xuống của thư viện hàm (Math & Trig → SUM…) và menu chuột phải: bổ sung danh mục bằng chế độ ghi nhận UIA của giảng viên (T6.10) | `EXCEL_TESTS=1`: khoanh đúng mục SUM trong menu Math & Trig | — |
+
+### Giai đoạn 7 — Phần toàn bài (T6.9, ≈ 5 ngày)
+
+| Bước | Việc | Kiểm thử ngay | Xong khi |
+|---|---|---|---|
+| **7.1** | **Nguồn trích dẫn**: tìm đoạn giáo trình qua `/textbooks/search`, thêm thành `references`, gắn vào bước hoặc cấp gợi ý; đổi/xóa nguồn thì cập nhật nơi dùng | Ca conformance (xóa nguồn đang dùng → lỗi trỏ đúng chỗ); Vitest; chạy được khi chưa lập chỉ mục (nhập tay) | — |
+| **7.2** | **Điều kiện toàn bài** (`data_unchanged`, `is_formula` toàn bài) | Tự kiểm: đạt trên cả đề và đáp án; bài làm xóa cột dữ liệu gốc → trượt | — |
+| **7.3** | **Màn hình hoàn thành**, **tóm tắt bài**, **kỹ năng** theo bài và theo bước (danh sách lấy từ ma trận T1.3) | Vitest + ca conformance | Mọi trường v1 soạn được bằng biểu mẫu (bảng đối chiếu ở mục 6 của kế hoạch cũ) |
+| **7.4** | Test CI **độ phủ biểu mẫu**: liệt kê mọi trường và loại trong lược đồ v1, so với danh sách trường biểu mẫu khai báo; thiếu thì CI đỏ | Chính test này | Thêm loại mới vào lược đồ mà quên biểu mẫu thì CI báo |
+
+### Giai đoạn 8 — Kiểm tra trước khi phát hành (T6.9, T6.12, ≈ 6 ngày)
+
+| Bước | Việc | Kiểm thử ngay | Xong khi |
+|---|---|---|---|
+| **8.1** | Nút **"Kiểm trên đề và đáp án"** gọi `/script-draft/self-check`: không chặn lưu, kết quả Đạt / Chưa đạt / Cần kiểm trên Excel / Không đủ dữ liệu, gắn vào khối | Test API trên fixtures 0.3 (đúng/sai); Vitest hiển thị theo khối | — |
+| **8.2** | **Chấm thử file bài làm** ngay trên trang soạn (dùng `POST /scripts/{version_id}/try-out` hiện có) | Fixtures bài làm sai: báo đúng mã lỗi và ô | — |
+| **8.3** | Bảng `script_preview_runs` + API; Desktop gửi kết quả sau mỗi lần chạy thử; Web hiện khối nào đã được kiểm trên Excel | Test Backend; test Desktop với client giả; Vitest | — |
+| **8.4** | Điều kiện **gửi duyệt**: qua tầng 1–2; tầng 3 đạt hoặc có ghi chú miễn trừ; bước chỉ kiểm được trên Desktop phải có lần chạy thử đạt ở đúng phiên bản | Test API cho từng điều kiện chặn | Người duyệt thấy đủ bằng chứng trên một màn hình |
+
+### Giai đoạn 9 — Mẫu, sao chép, nhập/xuất (T6.11, ≈ 6 ngày)
+
+| Bước | Việc | Kiểm thử ngay | Xong khi |
+|---|---|---|---|
+| **9.1** | Bảng `script_templates`; tạo mẫu từ bước/kịch bản; áp dụng mẫu tạo bản sao vào bản đang soạn | Test API + Vitest; áp dụng mẫu không đổi mẫu gốc | — |
+| **9.2** | Sao chép phiên bản sang bài khác; nhập/xuất tài liệu soạn (JSON). Dùng `script-transfer-preview` có sẵn để rà trang tính/vùng lệch, sửa từng chỗ trước khi áp dụng | Fixture: kịch bản của bài A nhập vào bài B lệch trang tính → báo đúng chỗ | — |
+| **9.3** | Gợi ý bước từ diff đề/đáp án (dùng `/script-suggestions` có sẵn) thành khối | Test trên fixtures 0.3 | Tạo được bài từ mẫu và từ diff khi không có LLM |
+
+### Giai đoạn 10 — Nghiệm thu (T8.6, ≈ 5 ngày)
+
+| Bước | Việc | Kiểm thử ngay | Xong khi |
+|---|---|---|---|
+| **10.1** | Soạn bằng giao diện một bài cho mỗi nhóm trong [ma trận nghiệm thu](ke-hoach-soan-bai-thu-cong.md#7-ma-trận-nghiệm-thu) (8 nhóm), với LLM tắt | Mỗi bài: tự kiểm đạt, bài làm đúng đạt, bài làm sai trượt đúng mã lỗi, chạy thử Desktop đạt | 8/8 nhóm có bằng chứng |
+| **10.2** | Tình huống khó: mở lại ở trình duyệt khác, mất mạng lúc lưu, hai tab cùng sửa, người không có quyền gọi API, nhập kịch bản của workbook khác | Bộ Playwright + pytest API | Không mất dữ liệu ở mọi tình huống |
+| **10.3** | Đo: số lần gọi LLM của luồng thủ công = 0; thời gian soạn một bài so với trước khi làm lại | Đếm cuộc gọi qua nhà cung cấp giả | Có số liệu cho báo cáo mục 5.2 |
+
+## 5. Thứ tự, phụ thuộc và lịch dự kiến
+
+```
+GĐ0 ─▶ GĐ1 ─▶ GĐ2 ─┬─▶ GĐ3 ─────────────┐
+                    ├─▶ GĐ4               ├─▶ GĐ8 ─▶ GĐ9 ─▶ GĐ10
+                    ├─▶ GĐ5 (sau spike S1)│
+                    └─▶ GĐ7               │
+            spike S2 ─▶ GĐ6 ──────────────┘
+```
+
+- GĐ0–GĐ2 làm tuần tự vì mọi phần sau dựa trên mô hình tài liệu soạn và lưu trữ thật.
+- Sau GĐ2, bốn hướng GĐ3, GĐ4, GĐ5, GĐ7 làm song song được nếu chia người (mỗi hướng chạm khối riêng). Hai spike S1, S2 nên làm sớm, song song với GĐ1, để có kết quả trước khi tới GĐ5 và GĐ6.
+- Tổng ước lượng ≈ 82 ngày công. Với 3 người làm song song từ 01/12/2026: GĐ0–GĐ2 xong khoảng 22/12; GĐ3–GĐ7 xong khoảng 16/01/2027; GĐ8–GĐ10 xong khoảng đầu tháng 02/2027, sát Tết Nguyên đán. Mốc này **trễ hơn** GĐ8 của kế hoạch chung (bắt đầu 18/01). Nếu cần giữ mốc, đề xuất hạ GĐ6 (hộp thoại), 5.8 (hàm lồng) và GĐ9 (mẫu, nhập/xuất) xuống sau thực nghiệm, khi đó xong khoảng 26/01.
+
+## 6. Rủi ro
+
+| Rủi ro | Cách giảm |
+|---|---|
+| UI Automation không đọc được thanh công thức lúc đang gõ, hoặc mã điều khiển hộp thoại khác nhau giữa bản Excel | Spike S1, S2 có giới hạn thời gian; phương án dự phòng là chấm sau Enter và dẫn bằng chữ |
+| Chuyển đổi bản nháp cũ làm mất dữ liệu | `decompile` có khối `raw`; test khứ hồi trên mọi kịch bản hiện có trước khi chạy migration |
+| Lưu dở gọi biên dịch ở máy chủ mỗi 800 ms gây chậm | Đo thời gian biên dịch trong 1.2 (mục tiêu < 50 ms cho 30 bước); chỉ chạy tầng 1–2, tầng 3 chỉ khi bấm nút |
+| Desktop cũ gặp loại thao tác hoặc điều kiện mới | Bước 0.2 làm trước; Desktop báo "chưa hỗ trợ" và bỏ qua |
+| Lịch trễ so với thực nghiệm | Ưu tiên GĐ0–GĐ5 và GĐ8; hạ GĐ6, 5.8, GĐ9 nếu cần |
