@@ -58,31 +58,15 @@ def _move(excel, width=1600, height=900):
 
 
 @pytest.fixture(scope="module")
-def isolated_excel():
-    import pythoncom
+def isolated_excel(isolated_excel_session):
     import uiautomation as auto
-    import win32com.client
 
-    pythoncom.CoInitialize()
-    excel = None
-    try:
-        excel = win32com.client.DispatchEx("Excel.Application")
-        excel.DisplayAlerts = False
+    with isolated_excel_session() as excel:
         _move(excel)
         excel.Visible = True
         _move(excel)
         with auto.UIAutomationInitializerInThread():
             yield excel
-    finally:
-        try:
-            if excel is not None:
-                try:
-                    for i in range(excel.Workbooks.Count, 0, -1):
-                        excel.Workbooks(i).Close(SaveChanges=False)
-                finally:
-                    excel.Quit()
-        finally:
-            pythoncom.CoUninitialize()
 
 
 @pytest.fixture
@@ -498,6 +482,38 @@ def test_guide_returns_after_changing_sheet_and_workbook(open_sample):
         other.Close(SaveChanges=False)
     link.workbook.Worksheets(SHEET).Activate()
     _mark_at(watcher, link, guide, 1)
+
+
+def test_leaving_the_steps_sheet_points_back_to_its_tab(open_sample):
+    """Bước làm ở "Bài tập" mà học viên mở "Đối chiếu": đọc đúng trang đang mở, chỉ tab "Bài tập" (tab có thật
+    trên Excel), nhớ cuộn lại vùng làm bài; ở đúng trang hoặc đang ở file khác thì không chỉ."""
+    from tutor_desktop.agent.preview_session import Highlight  # noqa: PLC0415
+
+    link = open_sample("b09")
+    watcher = ExcelWatcher(link.path)
+    focus = Highlight("Vùng làm bài", "D5", SHEET)
+    watcher.set_visuals([], None, focus, (SHEET,))
+    assert link.active_sheet_name() == SHEET
+    assert watcher._wrong_sheet_marks(link, (SHEET,)) is None
+
+    link.workbook.Worksheets("Đối chiếu").Activate()
+    watcher._focus = None  # đã cuộn tới vùng làm bài lúc vào bước
+    assert link.active_sheet_name() == "Đối chiếu"
+    (tab,) = watcher._wrong_sheet_marks(link, (SHEET,)) or [None]
+    assert tab is not None and tab.label == f"Bấm vào trang tính {SHEET} để làm tiếp"
+    assert tab.rect == link.sheet_tab_rect(SHEET) and watcher._waiting_sheet == SHEET
+    assert watcher._focus == focus
+    assert watcher._wrong_sheet_marks(link, (SHEET, "Đối chiếu")) is None  # trang vùng nguồn: không lệch
+
+    other = link.excel.Workbooks.Add()
+    try:
+        assert link.active_sheet_name() is None
+        assert watcher._wrong_sheet_marks(link, (SHEET,)) is None
+    finally:
+        other.Close(SaveChanges=False)
+    link.workbook.Worksheets(SHEET).Activate()
+    assert watcher._wrong_sheet_marks(link, (SHEET,)) is None
+    assert link.reveal_cells(focus.range, SHEET)
 
 
 @pytest.mark.parametrize(

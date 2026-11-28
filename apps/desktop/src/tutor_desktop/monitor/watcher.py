@@ -113,6 +113,8 @@ class ExcelWatcher(QThread):
         self._last_selection: str | None = None
         self._visual_revision = 0
         self._focus: Highlight | None = None
+        self._origin_focus: Highlight | None = None  # vùng làm bài của bước: cuộn lại khi quay về trang đúng
+        self._sheets: tuple[str, ...] = ()  # trang tính được đứng khi làm bước (đầu: trang cần quay về)
         self._waiting_sheet = ""
         self._selection_watch: tuple[int, tuple[str, ...]] = (0, ())
 
@@ -123,13 +125,21 @@ class ExcelWatcher(QThread):
             self._read_now = True
 
     def set_visuals(
-        self, highlights: list[Highlight], guide: Guide | None, focus: Highlight | None = None
+        self,
+        highlights: list[Highlight],
+        guide: Guide | None,
+        focus: Highlight | None = None,
+        sheets: tuple[str, ...] = (),
     ) -> int:
-        """Đổi lời dẫn và vùng khoanh cùng lúc, trả phiên bản để bỏ khung từ bước cũ."""
+        """Đổi lời dẫn và vùng khoanh cùng lúc, trả phiên bản để bỏ khung từ bước cũ.
+
+        `sheets`: trang tính được đứng khi làm bước (trang đầu là trang cần quay về). Mở trang khác thì
+        mỗi nhịp đều chỉ lại tab trang đó, quay về đúng trang thì cuộn lại tới vùng làm bài và dẫn tiếp."""
         with self._lock:
             self._highlights = list(highlights)
             self._guide = guide
-            self._focus = focus
+            self._focus = self._origin_focus = focus
+            self._sheets = tuple(sheets)
             self._visual_revision += 1
             return self._visual_revision
 
@@ -184,7 +194,11 @@ class ExcelWatcher(QThread):
         self.opened.emit(str(call_with_retry(lambda: link.workbook.Name)))
         return link
 
-    def _take(self) -> tuple[bool, ReadRequest, list[Highlight], Guide | None, int, Highlight | None, bool]:
+    def _take(
+        self,
+    ) -> tuple[
+        bool, ReadRequest, list[Highlight], Guide | None, int, Highlight | None, tuple[str, ...], bool
+    ]:
         with self._lock:
             read_now, self._read_now = self._read_now, False
             return (
@@ -194,6 +208,7 @@ class ExcelWatcher(QThread):
                 self._guide,
                 self._visual_revision,
                 self._focus,
+                self._sheets,
                 self._stop,
             )
 
@@ -202,7 +217,7 @@ class ExcelWatcher(QThread):
         previous_frame: tuple[int, int, str, list[MarkRect]] | None = None
         while True:
             pump_messages()
-            read_now, request, highlights, guide, revision, focus, stop = self._take()
+            read_now, request, highlights, guide, revision, focus, sheets, stop = self._take()
             if stop:
                 return
             link.ensure_open()
@@ -215,7 +230,7 @@ class ExcelWatcher(QThread):
             if now - last_marks >= RECT_SECONDS:
                 if previous_frame is None or revision != previous_frame[0]:
                     self._guide_index, self._last_selection = -1, None
-                marks = self._marks(link, highlights, guide, focus)
+                marks = self._marks(link, highlights, guide, focus, sheets)
                 frame = (revision, self._guide_index, self._waiting_sheet, marks)
                 if frame != previous_frame:
                     self.marks_ready.emit(*frame)
@@ -305,7 +320,8 @@ class ExcelWatcher(QThread):
         item = items[index]
         label = f"{index + 1}/{total}. {item.text}"
         if item.action == "select_cells" and item.range:
-            rect = link.cell_rect(item.range, guide.sheet)
+            # Ô cần chọn nằm trên trang đang được dẫn (trang của thao tác "mở trang tính" đầu chuỗi nếu có)
+            rect = link.cell_rect(item.range, sheet)
             if rect is None and self._waiting_sheet:
                 # Đang ở trang tính khác: chỉ vào tab trang tính cần mở trước
                 return self._sheet_tab_marks(link, self._waiting_sheet, f"{label} (mở trang tính trước)")
@@ -337,12 +353,29 @@ class ExcelWatcher(QThread):
         role = "menu" if locator and locator.kind in {"menu_item", "dialog"} else "location"
         return [MarkRect(rect, label, role)]
 
+    def _wrong_sheet_marks(self, link: ExcelLink, sheets: tuple[str, ...]) -> list[MarkRect] | None:
+        """Học viên đang ở trang tính khác trang của bước (của file chạy thử): chỉ vào tab trang cần quay về
+        và nhớ cuộn lại tới vùng làm bài khi về đúng trang. None khi đang đúng trang (hoặc đang ở file khác:
+        lúc đó không thấy tab của file chạy thử để chỉ)."""
+        active = link.active_sheet_name()
+        if active is None or active in sheets:
+            return None
+        self._waiting_sheet = sheets[0]
+        with self._lock:
+            self._focus = self._origin_focus
+        if self._guide_index > 0:
+            # Lệch khỏi trang đang làm: chuỗi thao tác quay về đầu, về đúng trang thì tính lại chỗ dẫn
+            self._guide_index = 0
+            self.guide_moved.emit(0)
+        return self._sheet_tab_marks(link, sheets[0], f"Bấm vào trang tính {sheets[0]} để làm tiếp")
+
     def _marks(
         self,
         link: ExcelLink,
         highlights: list[Highlight],
         guide: Guide | None = None,
         focus: Highlight | None = None,
+        sheets: tuple[str, ...] = (),
     ) -> list[MarkRect]:
         self._waiting_sheet = ""
         try:
@@ -353,6 +386,10 @@ class ExcelWatcher(QThread):
             if not foreground or (not highlights and guide is None):
                 return []
             busy = link.is_busy()
+            if sheets and not busy:
+                wrong = self._wrong_sheet_marks(link, sheets)
+                if wrong is not None:
+                    return wrong
             if not busy and focus and focus.range:
                 if not link.reveal_cells(focus.range, focus.sheet):
                     self._waiting_sheet = focus.sheet or ""

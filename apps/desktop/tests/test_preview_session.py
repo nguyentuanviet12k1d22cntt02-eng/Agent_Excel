@@ -5,9 +5,10 @@ from copy import deepcopy
 from dataclasses import replace
 from pathlib import Path
 
+from excel_core.address import parse_range
 from excel_core.checks import CheckResult, CheckStatus, reference_requests
 from excel_core.readers import full_request, read_workbook
-from excel_core.snapshot import CellSnapshot, parse_number_format, snapshot_to_dict
+from excel_core.snapshot import CellSnapshot, PropertyGroup, parse_number_format, snapshot_to_dict
 from tutor_desktop.agent.preview_session import GateState, PreviewSession
 
 REPO = Path(__file__).resolve().parents[3]
@@ -410,3 +411,73 @@ def test_two_flags_like_lesson_07_guide_segment_by_segment():
 
     done = preview.evaluate(with_merges("B16:B17", "C16:C17"))
     assert done.advanced and done.gate is not None and done.gate.message == "Xong bước."
+
+
+def with_cells(snapshot, source, addresses: tuple[str, ...], sheet: str = "Bài 01"):
+    """Bài làm `snapshot` nhưng các ô `addresses` lấy như ở `source` (ví dụ xóa lại về như file đề)."""
+    page = snapshot.sheets[sheet]
+    cells = {**page.cells, **{a: source.sheets[sheet].cell(a) for a in addresses}}
+    return replace(snapshot, sheets={**snapshot.sheets, sheet: replace(page, cells=cells)})
+
+
+def test_breaking_a_finished_step_goes_back_to_it_then_on_to_the_unfinished_step():
+    """Mỗi bước là một quy trình: làm xong cả bài rồi xóa một ô của bước 2 → quay lại bước 2 (bước 3 vẫn
+    giữ dấu xong); sửa lại thì đi thẳng tới chỗ chưa xong, không bắt làm lại bước 3."""
+    preview = session()
+    solution, starter = read("dap-an.xlsx"), read("de.xlsx")
+    while not preview.finished:
+        assert preview.evaluate(solution).advanced
+
+    broken = preview.evaluate(with_cells(solution, starter, ("F12",)))
+
+    assert broken.rewound_to == 1 and broken.regressed and not broken.advanced
+    assert preview.index == 1 and not preview.finished
+    assert preview.done == {"s1_first_total", "s3_grand_total"}
+
+    fixed = preview.evaluate(solution)
+    assert fixed.advanced and fixed.step_index == 1
+    assert preview.finished and preview.done == {s["id"] for s in SCRIPT["steps"]}
+
+
+def test_cells_a_later_step_still_changes_are_not_guarded_for_the_earlier_step():
+    """F9 của bước 1 nằm trong vùng F9:F19 mà bước 2 còn làm tiếp: đang ở bước 2 mà F9 khác đi là việc của
+    bước 2, không kéo về bước 1. Vùng của bước 2 thì được canh khi đang làm bước 3, và được đọc kèm."""
+    preview = session()
+    solution, starter = read("dap-an.xlsx"), read("de.xlsx")
+    assert preview.evaluate(solution).advanced
+    assert [check["range"] for _, check in preview._guarded_checks()] == []
+    result = preview.evaluate(with_cells(solution, starter, ("F9",)))
+    assert result.rewound_to is None and preview.index == 1
+
+    assert preview.evaluate(solution).advanced
+    guarded = preview._guarded_checks()
+    assert {index for index, _ in guarded} == {1}
+    assert {check["range"] for _, check in guarded} == {"F9:F19"}
+    current = read_workbook(B22 / "dap-an.xlsx", preview.read_request())
+    assert current.sheets["Bài 01"].has_read(parse_range("F9:F19"), PropertyGroup.VALUES)
+
+
+def test_skipped_steps_and_procedure_scripts_are_not_guarded():
+    preview = session()
+    preview.skip()
+    preview.skip()
+    assert preview._guarded_checks() == []  # bỏ qua không phải đã xong
+
+    script = deepcopy(SCRIPT)
+    script["steps"][2]["operation"] = {"action": "hide", "axis": "cols", "lines": ["G"]}
+    procedure = session(script)
+    procedure.done = {"s1_first_total", "s2_copy_down"}
+    procedure.index = 2
+    assert procedure._guarded_checks() == []  # quy trình: quay lui theo trạng thái mong đợi
+
+
+def test_work_sheets_start_with_the_steps_own_sheet():
+    script = deepcopy(SCRIPT)
+    cells = script["steps"][2]["targets"]["cells"]
+    cells[0]["sheet"] = "Bài 02"
+    preview = session(script)
+    assert preview.work_sheets == ("Bài 01",)
+    preview.go_to(2)
+    assert preview.work_sheets == ("Bài 02", "Bài 01")
+    preview.go_to(3)
+    assert preview.work_sheets == ()

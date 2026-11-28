@@ -9,6 +9,11 @@ Kịch bản theo quy trình (bước có `operation`): phiên biết trạng th
 lượt các thao tác trên file đề). Bài làm khác cả hai (bấm nhầm lệnh: ẩn nhầm cột, chèn nhầm chỗ) thì báo
 lệch kèm chỗ sai; học viên hoàn tác (Ctrl+Z) về trạng thái trước một bước đã qua thì quay lui về bước đó.
 
+Vòng lặp giữa các bước (mỗi bước là một quy trình con): bước đạt thì sang bước kế tiếp chưa xong; đang làm
+bước sau mà kết quả của một bước đã xong bị phá (xóa ô, bỏ gộp, sửa sai) thì quay lại bước đó để dẫn làm lại,
+sửa xong thì đi tiếp tới bước chưa xong. Chỉ canh điều kiện chấm được trên file và vùng không bước sau nào
+đổi tiếp (bước sau ghi đè cùng ô là chủ ý của bài, không phải lệch).
+
 Chỉ là logic, không gọi COM hay giao diện: luồng giám sát đưa snapshot vào, cửa sổ gia sư đọc trạng thái ra.
 """
 
@@ -17,12 +22,14 @@ from dataclasses import dataclass
 from enum import StrEnum
 from typing import Any
 
-from excel_core.address import CellRange, parse_range
+from excel_core.address import AddressError, CellRange, parse_range
 from excel_core.checks import (
     CheckContext,
     CheckResult,
     CheckStatus,
     learner_answer,
+    observation_only,
+    printed_to_pdf,
     range_selected,
     read_requests,
     run_check,
@@ -47,6 +54,11 @@ GATE_FAILED_MESSAGE = "Kết quả chưa đúng ở các ô khoanh đỏ. Sửa 
 GATE_UNVERIFIED_MESSAGE = "Gia sư chưa kiểm chứng được kết quả trên Excel đang mở nên chưa tính là đạt."
 GATE_VIOLATION_MESSAGE = "Bài đang có thay đổi không được phép: bấm Ctrl+Z để hoàn tác trước khi kiểm tra."
 NOTICE_LABEL_LIMIT = 60  # nhãn thông báo trên Excel: dài hơn thì rút gọn, câu đủ vẫn ở cửa sổ gia sư
+# Điều kiện dựa vào thao tác trong phiên (bấm Đã xong, trả lời, chọn vùng, in): không chấm lại được trên file
+# nên không dùng để phát hiện bước đã xong bị phá.
+SESSION_CHECKS = frozenset(
+    {observation_only.TYPE, learner_answer.TYPE, range_selected.TYPE, printed_to_pdf.TYPE}
+)
 
 type Script = Mapping[str, Any]
 
@@ -99,7 +111,8 @@ class Evaluation:
     advanced: bool  # bước vừa đạt và đã chuyển sang bước sau
     finished: bool
     deviation: tuple[str, ...] = ()  # quy trình: chỗ bài làm khác cả trước lẫn sau bước (bấm nhầm lệnh)
-    rewound_to: int | None = None  # quy trình: học viên hoàn tác về trước bước này, phiên đã lùi về đó
+    rewound_to: int | None = None  # phiên đã lùi về bước này (hoàn tác quy trình, hoặc kết quả bị phá)
+    regressed: bool = False  # lùi vì kết quả của bước đã xong vừa bị phá (không phải hoàn tác quy trình)
     gate: Gate | None = None  # Red Flag của bước vừa chấm (None: bước không có hoặc chưa tới lúc gắn cờ)
 
 
@@ -109,6 +122,13 @@ def _status(states: Sequence[CheckState]) -> CheckStatus:
     if any(s.status == CheckStatus.NOT_EVALUABLE for s in states):
         return CheckStatus.NOT_EVALUABLE
     return CheckStatus.PASSED
+
+
+def _box(check: Mapping[str, Any]) -> CellRange | None:
+    try:
+        return parse_range(check["range"]) if isinstance(check.get("range"), str) else None
+    except AddressError:
+        return None
 
 
 class PreviewSession:
@@ -184,6 +204,18 @@ class PreviewSession:
             return self.sheet
         return step_sheet(step, self.sheet)
 
+    @property
+    def work_sheets(self) -> tuple[str, ...]:
+        """Trang tính học viên được đứng khi làm bước hiện tại: trang chính trước, rồi trang của các vùng khác
+        của bước (vùng nguồn ở trang khác). Đứng ở trang khác là lệch: gia sư chỉ về trang chính."""
+        step = self.current_step
+        if step is None:
+            return ()
+        cells = step["targets"]["cells"]
+        return tuple(
+            dict.fromkeys([self.current_sheet, *(cell.get("sheet") or self.sheet for cell in cells)])
+        )
+
     def go_to(self, index: int) -> None:
         self.selection_epoch += 1
         self.selected_ranges.clear()
@@ -218,7 +250,8 @@ class PreviewSession:
     def read_request(self) -> ReadRequest:
         """Phần cần đọc trên Excel đang mở: điều kiện toàn bài và điều kiện của bước hiện tại; bước quy trình
         đọc thêm giá trị và cấu trúc cả bảng để so với trạng thái mong đợi."""
-        request = read_requests(self._checks(), self.sheet).get("current") or ReadRequest()
+        guarded = [check for _, check in self._guarded_checks()]
+        request = read_requests([*self._checks(), *guarded], self.sheet).get("current") or ReadRequest()
         if self.layout_boxes and self._procedural(self.current_step):
             groups = frozenset({PropertyGroup.VALUES, PropertyGroup.STRUCTURE})
             request = merge_requests(
@@ -344,6 +377,23 @@ class PreviewSession:
             CheckState(i, c, run_check(c, ctx)) for i, c in enumerate(self.script.get("global_checks", []))
         )
         violations = tuple(s for s in global_states if s.status == CheckStatus.FAILED)
+        broken = self._broken_step(ctx)
+        if broken is not None:
+            # Kết quả của một bước đã xong vừa bị phá: quay lại bước đó để dẫn làm lại
+            index = self.index
+            self.done.discard(self.steps[broken]["id"])
+            self.go_to(broken)
+            return Evaluation(
+                index,
+                (),
+                CheckStatus.FAILED,
+                violations,
+                None,
+                False,
+                False,
+                rewound_to=broken,
+                regressed=True,
+            )
         step = self.current_step
         if step is None:
             return Evaluation(self.index, (), CheckStatus.PASSED, violations, None, False, True)
@@ -367,14 +417,14 @@ class PreviewSession:
         if gate is not None and gate.state == GateState.PASSED:
             # Cổng kiểm soát luồng: đủ bằng chứng thì kết thúc bước ngay, không dẫn tiếp hay chờ Đã xong
             self.done.add(step["id"])
-            self.go_to(index + 1)
+            self.go_to(self._next_index(index))
             return Evaluation(
                 index, states, CheckStatus.PASSED, violations, None, True, self.finished, gate=gate
             )
         advanced = status == CheckStatus.PASSED and (self.question is None or self.confirmed)
         if advanced:
             self.done.add(step["id"])
-            self.go_to(index + 1)
+            self.go_to(self._next_index(index))
             return Evaluation(index, states, status, violations, feedback, advanced, self.finished)
         if not self._procedural(step):
             return Evaluation(index, states, status, violations, feedback, advanced, self.finished, gate=gate)
@@ -389,6 +439,56 @@ class PreviewSession:
             return Evaluation(index, states, status, violations, None, False, False, rewound_to=target)
         off = tuple(deviation(before, after, current, self.current_sheet))
         return Evaluation(index, states, status, violations, None if off else feedback, False, False, off)
+
+    def _next_index(self, index: int) -> int:
+        """Bước kế tiếp chưa xong sau `index` (sửa xong bước bị phá thì về lại chỗ đang làm dở)."""
+        return next(
+            (i for i in range(index + 1, len(self.steps)) if self.steps[i]["id"] not in self.done),
+            len(self.steps),
+        )
+
+    def _guarded_checks(self) -> list[tuple[int, Mapping[str, Any]]]:
+        """Điều kiện của các bước đã xong (trước chỗ đang làm) cần giữ đạt: chấm lại được trên file và không
+        bước sau nào đổi tiếp cùng vùng. Kịch bản quy trình có cách quay lui riêng (theo trạng thái mong đợi)
+        nên không canh ở đây: chèn/xóa dòng ở bước sau làm điều kiện bước trước lệch địa chỉ."""
+        if is_procedure(self.script):
+            return []
+        guarded = []
+        for index in range(min(self.index, len(self.steps))):
+            step = self.steps[index]
+            if step["id"] not in self.done:
+                continue
+            later = [check for other in self.steps[index + 1 :] for check in other["checks"]]
+            guarded += [
+                (index, check)
+                for check in step["checks"]
+                if check["type"] not in SESSION_CHECKS and not self._changed_later(check, later)
+            ]
+        return guarded
+
+    def _changed_later(self, check: Mapping[str, Any], later: Sequence[Mapping[str, Any]]) -> bool:
+        """Bước sau có điều kiện trên cùng vùng (cùng trang tính): vùng đó còn được đổi tiếp theo bài."""
+        sheet = check.get("sheet") or self.sheet
+        mine = _box(check)
+        for other in later:
+            if other["type"] in SESSION_CHECKS or (other.get("sheet") or self.sheet) != sheet:
+                continue
+            theirs = _box(other)
+            if mine is None or theirs is None:
+                # Không rõ vùng: chỉ coi là đổi tiếp khi cùng loại điều kiện trên cùng trang tính
+                if mine is None and other["type"] == check["type"]:
+                    return True
+                continue
+            if mine.intersects(theirs):
+                return True
+        return False
+
+    def _broken_step(self, ctx: CheckContext) -> int | None:
+        """Bước đã xong sớm nhất mà điều kiện được canh nay KHÔNG đạt (chưa đọc được thì không tính)."""
+        for index, check in self._guarded_checks():
+            if run_check(check, ctx).status == CheckStatus.FAILED:
+                return index
+        return None
 
     def _evidence(self, current: WorkbookSnapshot) -> dict[str, Any]:
         """Trạng thái bài làm dùng làm bằng chứng đã thao tác: mọi thứ học viên có thể đổi trên trang tính

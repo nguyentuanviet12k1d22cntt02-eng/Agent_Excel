@@ -250,6 +250,11 @@ class ExcelLink:
             return None
         return str(self.excel.ActiveWindow.RangeSelection.Address)
 
+    def active_sheet_name(self) -> str | None:
+        """Tên trang tính đang mở của file chạy thử; None nếu đang ở file khác (hoặc chưa có cửa sổ)."""
+        sheet = self._active_sheet(None)
+        return None if sheet is None else str(sheet.Name)
+
     def _active_sheet(self, name: str | None) -> Com | None:
         book = self.excel.ActiveWorkbook
         if book is None or str(book.FullName) != str(self.workbook.FullName):

@@ -31,22 +31,9 @@ SCRIPT = json.loads(
 
 
 @pytest.fixture
-def excel() -> Iterator[Any]:
-    import pythoncom  # noqa: PLC0415
-    import win32com.client  # noqa: PLC0415
-
-    pythoncom.CoInitialize()
-    app = win32com.client.DispatchEx("Excel.Application")
-    app.Visible = False
-    app.DisplayAlerts = False
-    try:
+def excel(isolated_excel_session) -> Iterator[Any]:
+    with isolated_excel_session() as app:
         yield app
-    finally:
-        for index in range(app.Workbooks.Count, 0, -1):
-            app.Workbooks(index).Close(SaveChanges=False)
-        app.Quit()
-        del app
-        pythoncom.CoUninitialize()
 
 
 def test_interactive_preview_reveals_an_already_open_workbook_in_hidden_excel(excel, tmp_path, monkeypatch):

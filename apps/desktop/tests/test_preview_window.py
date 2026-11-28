@@ -55,10 +55,11 @@ class FakeWatcher(QObject):
     def set_request(self, request: Any) -> None:
         self.requests.append(request)
 
-    def set_visuals(self, highlights: list[Any], guide: Any, focus: Any) -> int:
+    def set_visuals(self, highlights: list[Any], guide: Any, focus: Any, sheets: tuple[str, ...] = ()) -> int:
         self.highlights = highlights
         self.guide = guide
         self.focus = focus
+        self.sheets = sheets
         self.visual_revision += 1
         return self.visual_revision
 
@@ -438,3 +439,27 @@ def test_mascot_warning_reacts_once_until_alert_clears(app: QApplication) -> Non
         watcher.snapshot_ready.emit(snapshot("de.xlsx"))
 
     assert react.call_count == 3
+
+
+def test_broken_finished_step_brings_the_tutor_back_to_it(app: QApplication):
+    """Làm xong cả bài rồi xóa một ô của bước 2: cửa sổ quay về bước 2, báo rõ lý do, chỉ trang tính của bước;
+    sửa lại thì đi tiếp tới chỗ chưa xong (ở đây: xong bài)."""
+    view, watcher = window()
+    solution = snapshot("dap-an.xlsx")
+    for _ in SCRIPT["steps"]:
+        watcher.snapshot_ready.emit(solution)
+    assert view.session.finished
+
+    starter = snapshot("de.xlsx")
+    page = solution.sheets["Bài 01"]
+    cells = {**page.cells, "F12": starter.sheets["Bài 01"].cell("F12")}
+    watcher.snapshot_ready.emit(replace(solution, sheets={"Bài 01": replace(page, cells=cells)}))
+
+    assert view.session.index == 1
+    assert "Kết quả bước 2" in view.message and "vừa bị thay đổi" in view.message
+    assert view.steps.item(1).text().startswith("▶") and view.steps.item(2).text().startswith("✓")
+    assert watcher.sheets == ("Bài 01",)
+
+    watcher.snapshot_ready.emit(solution)
+    assert view.session.finished and view.message.startswith("✓ Đạt bước 2")
+    view.close()

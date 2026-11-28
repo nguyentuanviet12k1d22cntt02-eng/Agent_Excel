@@ -19,7 +19,7 @@ from PyQt6.QtWidgets import QApplication  # noqa: E402
 from excel_core.readers import read_workbook  # noqa: E402
 from excel_core.snapshot import PropertyGroup, RangeRequest, ReadRequest  # noqa: E402
 from tutor_desktop.agent.guide import Guide, GuideItem, parse_guide, position, selected_lines  # noqa: E402
-from tutor_desktop.agent.preview_session import PreviewSession  # noqa: E402
+from tutor_desktop.agent.preview_session import Highlight, PreviewSession  # noqa: E402
 from tutor_desktop.monitor.watcher import ExcelWatcher  # noqa: E402
 
 SHEET = "S"
@@ -352,3 +352,96 @@ def test_wrong_sheet_points_to_the_sheet_tab_without_a_sheet_step(app: QApplicat
     guide = Guide((GuideItem("select_cells", "Chọn B16:B17.", range="B16:B17"),), "Bài 02")
     (tab,) = watcher._guide_marks(OtherSheet(), guide, busy=False)  # type: ignore[arg-type]
     assert tab.rect == (1, 2, 3, 4) and "mở trang tính trước" in tab.label
+
+
+class SheetsLink(FakeLink):
+    """Excel giả có nhiều trang tính: trang đang mở, tab ở đáy cửa sổ, cuộn tới vùng làm bài."""
+
+    def __init__(self, active: str) -> None:
+        super().__init__()
+        self.active = active
+        self.revealed: list[tuple[str, str | None]] = []
+
+    def is_foreground(self, _pid: int) -> bool:
+        return True
+
+    def is_busy(self) -> bool:
+        return False
+
+    def active_sheet_name(self) -> str:
+        return self.active
+
+    def selection(self, sheet: str | None) -> str | None:
+        return self.address if sheet in (None, self.active) else None
+
+    def sheet_tab_rect(self, name: str) -> tuple[int, int, int, int]:
+        return {"Bài 01": (100, 900, 160, 920), "Bài 02": (170, 900, 230, 920)}[name]
+
+    def reveal_cells(self, address: str, sheet: str | None) -> bool:
+        if sheet != self.active:
+            return False
+        self.revealed.append((address, sheet))
+        return True
+
+    def cell_rect(self, _address: str, sheet: str | None) -> tuple[int, int, int, int] | None:
+        return (10, 10, 50, 30) if sheet == self.active else None
+
+
+def test_leaving_the_steps_sheet_points_back_to_its_tab_every_time(app: QApplication):
+    """Bước làm ở Bài 01 mà học viên mở Bài 02 (giữa chừng, kể cả sau khi đã cuộn tới vùng làm bài): mỗi nhịp
+    đều chỉ tab Bài 01; quay về thì cuộn lại tới vùng làm bài và dẫn tiếp từ thao tác đầu."""
+    watcher = ExcelWatcher(Path("bai-07.xlsx"))
+    moves: list[int] = []
+    watcher.guide_moved.connect(moves.append)
+    link = SheetsLink("Bài 01")
+    focus = Highlight("Vùng làm bài", "C8", "Bài 01")
+    guide = Guide(parse_guide({"guide": GUIDE}), "Bài 01")
+    watcher.set_visuals([], guide, focus, ("Bài 01",))
+
+    link.address = "$D:$F"  # đang làm dở: đã chọn đúng cột, tới thao tác bấm Format
+    (mark,) = watcher._marks(link, [], guide, focus, ("Bài 01",))  # type: ignore[arg-type]
+    assert mark.label == "2/4. Bấm nút Format" and link.revealed == [("C8", "Bài 01")]
+    assert watcher._focus is None  # chỉ cuộn một lần khi đang đúng trang
+
+    link.active = "Bài 02"  # lệch: mở trang khác
+    (tab,) = watcher._marks(link, [], guide, None, ("Bài 01",))  # type: ignore[arg-type]
+    assert (tab.rect, tab.label) == ((100, 900, 160, 920), "Bấm vào trang tính Bài 01 để làm tiếp")
+    assert watcher._waiting_sheet == "Bài 01" and moves[-1] == 0
+    assert watcher._focus == focus  # về đúng trang thì cuộn lại tới vùng làm bài
+
+    link.active = "Bài 01"
+    (mark,) = watcher._marks(link, [], guide, watcher._focus, ("Bài 01",))  # type: ignore[arg-type]
+    assert mark.label == "2/4. Bấm nút Format" and watcher._waiting_sheet == ""
+    assert link.revealed == [("C8", "Bài 01"), ("C8", "Bài 01")]
+    assert moves == [1, 0, 1]
+
+
+def test_sheets_where_the_step_works_are_not_a_deviation(app: QApplication):
+    """Vùng nguồn ở trang khác: đứng ở trang đó không bị kéo về; ở file khác thì không chỉ tab."""
+    watcher = ExcelWatcher(Path("bai-07.xlsx"))
+    link = SheetsLink("Bài 02")
+    marks = [Highlight("Vùng nguồn", "A1:A5", "Bài 02", role="source")]
+    (mark,) = watcher._marks(link, marks, None, None, ("Bài 01", "Bài 02"))  # type: ignore[arg-type]
+    assert mark.role == "source" and watcher._waiting_sheet == ""
+
+    class OtherBook(SheetsLink):
+        def active_sheet_name(self) -> None:
+            return None
+
+    assert watcher._marks(OtherBook("Bài 01"), marks, None, None, ("Bài 01",)) == []  # type: ignore[arg-type]
+
+
+def test_cells_after_opening_a_sheet_are_boxed_on_that_sheet(app: QApplication):
+    """Chuỗi "mở trang Bài 02 → chọn B16:B17" của bước có trang chính Bài 01: khoanh ô trên Bài 02."""
+    watcher = ExcelWatcher(Path("bai-07.xlsx"))
+    items = parse_guide(
+        {
+            "guide": [
+                {"action": "select_sheet", "sheet": "Bài 02", "text": "Mở trang tính Bài 02."},
+                {"action": "select_cells", "range": "B16:B17", "text": "Chọn B16:B17."},
+                {"action": "click", "control": "FormatCellsMenu", "text": "Bấm Format."},
+            ]
+        }
+    )
+    (cells,) = watcher._guide_marks(SheetsLink("Bài 02"), Guide(items, "Bài 01"), busy=False)  # type: ignore[arg-type]
+    assert (cells.label, cells.rect) == ("2/3. Chọn B16:B17.", (10, 10, 50, 30))

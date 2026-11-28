@@ -3,7 +3,7 @@
 Nhận dữ liệu qua signal của luồng giám sát (quy tắc code 2.3 mục 5); không gọi COM, không gọi API.
 """
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from html import escape
 from typing import Any
 
@@ -268,7 +268,15 @@ class PreviewWindow(QWidget):
             self.guide_index = 0
             step = self.session.steps[evaluation.rewound_to]
             number = evaluation.rewound_to + 1
-            self.message = f"↩ Bảng đã quay về trước bước {number} ({step['title']}): làm lại từ bước này."
+            if evaluation.regressed:
+                self.message = (
+                    f"↩ Kết quả bước {number} ({step['title']}) vừa bị thay đổi: quay lại bước này"
+                    " để làm lại, xong sẽ đi tiếp chỗ đang làm dở."
+                )
+            else:
+                self.message = (
+                    f"↩ Bảng đã quay về trước bước {number} ({step['title']}): làm lại từ bước này."
+                )
             self.watcher.set_request(self.session.read_request())
             self._sync()
             self.mascot_window.mascot.react("surprised")
@@ -499,13 +507,26 @@ class PreviewWindow(QWidget):
                 self.guide_index = entry_index
         if detailed and guide is None:
             highlights = [focus] if focus else []
-        self._visual_revision = self.watcher.set_visuals([] if guide else highlights, guide, focus)
+        self._visual_revision = self.watcher.set_visuals(
+            [] if guide else highlights, guide, focus, self._work_sheets(guide, flagged)
+        )
         self.reveal_target.setEnabled(focus is not None)
         self._mascot_marks = []
         self._waiting_sheet = ""
         if self.overlay is not None:
             self.overlay.hide()
         self._render_guide()
+
+    def _work_sheets(self, guide: Guide | None, flagged: Sequence[Highlight]) -> tuple[str, ...]:
+        """Trang tính học viên được đứng khi làm bước (trang đầu: trang gia sư chỉ về khi họ mở trang khác).
+
+        Đang dẫn từng thao tác: trang của chuỗi thao tác (chuỗi mở đầu bằng "mở trang tính" thì luồng
+        giám sát tự chỉ tab của thao tác đó). Không dẫn: trang các vùng của bước, ô sai của Red Flag trước."""
+        if guide is not None:
+            return () if guide.items[0].action == "select_sheet" else (guide.sheet,)
+        return tuple(
+            dict.fromkeys([*(mark.sheet for mark in flagged if mark.sheet), *self.session.work_sheets])
+        )
 
     def _sync_mascot_instruction(self) -> None:
         step = self.session.current_step
