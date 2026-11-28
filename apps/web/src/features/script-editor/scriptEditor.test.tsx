@@ -660,7 +660,16 @@ test("sơ đồ mới tự lưu dở và mở lại được với bước vừa
   api.on("GET", "/exercises/:id/script-draft", () => json(saved));
   api.on("PUT", "/exercises/:id/script-draft", (_req, _params, body) => {
     const { content } = body as { content: Script };
-    saved = { content, edit_token: "token-1", updated_at: "2026-11-21T03:00:00Z" };
+    saved = {
+      content,
+      edit_token: "token-1",
+      updated_at: "2026-11-21T03:00:00Z",
+      format: "tutor-script/1",
+      base_version_id: null,
+      saved_count: 1,
+      compiled_ok: false,
+      issues: [],
+    };
     return saved;
   });
   const view = renderApp(COMPOSE);

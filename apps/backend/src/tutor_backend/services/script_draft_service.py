@@ -1,25 +1,98 @@
-"""Lưu dở kịch bản và chuyển thành revision nháp qua luồng kiểm tra hiện có."""
+"""Lưu dở kịch bản thủ công và chuyển thành revision nháp (docs/thiet-ke/soan-thu-cong.md mục 5–6).
+
+Bản đang soạn có hai định dạng:
+- `authoring/1`: tài liệu soạn của trình soạn mới. Mỗi lần lưu được biên dịch bằng `excel_core.authoring`;
+  lỗi gắn khối trả về cho Web, kịch bản v1 biên dịch được lưu trong `compiled`.
+- `tutor-script/1`: bản soạn kiểu cũ (kịch bản v1 cho phép còn trống). Vẫn nhận để Web cũ chạy tới khi chuyển
+  hẳn (bước 1.6); trình soạn mới mở bằng `as_authoring` thì được chuyển ngược.
+"""
 
 import json
 import uuid
+from dataclasses import dataclass, field
+from datetime import datetime
+from typing import Any
 
 from sqlalchemy import delete, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from excel_core.script import schema_issues
-from tutor_backend.core.errors import ConflictError, InvalidError
+from excel_core.authoring import FORMAT, authoring_schema_issues, compile_authoring, decompile_script
+from excel_core.script import schema_issues, validate_script
+from tutor_backend.core.errors import ConflictError, InvalidError, NotFoundError
 from tutor_backend.db.base import utcnow
 from tutor_backend.models import Exercise, ScriptDraft, ScriptVersion, User
+from tutor_backend.models.script_draft import LEGACY_FORMAT
 from tutor_backend.schemas.script import ScriptDraftSave
 from tutor_backend.services import script_service
 from tutor_backend.services.storage import FileStore
 
 MAX_DRAFT_BYTES = 1024 * 1024
 
+type Json = dict[str, Any]
+
+
+@dataclass(frozen=True)
+class DraftView:
+    """Bản đang soạn trả cho Web (có thể là bản chuyển ngược chưa lưu từ bản kiểu cũ)."""
+
+    edit_token: uuid.UUID
+    updated_at: datetime
+    format: str
+    content: Json
+    base_version_id: uuid.UUID | None = None
+    saved_count: int = 0
+    compiled_ok: bool = False
+    issues: list[Json] = field(default_factory=list)
+
+    @classmethod
+    def of(cls, draft: ScriptDraft) -> DraftView:
+        return cls(
+            edit_token=draft.edit_token,
+            updated_at=draft.updated_at,
+            format=draft.format,
+            content=draft.content,
+            base_version_id=draft.base_version_id,
+            saved_count=draft.saved_count,
+            compiled_ok=draft.compiled is not None,
+            issues=list(draft.issues),
+        )
+
+
+@dataclass(frozen=True)
+class _Prepared:
+    format: str
+    compiled: Json | None
+    issues: list[Json]
+
 
 def get_draft(db: Session, exercise_id: uuid.UUID, author_id: uuid.UUID) -> ScriptDraft | None:
     return db.get(ScriptDraft, (exercise_id, author_id), populate_existing=True)
+
+
+def view_draft(
+    db: Session, exercise: Exercise, user: User, *, as_authoring: bool = False
+) -> DraftView | None:
+    """Mở bản đang soạn. `as_authoring`: bản kiểu cũ đủ cấu trúc v1 được chuyển ngược (chưa ghi lại; lần lưu
+    kế tiếp mới ghi dạng authoring/1). Bản kiểu cũ còn dở thì trả nguyên, `format` cho Web biết."""
+    draft = get_draft(db, exercise.id, user.id)
+    if draft is None:
+        return None
+    view = DraftView.of(draft)
+    if not as_authoring or draft.format != LEGACY_FORMAT or not validate_script(draft.content).schema_ok:
+        return view
+    doc = decompile_script(draft.content)
+    result = compile_authoring(doc, exercise.code)
+    return DraftView(
+        edit_token=view.edit_token,
+        updated_at=view.updated_at,
+        format=FORMAT,
+        content=doc,
+        base_version_id=view.base_version_id,
+        saved_count=view.saved_count,
+        compiled_ok=result.ok,
+        issues=[issue.to_dict() for issue in result.issues],
+    )
 
 
 def _conflict() -> ConflictError:
@@ -31,9 +104,35 @@ def _same_content(draft: ScriptDraft, body: ScriptDraftSave) -> bool:
     return json.dumps(draft.content, sort_keys=True) == json.dumps(body.content, sort_keys=True)
 
 
+def _check_size(content: Json) -> None:
+    try:
+        size = len(json.dumps(content, ensure_ascii=False, allow_nan=False).encode("utf-8"))
+    except (ValueError, RecursionError) as exc:
+        raise InvalidError("Nội dung bản đang soạn không hợp lệ.", code="script_draft_invalid") from exc
+    if size > MAX_DRAFT_BYTES:
+        raise InvalidError("Bản đang soạn vượt quá 1 MB.", code="script_draft_too_large")
+
+
+def _prepare(content: Json, exercise: Exercise) -> _Prepared:
+    """Kiểm và biên dịch nội dung gửi lên theo định dạng của nó."""
+    if content.get("format") != FORMAT:
+        validate_draft_content(content, exercise.code)
+        return _Prepared(LEGACY_FORMAT, None, [])
+    _check_size(content)
+    structure = authoring_schema_issues(content)
+    if structure:
+        raise InvalidError(
+            "Cấu trúc tài liệu soạn không hợp lệ.",
+            code="script_draft_invalid",
+            errors=[{"path": issue.path, "message": issue.message} for issue in structure],
+        )
+    result = compile_authoring(content, exercise.code)
+    return _Prepared(FORMAT, result.script, [issue.to_dict() for issue in result.issues])
+
+
 def save_draft(db: Session, exercise: Exercise, user: User, body: ScriptDraftSave) -> ScriptDraft:
     exercise_id, author_id = exercise.id, user.id
-    validate_draft_content(body.content, exercise.code)
+    prepared = _prepare(body.content, exercise)
     identity = (exercise_id, author_id)
     current = get_draft(db, *identity)
     if current is not None and _same_content(current, body):
@@ -43,14 +142,16 @@ def save_draft(db: Session, exercise: Exercise, user: User, body: ScriptDraftSav
         raise _conflict()
 
     token, saved_at = uuid.uuid4(), utcnow()
+    values = {
+        "edit_token": token,
+        "format": prepared.format,
+        "content": body.content,
+        "compiled": prepared.compiled,
+        "issues": prepared.issues,
+        "updated_at": saved_at,
+    }
     if current is None:
-        saved = ScriptDraft(
-            exercise_id=exercise_id,
-            author_id=author_id,
-            edit_token=token,
-            content=body.content,
-            updated_at=saved_at,
-        )
+        saved = ScriptDraft(exercise_id=exercise_id, author_id=author_id, saved_count=1, **values)
         db.add(saved)
     else:
         saved = db.scalars(
@@ -60,7 +161,7 @@ def save_draft(db: Session, exercise: Exercise, user: User, body: ScriptDraftSav
                 ScriptDraft.author_id == author_id,
                 ScriptDraft.edit_token == body.expected_token,
             )
-            .values(edit_token=token, content=body.content, updated_at=saved_at)
+            .values(saved_count=ScriptDraft.saved_count + 1, **values)
             .returning(ScriptDraft)
             .execution_options(populate_existing=True)
         ).one_or_none()
@@ -84,14 +185,53 @@ def save_draft(db: Session, exercise: Exercise, user: User, body: ScriptDraftSav
     return saved
 
 
+def open_from_version(
+    db: Session, exercise: Exercise, user: User, version_id: uuid.UUID, *, replace: bool
+) -> ScriptDraft:
+    """Mở một phiên bản để sửa: tạo bản đang soạn có base_version_id (quyết định Q1 trong thiết kế)."""
+    version = db.get(ScriptVersion, version_id)
+    if version is None or version.exercise_id != exercise.id:
+        raise NotFoundError("Không tìm thấy bản kịch bản của bài này", code="script_not_found")
+    current = get_draft(db, exercise.id, user.id)
+    if current is not None and not replace:
+        raise ConflictError(
+            "Bạn đang có một bản đang soạn khác cho bài này.",
+            code="script_draft_exists",
+            errors=[{"path": "/replace", "message": "gửi replace = true để thay bản đang soạn"}],
+        )
+    doc = version.authoring if version.authoring is not None else decompile_script(version.content)
+    result = compile_authoring(doc, exercise.code)
+    if current is not None:
+        db.delete(current)
+        db.flush()
+    draft = ScriptDraft(
+        exercise_id=exercise.id,
+        author_id=user.id,
+        edit_token=uuid.uuid4(),
+        format=FORMAT,
+        content=doc,
+        base_version_id=version.id,
+        compiled=result.script,
+        issues=[issue.to_dict() for issue in result.issues],
+        saved_count=0,
+        updated_at=utcnow(),
+    )
+    db.add(draft)
+    db.commit()
+    return draft
+
+
+def discard_draft(db: Session, exercise: Exercise, user: User) -> None:
+    """Bỏ bản đang soạn (không ảnh hưởng các phiên bản đã lưu). Không có bản nào thì cũng coi là xong."""
+    db.execute(
+        delete(ScriptDraft).where(ScriptDraft.exercise_id == exercise.id, ScriptDraft.author_id == user.id)
+    )
+    db.commit()
+
+
 def validate_draft_content(content: dict, exercise_code: str | None = None) -> None:
-    """Kiểm kích thước, hình dạng bản soạn và mã bài khi đã gắn vào bài tập."""
-    try:
-        size = len(json.dumps(content, ensure_ascii=False, allow_nan=False).encode("utf-8"))
-    except (ValueError, RecursionError) as exc:
-        raise InvalidError("Nội dung bản đang soạn không hợp lệ.", code="script_draft_invalid") from exc
-    if size > MAX_DRAFT_BYTES:
-        raise InvalidError("Bản đang soạn vượt quá 1 MB.", code="script_draft_too_large")
+    """Bản soạn kiểu cũ (kịch bản v1): kiểm kích thước, hình dạng và mã bài khi đã gắn vào bài tập."""
+    _check_size(content)
     issues = schema_issues(content, allow_incomplete=True)
     if issues:
         raise InvalidError(
@@ -120,19 +260,33 @@ def finalize_draft(
         return saved
     # Giữ cùng thứ tự khóa với luồng xóa bài và tạo revision từ trình soạn cũ.
     db.execute(select(Exercise.id).where(Exercise.id == exercise_id).with_for_update())
-    # Xóa có điều kiện để chỉ tạo revision từ đúng bản đã lưu. Nếu tự kiểm hoặc lưu thất bại,
-    # transaction được rollback và giảng viên vẫn mở lại được bản đang soạn.
-    content = db.execute(
+    # Xóa có điều kiện để chỉ tạo revision từ đúng bản đã lưu. Nếu biên dịch, kiểm hoặc lưu thất bại,
+    # phiên CSDL đóng mà không commit nên giảng viên vẫn mở lại được bản đang soạn.
+    row = db.execute(
         delete(ScriptDraft)
         .where(
             ScriptDraft.exercise_id == exercise_id,
             ScriptDraft.author_id == author_id,
             ScriptDraft.edit_token == token,
         )
-        .returning(ScriptDraft.content)
-    ).scalar_one_or_none()
-    if content is None:
+        .returning(ScriptDraft.format, ScriptDraft.content, ScriptDraft.base_version_id)
+    ).one_or_none()
+    if row is None:
         if saved := _saved_revision(db, exercise_id, author_id, token):
             return saved
         raise _conflict()
-    return script_service.save_revision(db, store, exercise, content, user, None, version_id=token)
+    fmt, content, base_version_id = row
+    if fmt != FORMAT:
+        return script_service.save_revision(db, store, exercise, content, user, None, version_id=token)
+    result = compile_authoring(content, exercise.code)
+    if result.script is None:
+        raise InvalidError(
+            "Bản đang soạn còn lỗi, chưa lưu thành phiên bản được.",
+            code="script_draft_invalid",
+            errors=[issue.to_dict() for issue in result.errors],
+        )
+    if base_version_id is not None and db.get(ScriptVersion, base_version_id) is None:
+        base_version_id = None
+    return script_service.save_revision(
+        db, store, exercise, result.script, user, base_version_id, version_id=token, authoring=content
+    )

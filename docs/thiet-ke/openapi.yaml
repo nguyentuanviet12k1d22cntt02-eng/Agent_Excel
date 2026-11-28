@@ -537,6 +537,11 @@ paths:
       tags: [scripts]
       summary: Mở bản kịch bản đang soạn của người đăng nhập
       x-roles: [admin, teacher]
+      parameters:
+        - name: as_authoring
+          in: query
+          description: Chuyển ngược bản soạn kiểu cũ (tutor-script/1) đủ cấu trúc sang tài liệu soạn authoring/1, chưa ghi lại.
+          schema: { type: boolean, default: false }
       responses:
         "200":
           description: Bản đang soạn hoặc null nếu chưa lưu dở
@@ -574,6 +579,37 @@ paths:
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
         "422": { $ref: "#/components/responses/Invalid" }
+    delete:
+      tags: [scripts]
+      summary: Bỏ bản đang soạn (các phiên bản đã lưu không đổi)
+      x-roles: [admin, teacher]
+      responses:
+        "204": { description: "Đã bỏ, hoặc không có bản đang soạn" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /exercises/{exercise_id}/script-draft/from-version/{version_id}:
+    parameters:
+      - { $ref: "#/components/parameters/ExerciseId" }
+      - { $ref: "#/components/parameters/VersionId" }
+    post:
+      tags: [scripts]
+      summary: Mở một phiên bản để sửa thành bản đang soạn (authoring/1, có base_version_id)
+      x-roles: [admin, teacher]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                replace: { type: boolean, default: false, description: "Thay bản đang soạn hiện có nếu có." }
+      responses:
+        "200":
+          description: Bản đang soạn mới mở từ phiên bản
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ScriptDraft" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
   /exercises/{exercise_id}/script-draft/finalize:
     parameters: [{ $ref: "#/components/parameters/ExerciseId" }]
     post:
@@ -1098,8 +1134,21 @@ components:
         hidden_cols: { type: array, items: { type: string } }
     ScriptDraftContent:
       type: object
-      description: Cấu trúc kịch bản dùng trong trình soạn, cho phép trường còn trống và bước chưa hoàn chỉnh.
+      description: |
+        Nội dung bản đang soạn. Có `format: authoring/1` là tài liệu soạn
+        (schemas/authoring/v1/authoring.schema.json, docs/thiet-ke/soan-thu-cong.md); không có `format` là bản
+        soạn kiểu cũ theo lược đồ kịch bản v1 cho phép trường còn trống.
       additionalProperties: true
+    AuthoringIssue:
+      type: object
+      description: Lỗi (chặn lưu thành phiên bản) hoặc cảnh báo của tài liệu soạn, gắn vị trí trong tài liệu.
+      required: [level, code, path, message]
+      properties:
+        level: { enum: [error, warning] }
+        code: { type: string, description: Mã trong excel_core/authoring/issues.py }
+        path: { type: string, description: JSON pointer trong tài liệu soạn }
+        message: { type: string }
+        block_id: { type: [string, "null"] }
     WorkbookSuggestions:
       type: object
       required: [total, sheets, next_offset, changes]
@@ -1160,11 +1209,20 @@ components:
               message: { type: string }
     ScriptDraft:
       type: object
-      required: [edit_token, updated_at, content]
+      required: [edit_token, updated_at, format, content, base_version_id, saved_count, compiled_ok, issues]
       properties:
         edit_token: { $ref: "#/components/schemas/Id" }
         updated_at: { type: string, format: date-time }
+        format: { enum: [authoring/1, tutor-script/1] }
         content: { $ref: "#/components/schemas/ScriptDraftContent" }
+        base_version_id:
+          description: Phiên bản đang được sửa; null là soạn mới.
+          anyOf:
+            - $ref: "#/components/schemas/Id"
+            - type: "null"
+        saved_count: { type: integer, minimum: 0 }
+        compiled_ok: { type: boolean, description: "Biên dịch được thành kịch bản v1 (không còn lỗi)." }
+        issues: { type: array, items: { $ref: "#/components/schemas/AuthoringIssue" } }
     ScriptVersionSummary:
       type: object
       required: [id, exercise_id, revision, status, origin]
@@ -1191,6 +1249,9 @@ components:
           properties:
             content: { $ref: "#/components/schemas/TutorScript" }
             self_check_report: { $ref: "#/components/schemas/SelfCheckReport" }
+            authoring:
+              description: Tài liệu soạn sinh ra bản này (trình soạn thủ công); null với bản cũ hoặc bản AI.
+              type: [object, "null"]
     SelfCheckReport:
       type: object
       description: |

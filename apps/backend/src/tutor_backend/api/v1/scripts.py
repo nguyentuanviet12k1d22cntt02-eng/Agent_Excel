@@ -12,6 +12,7 @@ from tutor_backend.schemas.script import (
     RejectRequest,
     ScriptCreate,
     ScriptDraftFinalize,
+    ScriptDraftFromVersion,
     ScriptDraftOut,
     ScriptDraftSave,
     ScriptVersionOut,
@@ -86,16 +87,50 @@ def save_script(
 
 
 @router.get("/exercises/{exercise_id}/script-draft", summary="Mở bản kịch bản đang soạn")
-def get_draft(exercise_id: uuid.UUID, db: DbSession, user: Staff) -> ScriptDraftOut | None:
-    get_exercise(db, exercise_id)
-    draft = script_draft_service.get_draft(db, exercise_id, user.id)
-    return ScriptDraftOut.model_validate(draft) if draft is not None else None
+def get_draft(
+    exercise_id: uuid.UUID,
+    db: DbSession,
+    user: Staff,
+    as_authoring: Annotated[
+        bool,
+        Query(description="Chuyển ngược bản soạn kiểu cũ sang tài liệu soạn authoring/1 (chưa ghi lại)."),
+    ] = False,
+) -> ScriptDraftOut | None:
+    view = script_draft_service.view_draft(db, get_exercise(db, exercise_id), user, as_authoring=as_authoring)
+    return ScriptDraftOut.model_validate(view) if view is not None else None
 
 
 @router.put("/exercises/{exercise_id}/script-draft", summary="Lưu dở kịch bản thủ công")
 def save_draft(exercise_id: uuid.UUID, body: ScriptDraftSave, db: DbSession, user: Staff) -> ScriptDraftOut:
     draft = script_draft_service.save_draft(db, get_exercise(db, exercise_id), user, body)
-    return ScriptDraftOut.model_validate(draft)
+    return ScriptDraftOut.model_validate(script_draft_service.DraftView.of(draft))
+
+
+@router.delete(
+    "/exercises/{exercise_id}/script-draft",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Bỏ bản đang soạn (các phiên bản đã lưu không đổi)",
+)
+def discard_draft(exercise_id: uuid.UUID, db: DbSession, user: Staff) -> Response:
+    script_draft_service.discard_draft(db, get_exercise(db, exercise_id), user)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.post(
+    "/exercises/{exercise_id}/script-draft/from-version/{version_id}",
+    summary="Mở một phiên bản để sửa thành bản đang soạn",
+)
+def draft_from_version(
+    exercise_id: uuid.UUID,
+    version_id: uuid.UUID,
+    body: ScriptDraftFromVersion,
+    db: DbSession,
+    user: Staff,
+) -> ScriptDraftOut:
+    draft = script_draft_service.open_from_version(
+        db, get_exercise(db, exercise_id), user, version_id, replace=body.replace
+    )
+    return ScriptDraftOut.model_validate(script_draft_service.DraftView.of(draft))
 
 
 @router.post(

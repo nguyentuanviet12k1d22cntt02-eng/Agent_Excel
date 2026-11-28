@@ -2,7 +2,7 @@
 
 import uuid
 from datetime import datetime
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
@@ -30,6 +30,9 @@ class ScriptVersionSummary(ApiModel):
 class ScriptVersionOut(ScriptVersionSummary):
     content: dict[str, Any]
     self_check_report: dict[str, Any] | None = None
+    authoring: dict[str, Any] | None = Field(
+        None, description="Tài liệu soạn sinh ra bản này (trình soạn thủ công); null với bản cũ hoặc bản AI."
+    )
 
 
 class ScriptCreate(BaseModel):
@@ -39,10 +42,31 @@ class ScriptCreate(BaseModel):
     content: dict[str, Any]
 
 
+class AuthoringIssueOut(BaseModel):
+    """Lỗi hoặc cảnh báo của tài liệu soạn, gắn vị trí trong tài liệu (soan-thu-cong.md mục 3.3)."""
+
+    level: Literal["error", "warning"]
+    code: str
+    path: str
+    message: str
+    block_id: str | None = None
+
+
 class ScriptDraftOut(ApiModel):
     edit_token: uuid.UUID
     updated_at: datetime
+    format: Literal["authoring/1", "tutor-script/1"] = Field(
+        description="authoring/1: tài liệu soạn; tutor-script/1: bản soạn kiểu cũ (kịch bản v1 còn dở)."
+    )
     content: dict[str, Any]
+    base_version_id: uuid.UUID | None = Field(None, description="Phiên bản đang được sửa; null là soạn mới.")
+    saved_count: int = 0
+    compiled_ok: bool = Field(False, description="Biên dịch được thành kịch bản v1 (không còn lỗi).")
+    issues: list[AuthoringIssueOut] = []
+
+
+class ScriptDraftFromVersion(BaseModel):
+    replace: bool = Field(False, description="Thay bản đang soạn hiện có (nếu có) bằng bản mở từ phiên bản.")
 
 
 class ScriptDraftSave(BaseModel):

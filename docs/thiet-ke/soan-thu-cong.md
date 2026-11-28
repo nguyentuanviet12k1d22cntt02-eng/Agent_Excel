@@ -167,12 +167,14 @@ Thêm `authoring` (JSON null). Phiên bản tạo từ trình soạn mới luôn
 
 | Phương thức, đường dẫn | Vào | Ra | Lỗi |
 |---|---|---|---|
-| `GET /exercises/{id}/script-draft` | | `DraftOut` hoặc 404 khi chưa có | |
-| `PUT /exercises/{id}/script-draft` | `{ expected_token, content }` | `DraftOut` | 409 `script_draft_conflict`; 413 `script_draft_too_large` (> 1 MB); 422 khi `content` sai lược đồ tài liệu soạn |
+| `GET /exercises/{id}/script-draft?as_authoring=` | | `DraftOut`, hoặc `null` khi chưa có. `as_authoring=true`: bản kiểu cũ đủ cấu trúc được chuyển ngược (chưa ghi lại) | |
+| `PUT /exercises/{id}/script-draft` | `{ expected_token, content }` | `DraftOut` | 409 `script_draft_conflict`; 422 `script_draft_too_large` (> 1 MB, giữ mã của API cũ); 422 `script_draft_invalid` khi `content` sai lược đồ tài liệu soạn |
 | `POST /exercises/{id}/script-draft/from-version/{version_id}` | `{ replace: bool }` | `DraftOut` | 409 `script_draft_exists` khi đang có bản khác và `replace = false` |
 | `DELETE /exercises/{id}/script-draft` | | 204 | |
 | `POST /exercises/{id}/script-draft/finalize` | `{ edit_token }` | `ScriptVersionSummary` | 409 `script_draft_conflict`; 422 `script_draft_invalid` kèm `issues` |
 | `POST /exercises/{id}/script-draft/self-check` (GĐ8) | `{ edit_token }` | báo cáo tầng 3 gắn khối | 422 khi còn lỗi biên dịch |
+
+**Chuyển tiếp:** PUT vẫn nhận bản soạn kiểu cũ (không có `format`, lưu là `tutor-script/1`) để Web hiện tại chạy tới khi bước 1.6 chuyển hẳn sang tài liệu soạn; sau đó bỏ nhánh kiểu cũ.
 
 ```json
 // DraftOut
