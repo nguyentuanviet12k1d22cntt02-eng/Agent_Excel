@@ -14,7 +14,7 @@ Bộ tài liệu này là **Chương 3 của báo cáo** ("Khảo sát, phân t�
 | 6 | [snapshot.md](snapshot.md) | T3.3 | 3.4, 4.4 | Mô hình snapshot workbook dùng chung, chuẩn hóa openpyxl/COM, sự kiện quan sát |
 | 7 | [csdl.md](csdl.md) | T3.6 | 3.4 | ERD 15 bảng, ràng buộc, quyền riêng tư |
 | 8 | [openapi.yaml](openapi.yaml) | T3.7 | 3.4 | Đặc tả REST API đang dùng (OpenAPI 3.1) |
-| 9 | [soan-thu-cong.md](soan-thu-cong.md) | T6.8, T6.9 | 3.4 | Trình soạn thủ công: tài liệu soạn, biên dịch sang kịch bản v1, lưu trữ, API *(bản nháp chờ duyệt)* |
+| 9 | [soan-thu-cong.md](soan-thu-cong.md) | T6.8, T6.9 | 3.4 | Trình soạn thủ công: tài liệu soạn, biên dịch sang kịch bản v1, lưu trữ, API *(đã chốt, chờ GVHD xác nhận)* |
 
 **File máy đọc được** (có test trong CI): [`schemas/tutor-script/v1/`](../../schemas/tutor-script/v1/) (lược đồ + 2 ví dụ), [openapi.yaml](openapi.yaml).
 

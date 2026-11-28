@@ -1,6 +1,6 @@
 # Thiết kế trình soạn kịch bản thủ công
 
-**Trạng thái:** bản nháp chờ nhóm và GVHD duyệt (bước 0.4 của [kế hoạch xây dựng lại](../quan-ly/ke-hoach-xay-dung-lai-soan-thu-cong.md)). Tài liệu này là hợp đồng cho các bước từ GĐ1 trở đi; thay đổi phải sửa ở đây trước khi sửa code.
+**Trạng thái:** đã chốt các câu hỏi thiết kế (mục 9), chờ GVHD xác nhận (bước 0.4 của [kế hoạch xây dựng lại](../quan-ly/ke-hoach-xay-dung-lai-soan-thu-cong.md)). Tài liệu này là hợp đồng cho các bước từ GĐ1 trở đi; thay đổi phải sửa ở đây trước khi sửa code.
 
 Đọc kèm: [lược đồ kịch bản v1](luoc-do-kich-ban.md), [danh mục điều kiện](danh-muc-dieu-kien.md), [luật gợi ý](luat-goi-y.md), [CSDL](csdl.md), [OpenAPI](openapi.yaml).
 
@@ -208,8 +208,10 @@ Thêm `authoring` (JSON null). Phiên bản tạo từ trình soạn mới luôn
 | Web | Vitest + Playwright | Tải lại vẫn còn khối dở, hai tab, mất mạng, không dùng `localStorage` |
 | Dữ liệu thử | `packages/excel_core/tests/fixtures/authoring/` | 8 nhóm bài, bài làm đúng/sai (đã có từ bước 0.3) |
 
-## 9. Câu hỏi cần chốt khi duyệt
+## 9. Quyết định đã chốt (28/11/2026, trưởng nhóm; GVHD xác nhận khi duyệt PR)
 
-1. Một bài có cho **nhiều giảng viên cùng soạn một bản** không? Thiết kế hiện tại: mỗi người một bản đang soạn, gộp bằng cách lưu thành phiên bản rồi người kia mở từ phiên bản đó.
-2. Gửi duyệt có **bắt buộc tự kiểm tầng 3 đạt** không, hay cho miễn trừ kèm ghi chú (đề xuất: cho miễn trừ, người duyệt thấy rõ)?
-3. Khối `raw` có cho **sửa JSON trực tiếp** không (đề xuất: không, chỉ chuyển thành khối khi đã hỗ trợ)?
+| # | Câu hỏi | Quyết định | Lý do |
+|---|---|---|---|
+| Q1 | Nhiều giảng viên cùng soạn một bản? | **Không.** Mỗi người một bản đang soạn cho mỗi bài; muốn tiếp tục bài của người khác thì mở từ phiên bản đã lưu của họ (`from-version`) | Tránh phải làm sửa đồng thời theo thời gian thực; phạm vi đề tài không cần |
+| Q2 | Gửi duyệt có bắt buộc tự kiểm tầng 3 đạt? | **Không bắt buộc, nhưng phải có ghi chú miễn trừ** cho từng điều kiện chưa đạt; người duyệt thấy rõ danh sách miễn trừ | Có điều kiện chỉ kiểm được trên Excel thật (in PDF, chọn vùng, câu trả lời) |
+| Q3 | Khối `raw` có cho sửa JSON trực tiếp? | **Không.** Khối `raw` chỉ đọc, có nút xóa; khi đã có khối tương ứng thì có nút "Chuyển thành khối" | Giữ đúng mục tiêu "không bắt sửa JSON" (FR-W08); tránh lỗi khó thấy |
