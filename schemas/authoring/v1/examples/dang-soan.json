@@ -1,0 +1,22 @@
+{
+  "format": "authoring/1",
+  "exercise": { "title": "Bài đang soạn dở", "sheet": "Sheet1" },
+  "groups": [
+    {
+      "id": "g_sheet1",
+      "sheet": "Sheet1",
+      "steps": [
+        {
+          "id": "step_1",
+          "title": "",
+          "blocks": [
+            { "id": "bk3m9qa", "kind": "task", "text": "" },
+            { "id": "bk3m9qb", "kind": "range", "role": "target" },
+            { "id": "bk3m9qc", "kind": "ribbon", "tab": "TabHome" },
+            { "id": "bk3m9qd", "kind": "checkpoint", "criteria": [{ "type": "number_format" }] }
+          ]
+        }
+      ]
+    }
+  ]
+}
