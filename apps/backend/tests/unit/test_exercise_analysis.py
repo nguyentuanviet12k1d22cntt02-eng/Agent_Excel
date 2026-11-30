@@ -3,7 +3,12 @@
 from pathlib import Path
 
 import pytest
+from openpyxl import Workbook
+from openpyxl.styles import Border, Side
 
+from excel_core.checks import CheckContext, run_check
+from excel_core.readers import read_workbook
+from excel_core.snapshot import CELL_GROUPS, RangeRequest, ReadRequest
 from tutor_backend.ai.exercise_analysis import analyze_exercise
 
 FIXTURES = Path(__file__).resolve().parents[4] / "packages" / "excel_core" / "tests" / "fixtures"
@@ -81,3 +86,66 @@ def test_b14_formatting_and_auto_row_height():
     header = next(c for c in analysis.changes if c.kind == "font" and c.range == "A3:E3")
     assert header.label.startswith("dòng tiêu đề STT, Họ tên")
     assert header.checks == ({"type": "font", "range": "A3:E3", "bold": True},)
+
+
+@pytest.mark.parametrize(
+    "kind",
+    [
+        pytest.param(
+            "merged",
+            marks=pytest.mark.xfail(
+                strict=True, reason="PH-31: bỏ gộp vẫn đòi vùng gộp", raises=AssertionError
+            ),
+        ),
+        pytest.param(
+            "border",
+            marks=pytest.mark.xfail(
+                strict=True, reason="PH-32: bỏ viền vẫn đòi đủ viền", raises=AssertionError
+            ),
+        ),
+    ],
+)
+def test_conditions_accept_the_removed_merge_or_border_only_after_the_edit(tmp_path: Path, kind: str):
+    starter, solution = (tmp_path / name for name in ("de.xlsx", "dap-an.xlsx"))
+    book = Workbook()
+    sheet = book.active
+    assert sheet is not None
+    sheet["B4"] = "Tiêu đề"
+    if kind == "merged":
+        sheet.merge_cells("B4:E4")
+        book.save(starter)
+        sheet.unmerge_cells("B4:E4")
+    else:
+        edge = Side(style="thin")
+        sheet["B4"].border = Border(top=edge, bottom=edge, left=edge, right=edge)
+        book.save(starter)
+        sheet["B4"].border = Border(top=edge, bottom=edge, left=edge)
+    book.save(solution)
+
+    analysis = analyze_exercise(starter, solution, sheet.title)
+    item = next(c for c in analysis.changes if c.kind == kind)
+    request = ReadRequest((RangeRequest(sheet.title, "A1:F6", CELL_GROUPS),))
+    before, after = (CheckContext(read_workbook(path, request), sheet.title) for path in (starter, solution))
+
+    assert item.checks and all(run_check(check, after).passed for check in item.checks), item.checks
+    assert not all(run_check(check, before).passed for check in item.checks), item.checks
+
+
+@pytest.mark.xfail(strict=True, reason="PH-33: Long Date qua điều kiện Short Date", raises=AssertionError)
+def test_short_date_change_does_not_accept_long_date(tmp_path: Path):
+    starter, solution, current = (tmp_path / name for name in ("de.xlsx", "dap-an.xlsx", "bai-lam.xlsx"))
+    book = Workbook()
+    sheet = book.active
+    assert sheet is not None
+    sheet["B4"] = 45000
+    book.save(starter)
+    sheet["B4"].number_format = "mm-dd-yy"
+    book.save(solution)
+    sheet["B4"].number_format = "dddd, mmmm d, yyyy"
+    book.save(current)
+
+    analysis = analyze_exercise(starter, solution, sheet.title)
+    (check,) = next(c.checks for c in analysis.changes if c.kind == "number_format")
+    result = run_check(check, CheckContext(read_workbook(current), sheet.title))
+
+    assert not result.passed, check

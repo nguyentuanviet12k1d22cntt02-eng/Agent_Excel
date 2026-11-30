@@ -1,0 +1,385 @@
+{
+  "A01": {
+    "steps": [
+      {"action":"hide","axis":"cols","lines":["F"],"instruction":"Ẩn cột F"}
+    ]
+  },
+  "A02": {
+    "steps": [
+      {"action":"hide","axis":"cols","lines":["D","E"],"instruction":"Ẩn cột D, E"}
+    ]
+  },
+  "A03": {
+    "steps": [
+      {"action":"hide","axis":"cols","lines":["D","G"],"instruction":"Ẩn cột D, G"}
+    ]
+  },
+  "A04": {
+    "steps": [
+      {"action":"hide","axis":"rows","lines":["6"],"instruction":"Ẩn dòng 6"}
+    ]
+  },
+  "A05": {
+    "steps": [
+      {"action":"hide","axis":"rows","lines":["6","7","8"],"instruction":"Ẩn dòng 6 đến 8"}
+    ]
+  },
+  "A06": {
+    "steps": [
+      {"action":"hide","axis":"rows","lines":["5","9"],"instruction":"Ẩn dòng 5 và 9"}
+    ]
+  },
+  "A07": {
+    "hidden_cols": ["E"],
+    "steps": [
+      {"action":"hide","axis":"cols","lines":["D","E","F"],"instruction":"Ẩn cột D, E, F"}
+    ]
+  },
+  "A10": {
+    "hidden_cols": ["E"],
+    "steps": [
+      {"action":"unhide","axis":"cols","lines":["E"],"instruction":"Hiện cột E","select":["D","E","F"]}
+    ]
+  },
+  "A11": {
+    "hidden_cols": ["E","F"],
+    "steps": [
+      {"action":"unhide","axis":"cols","lines":["E","F"],"instruction":"Hiện cột E, F","select":["D","E","F","G"]}
+    ]
+  },
+  "A12": {
+    "hidden_cols": ["D","G"],
+    "steps": [
+      {"action":"unhide","axis":"cols","lines":["D","G"],"instruction":"Hiện cột D, G","select":["C","D","E","F","G","H"]}
+    ]
+  },
+  "A13": {
+    "hidden_cols": ["C","H"],
+    "steps": [
+      {"action":"unhide","axis":"cols","lines":["C","H"],"instruction":"Hiện cột C, H","select":["B","C","D","G","H","I"]}
+    ]
+  },
+  "A14": {
+    "layout": "edge",
+    "hidden_cols": ["A"],
+    "steps": [
+      {"action":"unhide","axis":"cols","lines":["A"],"instruction":"Hiện cột A","select":["A","B"]}
+    ]
+  },
+  "A15": {
+    "hidden_cols": ["E","F"],
+    "steps": [
+      {"action":"unhide","axis":"cols","lines":["E"],"instruction":"Hiện chỉ cột E, giữ nguyên cột F đang ẩn","select":["D","E","F"]}
+    ]
+  },
+  "A16": {
+    "hidden_rows": [7],
+    "steps": [
+      {"action":"unhide","axis":"rows","lines":["7"],"instruction":"Hiện dòng 7","select":["6","7","8"]}
+    ]
+  },
+  "A17": {
+    "layout": "edge",
+    "hidden_rows": [1],
+    "steps": [
+      {"action":"unhide","axis":"rows","lines":["1"],"instruction":"Hiện dòng 1","select":["1","2"]}
+    ]
+  },
+  "A20": {
+    "steps": [
+      {"action":"insert","axis":"cols","lines":["F"],"instruction":"Chèn một cột trước cột F"}
+    ]
+  },
+  "A21": {
+    "steps": [
+      {"action":"insert","axis":"cols","lines":["H"],"instruction":"Chèn một cột sau cột G","after":"G"}
+    ]
+  },
+  "A22": {
+    "steps": [
+      {"action":"insert","axis":"cols","lines":["D"],"instruction":"Chèn 2 cột sau cột C","after":"C","count":2,"select":["D","E"]}
+    ]
+  },
+  "A23": {
+    "layout": "edge",
+    "steps": [
+      {"action":"insert","axis":"cols","lines":["A"],"instruction":"Chèn một cột trước cột A"}
+    ]
+  },
+  "A24": {
+    "steps": [
+      {"action":"insert","axis":"cols","lines":["J"],"instruction":"Chèn một cột sau cột I","after":"I"}
+    ]
+  },
+  "A25": {
+    "hidden_cols": ["E"],
+    "steps": [
+      {"action":"insert","axis":"cols","lines":["E"],"instruction":"Chèn một cột trước cột E"}
+    ]
+  },
+  "A26": {
+    "steps": [
+      {"action":"insert","axis":"rows","lines":["5"],"instruction":"Chèn một dòng trước dòng 5"}
+    ]
+  },
+  "A27": {
+    "steps": [
+      {"action":"insert","axis":"rows","lines":["7"],"instruction":"Chèn 3 dòng sau dòng 6","after":"6","count":3,"select":["7","8","9"]}
+    ]
+  },
+  "A28": {
+    "steps": [
+      {"action":"insert","axis":"rows","lines":["11"],"instruction":"Chèn một dòng sau dòng 10","after":"10"}
+    ]
+  },
+  "A30": {
+    "blank_cols": ["E"],
+    "steps": [
+      {"action":"delete","axis":"cols","lines":["E"],"instruction":"Xóa cột trống E"}
+    ]
+  },
+  "A31": {
+    "blank_cols": ["E","F"],
+    "steps": [
+      {"action":"delete","axis":"cols","lines":["E","F"],"instruction":"Xóa cột E, F"}
+    ]
+  },
+  "A32": {
+    "blank_cols": ["D","E","H"],
+    "steps": [
+      {"action":"delete","axis":"cols","lines":["D","E","H"],"instruction":"Xóa các cột trống D, E, H"}
+    ]
+  },
+  "A33": {
+    "steps": [
+      {"action":"delete","axis":"cols","lines":["I"],"instruction":"Xóa cột Ghi chú (I)"}
+    ]
+  },
+  "A34": {
+    "steps": [
+      {"action":"delete","axis":"cols","lines":["B"],"instruction":"Xóa cột B"}
+    ]
+  },
+  "A35": {
+    "blank_cols": ["E"],
+    "hidden_cols": ["E"],
+    "steps": [
+      {"action":"delete","axis":"cols","lines":["E"],"instruction":"Xóa cột E"}
+    ]
+  },
+  "A36": {
+    "steps": [
+      {"action":"delete","axis":"rows","lines":["7"],"instruction":"Xóa dòng 7"}
+    ]
+  },
+  "A37": {
+    "steps": [
+      {"action":"delete","axis":"rows","lines":["5","8","10"],"instruction":"Xóa dòng 5, 8, 10"}
+    ]
+  },
+  "A40": {
+    "steps": [
+      {"action":"resize","axis":"cols","lines":["C"],"instruction":"Chỉnh độ rộng cột C là 25","sizes":{"C":25}}
+    ]
+  },
+  "A41": {
+    "steps": [
+      {"action":"resize","axis":"cols","lines":["C"],"instruction":"Chỉnh độ rộng cột C như mẫu","sizes":{"C":18},"implicit_size":true}
+    ]
+  },
+  "A42": {
+    "steps": [
+      {"action":"resize","axis":"cols","lines":["F","G"],"instruction":"Chỉnh độ rộng cột F, G là 12","sizes":{"F":12,"G":12}}
+    ]
+  },
+  "A43": {
+    "steps": [
+      {"action":"resize","axis":"cols","lines":["F","G"],"instruction":"Chỉnh độ rộng cột F là 12, cột G là 20","sizes":{"F":12,"G":20},"implicit_size":true}
+    ]
+  },
+  "A44": {
+    "steps": [
+      {"action":"resize","axis":"cols","lines":["C"],"instruction":"Chỉnh độ rộng cột C là 12,5","sizes":{"C":12.5}}
+    ]
+  },
+  "A45": {
+    "steps": [
+      {"action":"resize","axis":"rows","lines":["4"],"instruction":"Chỉnh chiều cao dòng 4 là 30","sizes":{"4":30}}
+    ]
+  },
+  "A46": {
+    "steps": [
+      {"action":"resize","axis":"rows","lines":["5","6","7","8","9","10"],"instruction":"Chỉnh chiều cao dòng 5 đến 10 là 20","sizes":{"5":20,"6":20,"7":20,"8":20,"9":20,"10":20}}
+    ]
+  },
+  "A47": {
+    "hidden_cols": ["E"],
+    "steps": [
+      {"action":"resize","axis":"cols","lines":["E"],"instruction":"Chỉnh độ rộng cột E là 15","sizes":{"E":15}}
+    ]
+  },
+  "A48": {
+    "steps": [
+      {"action":"resize","axis":"cols","lines":["C"],"instruction":"Chỉnh độ rộng cột C vừa với nội dung","sizes":{"C":0},"autofit":true,"implicit_size":true}
+    ]
+  },
+  "A50": {
+    "layout": "far_cols",
+    "steps": [
+      {"action":"delete","axis":"cols","lines":["AA","AB"],"instruction":"Xóa cột AA, AB"},
+      {"action":"hide","axis":"cols","lines":["Z","AA"],"instruction":"Ẩn cột Z, AA"}
+    ]
+  },
+  "A51": {
+    "layout": "far_rows",
+    "steps": [
+      {"action":"hide","axis":"rows","lines":["122","123","124"],"instruction":"Ẩn dòng 122 đến 124"}
+    ]
+  },
+  "B01": {
+    "blank_cols": ["D","E"],
+    "hidden_cols": ["E"],
+    "steps": [
+      {"action":"unhide","axis":"cols","lines":["E"],"instruction":"Hiện cột E","select":["D","E","F"]},
+      {"action":"insert","axis":"cols","lines":["H"],"instruction":"Chèn cột trống sau cột G","after":"G"},
+      {"action":"hide","axis":"cols","lines":["H"],"instruction":"Ẩn cột H"},
+      {"action":"resize","axis":"cols","lines":["I","J"],"instruction":"Chỉnh độ rộng cột I và J phù hợp nội dung như mẫu","sizes":{"I":15,"J":15},"implicit_size":true},
+      {"action":"unhide","axis":"cols","lines":["H"],"instruction":"Hiện cột H","select":["G","H","I"]},
+      {"action":"delete","axis":"cols","lines":["D","E","H"],"instruction":"Xóa cột D, E, H"}
+    ]
+  },
+  "B02": {
+    "steps": [
+      {"action":"hide","axis":"cols","lines":["H"],"instruction":"Ẩn cột H"},
+      {"action":"unhide","axis":"cols","lines":["H"],"instruction":"Hiện cột H","select":["G","H","I"]},
+      {"action":"delete","axis":"cols","lines":["I"],"instruction":"Xóa cột I"}
+    ]
+  },
+  "B03": {
+    "steps": [
+      {"action":"hide","axis":"cols","lines":["H"],"instruction":"Ẩn cột H"},
+      {"action":"unhide","axis":"cols","lines":["H"],"instruction":"Hiện cột H","select":["G","H","I"]}
+    ]
+  },
+  "B04": {
+    "steps": [
+      {"action":"insert","axis":"cols","lines":["C"],"instruction":"Chèn cột trước cột C"},
+      {"action":"delete","axis":"cols","lines":["F"],"instruction":"Xóa cột F"}
+    ]
+  },
+  "B05": {
+    "steps": [
+      {"action":"insert","axis":"rows","lines":["4"],"instruction":"Chèn dòng trước dòng 4"},
+      {"action":"hide","axis":"cols","lines":["C"],"instruction":"Ẩn cột C"},
+      {"action":"delete","axis":"rows","lines":["9","10"],"instruction":"Xóa dòng 9 và 10"},
+      {"action":"resize","axis":"rows","lines":["5"],"instruction":"Chỉnh chiều cao dòng 5 là 30","sizes":{"5":30}}
+    ]
+  },
+  "B06": {
+    "finish": "format_formula",
+    "steps": [
+      {"action":"insert","axis":"cols","lines":["H"],"instruction":"Chèn cột sau cột G","after":"G"},
+      {"action":"hide","axis":"cols","lines":["D"],"instruction":"Ẩn cột D"}
+    ]
+  },
+  "B07": {
+    "steps": [
+      {"action":"resize","axis":"cols","lines":["C"],"instruction":"Chỉnh độ rộng cột C như mẫu trung gian","sizes":{"C":12},"implicit_size":true},
+      {"action":"hide","axis":"cols","lines":["D"],"instruction":"Ẩn cột D"},
+      {"action":"resize","axis":"cols","lines":["C"],"instruction":"Chỉnh lại độ rộng cột C như mẫu cuối","sizes":{"C":20},"implicit_size":true}
+    ]
+  },
+  "B08-30": {
+    "layout": "wide",
+    "steps": [
+      {"action":"hide","axis":"cols","lines":["B"],"instruction":"Ẩn cột B"},
+      {"action":"hide","axis":"cols","lines":["C"],"instruction":"Ẩn cột C"},
+      {"action":"hide","axis":"cols","lines":["D"],"instruction":"Ẩn cột D"},
+      {"action":"hide","axis":"cols","lines":["E"],"instruction":"Ẩn cột E"},
+      {"action":"hide","axis":"cols","lines":["F"],"instruction":"Ẩn cột F"},
+      {"action":"hide","axis":"cols","lines":["G"],"instruction":"Ẩn cột G"},
+      {"action":"hide","axis":"cols","lines":["H"],"instruction":"Ẩn cột H"},
+      {"action":"hide","axis":"cols","lines":["I"],"instruction":"Ẩn cột I"},
+      {"action":"hide","axis":"cols","lines":["J"],"instruction":"Ẩn cột J"},
+      {"action":"hide","axis":"cols","lines":["K"],"instruction":"Ẩn cột K"},
+      {"action":"hide","axis":"cols","lines":["L"],"instruction":"Ẩn cột L"},
+      {"action":"hide","axis":"cols","lines":["M"],"instruction":"Ẩn cột M"},
+      {"action":"hide","axis":"cols","lines":["N"],"instruction":"Ẩn cột N"},
+      {"action":"hide","axis":"cols","lines":["O"],"instruction":"Ẩn cột O"},
+      {"action":"hide","axis":"cols","lines":["P"],"instruction":"Ẩn cột P"},
+      {"action":"hide","axis":"cols","lines":["Q"],"instruction":"Ẩn cột Q"},
+      {"action":"hide","axis":"cols","lines":["R"],"instruction":"Ẩn cột R"},
+      {"action":"hide","axis":"cols","lines":["S"],"instruction":"Ẩn cột S"},
+      {"action":"hide","axis":"cols","lines":["T"],"instruction":"Ẩn cột T"},
+      {"action":"hide","axis":"cols","lines":["U"],"instruction":"Ẩn cột U"},
+      {"action":"hide","axis":"cols","lines":["V"],"instruction":"Ẩn cột V"},
+      {"action":"hide","axis":"cols","lines":["W"],"instruction":"Ẩn cột W"},
+      {"action":"hide","axis":"cols","lines":["X"],"instruction":"Ẩn cột X"},
+      {"action":"hide","axis":"cols","lines":["Y"],"instruction":"Ẩn cột Y"},
+      {"action":"hide","axis":"cols","lines":["Z"],"instruction":"Ẩn cột Z"},
+      {"action":"hide","axis":"cols","lines":["AA"],"instruction":"Ẩn cột AA"},
+      {"action":"hide","axis":"cols","lines":["AB"],"instruction":"Ẩn cột AB"},
+      {"action":"hide","axis":"cols","lines":["AC"],"instruction":"Ẩn cột AC"},
+      {"action":"hide","axis":"cols","lines":["AD"],"instruction":"Ẩn cột AD"},
+      {"action":"hide","axis":"cols","lines":["AE"],"instruction":"Ẩn cột AE"}
+    ]
+  },
+  "B08-31": {
+    "layout": "wide",
+    "steps": [
+      {"action":"hide","axis":"cols","lines":["B"],"instruction":"Ẩn cột B"},
+      {"action":"hide","axis":"cols","lines":["C"],"instruction":"Ẩn cột C"},
+      {"action":"hide","axis":"cols","lines":["D"],"instruction":"Ẩn cột D"},
+      {"action":"hide","axis":"cols","lines":["E"],"instruction":"Ẩn cột E"},
+      {"action":"hide","axis":"cols","lines":["F"],"instruction":"Ẩn cột F"},
+      {"action":"hide","axis":"cols","lines":["G"],"instruction":"Ẩn cột G"},
+      {"action":"hide","axis":"cols","lines":["H"],"instruction":"Ẩn cột H"},
+      {"action":"hide","axis":"cols","lines":["I"],"instruction":"Ẩn cột I"},
+      {"action":"hide","axis":"cols","lines":["J"],"instruction":"Ẩn cột J"},
+      {"action":"hide","axis":"cols","lines":["K"],"instruction":"Ẩn cột K"},
+      {"action":"hide","axis":"cols","lines":["L"],"instruction":"Ẩn cột L"},
+      {"action":"hide","axis":"cols","lines":["M"],"instruction":"Ẩn cột M"},
+      {"action":"hide","axis":"cols","lines":["N"],"instruction":"Ẩn cột N"},
+      {"action":"hide","axis":"cols","lines":["O"],"instruction":"Ẩn cột O"},
+      {"action":"hide","axis":"cols","lines":["P"],"instruction":"Ẩn cột P"},
+      {"action":"hide","axis":"cols","lines":["Q"],"instruction":"Ẩn cột Q"},
+      {"action":"hide","axis":"cols","lines":["R"],"instruction":"Ẩn cột R"},
+      {"action":"hide","axis":"cols","lines":["S"],"instruction":"Ẩn cột S"},
+      {"action":"hide","axis":"cols","lines":["T"],"instruction":"Ẩn cột T"},
+      {"action":"hide","axis":"cols","lines":["U"],"instruction":"Ẩn cột U"},
+      {"action":"hide","axis":"cols","lines":["V"],"instruction":"Ẩn cột V"},
+      {"action":"hide","axis":"cols","lines":["W"],"instruction":"Ẩn cột W"},
+      {"action":"hide","axis":"cols","lines":["X"],"instruction":"Ẩn cột X"},
+      {"action":"hide","axis":"cols","lines":["Y"],"instruction":"Ẩn cột Y"},
+      {"action":"hide","axis":"cols","lines":["Z"],"instruction":"Ẩn cột Z"},
+      {"action":"hide","axis":"cols","lines":["AA"],"instruction":"Ẩn cột AA"},
+      {"action":"hide","axis":"cols","lines":["AB"],"instruction":"Ẩn cột AB"},
+      {"action":"hide","axis":"cols","lines":["AC"],"instruction":"Ẩn cột AC"},
+      {"action":"hide","axis":"cols","lines":["AD"],"instruction":"Ẩn cột AD"},
+      {"action":"hide","axis":"cols","lines":["AE"],"instruction":"Ẩn cột AE"},
+      {"action":"hide","axis":"cols","lines":["AF"],"instruction":"Ẩn cột AF"}
+    ]
+  },
+  "B09": {
+    "finish": "other_sheet",
+    "steps": [
+      {"action":"hide","axis":"cols","lines":["D"],"instruction":"Ẩn cột D"},
+      {"action":"delete","axis":"cols","lines":["I"],"instruction":"Xóa cột I"}
+    ]
+  },
+  "B10": {
+    "layout": "formulas",
+    "steps": [
+      {"action":"insert","axis":"cols","lines":["F"],"instruction":"Chèn cột trước cột F"},
+      {"action":"delete","axis":"cols","lines":["D"],"instruction":"Xóa cột D"}
+    ]
+  },
+  "B11": {
+    "hidden_cols": ["E"],
+    "steps": [
+      {"action":"unhide","axis":"cols","lines":["E"],"instruction":"Hiện cột E","select":["D","E","F"]},
+      {"action":"resize","axis":"cols","lines":["E"],"instruction":"Chỉnh độ rộng cột E là 15","sizes":{"E":15}},
+      {"action":"hide","axis":"cols","lines":["E"],"instruction":"Ẩn cột E"}
+    ]
+  }
+}
