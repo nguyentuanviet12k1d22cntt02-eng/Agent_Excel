@@ -106,7 +106,18 @@
         ]
        }
       ]
-     }
+     },
+     "/steps/0/hints/2/highlight": [
+      {
+       "cells": {
+        "range": "A1",
+        "role": "target"
+       }
+      }
+     ],
+     "/steps/0/hints/3/actions": [
+      "Chọn vùng A1."
+     ]
     }
    }
   },
@@ -218,7 +229,25 @@
         "label": "In đậm"
        }
       ]
-     }
+     },
+     "/steps/0/hints/2/highlight": [
+      {
+       "cells": {
+        "range": "A1",
+        "role": "target"
+       }
+      },
+      {
+       "ui": {
+        "tab": "TabHome",
+        "control": "Bold"
+       }
+      }
+     ],
+     "/steps/0/hints/3/actions": [
+      "Chọn vùng A1.",
+      "Bấm In đậm."
+     ]
     }
    }
   },
@@ -286,6 +315,17 @@
        ],
        "pass_message": "Có công thức."
       }
+     ],
+     "/steps/0/hints/2/highlight": [
+      {
+       "cells": {
+        "range": "A1",
+        "role": "target"
+       }
+      }
+     ],
+     "/steps/0/hints/3/actions": [
+      "Chọn vùng A1."
      ]
     }
    }
@@ -366,6 +406,17 @@
        "range": "A1",
        "text": "Chọn vùng A1."
       }
+     ],
+     "/steps/0/hints/2/highlight": [
+      {
+       "cells": {
+        "range": "A1",
+        "role": "target"
+       }
+      }
+     ],
+     "/steps/0/hints/3/actions": [
+      "Chọn vùng A1."
      ]
     }
    }
@@ -420,7 +471,18 @@
      ]
     ],
     "values": {
-     "/steps/0/targets/cells/0/range": "A1:B2"
+     "/steps/0/targets/cells/0/range": "A1:B2",
+     "/steps/0/hints/2/highlight": [
+      {
+       "cells": {
+        "range": "A1:B2",
+        "role": "target"
+       }
+      }
+     ],
+     "/steps/0/hints/3/actions": [
+      "Chọn vùng A1:B2."
+     ]
     }
    }
   },
@@ -974,7 +1036,18 @@
      ]
     ],
     "values": {
-     "/sheet_groups": "<thiếu>"
+     "/sheet_groups": "<thiếu>",
+     "/steps/0/hints/2/highlight": [
+      {
+       "cells": {
+        "range": "A1",
+        "role": "target"
+       }
+      }
+     ],
+     "/steps/0/hints/3/actions": [
+      "Chọn vùng A1."
+     ]
     }
    }
   },
@@ -1074,7 +1147,18 @@
        "D"
       ]
      },
-     "/steps/0/checkpoints/0/after": 1
+     "/steps/0/checkpoints/0/after": 1,
+     "/steps/0/hints/2/highlight": [
+      {
+       "cells": {
+        "range": "A1",
+        "role": "target"
+       }
+      }
+     ],
+     "/steps/0/hints/3/actions": [
+      "Bấm tiêu đề cột D."
+     ]
     }
    }
   },
@@ -1177,6 +1261,17 @@
        ],
        "alternative": "Dán giá trị."
       }
+     ],
+     "/steps/0/hints/2/highlight": [
+      {
+       "cells": {
+        "range": "A1",
+        "role": "target"
+       }
+      }
+     ],
+     "/steps/0/hints/3/actions": [
+      "Gõ 5 vào A1."
      ]
     }
    }
@@ -1513,6 +1608,17 @@
        "kind": "textbook",
        "title": "Chương 3"
       }
+     ],
+     "/steps/0/hints/2/highlight": [
+      {
+       "cells": {
+        "range": "A1",
+        "role": "target"
+       }
+      }
+     ],
+     "/steps/0/hints/3/actions": [
+      "Chọn vùng A1."
      ]
     }
    }
@@ -1567,7 +1673,19 @@
       "/groups/0/steps/0/hints/2"
      ]
     ],
-    "values": {}
+    "values": {
+     "/steps/0/hints/2/highlight": [
+      {
+       "cells": {
+        "range": "A1",
+        "role": "target"
+       }
+      }
+     ],
+     "/steps/0/hints/3/actions": [
+      "Chọn vùng A1."
+     ]
+    }
    }
   },
   {
@@ -1635,6 +1753,17 @@
         "range": "B3"
        }
       }
+     ],
+     "/steps/0/hints/2/highlight": [
+      {
+       "cells": {
+        "range": "A1",
+        "role": "target"
+       }
+      }
+     ],
+     "/steps/0/hints/3/actions": [
+      "Chọn vùng A1."
      ]
     }
    }
@@ -1759,7 +1888,18 @@
     "values": {
      "/steps/0/task_anchor": {
       "range": "C2"
-     }
+     },
+     "/steps/0/hints/2/highlight": [
+      {
+       "cells": {
+        "range": "A1",
+        "role": "target"
+       }
+      }
+     ],
+     "/steps/0/hints/3/actions": [
+      "Chọn vùng A1."
+     ]
     }
    }
   },
@@ -1830,6 +1970,19 @@
        "range": "A1",
        "text": "Chọn vùng A1."
       }
+     ],
+     "/steps/0/hints/2/highlight": [
+      {
+       "cells": {
+        "sheet": "S",
+        "range": "A1",
+        "role": "target"
+       }
+      }
+     ],
+     "/steps/0/hints/3/actions": [
+      "Bấm vào trang tính S2 ở đáy cửa sổ Excel.",
+      "Chọn vùng A1."
      ]
     }
    }
@@ -1908,6 +2061,17 @@
        "range": "A1",
        "role": "target"
       }
+     ],
+     "/steps/0/hints/2/highlight": [
+      {
+       "cells": {
+        "range": "A1",
+        "role": "target"
+       }
+      }
+     ],
+     "/steps/0/hints/3/actions": [
+      "Chọn vùng C1:C5."
      ]
     }
    }
@@ -1982,6 +2146,17 @@
        "range": "A1",
        "role": "target"
       }
+     ],
+     "/steps/0/hints/2/highlight": [
+      {
+       "cells": {
+        "range": "A1",
+        "role": "target"
+       }
+      }
+     ],
+     "/steps/0/hints/3/actions": [
+      "Chọn D1."
      ]
     }
    }
@@ -2075,6 +2250,25 @@
        "control": "UnmergeCells",
        "label": "Bỏ gộp"
       }
+     ],
+     "/steps/0/hints/2/highlight": [
+      {
+       "cells": {
+        "range": "A1",
+        "role": "target"
+       }
+      },
+      {
+       "ui": {
+        "tab": "TabHome",
+        "control": "UnmergeCells"
+       }
+      }
+     ],
+     "/steps/0/hints/3/actions": [
+      "Chọn vùng A1.",
+      "Bấm MergeCenterMenu_Dropdown.",
+      "Bấm Bỏ gộp."
      ]
     }
    }
@@ -2146,6 +2340,22 @@
       {
        "control": "AutoSum"
       }
+     ],
+     "/steps/0/hints/2/highlight": [
+      {
+       "cells": {
+        "range": "A1",
+        "role": "target"
+       }
+      },
+      {
+       "ui": {
+        "control": "AutoSum"
+       }
+      }
+     ],
+     "/steps/0/hints/3/actions": [
+      "Chọn vùng A1."
      ]
     }
    }
@@ -2226,6 +2436,17 @@
         "from": "solution"
        }
       }
+     ],
+     "/steps/0/hints/2/highlight": [
+      {
+       "cells": {
+        "range": "A1",
+        "role": "target"
+       }
+      }
+     ],
+     "/steps/0/hints/3/actions": [
+      "Chọn vùng A1."
      ]
     }
    }
@@ -2287,6 +2508,17 @@
        "id": "da_xem",
        "confirm_text": "Quan sát xong bấm Đã xong."
       }
+     ],
+     "/steps/0/hints/2/highlight": [
+      {
+       "cells": {
+        "range": "A1",
+        "role": "target"
+       }
+      }
+     ],
+     "/steps/0/hints/3/actions": [
+      "Chọn vùng A1."
      ]
     }
    }
@@ -2352,6 +2584,17 @@
        "correct_message": "Đúng.",
        "wrong_message": "Sai."
       }
+     ],
+     "/steps/0/hints/2/highlight": [
+      {
+       "cells": {
+        "range": "A1",
+        "role": "target"
+       }
+      }
+     ],
+     "/steps/0/hints/3/actions": [
+      "Chọn vùng A1."
      ]
     }
    }
@@ -2428,6 +2671,17 @@
        ],
        "pass_message": "Đạt."
       }
+     ],
+     "/steps/0/hints/2/highlight": [
+      {
+       "cells": {
+        "range": "A1",
+        "role": "target"
+       }
+      }
+     ],
+     "/steps/0/hints/3/actions": [
+      "Chọn vùng A1."
      ]
     }
    }
@@ -2491,6 +2745,214 @@
       "/groups/0/steps/0"
      ]
     ]
+   }
+  },
+  {
+   "name": "goi-y-tu-sinh-theo-khoi",
+   "doc": {
+    "format": "authoring/1",
+    "exercise": {
+     "title": "T",
+     "sheet": "S"
+    },
+    "groups": [
+     {
+      "id": "g1",
+      "sheet": "S",
+      "steps": [
+       {
+        "id": "s1",
+        "title": "Bước 1",
+        "blocks": [
+         {
+          "id": "bh00001",
+          "kind": "task",
+          "text": "Tính tổng."
+         },
+         {
+          "id": "bh00002",
+          "kind": "range",
+          "range": "c9:e19",
+          "role": "source"
+         },
+         {
+          "id": "bh00003",
+          "kind": "sheet",
+          "sheet": "S"
+         },
+         {
+          "id": "bh00004",
+          "kind": "range",
+          "range": "F9",
+          "label": "ô Tổng"
+         },
+         {
+          "id": "bh00005",
+          "kind": "ribbon",
+          "control": "AutoSum",
+          "tab": "TabHome",
+          "label": "AutoSum"
+         },
+         {
+          "id": "bh00006",
+          "kind": "ribbon",
+          "control": "AutoSumMenu",
+          "in_targets": false,
+          "instruction": "Mở menu AutoSum."
+         },
+         {
+          "id": "bh00008",
+          "kind": "verify",
+          "criteria": [
+           {
+            "type": "is_formula",
+            "range": "F9:F19"
+           }
+          ]
+         }
+        ],
+        "hints": {
+         "1": {
+          "text": "Nhắc mục tiêu."
+         },
+         "2": {
+          "text": "Nêu công cụ."
+         }
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "expect": {
+    "errors": [],
+    "warnings": [],
+    "values": {
+     "/steps/0/hints/2/highlight": [
+      {
+       "cells": {
+        "range": "F9",
+        "role": "target"
+       }
+      },
+      {
+       "ui": {
+        "tab": "TabHome",
+        "control": "AutoSum"
+       }
+      }
+     ],
+     "/steps/0/hints/3/actions": [
+      "Bấm vào trang tính S ở đáy cửa sổ Excel.",
+      "Chọn vùng ô Tổng.",
+      "Bấm AutoSum.",
+      "Mở menu AutoSum."
+     ]
+    }
+   }
+  },
+  {
+   "name": "goi-y-cap-3-4-tu-soan",
+   "doc": {
+    "format": "authoring/1",
+    "exercise": {
+     "title": "T",
+     "sheet": "S"
+    },
+    "groups": [
+     {
+      "id": "g1",
+      "sheet": "S",
+      "steps": [
+       {
+        "id": "s1",
+        "title": "Bước 1",
+        "blocks": [
+         {
+          "id": "bh10001",
+          "kind": "task",
+          "text": "Gộp tiêu đề."
+         },
+         {
+          "id": "bh10002",
+          "kind": "range",
+          "range": "B2:F2"
+         },
+         {
+          "id": "bh10004",
+          "kind": "ribbon",
+          "control": "MergeCenter",
+          "tab": "TabHome"
+         },
+         {
+          "id": "bh10003",
+          "kind": "verify",
+          "criteria": [
+           {
+            "type": "merged",
+            "range": "B2:F2",
+            "merged": true
+           }
+          ]
+         }
+        ],
+        "hints": {
+         "1": {
+          "text": "Nhắc mục tiêu."
+         },
+         "2": {
+          "text": "Nêu công cụ."
+         },
+         "3": {
+          "auto": false,
+          "highlight": [
+           {
+            "ui": {
+             "tab": "TabHome",
+             "control": "MergeCenter"
+            }
+           }
+          ]
+         },
+         "4": {
+          "text": "Làm như sau.",
+          "auto": false,
+          "actions": [
+           "Chọn B2:F2.",
+           "Bấm Merge & Center."
+          ],
+          "alternative": "Dùng Format Cells › Alignment."
+         }
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "expect": {
+    "errors": [],
+    "warnings": [
+     [
+      "hint_default_text",
+      "/groups/0/steps/0/hints/3"
+     ]
+    ],
+    "values": {
+     "/steps/0/hints/2/highlight": [
+      {
+       "ui": {
+        "tab": "TabHome",
+        "control": "MergeCenter"
+       }
+      }
+     ],
+     "/steps/0/hints/3/actions": [
+      "Chọn B2:F2.",
+      "Bấm Merge & Center."
+     ],
+     "/steps/0/hints/2/text": "Làm tại các vị trí được khoanh.",
+     "/steps/0/hints/3/alternative": "Dùng Format Cells › Alignment."
+    }
    }
   }
  ]
