@@ -9,6 +9,7 @@ import pytest
 from excel_core.checks import (
     DEFINITIONS,
     CheckStatus,
+    code_descriptions,
     codes_for,
     read_requests,
     reference_requests,
@@ -36,6 +37,15 @@ def test_schema_description_lists_the_codes_the_check_returns(check_type: str):
     assert match, f"check_{check_type}: mô tả chưa liệt kê mã lỗi"
     listed = {c.strip() for c in match.group(1).split(",")}
     assert listed == set(codes_for(check_type))
+
+
+def test_every_code_has_a_vietnamese_description_and_every_description_is_used():
+    # Danh mục mã lỗi (GĐ3 bước 3.1): Web hiện mô tả này khi giảng viên soạn phản hồi theo mã
+    used = {code for definition in DEFINITIONS.values() for code in definition.codes}
+    described = code_descriptions()
+    assert sorted(used - set(described)) == [], "mã lỗi chưa có mô tả trong data/error_codes.json"
+    assert sorted(set(described) - used) == [], "mô tả của mã lỗi không loại điều kiện nào trả về"
+    assert all(text.strip() for text in described.values())
 
 
 def test_unknown_check_type_is_not_evaluable(kit):
