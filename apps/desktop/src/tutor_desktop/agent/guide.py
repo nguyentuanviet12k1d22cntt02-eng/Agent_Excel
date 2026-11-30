@@ -5,6 +5,7 @@ Chỉ là logic: luồng giám sát đưa vào vùng đang chọn và mục nào
 bước chọn, đóng menu hay bấm ra ngoài thì về nút mở menu.
 """
 
+import logging
 import re
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
@@ -12,14 +13,24 @@ from typing import Any
 
 from excel_core.address import AddressError, column_index, column_letter, parse_range
 
+logger = logging.getLogger(__name__)
+
 _AREA = re.compile(r"^([A-Z]{1,3})?([1-9][0-9]*)?(?::([A-Z]{1,3})?([1-9][0-9]*)?)?$")
+_COLUMN = re.compile(r"^[A-Z]{1,3}$")
+_CONTROL = re.compile(r"^[A-Za-z][A-Za-z0-9_]*$")
 _SELECT_ACTIONS = {"select", "select_cells", "select_sheet"}
+_MAX_COLUMN = 16384  # XFD
+_MAX_ROW = 1048576
 WHOLE = "*"  # vùng chọn cả dòng khi đang xét cột (hoặc cả cột khi xét dòng): phủ mọi cột/dòng
+# Mục guide hỏng hoặc loại thao tác bản Desktop này chưa biết: giữ chỗ (để `checkpoints[].after` vẫn đếm
+# đúng vị trí) nhưng không khoanh gì, chỉ hiện lời dẫn kèm ghi chú.
+UNSUPPORTED = "unsupported"
+UNSUPPORTED_NOTE = "(gia sư chưa dẫn được thao tác này trên Excel)"
 
 
 @dataclass(frozen=True)
 class GuideItem:
-    action: str  # select_sheet | select | select_cells | click | observe
+    action: str  # select_sheet | select | select_cells | click | observe | unsupported
     text: str
     axis: str | None = None  # select: cols | rows
     lines: tuple[str, ...] = ()
@@ -37,10 +48,17 @@ class Guide:
 
 
 def parse_guide(step: Mapping[str, Any] | None) -> tuple[GuideItem, ...]:
+    """Đọc `step.guide`. Mục hỏng (thiếu trục, tên dòng/cột sai, vùng sai...) hay loại thao tác lạ không làm
+    luồng giám sát sập: đổi thành mục `unsupported` ở đúng vị trí và ghi log."""
     if step is None:
         return ()
-    return tuple(
-        GuideItem(
+    return tuple(_parse_item(index, item) for index, item in enumerate(step.get("guide", ())))
+
+
+def _parse_item(index: int, item: Any) -> GuideItem:
+    problem = _item_problem(item)
+    if problem is None:
+        return GuideItem(
             action=item["action"],
             text=item["text"],
             axis=item.get("axis"),
@@ -50,8 +68,58 @@ def parse_guide(step: Mapping[str, Any] | None) -> tuple[GuideItem, ...]:
             range=item.get("range"),
             sheet=item.get("sheet"),
         )
-        for item in step.get("guide", ())
-    )
+    logger.warning("Bỏ qua thao tác guide[%d]: %s", index, problem)
+    text = item.get("text") if isinstance(item, Mapping) else None
+    text = text.strip() if isinstance(text, str) and text.strip() else "Thao tác"
+    return GuideItem(action=UNSUPPORTED, text=f"{text} {UNSUPPORTED_NOTE}")
+
+
+def _item_problem(item: Any) -> str | None:
+    """Lý do mục guide không dùng được (theo lược đồ v1), None nếu dùng được."""
+    if not isinstance(item, Mapping):
+        return "không phải đối tượng"
+    action, text = item.get("action"), item.get("text")
+    if not isinstance(text, str) or not text.strip():
+        return "thiếu lời dẫn"
+    if action == "select_sheet":
+        sheet = item.get("sheet")
+        return None if isinstance(sheet, str) and sheet.strip() else "thiếu trang tính"
+    if action == "select_cells":
+        try:
+            parse_range(item.get("range") or "")
+        except AddressError, TypeError:
+            return f"vùng ô sai: {item.get('range')!r}"
+        return None
+    if action == "select":
+        return _lines_problem(item.get("axis"), item.get("lines"))
+    if action in {"click", "observe"}:
+        control = item.get("control")
+        return None if isinstance(control, str) and _CONTROL.match(control) else f"mã nút sai: {control!r}"
+    return f"loại thao tác chưa hỗ trợ: {action!r}"
+
+
+def _lines_problem(axis: Any, lines: Any) -> str | None:
+    if axis not in {"cols", "rows"}:
+        return f"trục sai: {axis!r}"
+    if not isinstance(lines, list | tuple) or not lines:
+        return "thiếu cột/dòng cần chọn"
+    for name in lines:
+        if not _line_ok(axis, name):
+            return f"{'cột' if axis == 'cols' else 'dòng'} sai: {name!r}"
+    return None
+
+
+def _line_ok(axis: str, name: Any) -> bool:
+    if not isinstance(name, str):
+        return False
+    if axis == "rows":
+        return name.isdigit() and 1 <= int(name) <= _MAX_ROW
+    if not _COLUMN.match(name):
+        return False
+    try:
+        return column_index(name) <= _MAX_COLUMN
+    except AddressError:  # vượt cột cuối XFD
+        return False
 
 
 def selected_lines(address: str, axis: str) -> frozenset[str]:

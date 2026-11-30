@@ -207,20 +207,14 @@ def test_hidden_or_offscreen_headers_have_no_selection_mark(app):
     [
         ({"action": "click", "text": "Bấm nút", "control": "UnknownControl"}, "$D:$D"),
         ({"action": "select", "text": "Chọn", "axis": "cols", "lines": []}, None),
-        pytest.param(
-            {"action": "select", "text": "Chọn", "lines": ["D"]},
-            None,
-            marks=pytest.mark.xfail(
-                strict=True, reason="PH-12: thiếu trục làm watcher sập", raises=ValueError
-            ),
-        ),
-        pytest.param(
-            {"action": "select", "text": "Chọn", "axis": "rows", "lines": ["D"]},
-            None,
-            marks=pytest.mark.xfail(
-                strict=True, reason="PH-12: tên dòng sai làm watcher sập", raises=ValueError
-            ),
-        ),
+        # PH-12: trước đây thiếu trục hoặc tên dòng sai làm watcher sập (ValueError)
+        ({"action": "select", "text": "Chọn", "lines": ["D"]}, None),
+        ({"action": "select", "text": "Chọn", "axis": "rows", "lines": ["D"]}, None),
+        ({"action": "select", "text": "Chọn", "axis": "cols", "lines": ["XFE"]}, None),
+        ({"action": "select_cells", "text": "Chọn", "range": "Z0"}, None),
+        ({"action": "select_sheet", "text": "Mở trang"}, None),
+        ({"action": "enter_formula", "text": "Gõ =SUM(C9:E9)", "range": "F9"}, None),
+        ("không phải đối tượng", None),
     ],
 )
 def test_malformed_guide_does_not_crash_watcher(app, item, selection):
