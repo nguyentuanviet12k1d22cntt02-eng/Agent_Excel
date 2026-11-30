@@ -48,6 +48,8 @@ import {
   useSheetPreview,
 } from "./scriptApi";
 import { StepDetailEditor } from "./StepDetailEditor";
+import { HintsEditor } from "./HintsEditor";
+import { changeStep, withHint } from "./hints";
 import { useDraftSync } from "./useDraftSync";
 
 import "./editor.css";
@@ -453,6 +455,17 @@ function AuthoringEditor({ exercise, initial }: { exercise: Exercise; initial: A
           onDeleteStep={() => setDeletingIndex(activeIndex)}
           onClose={() => setSelectedId(null)}
           diagramHost={detailHost}
+        />
+      )}
+      {activeStep && steps[activeIndex] && (
+        <HintsEditor
+          step={steps[activeIndex].step}
+          stepIndex={activeIndex}
+          readOnly={busy}
+          issues={issues.filter((issue) => issueStepIndex(doc, issue.path) === activeIndex)}
+          onChange={(level, hint) =>
+            update((current) => changeStep(current, activeIndex, (step) => withHint(step, level, hint)))
+          }
         />
       )}
       {adding && (

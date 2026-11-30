@@ -107,6 +107,11 @@ export function autoHighlight(step: AuthoringStep): HintMark[] {
   ];
 }
 
+/** Mọi vị trí giảng viên có thể chọn để khoanh khi tự soạn cấp 3 (phải thuộc vùng mục tiêu của bước). */
+export function highlightCandidates(step: AuthoringStep): HintMark[] {
+  return [...targetCells(step).map((cells) => ({ cells })), ...targetUi(step).map((ui) => ({ ui }))];
+}
+
 /** Câu dẫn từng thao tác trong luồng của bước (như `guide[].text` khi biên dịch). */
 export function guideTexts(step: AuthoringStep): string[] {
   return step.blocks.flatMap((block): string[] => {

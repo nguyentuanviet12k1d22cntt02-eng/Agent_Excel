@@ -160,7 +160,7 @@ Biên dịch tất định: cùng tài liệu ra cùng JSON (sắp khóa ổn đ
 | **3.4** | **Tín hiệu**: thời gian dừng, mã lỗi báo ngay, cấp gợi ý tự đưa tối đa. Desktop chạy thử áp dụng theo [luật gợi ý](../thiet-ke/luat-goi-y.md) | Test Desktop với đồng hồ giả: dừng quá `idle_seconds` thì lên cấp, không vượt `max_auto_level`; mã trong `immediate_codes` hiện ngay | Giảng viên thấy gia sư tăng cấp đúng khi chạy thử |
 | **3.5** | Cảnh báo bước **không có kiểm chứng tự động** (chỉ "Đã xong") khi lưu và khi gửi duyệt | Ca conformance + Vitest | — |
 
-**Tiến độ GĐ3 (30/11/2026):** 3.1 danh mục mã lỗi `excel_core/data/error_codes.json` (56 mã, mô tả tiếng Việt), Python đọc qua `checks.code_descriptions()`, Web qua `errorCodes.ts` (`@excel-data`, chưa cần `/catalog/checks`); test CI: mã có mô tả và ngược lại, mã trả về trên 8 nhóm fixtures 0.3 nằm trong `CODES` (`feature/T6.9-danh-muc-ma-loi`).
+**Tiến độ GĐ3 (30/11/2026):** 3.1 danh mục mã lỗi `excel_core/data/error_codes.json` (56 mã, mô tả tiếng Việt), Python đọc qua `checks.code_descriptions()`, Web qua `errorCodes.ts` (`@excel-data`, chưa cần `/catalog/checks`); test CI: mã có mô tả và ngược lại, mã trả về trên 8 nhóm fixtures 0.3 nằm trong `CODES` (`feature/T6.9-danh-muc-ma-loi`). 3.2 thẻ **Gợi ý 4 cấp** dưới sơ đồ nội dung của bước: cấp 1–2 viết tay, báo khi còn dùng câu mặc định; cấp 3–4 xem trước phần tự sinh (bám bộ biên dịch, Vitest so với 25 bước của conformance), tắt “Tự sinh từ khối” để chọn vị trí khoanh hoặc sửa, thêm, xóa thao tác; cách làm khác; 2 ca conformance mới; Desktop chạy thử hiện đúng chữ giảng viên viết ở cả 4 cấp (`feature/T6.9-goi-y-4-cap`).
 
 ### Giai đoạn 4 — Chọn cột/dòng và thao tác cấu trúc (T5.9, T6.9, ≈ 7 ngày)
 
