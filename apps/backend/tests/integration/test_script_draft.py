@@ -86,7 +86,10 @@ def test_legacy_draft_is_read_only_but_can_still_be_finalized(client: TestClient
 
     saved = client.post(f"{draft_url}/finalize", headers=headers, json={"edit_token": str(token)})
     assert saved.status_code == 201, saved.json()
-    assert (saved.json()["content"], saved.json()["authoring"]) == (content, None)
+    assert saved.json()["content"] == content
+    assert (
+        saved.json()["authoring"]["emit_sheet_groups"] is False
+    )  # chuyển ngược khi đọc, bản cũ không ghi nhóm
     assert client.get(draft_url, headers=headers).json() is None
 
 

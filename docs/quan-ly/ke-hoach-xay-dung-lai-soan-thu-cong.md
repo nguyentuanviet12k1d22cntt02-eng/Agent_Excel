@@ -148,6 +148,8 @@ Biên dịch tất định: cùng tài liệu ra cùng JSON (sắp khóa ổn đ
 | **2.4** | Chọn vùng trên lưới xem trước file đề/đáp án (kéo hai góc, đổi trang tính), nhập tay A1 vẫn được | Vitest: kéo chọn ra đúng địa chỉ, sai trang tính báo tại chỗ | — |
 | **2.5** | Xóa code cũ: `resolveStepNodes`, `applyNodesToStep`, `isFlowGuide`, `repairStep`, khóa lưu trình duyệt | `npm test`, `npm run lint` (không còn export thừa) | Không còn đường suy ngược kịch bản → sơ đồ trên Web |
 
+**Tiến độ GĐ2 (30/11/2026):** 2.1 nhân bản bước, kéo bước sang nhóm khác, phím tắt (`feature/T6.8-so-do-kich-ban`); 2.2 nhân bản khối, Mở chỗ cần sửa tới đúng ô (`feature/T6.8-so-do-noi-dung`); 2.3 biểu mẫu Kiểm chứng, Xác nhận, Câu hỏi, tùy chọn vào luồng; bài kiểu bài 07 soạn hoàn toàn bằng giao diện (Playwright) và Desktop chạy thử đi đủ ba bước (`feature/T6.8-bieu-mau-khoi`); 2.4 kéo chọn vùng trên lưới đề/đáp án (`feature/T6.8-chon-vung-luoi`); 2.5 gỡ đường suy ngược, Backend trả tài liệu soạn cho mọi bản (`feature/T6.8-go-suy-nguoc`). **GĐ2 xong, chờ review.** Danh mục Ribbon/điều kiện đọc thẳng từ file dữ liệu excel_core, chưa cần API `/catalog/*`.
+
 ### Giai đoạn 3 — Phần sư phạm: gợi ý, phản hồi, tín hiệu (T6.9, T7.6, ≈ 8 ngày)
 
 | Bước | Việc | Kiểm thử ngay | Xong khi |

@@ -7,6 +7,7 @@ from fastapi import APIRouter, Query, Response, UploadFile, status
 from fastapi.responses import FileResponse
 
 from tutor_backend.api.deps import AnyRole, AppSettings, DbSession, Staff, Store
+from tutor_backend.models import ScriptVersion
 from tutor_backend.schemas.script import (
     PreviewBundle,
     RejectRequest,
@@ -33,6 +34,13 @@ from tutor_backend.services.exercise_service import get_exercise
 from tutor_backend.services.uploads import read_limited
 
 router = APIRouter(tags=["scripts"])
+
+
+def _version_out(version: ScriptVersion) -> ScriptVersionOut:
+    """Phiên bản kèm tài liệu soạn để Web vẽ sơ đồ (bản cũ được chuyển ngược khi đọc)."""
+    out = ScriptVersionOut.model_validate(version)
+    return out.model_copy(update={"authoring": script_service.authoring_of(version)})
+
 
 XLSX_MEDIA_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 
@@ -83,7 +91,7 @@ def save_script(
 ) -> ScriptVersionOut:
     exercise = get_exercise(db, exercise_id)
     version = script_service.save_revision(db, store, exercise, body.content, user, body.parent_version_id)
-    return ScriptVersionOut.model_validate(version)
+    return _version_out(version)
 
 
 @router.get("/exercises/{exercise_id}/script-draft", summary="Mở bản kịch bản đang soạn")
@@ -144,12 +152,12 @@ def finalize_draft(
     version = script_draft_service.finalize_draft(
         db, store, get_exercise(db, exercise_id), user, body.edit_token
     )
-    return ScriptVersionOut.model_validate(version)
+    return _version_out(version)
 
 
 @router.get("/scripts/{version_id}", summary="Một revision, kèm nội dung và báo cáo tự kiểm")
 def get_script(version_id: uuid.UUID, db: DbSession, _: Staff) -> ScriptVersionOut:
-    return ScriptVersionOut.model_validate(script_service.get_version(db, version_id))
+    return _version_out(script_service.get_version(db, version_id))
 
 
 @router.delete(

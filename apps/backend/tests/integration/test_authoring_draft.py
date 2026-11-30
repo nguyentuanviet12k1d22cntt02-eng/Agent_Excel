@@ -218,7 +218,9 @@ def test_open_an_old_version_edit_and_save_as_its_child(client, teacher, urls):
         f"{urls['draft']}/finalize", headers=teacher, json={"edit_token": compiled["edit_token"]}
     ).json()
     legacy = client.post(urls["scripts"], headers=teacher, json={"content": first["content"]})
-    assert legacy.status_code == 201 and legacy.json()["authoring"] is None
+    assert legacy.status_code == 201
+    # Bản lưu bằng kịch bản v1 không có tài liệu soạn trong CSDL; API trả bản chuyển ngược để Web vẽ sơ đồ
+    assert legacy.json()["authoring"]["format"] == "authoring/1"
 
     opened = client.post(f"{urls['draft']}/from-version/{legacy.json()['id']}", headers=teacher, json={})
     assert opened.status_code == 200, opened.json()

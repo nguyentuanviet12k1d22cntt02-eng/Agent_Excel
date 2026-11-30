@@ -4,7 +4,7 @@ import { useBlocker, useLocation, useNavigate, useParams } from "react-router";
 
 import { ApiError } from "@/api/errors";
 import { queryKeys } from "@/api/queryKeys";
-import type { Exercise, Script, ScriptVersion } from "@/api/types";
+import type { Exercise, ScriptVersion } from "@/api/types";
 import { Alert } from "@/components/Alert";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { ErrorAlert } from "@/components/ErrorAlert";
@@ -47,8 +47,6 @@ import {
   useScriptVersion,
   useSheetPreview,
 } from "./scriptApi";
-import { sheetStepGroups } from "./sheetGroups";
-import { resolveStepNodes } from "./stepContentNodes";
 import { StepDetailEditor } from "./StepDetailEditor";
 import { useDraftSync } from "./useDraftSync";
 
@@ -589,17 +587,34 @@ function AuthoringEditor({ exercise, initial }: { exercise: Exercise; initial: A
 
 /** Xem một phiên bản (chỉ đọc). Bản có tài liệu soạn hiện đúng các khối; bản cũ hiện khối suy ra từ kịch bản. */
 function VersionViewer({ version, exercise }: { version: ScriptVersion; exercise: Exercise }) {
+  // Backend luôn trả tài liệu soạn (bản cũ được chuyển ngược khi đọc); chỉ thiếu khi kịch bản sai lược đồ v1
+  const authoring = (version.authoring ?? null) as AuthoringDoc | null;
+  if (!authoring) {
+    return (
+      <div className="script-studio">
+        <Alert kind="warning">
+          Bản {version.revision} không vẽ được thành sơ đồ vì kịch bản không đúng lược đồ v1. Mở bản khác
+          trong lịch sử của bài, hoặc soạn lại.
+        </Alert>
+      </div>
+    );
+  }
+  return <VersionDiagram version={version} exercise={exercise} authoring={authoring} />;
+}
+
+function VersionDiagram({
+  version,
+  exercise,
+  authoring,
+}: {
+  version: ScriptVersion;
+  exercise: Exercise;
+  authoring: AuthoringDoc;
+}) {
   const navigate = useNavigate();
   const location = useLocation();
-  const authoring = (version.authoring ?? null) as AuthoringDoc | null;
-  const script: Script = useMemo(
-    () => (authoring ? scriptView(authoring, exercise.code) : version.content),
-    [authoring, exercise.code, version.content],
-  );
-  const groups = useMemo(
-    () => (authoring ? stepGroups(authoring) : sheetStepGroups(script)),
-    [authoring, script],
-  );
+  const script = useMemo(() => scriptView(authoring, exercise.code), [authoring, exercise.code]);
+  const groups = useMemo(() => stepGroups(authoring), [authoring]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [detailHost, setDetailHost] = useState<HTMLDivElement | null>(null);
   const [runningInExcel, setRunningInExcel] = useState(false);
@@ -613,9 +628,7 @@ function VersionViewer({ version, exercise }: { version: ScriptVersion; exercise
   ];
   const savedRevision = (location.state as { savedRevision?: number } | null)?.savedRevision;
   const nodes = activeStep
-    ? authoring
-      ? nodesOfStep(flatSteps(authoring)[activeIndex]?.step ?? { id: "", blocks: [] })
-      : resolveStepNodes(activeStep, sheets)
+    ? nodesOfStep(flatSteps(authoring)[activeIndex]?.step ?? { id: "", blocks: [] })
     : [];
 
   function edit(replace: boolean) {

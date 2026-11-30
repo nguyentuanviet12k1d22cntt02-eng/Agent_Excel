@@ -31,7 +31,8 @@ class ScriptVersionOut(ScriptVersionSummary):
     content: dict[str, Any]
     self_check_report: dict[str, Any] | None = None
     authoring: dict[str, Any] | None = Field(
-        None, description="Tài liệu soạn sinh ra bản này (trình soạn thủ công); null với bản cũ hoặc bản AI."
+        None,
+        description="Tài liệu soạn để vẽ sơ đồ (bản cũ chuyển ngược khi đọc); null nếu sai lược đồ.",
     )
 
 
