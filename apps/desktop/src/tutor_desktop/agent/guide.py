@@ -10,26 +10,30 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
-from excel_core.address import AddressError, column_index, column_letter
+from excel_core.address import AddressError, column_index, column_letter, parse_range
 
 _AREA = re.compile(r"^([A-Z]{1,3})?([1-9][0-9]*)?(?::([A-Z]{1,3})?([1-9][0-9]*)?)?$")
+_SELECT_ACTIONS = {"select", "select_cells", "select_sheet"}
 WHOLE = "*"  # vùng chọn cả dòng khi đang xét cột (hoặc cả cột khi xét dòng): phủ mọi cột/dòng
 
 
 @dataclass(frozen=True)
 class GuideItem:
-    action: str  # select | click
+    action: str  # select_sheet | select | select_cells | click | observe
     text: str
     axis: str | None = None  # select: cols | rows
     lines: tuple[str, ...] = ()
     control: str | None = None  # click: idMso nút Ribbon hoặc mã mục menu
     tab: str | None = None
+    range: str | None = None
+    sheet: str | None = None  # select_sheet: trang tính cần mở
 
 
 @dataclass(frozen=True)
 class Guide:
     items: tuple[GuideItem, ...]
     sheet: str
+    active_index: int | None = None  # Khi định dạng đã đạt, chỉ tiếp vào vùng nhập.
 
 
 def parse_guide(step: Mapping[str, Any] | None) -> tuple[GuideItem, ...]:
@@ -43,6 +47,8 @@ def parse_guide(step: Mapping[str, Any] | None) -> tuple[GuideItem, ...]:
             lines=tuple(item.get("lines", ())),
             control=item.get("control"),
             tab=item.get("tab"),
+            range=item.get("range"),
+            sheet=item.get("sheet"),
         )
         for item in step.get("guide", ())
     )
@@ -91,19 +97,27 @@ def line_blocks(item: GuideItem) -> list[tuple[str, ...]]:
 
 
 def selection_matches(item: GuideItem, address: str | None) -> bool:
-    """Vùng chọn phủ ĐÚNG các cột/dòng của bước chọn (thừa một cột là lệnh áp cả cột đó: sai)."""
-    if address is None or item.axis is None:
+    """Vùng chọn phải khớp đúng vùng ô, cột hoặc dòng của bước đang dẫn."""
+    if address is None:
         return False
-    return selected_lines(address, item.axis) == set(item.lines)
+    if item.range:
+        try:
+            return parse_range(address) == parse_range(item.range)
+        except AddressError:
+            return False
+    return item.axis is not None and selected_lines(address, item.axis) == set(item.lines)
 
 
 def position(items: Sequence[GuideItem], selection_ok: bool, shown: Callable[[int], bool]) -> int:
     """Chỗ đang dẫn. Chưa chọn đúng vùng: bước chọn. Đã chọn: nút/mục menu sâu nhất đang hiện trên màn hình
     (mục trong menu chỉ hiện khi menu cha đang mở). `shown(i)` hỏi mục i có đang hiện không."""
-    if items and items[0].action == "select" and not selection_ok:
+    if items and items[0].action in {"select", "select_cells"} and not selection_ok:
         return 0
-    clicks = [i for i, item in enumerate(items) if item.action == "click"]
-    for index in reversed(clicks):
+    # Chỉ xét cặp "chọn → bấm" đầu: các cặp sau (chọn vùng khác rồi bấm nút khác) do cờ kiểm tra đưa tới,
+    # nếu không thì nút của cặp cuối cũng đang hiện trên Ribbon sẽ kéo chỗ dẫn nhảy thẳng tới cuối.
+    end = next((i for i, item in enumerate(items) if i > 0 and item.action in _SELECT_ACTIONS), len(items))
+    controls = [i for i, item in enumerate(items[:end]) if item.action in {"click", "observe"}]
+    for index in reversed(controls):
         if shown(index):
             return index
-    return clicks[0] if clicks else 0
+    return controls[0] if controls else 0

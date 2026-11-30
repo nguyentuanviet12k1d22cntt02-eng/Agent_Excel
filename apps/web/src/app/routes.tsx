@@ -15,7 +15,7 @@ import { TextbooksPage } from "@/features/materials/TextbooksPage";
 
 import { HomePage } from "./HomePage";
 import { Layout } from "./Layout";
-import { ScriptEditorPage } from "./lazyPages";
+import { ManualScriptEditorPage, ScriptEditorPage } from "./lazyPages";
 import { NotFoundPage } from "./NotFoundPage";
 
 export interface RouteHandle {
@@ -34,6 +34,15 @@ export const routes: RouteObject[] = [
           { path: "exercises", element: <ExercisesPage /> },
           { path: "exercises/new", element: <ExerciseCreatePage /> },
           { path: "exercises/:exerciseId", element: <ExerciseDetailPage /> },
+          {
+            path: "exercises/:exerciseId/compose",
+            element: (
+              <Suspense fallback={<Loading />}>
+                <ManualScriptEditorPage />
+              </Suspense>
+            ),
+            handle: { wide: true } satisfies RouteHandle,
+          },
           { path: "textbooks", element: <TextbooksPage /> },
           { path: "classes", element: <ClassesPage /> },
           { path: "classes/:classId", element: <ClassDetailPage /> },

@@ -76,6 +76,21 @@ def test_full_lifecycle_and_starter_file(client: TestClient, setup, b22_script: 
     assert props == {"tutor_exercise_id": "b22-ham-tinh-tong", "tutor_script_revision": "1"}
 
 
+def test_selection_condition_is_saved_and_included_in_desktop_preview(client: TestClient, setup, b22_script):
+    condition = {"type": "range_selected", "sheet": "Bài 01", "range": "F9"}
+    b22_script["steps"][0]["checks"].append(condition)
+    saved = save(client, setup, b22_script)
+    assert saved.status_code == 201, saved.json()
+    version = saved.json()
+    assert version["content"]["steps"][0]["checks"][-1] == condition
+    headers, _ = setup
+    report = client.post(f"/api/v1/scripts/{version['id']}/self-check", headers=headers).json()
+    assert any("range_selected" in warning for warning in report["warnings"])
+    response = client.get(f"/api/v1/scripts/{version['id']}/preview-bundle", headers=headers)
+    assert response.status_code == 200
+    assert response.json()["content"]["steps"][0]["checks"][-1] == condition
+
+
 def test_publishing_new_revision_archives_old_one(client: TestClient, setup, b22_script: dict):
     first = save(client, setup, b22_script).json()
     for action in ("submit", "approve", "publish"):
@@ -107,17 +122,14 @@ def test_script_for_another_exercise_is_rejected(client: TestClient, setup, b22_
     assert save(client, setup, other).json()["code"] == "exercise_mismatch"
 
 
-def test_submit_requires_passing_self_check(client: TestClient, setup, b22_script: dict):
+def test_save_and_submit_do_not_grade_on_files(client: TestClient, setup, b22_script: dict):
     wrong = copy.deepcopy(b22_script)
-    # Hợp lệ lược đồ nhưng sai trên file đáp án: hàm yêu cầu không phải hàm đáp án dùng
+    # Hợp lệ lược đồ nhưng sai trên file đáp án: Web chỉ soạn quy trình nên vẫn lưu, gửi duyệt được
     wrong["steps"][0]["checks"][1]["functions"] = ["AVERAGE"]
     version = save(client, setup, wrong).json()
+    assert "errors" not in version["self_check_report"]
     response = act(client, setup, version["id"], "submit")
-    assert (response.status_code, response.json()["code"]) == (409, "self_check_failed")
-    assert any("không đạt trên đáp án" in e["message"] for e in response.json()["errors"])
-    headers, _ = setup
-    status = client.get(f"/api/v1/scripts/{version['id']}", headers=headers).json()["status"]
-    assert status == "draft"
+    assert (response.status_code, response.json()["status"]) == (200, "pending_review")
 
 
 def test_invalid_transitions_and_reject(client: TestClient, setup, b22_script: dict):
@@ -234,3 +246,22 @@ def test_preview_bundle_and_original_starter_for_any_status(client: TestClient, 
     assert set(bundle["references"]) == {"starter", "solution"}
     assert original.status_code == 200 and original.content.startswith(b"PK")
     assert 'filename="b22-ham-tinh-tong-de.xlsx"' in original.headers["content-disposition"]
+
+
+def test_delete_draft_version_and_block_published_version(client: TestClient, setup, b22_script: dict):
+    headers, exercise = setup
+    first = save(client, setup, b22_script).json()
+    second = save(client, setup, b22_script, parent=first["id"]).json()
+    for action in ("submit", "approve", "publish"):
+        act(client, setup, second["id"], action)
+
+    blocked = client.delete(f"/api/v1/scripts/{second['id']}", headers=headers)
+    assert (blocked.status_code, blocked.json()["code"]) == (409, "script_published")
+
+    deleted = client.delete(f"/api/v1/scripts/{first['id']}", headers=headers)
+    assert deleted.status_code == 204
+    assert client.get(f"/api/v1/scripts/{first['id']}", headers=headers).status_code == 404
+
+    remaining = client.get(f"/api/v1/exercises/{exercise['id']}/scripts", headers=headers).json()
+    assert [v["id"] for v in remaining] == [second["id"]]
+    assert remaining[0]["parent_version_id"] is None

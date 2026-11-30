@@ -1,9 +1,9 @@
 """Kịch bản: revision, tự kiểm, duyệt, phát hành, tải file đề đã nhúng mã bài (T5.6)."""
 
 import uuid
-from typing import Any
+from typing import Annotated, Any
 
-from fastapi import APIRouter, UploadFile, status
+from fastapi import APIRouter, Query, Response, UploadFile, status
 from fastapi.responses import FileResponse
 
 from tutor_backend.api.deps import AnyRole, AppSettings, DbSession, Staff, Store
@@ -11,16 +11,59 @@ from tutor_backend.schemas.script import (
     PreviewBundle,
     RejectRequest,
     ScriptCreate,
+    ScriptDraftFinalize,
+    ScriptDraftOut,
+    ScriptDraftSave,
     ScriptVersionOut,
     ScriptVersionSummary,
 )
-from tutor_backend.services import publish_service, script_service
+from tutor_backend.schemas.script_authoring import (
+    ScriptTransferPreview,
+    ScriptTransferRequest,
+    WorkbookSuggestions,
+)
+from tutor_backend.services import (
+    publish_service,
+    script_authoring_service,
+    script_draft_service,
+    script_service,
+)
 from tutor_backend.services.exercise_service import get_exercise
 from tutor_backend.services.uploads import read_limited
 
 router = APIRouter(tags=["scripts"])
 
 XLSX_MEDIA_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+
+
+@router.get("/exercises/{exercise_id}/script-suggestions", summary="Gợi ý bước từ chênh lệch đề và đáp án")
+def script_suggestions(
+    exercise_id: uuid.UUID,
+    db: DbSession,
+    store: Store,
+    _: Staff,
+    sheet: Annotated[str | None, Query(max_length=31)] = None,
+    offset: Annotated[int, Query(ge=0)] = 0,
+    cell_range: Annotated[
+        str | None,
+        Query(
+            alias="range",
+            max_length=30,
+            pattern=r"^\$?[A-Z]{1,3}\$?[1-9][0-9]{0,6}(:\$?[A-Z]{1,3}\$?[1-9][0-9]{0,6})?$",
+            description="Chỉ lấy thay đổi chạm vùng này (A1, không tên sheet).",
+        ),
+    ] = None,
+) -> WorkbookSuggestions:
+    return script_authoring_service.workbook_suggestions(
+        store, get_exercise(db, exercise_id), sheet=sheet, offset=offset, cell_range=cell_range
+    )
+
+
+@router.post("/exercises/{exercise_id}/script-transfer-preview", summary="Kiểm ánh xạ kịch bản vào bài đích")
+def transfer_preview(
+    exercise_id: uuid.UUID, body: ScriptTransferRequest, db: DbSession, store: Store, _: Staff
+) -> ScriptTransferPreview:
+    return script_authoring_service.preview_transfer(store, get_exercise(db, exercise_id), body)
 
 
 @router.get("/exercises/{exercise_id}/scripts", summary="Các revision kịch bản của bài (không kèm nội dung)")
@@ -42,9 +85,46 @@ def save_script(
     return ScriptVersionOut.model_validate(version)
 
 
+@router.get("/exercises/{exercise_id}/script-draft", summary="Mở bản kịch bản đang soạn")
+def get_draft(exercise_id: uuid.UUID, db: DbSession, user: Staff) -> ScriptDraftOut | None:
+    get_exercise(db, exercise_id)
+    draft = script_draft_service.get_draft(db, exercise_id, user.id)
+    return ScriptDraftOut.model_validate(draft) if draft is not None else None
+
+
+@router.put("/exercises/{exercise_id}/script-draft", summary="Lưu dở kịch bản thủ công")
+def save_draft(exercise_id: uuid.UUID, body: ScriptDraftSave, db: DbSession, user: Staff) -> ScriptDraftOut:
+    draft = script_draft_service.save_draft(db, get_exercise(db, exercise_id), user, body)
+    return ScriptDraftOut.model_validate(draft)
+
+
+@router.post(
+    "/exercises/{exercise_id}/script-draft/finalize",
+    status_code=status.HTTP_201_CREATED,
+    summary="Lưu bản đang soạn thành revision nháp",
+)
+def finalize_draft(
+    exercise_id: uuid.UUID, body: ScriptDraftFinalize, db: DbSession, store: Store, user: Staff
+) -> ScriptVersionOut:
+    version = script_draft_service.finalize_draft(
+        db, store, get_exercise(db, exercise_id), user, body.edit_token
+    )
+    return ScriptVersionOut.model_validate(version)
+
+
 @router.get("/scripts/{version_id}", summary="Một revision, kèm nội dung và báo cáo tự kiểm")
 def get_script(version_id: uuid.UUID, db: DbSession, _: Staff) -> ScriptVersionOut:
     return ScriptVersionOut.model_validate(script_service.get_version(db, version_id))
+
+
+@router.delete(
+    "/scripts/{version_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Xóa một bản kịch bản (khi chưa phát hành và chưa có phiên thực hành)",
+)
+def delete_script(version_id: uuid.UUID, db: DbSession, _: Staff) -> Response:
+    script_service.delete_version(db, version_id)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.get(

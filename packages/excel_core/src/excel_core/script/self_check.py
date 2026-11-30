@@ -23,6 +23,7 @@ from excel_core.checks import (
     CheckContext,
     CheckResult,
     CheckStatus,
+    range_selected,
     read_requests,
     run_check,
 )
@@ -30,7 +31,15 @@ from excel_core.diff import CELL_KINDS, LAYOUT_KINDS, ChangeKind, WorkbookDiff, 
 from excel_core.procedure import Operation, ProcedureError, apply_operation, check_operation, with_sheet
 from excel_core.readers import read_workbook
 from excel_core.script.hint_text import hint_text_issues
-from excel_core.snapshot import CELL_GROUPS, RangeRequest, ReadRequest, WorkbookSnapshot, merge_requests
+from excel_core.snapshot import (
+    CELL_GROUPS,
+    RangeRequest,
+    ReadRequest,
+    SheetNotFoundError,
+    SnapshotMissingError,
+    WorkbookSnapshot,
+    merge_requests,
+)
 
 type Script = Mapping[str, Any]
 
@@ -92,6 +101,9 @@ class SelfCheckReport:
                     "passes_on_solution": c.passes_on_solution,
                     "fails_on_starter": c.fails_on_starter,
                     "code_on_starter": c.on_starter.code,
+                    "status_on_starter": c.on_starter.status.value,
+                    "status_on_solution": c.on_solution.status.value,
+                    "detail_on_solution": c.on_solution.detail,
                 }
                 for c in self.checks
             ],
@@ -146,9 +158,31 @@ def _judge_steps(outcomes: list[CheckOutcome], script: Script) -> tuple[list[str
             for o in outcomes
             if o.step_id == step["id"] and o.on_starter.status != CheckStatus.NOT_EVALUABLE
         ]
-        if mine and all(o.on_starter.passed for o in mine):
+        selection_required = any(check["type"] == range_selected.TYPE for check in step["checks"])
+        if mine and all(o.on_starter.passed for o in mine) and not selection_required:
             errors.append(f"bước {step['id']}: mọi điều kiện đã đạt sẵn trên file đề")
+        errors += _checkpoint_errors(step, outcomes)
     return errors, warnings
+
+
+def _checkpoint_errors(step: Mapping[str, Any], outcomes: list[CheckOutcome]) -> list[str]:
+    """Red Flag phải phân biệt được bài chưa làm với bài làm đúng, nếu không cờ không phải bằng chứng."""
+    by_id = {
+        check["id"]: outcome
+        for check, outcome in zip(
+            step["checks"], (o for o in outcomes if o.step_id == step["id"]), strict=True
+        )
+        if "id" in check
+    }
+    errors = []
+    for number, checkpoint in enumerate(step.get("checkpoints", []), start=1):
+        mine = [by_id[check_id] for check_id in checkpoint["checks"] if check_id in by_id]
+        if mine and all(o.on_starter.passed for o in mine):
+            errors.append(
+                f"bước {step['id']}: cờ Red Flag {number} đã đạt sẵn trên file đề,"
+                " không chứng minh được học viên đã làm (chọn tiêu chí khác)"
+            )
+    return errors
 
 
 def _coverage(diff: WorkbookDiff, script: Script) -> tuple[float, tuple[str, ...]]:
@@ -177,22 +211,36 @@ def is_procedure(script: Script) -> bool:
     return any("operation" in step for step in script["steps"])
 
 
+def step_sheet(step: Mapping[str, Any], default_sheet: str) -> str:
+    """Lấy trang tính của vùng thao tác chính, giống cách Desktop chọn trang khi vào bước."""
+    cells = step["targets"]["cells"]
+    primary = next((cell for cell in cells if cell["role"] == "target"), cells[0])
+    return primary.get("sheet") or default_sheet
+
+
+def procedure_sheets(script: Script) -> frozenset[str]:
+    """Các trang có thao tác cấu trúc phải được đọc đầy đủ để mô phỏng và so bố cục."""
+    default_sheet = script["exercise"]["sheet"]
+    return frozenset(step_sheet(step, default_sheet) for step in script["steps"] if "operation" in step)
+
+
 def step_states(
     script: Script, starter: WorkbookSnapshot, solution: WorkbookSnapshot
 ) -> dict[str, tuple[WorkbookSnapshot, WorkbookSnapshot]]:
     """(trước, sau) của từng bước khi làm lần lượt các thao tác trên file đề. Ném ProcedureError."""
-    sheet = script["exercise"]["sheet"]
+    default_sheet = script["exercise"]["sheet"]
     current = starter
     states: dict[str, tuple[WorkbookSnapshot, WorkbookSnapshot]] = {}
     for number, step in enumerate(script["steps"], start=1):
         if "operation" not in step:
             states[step["id"]] = (current, solution)
             continue
+        sheet = step_sheet(step, default_sheet)
         try:
             op = Operation.from_json(step["operation"])
             check_operation(current.sheet(sheet), op)
             page = apply_operation(current.sheet(sheet), op)
-        except ProcedureError as exc:
+        except (ProcedureError, SheetNotFoundError, SnapshotMissingError) as exc:
             raise ProcedureError(f"bước {number} ({step['id']}): {exc}") from exc
         after = with_sheet(current, page)
         states[step["id"]] = (current, after)
@@ -206,12 +254,15 @@ def _procedure_errors(
     solution: WorkbookSnapshot,
 ) -> list[str]:
     """Làm hết các thao tác mà bố cục hay dòng/cột ẩn còn khác đáp án: quy trình không dẫn tới đáp án."""
-    sheet = script["exercise"]["sheet"]
     last = [step["id"] for step in script["steps"] if "operation" in step][-1]
     final = states[last][1]
     structural = LAYOUT_KINDS | {ChangeKind.COL_HIDDEN, ChangeKind.ROW_HIDDEN}
-    left = [c for c in diff_workbooks(final, solution).changes if c.sheet == sheet and c.kind in structural]
-    return [f"làm hết các thao tác của quy trình mà còn khác đáp án: {c.after} {c.range}" for c in left]
+    sheets = procedure_sheets(script)
+    left = [c for c in diff_workbooks(final, solution).changes if c.sheet in sheets and c.kind in structural]
+    return [
+        f"làm hết các thao tác của quy trình mà còn khác đáp án: {c.sheet}!{c.range} ({c.after})"
+        for c in left
+    ]
 
 
 def self_check(script: Script, starter: WorkbookSnapshot, solution: WorkbookSnapshot) -> SelfCheckReport:
@@ -256,11 +307,13 @@ def self_check_request(script: Script, starter_path: Path | str, solution_path: 
     needed = read_requests(checks, sheet).values()
     pair = pair_request(starter_path, solution_path)
     extra: list[ReadRequest | RangeRequest] = []
-    if is_procedure(script):
-        for read in pair.ranges:
-            if read.sheet == sheet:
-                rng = parse_range(read.range)
-                extra.append(RangeRequest(sheet, str(CellRange(1, 1, rng.max_col, rng.max_row)), CELL_GROUPS))
+    structural_sheets = procedure_sheets(script)
+    for read in pair.ranges:
+        if read.sheet in structural_sheets:
+            rng = parse_range(read.range)
+            extra.append(
+                RangeRequest(read.sheet, str(CellRange(1, 1, rng.max_col, rng.max_row)), CELL_GROUPS)
+            )
     return merge_requests([pair, *needed, *extra])
 
 

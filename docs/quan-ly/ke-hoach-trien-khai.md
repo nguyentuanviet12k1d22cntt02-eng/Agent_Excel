@@ -1,7 +1,7 @@
 # Kế hoạch triển khai dự án
 
 **Đề tài:** Xây dựng gia sư AI hướng dẫn thực hành Excel dựa trên thao tác của người học
-**Thời gian:** 06/11/2026 – 31/03/2027 · **Cập nhật lần cuối:** 11/11/2026 (T5.5)
+**Thời gian:** 06/11/2026 – 31/03/2027 · **Cập nhật lần cuối:** 12/11/2026 (kế hoạch soạn bài thủ công)
 **Nhóm:** Nguyễn Tuấn Việt (trưởng nhóm), Diệp Đại Lê Hoài, Nguyễn Văn Linh, Nguyễn Ngọc Hòa · **GVHD:** ThS. Ngô Thị Ngọc Dịu
 
 ---
@@ -159,24 +159,29 @@ Ngày 11/11/2026 đã gỡ luồng sinh AI cũ. T5.5, T5.9 và T6.3 chờ triể
 | T5.3 | API học liệu: tải lên giáo trình, đề bài, file đề, file mẫu; lưu trữ file | Tải lên và tải về được qua Swagger | T5.1 | Hoài | ✅ |
 | T5.4 | **Lập chỉ mục giáo trình (RAG):** tách PDF/DOCX theo mục, tạo embedding, lưu vector; API tìm đoạn liên quan | Truy vấn "hàm VLOOKUP" trả về đúng mục trong giáo trình | T5.3, T0.4 | Việt | ✅ |
 | T5.5 | **Tác tử sinh kịch bản:** đầu vào là diff + đề bài + đoạn giáo trình, đầu ra là kịch bản JSON; chạy T4.5, nếu sai thì tự sửa (có giới hạn số lần) | Sinh được kịch bản hợp lệ cho ít nhất 4 bài mẫu | T4.5, T5.4 | Việt | ⬜ |
-| T5.6 | Vòng đời kịch bản: nháp → chờ duyệt → đã duyệt → phát hành; lưu lịch sử phiên bản; khi phát hành thì nhúng mã bài và phiên bản vào file đề | API chuyển trạng thái chạy được; file đề tải về có mã bài | T5.5 | Việt | ✅ |
+| T5.6 | Vòng đời kịch bản: nháp → chờ duyệt → đã duyệt → phát hành; lưu lịch sử phiên bản; khi phát hành thì nhúng mã bài và phiên bản vào file đề | API chuyển trạng thái chạy được; file đề tải về có mã bài | T5.3, T4.5 | Việt | ✅ |
 | T5.7 | API cho Desktop: danh sách bài, tải kịch bản theo mã bài + phiên bản, tải file đề, nhận tiến độ và nhật ký | Kiểm tra được bằng một client giả | T5.6 | Hoài | ✅ |
 | T5.8 | **Đánh giá chất lượng sinh kịch bản:** so kịch bản AI với kịch bản viết tay (tỷ lệ bước đúng, tỷ lệ bước phải sửa) | Có bảng số liệu cho mục 5.2 của báo cáo | T5.5 | Việt | ⬜ |
 | T5.9 | **Kịch bản theo quy trình trong đề:** đọc chữ trong hình vẽ của file đề; AI chép quy trình thao tác cấu trúc (ẩn/hiện, chèn, xóa, kích thước); làm thử trên file đề phải ra đáp án; mỗi thao tác một bước, kiểm theo trạng thái sau thao tác; tự kiểm và chấm thử theo trạng thái từng bước *(bổ sung 09/11/2026, gặp ở bài 06)* | Bài 06 sinh đủ 6 bước theo đề, tự kiểm đạt; gia sư Desktop dẫn đúng từng bước trên Excel | T5.5, T7.6 | Việt | ⬜ |
 
 ### GĐ6 — Web quản trị React (14/12 – 10/01)
 
-**Mục tiêu:** giảng viên làm được toàn bộ luồng sinh – sửa – duyệt – phát hành trên giao diện web.
+**Mục tiêu:** giảng viên tạo bài, soạn, kiểm tra, duyệt và phát hành được trên Web khi không có LLM. Tính năng AI là một cách bắt đầu soạn kịch bản. Xem [kế hoạch soạn bài thủ công](ke-hoach-soan-bai-thu-cong.md).
 
 | ID | Việc cần làm | Hoàn thành khi | Cần trước | Phụ trách | TT |
 |---|---|---|---|---|---|
 | T6.1 | Khung React (Vite + TypeScript): định tuyến trang, lớp gọi API, trang đăng nhập | Đăng nhập được bằng tài khoản từ backend | T5.2 | Hoài | ✅ |
 | T6.2 | Quản lý giáo trình và bài tập: tải lên, xem danh sách, xóa | Làm đủ các thao tác trên giao diện | T6.1, T5.3 | Hoài | ✅ |
 | T6.3 | Sinh kịch bản: nút "Sinh", hiển thị trạng thái đang chạy / lỗi / xong | Sinh được kịch bản từ giao diện | T6.2, T5.5 | Hoài | ⬜ |
-| T6.4 | **Trình xem và sửa kịch bản:** danh sách bước, sửa nội dung gợi ý từng cấp, xem điều kiện kiểm chứng và vùng mục tiêu trên lưới mô phỏng trang tính | Sửa và lưu được; dữ liệu vẫn hợp lệ theo lược đồ | T6.3 | Hoài, Việt | ✅ |
+| T6.4 | **Trình xem và sửa kịch bản:** thêm, sửa, xóa và đổi thứ tự bước theo trang tính; chỉnh chuỗi thao tác, gợi ý từng cấp, điều kiện kiểm chứng và phản hồi; xem vùng mục tiêu trên lưới tự chuyển trang tính theo bước | Sửa và lưu được; dữ liệu vẫn hợp lệ theo lược đồ | T6.2, T5.6 | Hoài, Việt | ✅ |
 | T6.5 | Duyệt, phát hành, xem lịch sử phiên bản | Giảng viên phát hành được; học viên chỉ thấy bản đã phát hành | T6.4, T5.6 | Hoài | ✅ |
 | T6.6 | Theo dõi tiến độ: tiến độ từng học viên, bước hay sai, cấp gợi ý dùng nhiều *(làm khi đã có dữ liệu từ Desktop, trong GĐ8)* | Hiển thị đúng dữ liệu từ nhật ký | T5.7, T7.9 | Hoài | ⬜ |
 | T6.7 | Quản trị tài khoản và lớp: thêm tài khoản, nhập CSV (mật khẩu tự tạo hiện một lần), tạo lớp, chia nhóm thực nghiệm / đối chứng, giao bài có hạn *(bổ sung khi làm GĐ6: FR-W02, FR-W12)* | Học viên được giao thấy bài ở API Desktop đúng chế độ theo nhóm | T5.2, T6.1 | Hoài | ✅ |
+| T6.8 | Luồng soạn kịch bản thủ công từ bài chưa có phiên bản, lưu dở và mở lại | Tạo, lưu và chạy thử một bài hai trang tính với AI bị vô hiệu hóa | T6.2, T6.4, T5.6 | — | 🔄 Đã triển khai, kiểm thử cục bộ |
+| T6.9 | Hoàn thiện trình soạn và biểu mẫu kiểm chứng theo lược đồ v1 | Mọi điều kiện và trường trong phạm vi v1 soạn được bằng biểu mẫu | T6.8, T4.4 | — | 🔄 Đặt lại giao diện: chỉ giữ Sơ đồ kịch bản, thêm bước, đổi thứ tự và lưu; đã gỡ biểu mẫu và công cụ cũ, 49 kiểm thử Web đạt |
+| T6.10 | Danh mục Ribbon, menu và hộp thoại có tìm kiếm, dùng chung Web và Desktop | Tìm và chọn được lệnh theo tên hoặc mã, định vị đúng trong Excel trên ca đã nghiệm thu | T6.8, T2.4 | — | 🔄 Danh mục dùng chung và Desktop đã triển khai; bộ chọn trên Web đã gỡ khi đặt lại giao diện, chờ thiết kế lại |
+| T6.11 | Mẫu, sao chép, gợi ý từ diff và nhập/xuất kịch bản | Tạo bài từ mẫu và gợi ý diff khi AI bị tắt, phát hiện tham chiếu lệch workbook | T6.9, T4.3 | — | 🔄 Đã gỡ các công cụ này khỏi giao diện Web để xây dựng lại; API và dữ liệu cũ được giữ |
+| T6.12 | Quản trị danh sách, mẫu, lịch sử và báo cáo theo phiên bản | Tìm, lọc, quản lý trạng thái và kiểm soát quyền với nhiều bài | T6.8, T6.10, T6.11 | — | ⬜ |
 
 ### GĐ7 — Desktop gia sư PyQt6 (14/12 – 24/01)
 
@@ -185,12 +190,12 @@ Ngày 11/11/2026 đã gỡ luồng sinh AI cũ. T5.5, T5.9 và T6.3 chờ triể
 | ID | Việc cần làm | Hoàn thành khi | Cần trước | Phụ trách | TT |
 |---|---|---|---|---|---|
 | T7.1 | Khung PyQt6: cấu hình, đăng nhập, gọi API, lưu kịch bản trên máy để dùng khi mất mạng | Đăng nhập, tải và lưu được kịch bản (dùng API giả nếu backend chưa xong) | T3.7 | Hòa | 🔄 |
-| T7.2 | Bộ đọc COM cho `excel_core`: tạo snapshot từ Excel đang chạy; tự kết nối lại khi Excel đóng hoặc mở lại | Cùng một file, kết quả giống bộ đọc openpyxl | T4.1, T2.2 | Linh | ✅ |
+| T7.2 | Bộ đọc COM cho `excel_core`: tạo snapshot từ Excel đang chạy; tự kết nối lại khi Excel đóng hoặc mở lại | Cùng một file, kết quả giống bộ đọc openpyxl | T4.1, T2.2 | Linh | ✅; sửa lỗi mở bài trống đã kiểm thử cục bộ: phục hồi cập nhật màn hình, cửa sổ bị ẩn/thu nhỏ và vẽ lại; 22 ca Excel thật và 132 ca Desktop đạt (20/11/2026) |
 | T7.3 | **Bộ giám sát:** gộp sự kiện COM, bộ đếm thời gian và UIA thành một luồng "sự kiện quan sát" chuẩn hóa | Log sự kiện ghi đúng khi thao tác | T7.2, T2.4 | Linh | ⬜ |
 | T7.4 | Nhận diện bài tập: đọc mã bài trong file đang mở rồi chọn đúng kịch bản | Mở file đề là app tự nhận ra bài | T7.1, T7.2 | Hòa | ⬜ |
 | T7.5 | **Teaching Agent:** quản lý bước hiện tại; kiểm chứng bằng `excel_core`; phát hiện tín hiệu; điều tiết cấp gợi ý theo T3.4; chuyển bước | Chạy hết bài 1 từ đầu đến cuối, log đúng | T7.3, T7.4, T3.4 | Linh | ⬜ |
-| T7.6 | Cửa sổ gia sư: thẻ yêu cầu của bước hiện tại, khu vực gợi ý, nút xin trợ giúp, thanh tiến độ | Giao diện phản ánh đúng trạng thái của agent | T7.5 | Hòa | 🔄 |
-| T7.7 | **Overlay hướng dẫn:** khung quanh vùng mục tiêu, chỉ tới nút Ribbon hoặc hộp thoại (dựa trên T2.5). *Đã có (09/11/2026): dẫn từng thao tác theo `step.guide` — tiêu đề cột, nút, mục trong menu thả xuống — tự quay lui khi lệch* | Hiện đúng vị trí khi gợi ý ở cấp "chỉ vị trí thao tác" | T7.5, T2.5 | Linh | 🔄 |
+| T7.6 | Cửa sổ gia sư: thẻ yêu cầu của bước hiện tại, khu vực gợi ý, nút xin trợ giúp, thanh tiến độ. Ô thoại mascot hiển thị lời hướng dẫn, nhắc chuyển trang tính và chấm câu trả lời nhập trên Desktop | Giao diện phản ánh đúng trạng thái của agent | T7.5 | Hòa | 🔄 Ghi nhận điều kiện chọn đúng vùng trong bước, đặt lại khi quay lại hoặc làm lại; đã kiểm thử trên Excel thật |
+| T7.7 | **Overlay hướng dẫn:** khung quanh vùng mục tiêu, chỉ tới nút Ribbon hoặc hộp thoại (dựa trên T2.5). *Đã có (09/11/2026): dẫn từng thao tác theo `step.guide` — tiêu đề cột, nút, mục trong menu thả xuống — tự quay lui khi lệch. Khi sang bước, tự khoanh và cuộn tới vùng mục tiêu trên trang tính đang mở. Gợi ý cấp 3 và 4 dẫn từng thao tác và quay lại khi vùng chọn không còn đúng. Khung vẽ nổi trên mục Unmerge Cells khi mở menu Gộp ô* | Hiện đúng vị trí khi gợi ý ở cấp "chỉ vị trí thao tác" | T7.5, T2.5 | Linh | 🔄 Đã kiểm thử quay lại vùng nhập sau khi đạt định dạng |
 | T7.8 | Mascot: các trạng thái chờ, gợi ý, khen, nhắc nhở | Mascot đổi trạng thái theo sự kiện của agent | T7.6 | Hòa | 🔄 |
 | T7.9 | Nhật ký và đồng bộ: ghi log thực hành, gửi tiến độ về backend, giữ hàng đợi khi mất mạng | Tắt mạng rồi bật lại không mất dữ liệu | T7.5, T5.7 | Hòa | ⬜ |
 | T7.10 | Đóng gói `.exe` bằng PyInstaller, chạy thử trên máy chưa cài Python | Bộ cài chạy được trên ít nhất 2 máy khác máy phát triển | T7.1 – T7.9 | Linh | ⬜ |
@@ -208,6 +213,7 @@ Ngày 11/11/2026 đã gỡ luồng sinh AI cũ. T5.5, T5.9 và T6.3 chờ triể
 | T8.3 | **Đánh giá kỹ thuật:** tỷ lệ nhận diện đúng trạng thái bước, tỷ lệ báo sai, độ trễ phản hồi, chạy liên tục ít nhất 1 giờ | Có bảng số liệu cho mục 5.2 của báo cáo | T8.1 | Linh | ⬜ |
 | T8.4 | **Thử nghiệm nhỏ (pilot)** với 3–5 học viên; ghi lỗi và sửa (một vòng thiết kế – thử – chỉnh) | Có danh sách lỗi và đã sửa các lỗi nghiêm trọng | T8.1 | Cả nhóm | ⬜ |
 | T8.5 | Tài liệu cài đặt Desktop; hướng dẫn sử dụng cho giảng viên và học viên | Có `docs/huong-dan/cai-dat.md`, `docs/huong-dan/su-dung.md` | T7.10 | Hòa | ⬜ |
+| T8.6 | Nghiệm thu luồng soạn thủ công, kiểm thử, phát hành và giao bài theo ma trận dạng bài | Toàn bộ luồng thủ công gọi LLM 0 lần. Mỗi nhóm đã cam kết có ca kiểm thử đạt và chưa đạt tương ứng | T6.9–T6.12, GĐ7 | — | ⬜ |
 
 ### GĐ9 — Thực nghiệm sư phạm (chuẩn bị trong tháng 01, tiến hành 15/02 – 28/02)
 

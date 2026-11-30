@@ -39,6 +39,21 @@ class ScriptCreate(BaseModel):
     content: dict[str, Any]
 
 
+class ScriptDraftOut(ApiModel):
+    edit_token: uuid.UUID
+    updated_at: datetime
+    content: dict[str, Any]
+
+
+class ScriptDraftSave(BaseModel):
+    expected_token: uuid.UUID | None
+    content: dict[str, Any]
+
+
+class ScriptDraftFinalize(BaseModel):
+    edit_token: uuid.UUID
+
+
 class PreviewBundle(BaseModel):
     """Một revision bất kỳ (kể cả nháp) kèm snapshot tham chiếu, để giảng viên chạy thử trên Desktop."""
 

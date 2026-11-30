@@ -121,3 +121,28 @@ def test_grading_finds_how_far_the_learner_got(files: tuple[Path, Path], tmp_pat
     # Làm xong: cột E đã bị xóa (cột E bây giờ là Đơn giá), bước 1 tính là đã qua
     report = grade_files(SCRIPT, solution, starter, solution)
     assert [s.status.value for s in report.steps] == ["passed", "passed"] and report.current_step_id is None
+
+
+def test_procedure_uses_the_step_sheet_instead_of_the_opening_sheet(files: tuple[Path, Path]):
+    for path in files:
+        workbook = openpyxl.load_workbook(path)
+        workbook.create_sheet("Mở đầu")["A1"] = "Đọc trước khi thực hành"
+        workbook.save(path)
+        workbook.close()
+
+    script = copy.deepcopy(SCRIPT)
+    script["exercise"]["sheet"] = "Mở đầu"
+    for item in script["steps"]:
+        item["targets"]["cells"][0]["sheet"] = SHEET
+        item["hints"][2]["highlight"][0]["cells"]["sheet"] = SHEET
+        for check in item["checks"]:
+            check["sheet"] = SHEET
+    script["sheet_groups"] = [{"sheet": SHEET, "step_ids": [item["id"] for item in script["steps"]]}]
+
+    assert validate_script(script).ok
+    report = self_check_files(script, *files)
+    assert report.ok, report.errors
+    assert report.to_dict()["checks"][0]["status_on_starter"] == "failed"
+    assert report.to_dict()["checks"][0]["status_on_solution"] == "passed"
+    graded = grade_files(script, files[1], *files)
+    assert all(item.status.value == "passed" for item in graded.steps)

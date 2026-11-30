@@ -11,6 +11,7 @@ export function useScriptVersions(exerciseId: string) {
     queryKey: queryKeys.scriptVersions(exerciseId),
     queryFn: () =>
       unwrap(api.GET("/exercises/{exercise_id}/scripts", { params: { path: { exercise_id: exerciseId } } })),
+    enabled: !!exerciseId,
   });
 }
 
@@ -53,4 +54,17 @@ export function useReviewAction(version: { id: string; exercise_id: string }) {
 export async function downloadStarterFile(exerciseId: string, fallbackName: string): Promise<void> {
   const { blob, filename } = await downloadFile(`/exercises/${exerciseId}/starter-file`);
   saveBlob(blob, filename ?? fallbackName);
+}
+
+/** Xóa một revision kịch bản (trừ bản đang phát hành hoặc đã có phiên thực hành). */
+export function useDeleteScriptVersion(exerciseId: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (versionId: string) =>
+      unwrap(api.DELETE("/scripts/{version_id}", { params: { path: { version_id: versionId } } })),
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: queryKeys.scriptVersions(exerciseId) });
+      return client.invalidateQueries({ queryKey: queryKeys.exercise(exerciseId) });
+    },
+  });
 }

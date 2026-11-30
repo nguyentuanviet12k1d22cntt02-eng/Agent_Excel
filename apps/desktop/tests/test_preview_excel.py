@@ -8,6 +8,7 @@ import json
 import os
 import shutil
 from collections.abc import Iterator
+from copy import deepcopy
 from pathlib import Path
 from typing import Any
 
@@ -30,22 +31,9 @@ SCRIPT = json.loads(
 
 
 @pytest.fixture
-def excel() -> Iterator[Any]:
-    import pythoncom  # noqa: PLC0415
-    import win32com.client  # noqa: PLC0415
-
-    pythoncom.CoInitialize()
-    app = win32com.client.DispatchEx("Excel.Application")
-    app.Visible = False
-    app.DisplayAlerts = False
-    try:
+def excel(isolated_excel_session) -> Iterator[Any]:
+    with isolated_excel_session() as app:
         yield app
-    finally:
-        for index in range(app.Workbooks.Count, 0, -1):
-            app.Workbooks(index).Close(SaveChanges=False)
-        app.Quit()
-        del app
-        pythoncom.CoUninitialize()
 
 
 def test_interactive_preview_reveals_an_already_open_workbook_in_hidden_excel(excel, tmp_path, monkeypatch):
@@ -73,6 +61,141 @@ def test_interactive_preview_reveals_an_already_open_workbook_in_hidden_excel(ex
     assert excel.ActiveWorkbook.FullName == str(copy)
     assert excel.Visible
     assert win32gui.IsWindowVisible(hwnd)
+
+
+def test_selection_step_uses_actual_selection_in_the_correct_workbook(excel, tmp_path):
+    from tutor_desktop.agent.preview_session import PreviewSession
+    from tutor_desktop.monitor.excel_link import ExcelLink
+
+    copy = tmp_path / "b22-chon-vung.xlsx"
+    shutil.copy(B22 / "de.xlsx", copy)
+    link = ExcelLink(copy, excel_factory=lambda: excel)
+    link.open()
+    script = deepcopy(SCRIPT)
+    script["global_checks"] = []
+    script["steps"] = [{**script["steps"][0], "checks": [{"type": "range_selected", "range": "F9:F10"}]}]
+    preview = PreviewSession(script, {})
+    sheet = link.workbook.Worksheets("Bài 01")
+    sheet.Activate()
+    sheet.Range("A1").Select()
+    assert not preview.evaluate(link.snapshot(preview.read_request())).advanced
+
+    sheet.Range("F9").Select()
+    assert not preview.note_selection(preview.selection_epoch, "Bài 01", link.selection("Bài 01"))
+    other = excel.Workbooks.Add()
+    other.ActiveSheet.Range("F9:F10").Select()
+    assert link.selection("Bài 01") is None
+    other.Close(SaveChanges=False)
+    link.workbook.Activate()
+    sheet.Activate()
+    sheet.Range("F9:F10").Select()
+    assert preview.note_selection(preview.selection_epoch, "Bài 01", link.selection("Bài 01"))
+    sheet.Range("A1").Select()
+    assert preview.evaluate(link.snapshot(preview.read_request())).advanced
+
+
+@pytest.mark.parametrize("sample", ["b09", "b22", "quy-trinh/b06"])
+@pytest.mark.parametrize("saved_state", ["hidden", "minimized", "drawing_disabled"])
+@pytest.mark.parametrize("reopen", [False, True], ids=["already_open", "open_from_disk"])
+def test_interactive_preview_recovers_display_for_different_workbooks(
+    excel, tmp_path, monkeypatch, sample, saved_state, reopen
+):
+    import win32con
+    import win32gui
+
+    from tutor_desktop.monitor import excel_link
+
+    source = REPO / "packages/excel_core/tests/fixtures" / sample / "de.xlsx"
+    copy = tmp_path / "chay-thu.xlsx"
+    shutil.copy(source, copy)
+    original_bytes = copy.read_bytes()
+    link = excel_link.ExcelLink(copy, excel_factory=lambda: excel)
+    link.open()
+    window = link.workbook.Windows(1)
+    hwnd = int(window.Hwnd)
+    flags = win32con.SWP_NOACTIVATE | win32con.SWP_NOZORDER
+    win32gui.SetWindowPos(hwnd, 0, -32000, -32000, 1000, 700, flags)
+    monkeypatch.setattr(excel_link.win32api, "MonitorFromRect", lambda *_: 1)
+    monkeypatch.setattr(win32gui, "SetForegroundWindow", lambda _: None)
+    selection = str(window.RangeSelection.Address)
+    sheet = str(link.workbook.ActiveSheet.Name)
+    if saved_state == "hidden":
+        window.Visible = False
+    elif saved_state == "minimized":
+        window.WindowState = -4140
+    else:
+        excel.ScreenUpdating = False
+    if reopen:
+        # Cửa sổ ẩn/thu nhỏ có thể đã được lưu ngay trong file đề của những bài sau.
+        link.workbook.Close(SaveChanges=True)
+        original_bytes = copy.read_bytes()
+
+    link.open(show_window=True)
+    window = link.workbook.Windows(1)
+    hwnd = link.hwnd
+
+    assert excel.Visible and excel.ScreenUpdating
+    assert window.Visible and window.WindowState != -4140
+    assert win32gui.IsWindowVisible(hwnd) and not win32gui.IsIconic(hwnd)
+    assert excel.ActiveWindow.Hwnd == hwnd and excel.Workbooks.Count == 1
+    assert str(window.RangeSelection.Address) == selection
+    assert str(link.workbook.ActiveSheet.Name) == sheet
+    assert window.VisibleRange.Cells.Count > 0
+    assert copy.read_bytes() == original_bytes
+
+
+def test_reveal_cells_scrolls_the_preview_without_selecting_cells(excel, tmp_path):
+    from tutor_desktop.monitor.excel_link import ExcelLink  # noqa: PLC0415
+
+    copy = tmp_path / "b22-focus.xlsx"
+    shutil.copy(B22 / "de.xlsx", copy)
+    link = ExcelLink(copy, excel_factory=lambda: excel)
+    link.open()
+    window = excel.ActiveWindow
+    original_selection = link.selection("Bài 01")
+    original_position = (window.ScrollRow, window.ScrollColumn)
+
+    assert not link.reveal_cells("Z120:AA121", "Trang tính khác")
+    assert (window.ScrollRow, window.ScrollColumn) == original_position
+    assert link.reveal_cells("Z120:AA121", "Bài 01")
+    assert window.VisibleRange.Row == 120 and window.VisibleRange.Column == 26
+    assert link.selection("Bài 01") == original_selection
+
+
+def test_selection_moves_the_guide_from_a_cell_to_the_real_name_box(excel, tmp_path):
+    import uiautomation as auto  # noqa: PLC0415
+    import win32con  # noqa: PLC0415
+    import win32gui  # noqa: PLC0415
+
+    from tutor_desktop.agent.guide import Guide, GuideItem  # noqa: PLC0415
+    from tutor_desktop.monitor.excel_link import ExcelLink  # noqa: PLC0415
+    from tutor_desktop.monitor.watcher import ExcelWatcher  # noqa: PLC0415
+
+    copy = tmp_path / "name-box.xlsx"
+    shutil.copy(B22 / "de.xlsx", copy)
+    link = ExcelLink(copy, excel_factory=lambda: excel)
+    link.open()
+    flags = win32con.SWP_NOACTIVATE | win32con.SWP_NOZORDER
+    win32gui.SetWindowPos(link.hwnd, 0, -1600, 0, 1100, 760, flags)
+    excel.Visible = True
+    sheet = link.workbook.Worksheets("Bài 01")
+    watcher = ExcelWatcher(copy)
+    guide = Guide(
+        (
+            GuideItem("select_cells", "Chọn ô cần quan sát.", range="F9"),
+            GuideItem("observe", "Đọc Hộp Tên.", control="NameBox"),
+        ),
+        "Bài 01",
+    )
+    with auto.UIAutomationInitializerInThread():
+        sheet.Range("E9").Select()
+        (mark,) = watcher._guide_marks(link, guide, busy=False)
+        assert mark.rect == link.cell_rect("F9", "Bài 01") and watcher._guide_index == 0
+        sheet.Range("F9").Select()
+        (mark,) = watcher._guide_marks(link, guide, busy=False)
+        name_box = link.ui_target("NameBox", None)
+        assert name_box is not None and mark.rect == name_box[0] and watcher._guide_index == 1
+        assert link.selection("Bài 01") == "$F$9"
 
 
 def test_learner_actions_in_excel_move_the_preview_forward(excel: Any, tmp_path: Path):

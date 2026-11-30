@@ -29,16 +29,80 @@ kịch bản
 ├─ steps[]         1–30 bước
 │  ├─ id, title
 │  ├─ task         THẺ YÊU CẦU: phải đạt gì, không nói cách làm (luôn hiện)
+│  ├─ task_anchor  (tùy chọn) ô/vùng mà gia sư đứng cạnh khi hiện Thẻ yêu cầu
+│  ├─ notices[]    (tùy chọn, tối đa 5) thông báo thường; có anchor thì hiện cạnh ô/vùng đó trên Excel
 │  ├─ targets      cells[] (vùng target / source) + ui[] (nút Ribbon theo idMso)
 │  ├─ checks[]     điều kiện kiểm chứng; bước đạt khi mọi điều kiện đạt
+│  ├─ checkpoints[] (tùy chọn, tối đa 8) Red Flag: cổng kiểm soát luồng đặt trong guide
 │  ├─ signals      tham số tín hiệu riêng: idle_seconds, immediate_codes, max_auto_level
 │  ├─ operation    (tùy chọn) thao tác cấu trúc khi đề yêu cầu làm theo quy trình, mục 2.5
 │  ├─ guide[]      (tùy chọn) chuỗi thao tác dẫn từng chỗ trên Excel, mục 2.6
 │  ├─ feedback[]   phản hồi riêng theo mã lỗi (error / info)
 │  ├─ hints[4]     đúng 4 cấp, đúng thứ tự
 │  └─ reference_ids[]
+├─ sheet_groups[]  (tùy chọn) mỗi nhóm có sheet và danh sách step_ids theo thứ tự thực hiện
 └─ completion      lời kết + đối chiếu tiêu chí của giảng viên với các bước
 ```
+
+`sheet_groups` mô tả các đoạn liên tiếp trong `steps`. Mỗi trang tính có tối đa một nhóm và mỗi bước thuộc
+đúng một nhóm. Trang tính của nhóm khớp với vùng `target` đầu tiên của bước, hoặc vùng `source` đầu tiên
+khi bước chỉ yêu cầu quan sát. Trường `sheet` bỏ trống ở vùng vẫn lấy từ `exercise.sheet`.
+Trình sửa dùng nhóm để đánh số bước và chọn trang tính xem trước. Bản v1 chưa có `sheet_groups` được
+hiển thị theo các đoạn liên tiếp có cùng trang tính. Thứ tự thực hiện và chấm vẫn lấy từ `steps`.
+
+**Red Flag (`checkpoints[]`)** là các cổng kiểm soát luồng, không phải lời hướng dẫn. Mỗi cờ có `after`
+(số thao tác của `guide` đứng trước cờ) và `checks` (id các điều kiện trong `checks` của bước, không dùng
+`observation_only` vì không kiểm chứng được); các cờ xếp theo `after` tăng dần. Desktop chấm mỗi lần đọc bài:
+
+- **Bằng chứng:** cờ chỉ được tính sau khi học viên đã thao tác trong bước — bài làm khác lần đọc đầu của
+  bước (kể cả chỉ đổi định dạng) hoặc đã sửa ô. File đề đạt sẵn tiêu chí không phải bằng chứng.
+- **Cờ đạt** (mọi điều kiện được trỏ tới chấm được và đạt): không dẫn lại các thao tác trước cờ, chuỗi dẫn
+  bắt đầu từ thao tác `after`. Cờ đạt xa nhất được dùng.
+- **Mọi cờ cuối luồng đạt** (`after` = số thao tác của `guide`), không vi phạm điều kiện toàn bài → hoàn
+  thành bước ngay (kể cả khi chọn vùng hay Đã xong chưa xong), hiện `pass_message`, dừng hướng dẫn và gợi ý.
+  Một cờ đạt không vượt qua được cờ cuối khác chưa đạt.
+- **Cờ cuối luồng chỉ được chấm khi học viên đã tới đoạn cuối** (mọi cờ giữa đã đạt). Đang làm đoạn trước
+  thì cờ cuối không báo sai (bài 07: gộp xong B16:B17 thì dẫn tiếp C16:C17, không báo C16:C17 chưa gộp).
+- **Cờ cuối luồng không đạt** *sau khi học viên đã thao tác ở đoạn cuối* (bài làm khác lúc vừa tới đoạn đó;
+  không có cờ giữa thì tính từ đầu bước) → bỏ chuỗi `guide`, khoanh đỏ các ô sai (tối đa 12 ô), gia sư nói
+  `fail_message` (hoặc phản hồi theo mã lỗi). Cờ giữa chưa đạt thì gia sư dẫn tiếp như bình thường.
+- **Chưa kiểm chứng:** điều kiện chưa chấm được, thiếu điều kiện hoặc đang vi phạm toàn bài → không bao giờ
+  tính là đạt.
+
+Trình sửa Web đặt cờ giữa các khối trên Sơ đồ nội dung. Khi bước có cờ, có khối Chọn trang tính (hoặc đã có
+`guide` chỉ gồm `select_sheet` / `select_cells` / `click`), khối Chọn trang tính → `select_sheet`, khối Vùng
+mục tiêu → `select_cells`, khối Chức năng → `click` theo đúng thứ tự trên sơ đồ để sinh lại `guide`; `guide` có
+chọn cột/dòng hay quan sát được giữ nguyên. Điều kiện do cờ thứ n sinh ra có id `<id bước>_cp<n>_<k>` (tiêu
+chí thứ k của cờ); bỏ cờ thì các điều kiện đó cũng được gỡ.
+
+Web và excel_core (Backend, Desktop) kiểm tầng 2 bằng cùng một bộ luật. Bộ ca dùng chung
+`schemas/tutor-script/v1/conformance/cross-reference.json` được chạy ở cả `test_cross_reference.py` và
+`editorLogic.test.ts`: thêm hay sửa luật ở một bên thì thêm ca vào đây để bên kia cũng phải theo. Báo cáo tự kiểm
+(tầng 3) lưu kèm mỗi bản được hiện trên trang soạn; câu lỗi giữ mẫu `bước <id>, điều kiện <n> (<loại>): …` và
+`bước <id>: cờ Red Flag <n> …` để Web khoanh đúng khối.
+
+Thứ tự thao tác trong `guide` (tầng 2, Web và excel_core cùng luật): Desktop dẫn từng đoạn của chuỗi, mỗi đoạn
+bắt đầu ở đầu chuỗi hoặc ngay sau một cờ (`after`). Trong một đoạn, `select_sheet` và chọn vùng (`select`,
+`select_cells`) chỉ được đứng đầu đoạn (mở trang tính rồi chọn vùng trên trang đó); riêng `select_cells` cuối
+chuỗi sau một `click` là "quay lại vùng nhập" và cần điều kiện `number_format`. `select_sheet {sheet, text}`:
+Desktop khoanh tab trang tính ở đáy cửa sổ Excel tới khi học viên mở đúng trang, rồi dẫn tiếp; không có
+`select_sheet` mà học viên đang ở trang khác thì Desktop vẫn khoanh tab trang tính cần mở.
+
+Vị trí thông báo (`task_anchor`, `notices[].anchor`) gồm `range` và `sheet` tùy chọn, phải nằm trên trang
+tính có trong `targets.cells` của bước. Desktop vẽ khung nét đứt màu tím ở vị trí đó: Thẻ yêu cầu không có
+nhãn và gia sư đứng cạnh khung; thông báo thường có nhãn là câu thông báo rút gọn, câu đầy đủ hiện trong
+cửa sổ gia sư. Khi đang dẫn từng thao tác (`guide`), khung thao tác được ưu tiên.
+
+Bước tương tác có thể dùng `guide` với `select_cells` để đợi học viên chọn đúng vùng ô, rồi dùng `observe`
+với `control: "NameBox"` để chỉ Hộp Tên trên thanh công thức. Điều kiện `learner_answer` cung cấp câu hỏi,
+đáp án và phản hồi cho khung trả lời Desktop. Học viên đọc phản hồi đúng trước khi bấm tiếp tục.
+
+Để bắt buộc chọn vùng trước khi hoàn thành bước, thêm điều kiện vào `checks`:
+`{"type": "range_selected", "sheet": "Thực hành", "range": "E7:E10"}`. Điều kiện này khác với
+`guide.select_cells`: `guide` chỉ dẫn vị trí, còn `range_selected` tham gia quyết định hoàn thành bước.
+Desktop ghi nhận vùng đã chọn đúng trong bước hiện tại; mọi điều kiện khác vẫn phải đạt. Tín hiệu từ
+bước cũ được loại bỏ khi chuyển bước, quay lại hoặc làm lại. Backend chỉ tự kiểm được cấu trúc của điều
+kiện và cảnh báo cần chạy thử trên Desktop.
 
 ### 2.1. Gợi ý 4 cấp
 
@@ -50,6 +114,11 @@ Lược đồ dùng `prefixItems` để bắt buộc **đúng 4 phần tử, đ�
 | 2 | Gợi ý công cụ | `text` | Cửa sổ gia sư |
 | 3 | Chỉ vị trí | `text` + `highlight[]` (vùng ô và/hoặc nút, **theo thứ tự**) | Cửa sổ gia sư + **overlay** trên Excel |
 | 4 | Hướng dẫn chi tiết | `text` + `actions[]` (≤ 10 thao tác), `alternative` tùy chọn | Cửa sổ gia sư |
+
+`guide[]` trong gợi ý cấp 4 theo mục 2.6 được dùng chung từ cấp 3. Gia sư khoanh vị trí của thao tác đang
+thực hiện. Khi có `select_cells`, gia sư chỉ nút sau khi vùng chọn khớp đúng phạm vi. Bỏ chọn hoặc chọn sai
+vùng sẽ đưa khung về thao tác chọn. Gợi ý cấp 4 chỉ có `actions[]` hiện từng dòng với nút xem thao tác trước
+và tiếp theo.
 
 Khi nào hiện cấp nào: [luat-goi-y.md](luat-goi-y.md).
 
@@ -118,8 +187,8 @@ trước (đã hoàn tác) thì phiên lùi về bước đó.
 | Tầng | Kiểm gì | Ở đâu | Có từ |
 |---|---|---|---|
 | 1. Lược đồ | Cấu trúc, kiểu, tham số, đúng 4 cấp gợi ý | `excel_core.script.schema_issues()` (`jsonschema`) | T3.2 |
-| 2. Tham chiếu chéo | id bước, id điều kiện không trùng; `reference_ids`, `completion.step_ids` trỏ tới cái có thật; `feedback.code` và `signals.immediate_codes` là mã mà điều kiện của bước (hoặc điều kiện toàn bài) **trả về được**; một mã chỉ một phản hồi; vùng/nút `highlight` nằm trong `targets` của bước; `expected.range` cùng kích thước vùng kiểm | `excel_core.script.cross_reference_issues()` | T4.5 |
-| 3. Tự kiểm trên file | Mọi điều kiện **đạt trên đáp án**; mọi bước **chưa đạt trên đề** (điều kiện riêng lẻ đạt sẵn chỉ là cảnh báo: điều kiện giữ); điều kiện toàn bài đạt trên cả hai; **độ phủ diff** theo loại thay đổi (thay đổi định dạng số phải có điều kiện `number_format` phủ...); chữ gợi ý không có địa chỉ ô và số liệu không có trong bài. Kịch bản có `operation`: so trên trạng thái ngay trước/sau từng bước; làm hết các thao tác phải ra bố cục, dòng/cột ẩn như đáp án; thao tác vô nghĩa (hiện cột đang không ẩn) là lỗi | `excel_core.script.self_check_files()`, Backend (T5.5) | T4.5, T5.9 |
+| 2. Tham chiếu chéo | id bước, id điều kiện không trùng; `reference_ids`, `completion.step_ids` trỏ tới cái có thật; `feedback.code` và `signals.immediate_codes` là mã mà điều kiện của bước (hoặc điều kiện toàn bài) **trả về được**; một mã chỉ một phản hồi; vùng/nút `highlight` nằm trong `targets` của bước; vị trí thông báo nằm trên trang tính của bước; Red Flag trỏ tới điều kiện có thật, không phải `observation_only`, `after` tăng dần và không vượt số thao tác của `guide`; `expected.range` cùng kích thước vùng kiểm | `excel_core.script.cross_reference_issues()` | T4.5 |
+| 3. Tự kiểm trên file | Mọi điều kiện **đạt trên đáp án**; mọi bước **chưa đạt trên đề** (điều kiện riêng lẻ đạt sẵn chỉ là cảnh báo: điều kiện giữ); mỗi cờ Red Flag **chưa đạt trên đề** (cờ đạt sẵn là lỗi vì không chứng minh được học viên đã làm); điều kiện toàn bài đạt trên cả hai; **độ phủ diff** theo loại thay đổi (thay đổi định dạng số phải có điều kiện `number_format` phủ...); chữ gợi ý không có địa chỉ ô và số liệu không có trong bài. Kịch bản có `operation`: so trên trạng thái ngay trước/sau từng bước; làm hết các thao tác phải ra bố cục, dòng/cột ẩn như đáp án; thao tác vô nghĩa (hiện cột đang không ẩn) là lỗi | `excel_core.script.self_check_files()`, Backend (T5.5) | T4.5, T5.9 |
 
 Kết quả tầng 3 chia **lỗi** (phải sửa trước khi gửi duyệt) và **cảnh báo** (giảng viên xem lại). Kiểm nhanh một kịch bản:
 

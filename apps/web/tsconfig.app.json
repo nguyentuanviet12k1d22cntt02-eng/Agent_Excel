@@ -20,7 +20,11 @@
     "noUncheckedIndexedAccess": true,
     "noUncheckedSideEffectImports": true,
     "baseUrl": ".",
-    "paths": { "@/*": ["src/*"], "@schemas/*": ["../../schemas/*"] }
+    "paths": {
+      "@/*": ["src/*"],
+      "@schemas/*": ["../../schemas/*"],
+      "@excel-data/*": ["../../packages/excel_core/src/excel_core/data/*"]
+    }
   },
   "include": ["src"]
 }

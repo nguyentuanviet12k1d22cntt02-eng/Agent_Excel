@@ -1,0 +1,306 @@
+.block-canvas {
+  --block-gap: 25px;
+  min-width: 0;
+  background: white;
+  border: 1px solid var(--studio-line);
+  border-radius: var(--radius);
+  box-shadow: var(--studio-shadow);
+  position: relative;
+}
+
+.block-canvas__toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 16px;
+}
+
+.block-canvas__toolbar h2,
+.block-canvas__toolbar p {
+  margin: 0;
+}
+
+.block-canvas__toolbar h2 {
+  margin-bottom: 3px;
+}
+
+.block-canvas__add[draggable="true"],
+.block-canvas__card[draggable="true"] {
+  cursor: grab;
+}
+
+.block-canvas__add:active,
+.block-canvas__card[draggable="true"]:active {
+  cursor: grabbing;
+}
+
+.block-canvas__board {
+  display: grid;
+  gap: 12px;
+  padding: 12px 16px 17px;
+  background:
+    radial-gradient(#c5d4ed 1px, transparent 1px) 0 0 / 14px 14px,
+    #f1f6ff;
+  border-top: 1px solid var(--studio-line);
+  border-radius: 0 0 var(--radius) var(--radius);
+}
+
+.block-canvas__lane {
+  min-width: 0;
+}
+
+.block-canvas__lane h3 {
+  margin: 0 0 3px;
+  font-size: 0.86rem;
+  overflow-wrap: anywhere;
+}
+
+.block-canvas__lane-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 3px;
+}
+
+.block-canvas__lane-head h3 {
+  margin: 0;
+}
+
+.block-canvas__lane-head h3[draggable="true"] {
+  cursor: grab;
+}
+
+.block-canvas__lane-actions {
+  display: inline-flex;
+  gap: 4px;
+}
+
+.block-canvas__lane-actions .btn {
+  min-width: 26px;
+  padding: 0 6px;
+  line-height: 1.4;
+}
+
+.block-canvas__lane[data-dragging] {
+  opacity: 0.5;
+}
+
+.block-canvas__lane[data-drop] {
+  outline: 2px dashed var(--studio-blue);
+  outline-offset: 4px;
+  border-radius: 8px;
+}
+
+.block-canvas__lane h3 > span {
+  margin-inline-start: 6px;
+  color: var(--studio-muted);
+  font-weight: 400;
+  font-size: 0.78rem;
+}
+
+.block-canvas__nodes {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(166px, 220px);
+  align-items: stretch;
+  gap: var(--block-gap);
+  overflow-x: auto;
+  padding: 5px 4px 8px;
+  margin: 0 -4px;
+  list-style: none;
+}
+
+.block-canvas__node {
+  position: relative;
+  min-width: 0;
+}
+
+.block-canvas__node + .block-canvas__node::before {
+  content: "→";
+  position: absolute;
+  inset-inline-end: 100%;
+  top: calc(50% - 0.7em);
+  width: var(--block-gap);
+  color: var(--studio-blue);
+  text-align: center;
+}
+
+.block-canvas__card {
+  display: grid;
+  gap: 5px;
+  align-content: start;
+  width: 100%;
+  height: 100%;
+  padding: 9px 10px;
+  background: white;
+  border: 1px solid var(--studio-line);
+  border-radius: 10px;
+  color: var(--studio-ink);
+  box-shadow: 0 3px 8px rgb(30 63 120 / 8%);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+  user-select: none;
+  transition:
+    background-color var(--studio-duration) ease,
+    box-shadow var(--studio-duration) ease,
+    border-color var(--studio-duration) ease;
+}
+
+.block-canvas__card:hover,
+.block-canvas__card[aria-current="true"] {
+  border-color: var(--studio-blue);
+}
+
+.block-canvas__card[aria-current="true"] {
+  background: var(--studio-tint);
+  box-shadow: inset 0 0 0 1px var(--studio-blue);
+}
+
+.block-canvas__card > strong {
+  font-size: 0.9rem;
+}
+
+.block-canvas__card-top {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  padding-inline-end: 22px;
+}
+
+.block-canvas__metadata {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
+.block-canvas__metadata {
+  color: var(--studio-muted);
+  font-size: 0.75rem;
+}
+
+.block-canvas__metadata code {
+  border-radius: 4px;
+  padding: 2px 5px;
+  background: var(--studio-tint);
+  color: var(--studio-blue);
+}
+
+.block-canvas__number {
+  display: grid;
+  place-items: center;
+  min-width: 25px;
+  height: 25px;
+  border-radius: 6px;
+  background: #e8f0ff;
+  color: var(--studio-blue);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.block-canvas__grip {
+  width: 11px;
+  height: 15px;
+  margin-inline-start: auto;
+  background: radial-gradient(var(--studio-muted) 1px, transparent 1.5px) 0 0 / 5px 5px;
+  opacity: 0.8;
+}
+
+.block-canvas__delete-btn,
+.block-canvas__edit-btn {
+  position: absolute;
+  top: 9px;
+  right: 10px;
+  width: 22px;
+  height: 22px;
+  display: grid;
+  place-items: center;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--studio-muted);
+  cursor: pointer;
+  padding: 0;
+  opacity: 0.7;
+  transition:
+    background-color var(--studio-duration) ease,
+    color var(--studio-duration) ease,
+    border-color var(--studio-duration) ease,
+    opacity var(--studio-duration) ease;
+  z-index: 2;
+}
+
+.block-canvas__node:hover .block-canvas__delete-btn,
+.block-canvas__delete-btn:focus-visible,
+.block-canvas__node:hover .block-canvas__edit-btn,
+.block-canvas__edit-btn:focus-visible {
+  opacity: 1;
+}
+
+/* Nút sửa nằm bên trái nút xóa; chừa chỗ để chấm kéo thả của khối không bị đè */
+.block-canvas__edit-btn {
+  right: 36px;
+}
+
+.block-canvas__node:has(> .block-canvas__edit-btn) > .block-canvas__card .block-canvas__card-top {
+  padding-inline-end: 26px;
+}
+
+.block-canvas__edit-btn:hover {
+  background: var(--studio-blue-soft, #e0ecff);
+  color: var(--studio-blue, #1d4ed8);
+  border-color: currentColor;
+  opacity: 1;
+}
+
+.block-canvas__delete-btn:hover {
+  background: #fee2e2;
+  color: #dc2626;
+  border-color: #fca5a5;
+  opacity: 1;
+}
+
+.block-canvas__node[data-dragging="true"] {
+  opacity: 0.5;
+}
+
+.block-canvas__node[data-drop-before="true"] > .block-canvas__card {
+  box-shadow: -4px 0 var(--studio-blue);
+}
+
+.block-canvas__node[data-drop-after="true"] > .block-canvas__card {
+  box-shadow: 4px 0 var(--studio-blue);
+}
+
+.block-canvas__empty,
+.block-canvas__drop {
+  display: grid;
+  place-content: center;
+  gap: 3px;
+  min-height: 75px;
+  padding: 10px;
+  border: 1px dashed var(--studio-blue);
+  border-radius: 9px;
+  background: #f9fbff;
+  color: var(--studio-blue);
+  font-size: 0.85rem;
+  text-align: center;
+}
+
+.block-canvas__empty[data-drop="true"],
+.block-canvas__drop[data-drop="true"] {
+  background: #dce9ff;
+  border-style: solid;
+}
+
+.block-canvas__status {
+  display: grid;
+  gap: 8px;
+  padding: 10px 16px;
+  border-top: 1px solid var(--studio-line);
+}

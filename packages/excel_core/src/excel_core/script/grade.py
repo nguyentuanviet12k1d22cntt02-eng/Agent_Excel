@@ -18,7 +18,7 @@ from typing import Any
 from excel_core.checks import CheckContext, CheckResult, CheckStatus, read_requests, run_check
 from excel_core.procedure import ProcedureError, structure_changes
 from excel_core.readers import read_workbook
-from excel_core.script.self_check import is_procedure, self_check_request, step_states
+from excel_core.script.self_check import is_procedure, procedure_sheets, self_check_request, step_states
 from excel_core.snapshot import WorkbookSnapshot, merge_requests
 
 type Script = Mapping[str, Any]
@@ -113,11 +113,6 @@ def grade(
     return GradeReport(_grade_checks(list(script.get("global_checks", [])), ctx), tuple(steps))
 
 
-def _same_structure(expected: WorkbookSnapshot, current: WorkbookSnapshot, sheet: str) -> bool:
-    """Bố cục (chèn/xóa), dòng/cột ẩn của file bài làm giống trạng thái mong đợi."""
-    return not structure_changes(expected, current, sheet)
-
-
 def _procedure_progress(
     script: Script,
     steps: list[StepGrade],
@@ -126,7 +121,7 @@ def _procedure_progress(
     solution: WorkbookSnapshot,
 ) -> list[StepGrade]:
     """Bước quy trình đã qua / đang làm / chưa tới, theo trạng thái mong đợi khớp với file bài làm."""
-    sheet = script["exercise"]["sheet"]
+    sheets = procedure_sheets(script)
     try:
         states = step_states(script, starter, solution)
     except ProcedureError:
@@ -141,7 +136,7 @@ def _procedure_progress(
         (
             n
             for n, state in candidates
-            if _same_structure(state, current, sheet)
+            if all(not structure_changes(state, current, sheet) for sheet in sheets)
             and (n == 0 or steps[procedural[n - 1]].status == CheckStatus.PASSED)
         ),
         default=None,

@@ -35,9 +35,31 @@
       "maxItems": 30,
       "items": { "$ref": "#/$defs/step" }
     },
+    "sheet_groups": {
+      "description": "Nhóm các bước theo trang tính. Ghép các danh sách step_ids theo thứ tự nhóm phải ra đúng thứ tự steps.",
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 30,
+      "items": { "$ref": "#/$defs/sheet_group" }
+    },
     "completion": { "$ref": "#/$defs/completion" }
   },
   "$defs": {
+    "sheet_group": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["sheet", "step_ids"],
+      "properties": {
+        "sheet": { "description": "Trang tính chính của nhóm.", "$ref": "#/$defs/sheet_name" },
+        "step_ids": {
+          "description": "Mã các bước của nhóm theo thứ tự thực hiện.",
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/id" }
+        }
+      }
+    },
     "id": {
       "description": "Mã định danh trong kịch bản: chữ thường, số, gạch dưới.",
       "type": "string",
@@ -93,6 +115,49 @@
           "enum": ["target", "source"]
         },
         "label": { "description": "Tên gọi để hiện cho học viên, ví dụ \"cột Số lượng\".", "type": "string", "maxLength": 60 }
+      }
+    },
+    "checkpoint": {
+      "description": "Một Red Flag — cổng kiểm soát luồng đặt sau `after` thao tác đầu của guide. Mọi điều kiện được trỏ tới ĐẠT (chấm được) thì không dẫn lại các thao tác trước cờ; cờ ở cuối luồng (after = số thao tác của guide) đạt thì bước hoàn thành ngay. Cờ cuối KHÔNG ĐẠT sau khi học viên đã sửa bài thì gia sư chỉ đúng ô sai để sửa, không dẫn lại từ đầu.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["after", "checks", "pass_message"],
+      "properties": {
+        "after": {
+          "description": "Số thao tác của guide đứng trước cờ (0 = trước thao tác đầu tiên).",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 20
+        },
+        "checks": {
+          "description": "id các điều kiện trong checks của bước làm bằng chứng. Không dùng observation_only (tự xác nhận, không kiểm chứng được).",
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/id" }
+        },
+        "pass_message": { "description": "Câu báo khi kết quả tại cờ đã đúng.", "$ref": "#/$defs/message" },
+        "fail_message": { "description": "Câu dẫn sửa khi kết quả chưa đúng. Bỏ trống thì dùng phản hồi theo mã lỗi hoặc câu mặc định.", "$ref": "#/$defs/message" }
+      }
+    },
+    "notice_anchor": {
+      "description": "Ô hoặc vùng trên trang tính mà thông báo hiện cạnh. sheet bỏ trống thì lấy exercise.sheet.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["range"],
+      "properties": {
+        "sheet": { "$ref": "#/$defs/sheet_name" },
+        "range": { "$ref": "#/$defs/range" }
+      }
+    },
+    "notice": {
+      "description": "Một thông báo thường. Có anchor thì hiện cạnh vùng đó trên Excel; không có thì hiện trong cửa sổ gia sư.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["text"],
+      "properties": {
+        "text": { "$ref": "#/$defs/message" },
+        "anchor": { "$ref": "#/$defs/notice_anchor" }
       }
     },
     "ui_target": {
@@ -175,6 +240,19 @@
         {
           "type": "object",
           "additionalProperties": false,
+          "required": ["action", "sheet", "text"],
+          "properties": {
+            "action": {
+              "const": "select_sheet",
+              "description": "Mở trang tính (bấm tab ở đáy cửa sổ Excel). Đặt ở đầu chuỗi hoặc ngay sau một Red Flag."
+            },
+            "sheet": { "$ref": "#/$defs/sheet_name" },
+            "text": { "$ref": "#/$defs/message" }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
           "required": ["action", "axis", "lines", "text"],
           "properties": {
             "action": { "const": "select" },
@@ -191,11 +269,21 @@
         {
           "type": "object",
           "additionalProperties": false,
+          "required": ["action", "range", "text"],
+          "properties": {
+            "action": { "const": "select_cells" },
+            "range": { "description": "Vùng ô cần chọn đúng trên trang tính đang được hướng dẫn.", "$ref": "#/$defs/range" },
+            "text": { "$ref": "#/$defs/message" }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
           "required": ["action", "control", "text"],
           "properties": {
-            "action": { "const": "click" },
+            "action": { "enum": ["click", "observe"] },
             "control": {
-              "description": "idMso của nút Ribbon, hoặc mã mục trong menu thả xuống (ColumnsUnhide, SheetColumnsDelete…: Desktop tra danh mục menu).",
+              "description": "idMso của nút Ribbon, mã mục menu thả xuống hoặc NameBox để chỉ Hộp Tên của Excel.",
               "type": "string",
               "pattern": "^[A-Za-z][A-Za-z0-9_]*$"
             },
@@ -238,6 +326,23 @@
           "description": "Thẻ yêu cầu: nói học viên phải đạt gì, KHÔNG nói cách làm. Luôn hiện khi đang ở bước này.",
           "$ref": "#/$defs/message"
         },
+        "task_anchor": {
+          "description": "Vị trí hiện Thẻ yêu cầu: gia sư đứng cạnh vùng này. Bỏ trống thì gia sư đứng cạnh cửa sổ gia sư.",
+          "$ref": "#/$defs/notice_anchor"
+        },
+        "notices": {
+          "description": "Thông báo thường (lưu ý, ghi chú) hiện khi đang ở bước này, theo thứ tự. Không thay Thẻ yêu cầu.",
+          "type": "array",
+          "maxItems": 5,
+          "items": { "$ref": "#/$defs/notice" }
+        },
+        "checkpoints": {
+          "description": "Red Flag — các điểm kiểm tra theo thứ tự trong luồng của bước (after tăng dần).",
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 8,
+          "items": { "$ref": "#/$defs/checkpoint" }
+        },
         "skills": { "description": "Ghi đè exercise.skills cho riêng bước này.", "$ref": "#/$defs/exercise/properties/skills" },
         "targets": {
           "type": "object",
@@ -260,7 +365,7 @@
           "description": "Chuỗi thao tác dẫn từng bước trên Excel: gia sư chỉ khoanh MỘT chỗ mỗi lúc (chọn vùng xong mới chỉ nút, mở menu xong mới chỉ mục trong menu); làm lệch (bỏ chọn, đóng menu) thì quay lại chỗ đó.",
           "type": "array",
           "minItems": 1,
-          "maxItems": 8,
+          "maxItems": 20,
           "items": { "$ref": "#/$defs/guide_item" }
         },
         "feedback": {
@@ -372,6 +477,13 @@
         "text": true,
         "reference_ids": true,
         "actions": { "type": "array", "minItems": 1, "maxItems": 10, "items": { "$ref": "#/$defs/message" } },
+        "guide": {
+          "description": "Chuỗi thao tác dùng chung ở cấp 3 và 4. Sau khi chọn đúng vùng mới chỉ nút hoặc mục menu, mất vùng chọn thì trở lại thao tác chọn.",
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 20,
+          "items": { "$ref": "#/$defs/guide_item" }
+        },
         "alternative": { "description": "Cách làm khác (nếu có).", "$ref": "#/$defs/message" }
       },
       "unevaluatedProperties": false
@@ -468,7 +580,9 @@
         { "$ref": "#/$defs/check_header_footer" },
         { "$ref": "#/$defs/check_chart" },
         { "$ref": "#/$defs/check_printed_to_pdf" },
-        { "$ref": "#/$defs/check_observation_only" }
+        { "$ref": "#/$defs/check_observation_only" },
+        { "$ref": "#/$defs/check_learner_answer" },
+        { "$ref": "#/$defs/check_range_selected" }
       ]
     },
     "check_value_equals": {
@@ -785,6 +899,29 @@
       "required": ["type"],
       "properties": {
         "type": { "const": "printed_to_pdf" }, "id": true, "sheet": true, "description": true
+      },
+      "additionalProperties": false
+    },
+    "check_range_selected": {
+      "description": "Học viên đã chọn đúng toàn bộ vùng ô trên đúng trang tính trong bước hiện tại. Ghi nhận đến khi rời bước; quay lại hoặc làm lại bước phải chọn lại. Chỉ chấm được trong phiên Desktop. Mã lỗi: range_not_selected.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "range"],
+      "properties": {
+        "type": { "const": "range_selected" }, "id": true, "sheet": true, "description": true,
+        "range": { "description": "Vùng ô phải được chọn đúng toàn bộ trong bước hiện tại.", "$ref": "#/$defs/range" }
+      }
+    },
+    "check_learner_answer": {
+      "description": "Chấm câu trả lời nhập trên Desktop. Mã lỗi: answer_required, wrong_answer.",
+      "type": "object",
+      "required": ["type", "prompt", "answer", "correct_message", "wrong_message"],
+      "properties": {
+        "type": { "const": "learner_answer" }, "id": true, "sheet": true, "description": true,
+        "prompt": { "description": "Câu hỏi hiện trên khung trả lời.", "$ref": "#/$defs/message" },
+        "answer": { "description": "Câu trả lời đúng, so không phân biệt hoa thường và bỏ khoảng trắng hai đầu.", "type": "string", "minLength": 1, "maxLength": 120, "pattern": "\\S" },
+        "correct_message": { "description": "Lời chúc mừng và giải thích khi trả lời đúng.", "$ref": "#/$defs/message" },
+        "wrong_message": { "description": "Giải thích khi trả lời sai, giúp học viên thử lại.", "$ref": "#/$defs/message" }
       },
       "additionalProperties": false
     },

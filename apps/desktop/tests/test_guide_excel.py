@@ -13,11 +13,12 @@ import pytest
 
 from excel_core.checks import CheckContext, run_check
 from excel_core.procedure import Operation
+from excel_core.ribbon_catalog import MENU_ITEMS, ribbon_locator
 from excel_core.snapshot import CELL_GROUPS, RangeRequest, ReadRequest
 from tutor_desktop.__main__ import layout_starter
 from tutor_desktop.agent.guide import Guide, GuideItem
 from tutor_desktop.agent.preview_session import PreviewSession
-from tutor_desktop.monitor.excel_link import UIA_ERRORS, ExcelLink
+from tutor_desktop.monitor.excel_link import UIA_ERRORS, ExcelLink, dialog_hwnd
 from tutor_desktop.monitor.watcher import ExcelWatcher
 
 logger = logging.getLogger(__name__)
@@ -57,31 +58,15 @@ def _move(excel, width=1600, height=900):
 
 
 @pytest.fixture(scope="module")
-def isolated_excel():
-    import pythoncom
+def isolated_excel(isolated_excel_session):
     import uiautomation as auto
-    import win32com.client
 
-    pythoncom.CoInitialize()
-    excel = None
-    try:
-        excel = win32com.client.DispatchEx("Excel.Application")
-        excel.DisplayAlerts = False
+    with isolated_excel_session() as excel:
         _move(excel)
         excel.Visible = True
         _move(excel)
         with auto.UIAutomationInitializerInThread():
             yield excel
-    finally:
-        try:
-            if excel is not None:
-                try:
-                    for i in range(excel.Workbooks.Count, 0, -1):
-                        excel.Workbooks(i).Close(SaveChanges=False)
-                finally:
-                    excel.Quit()
-        finally:
-            pythoncom.CoUninitialize()
 
 
 @pytest.fixture
@@ -143,6 +128,185 @@ def _guide(axis, names, controls):
         ),
         SHEET,
     )
+
+
+def _log_excel_version(link):
+    logger.info(
+        "Excel %s, build %s, LCID %s",
+        link.excel.Version,
+        link.excel.Build,
+        link.excel.LanguageSettings.LanguageID(2),
+    )
+
+
+def test_catalog_marks_merge_button_and_unmerge_item(open_sample):
+    import win32con
+    import win32gui
+
+    link = open_sample("a01")
+    _log_excel_version(link)
+    win32gui.SetWindowPos(link.hwnd, 0, 30, 30, 1400, 800, win32con.SWP_NOZORDER | win32con.SWP_NOACTIVATE)
+    _select_tab(link)
+    sheet = link.workbook.Worksheets(SHEET)
+    sheet.Range("B8:B9").Merge()
+    sheet.Range("B8").Select()
+    merge = link.ui_target("MergeCenter", "TabHome")
+    assert merge and merge[1] == "control"
+    name_box = link.ui_target("NameBox", None)
+    assert name_box and name_box[1] == "control"
+    dropdown = "MergeCenterMenu_Dropdown"
+    target = "UnmergeCells"
+    guide = Guide(
+        (
+            GuideItem("select_cells", "Chọn ô gộp", range="B8:B9"),
+            GuideItem("click", "Mở menu Gộp ô", control=dropdown, tab="TabHome"),
+            GuideItem("click", "Bỏ gộp ô", control=target, tab="TabHome"),
+        ),
+        SHEET,
+    )
+    watcher = ExcelWatcher(link.path)
+    (before,) = _mark_at(watcher, link, guide, 1)
+    assert link.ui_target(target, "TabHome") == (before.rect, "parent")
+    root = _pattern(link._ribbon_control(dropdown))
+    assert root is not None
+    previous = win32gui.GetForegroundWindow()
+    try:
+        button = link._ribbon_control(dropdown)
+        assert button is not None
+        win32gui.SetForegroundWindow(link.hwnd)
+        # Expand() của nút tách có thể báo Expanded dù menu chưa được vẽ trên Excel.
+        button.GetLegacyIAccessiblePattern().DoDefaultAction()
+        (item,) = _mark_at(watcher, link, guide, 2)
+        element = link._menu_element(target)
+        assert element is not None and element.Name == "Unmerge Cells"
+        assert link.ui_target(target, "TabHome") == (item.rect, "control")
+        assert item.role == "menu" and item.rect != before.rect
+        for code in ("MergeAcross", "MergeCells"):
+            option = link.ui_target(code, "TabHome")
+            assert option and option[1] == "control" and option[0] != item.rect
+    finally:
+        root.Collapse()
+        if previous and previous != link.hwnd:
+            with contextlib.suppress(win32gui.error):
+                win32gui.SetForegroundWindow(previous)
+    assert _mark_at(watcher, link, guide, 1) == [before]
+
+
+def test_catalog_marks_text_in_number_format_list(open_sample):
+    """Ô Number Format: chưa mở thì chỉ vào ô; mở rồi thì khoanh dòng Text, Text còn khuất thì nhắc cuộn."""
+    import uiautomation as auto
+    import win32api
+    import win32con
+    import win32gui
+
+    link = open_sample("a01")
+    _log_excel_version(link)
+    # Excel hẹp thu nhóm Number thành một nút (PH-24): mở rộng bằng màn hình để ô Number Format hiện đủ
+    width = win32api.GetSystemMetrics(win32con.SM_CXSCREEN)
+    win32gui.SetWindowPos(link.hwnd, 0, 0, 0, width, 900, win32con.SWP_NOZORDER | win32con.SWP_NOACTIVATE)
+    _select_tab(link)
+    link.workbook.Worksheets(SHEET).Range("F7:F10").Select()
+    gallery, target = "NumberFormatGallery", "NumberFormatText"
+    guide = Guide(
+        (
+            GuideItem("select_cells", "Chọn F7:F10", range="F7:F10"),
+            GuideItem("click", "Mở danh sách định dạng số", control=gallery, tab="TabHome"),
+            GuideItem("click", "Chọn Text", control=target, tab="TabHome"),
+        ),
+        SHEET,
+    )
+    watcher = ExcelWatcher(link.path)
+    (closed,) = _mark_at(watcher, link, guide, 1)
+    assert link.ui_target(target, "TabHome") == (closed.rect, "parent")
+    combo = _pattern(link._ribbon_control(gallery))
+    assert combo is not None
+    previous = win32gui.GetForegroundWindow()
+    try:
+        win32gui.SetForegroundWindow(link.hwnd)
+        combo.Expand()
+        (mark,) = _mark_at(watcher, link, guide, 2)
+        element = link._menu_element(target)
+        assert element is not None and element.ControlTypeName == "ListItemControl" and element.Name == "Text"
+        general = link.ui_target("NumberFormatGeneral", "TabHome")
+        assert general and general[1] == "control"
+        # Mọi dòng khai báo trong danh mục đều tìm được khi danh sách đang mở (đã kiểm trên Excel)
+        for code in [key for key, item in MENU_ITEMS.items() if item.parent == gallery]:
+            found = link.ui_target(code, "TabHome")
+            assert found and found[1] in {"control", "scroll"}, code
+        logger.info("Dòng Text đang khuất trong danh sách: %s", element.IsOffscreen)
+        if element.IsOffscreen:
+            assert mark.label == "3/3. Cuộn danh sách để thấy: Chọn Text" and mark.role == "location"
+            assert link.ui_target(target, "TabHome") == (mark.rect, "scroll")
+            element.GetPattern(auto.PatternId.ScrollItemPattern).ScrollIntoView()
+            time.sleep(0.3)
+            (mark,) = _mark_at(watcher, link, guide, 2)
+        r = element.BoundingRectangle
+        assert mark.role == "menu" and mark.rect == (r.left, r.top, r.right, r.bottom)
+        assert link.ui_target(target, "TabHome") == (mark.rect, "control")
+    finally:
+        combo.Collapse()
+        if previous and previous != link.hwnd:
+            with contextlib.suppress(win32gui.error):
+                win32gui.SetForegroundWindow(previous)
+    assert _mark_at(watcher, link, guide, 1) == [closed]
+
+
+def test_catalog_marks_filter_on_data_tab(open_sample):
+    link = open_sample("a01")
+    _log_excel_version(link)
+    _select_tab(link, "TabData")
+    target = link.ui_target("Filter", "TabData")
+    assert target and target[1] == "control"
+
+
+def test_catalog_marks_format_cells_dialog(open_sample):
+    import uiautomation as auto
+    import win32con
+    import win32gui
+
+    link = open_sample("a01")
+    _log_excel_version(link)
+    _select_tab(link)
+    owner = link.hwnd
+    launcher = "FormatCellsNumberDialog"
+    code = "FormatCellsWindow"
+    guide = Guide(
+        (
+            GuideItem("click", "Mở Định dạng ô", control=launcher, tab="TabHome"),
+            GuideItem("observe", "Xem hộp thoại Định dạng ô", control=code, tab="TabHome"),
+        ),
+        SHEET,
+    )
+    watcher = ExcelWatcher(link.path)
+    (before,) = _mark_at(watcher, link, guide, 0)
+
+    def invoke():
+        with auto.UIAutomationInitializerInThread():
+            button = auto.ControlFromHandle(owner).ButtonControl(AutomationId=launcher, searchDepth=30)
+            button.GetInvokePattern().Invoke()
+
+    worker = threading.Thread(target=invoke, daemon=True)
+    worker.start()
+    locator = ribbon_locator(code, "TabHome")
+    assert locator is not None
+    try:
+        deadline = time.monotonic() + 5
+        hwnd = None
+        while time.monotonic() < deadline:
+            hwnd = dialog_hwnd(owner, locator)
+            if hwnd is not None:
+                break
+            time.sleep(0.05)
+        assert hwnd, "Không tìm thấy cửa sổ Format Cells của workbook thử"
+        (mark,) = watcher._guide_marks(link, guide, busy=True)
+        assert watcher._guide_index == 1 and mark.role == "menu"
+        assert mark.rect == win32gui.GetWindowRect(hwnd)
+        assert mark.rect != before.rect
+    finally:
+        hwnd = dialog_hwnd(owner, locator)
+        if hwnd:
+            win32gui.PostMessage(hwnd, win32con.WM_CLOSE, 0, 0)
+        worker.join(timeout=3)
 
 
 @pytest.mark.parametrize(
@@ -320,6 +484,38 @@ def test_guide_returns_after_changing_sheet_and_workbook(open_sample):
     _mark_at(watcher, link, guide, 1)
 
 
+def test_leaving_the_steps_sheet_points_back_to_its_tab(open_sample):
+    """Bước làm ở "Bài tập" mà học viên mở "Đối chiếu": đọc đúng trang đang mở, chỉ tab "Bài tập" (tab có thật
+    trên Excel), nhớ cuộn lại vùng làm bài; ở đúng trang hoặc đang ở file khác thì không chỉ."""
+    from tutor_desktop.agent.preview_session import Highlight  # noqa: PLC0415
+
+    link = open_sample("b09")
+    watcher = ExcelWatcher(link.path)
+    focus = Highlight("Vùng làm bài", "D5", SHEET)
+    watcher.set_visuals([], None, focus, (SHEET,))
+    assert link.active_sheet_name() == SHEET
+    assert watcher._wrong_sheet_marks(link, (SHEET,)) is None
+
+    link.workbook.Worksheets("Đối chiếu").Activate()
+    watcher._focus = None  # đã cuộn tới vùng làm bài lúc vào bước
+    assert link.active_sheet_name() == "Đối chiếu"
+    (tab,) = watcher._wrong_sheet_marks(link, (SHEET,)) or [None]
+    assert tab is not None and tab.label == f"Bấm vào trang tính {SHEET} để làm tiếp"
+    assert tab.rect == link.sheet_tab_rect(SHEET) and watcher._waiting_sheet == SHEET
+    assert watcher._focus == focus
+    assert watcher._wrong_sheet_marks(link, (SHEET, "Đối chiếu")) is None  # trang vùng nguồn: không lệch
+
+    other = link.excel.Workbooks.Add()
+    try:
+        assert link.active_sheet_name() is None
+        assert watcher._wrong_sheet_marks(link, (SHEET,)) is None
+    finally:
+        other.Close(SaveChanges=False)
+    link.workbook.Worksheets(SHEET).Activate()
+    assert watcher._wrong_sheet_marks(link, (SHEET,)) is None
+    assert link.reveal_cells(focus.range, SHEET)
+
+
 @pytest.mark.parametrize(
     ("axis", "expected"), [("cols", n) for n in (8.43, 12, 12.5, 20)] + [("rows", n) for n in (15, 18.75, 30)]
 )
@@ -344,7 +540,7 @@ def test_watcher_emits_closed_when_its_workbook_closes(isolated_excel, tmp_path)
     shutil.copyfile(BOOKS / "a01/de.xlsx", copy)
     watcher = ExcelWatcher(copy, excel_factory=lambda: isolated_excel)
     signals = []
-    watcher.set_guide(_guide("cols", ("F",), (FORMAT, HIDE)))
+    watcher.set_visuals([], _guide("cols", ("F",), (FORMAT, HIDE)))
     watcher.opened.connect(lambda name: isolated_excel.Workbooks(name).Close(SaveChanges=False))
     watcher.closed.connect(lambda: signals.append("closed"))
     watcher.failed.connect(signals.append)

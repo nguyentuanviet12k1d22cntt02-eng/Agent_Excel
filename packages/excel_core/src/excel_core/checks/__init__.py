@@ -22,11 +22,13 @@ from excel_core.checks import (
     header_footer,
     is_formula,
     layout_matches,
+    learner_answer,
     merged,
     number_format,
     observation_only,
     page_setup,
     printed_to_pdf,
+    range_selected,
     row_col_hidden,
     row_col_size,
     sheet_exists,
@@ -45,7 +47,7 @@ from excel_core.checks.base import (
     Read,
     Source,
 )
-from excel_core.snapshot import ReadRequest, SheetNotFoundError, merge_requests
+from excel_core.snapshot import ReadRequest, SnapshotMissingError, merge_requests
 
 _MODULES: tuple[ModuleType, ...] = (
     value_equals,
@@ -73,6 +75,8 @@ _MODULES: tuple[ModuleType, ...] = (
     chart,
     printed_to_pdf,
     observation_only,
+    learner_answer,
+    range_selected,
 )
 
 
@@ -88,7 +92,9 @@ DEFINITIONS: dict[str, CheckDefinition] = {
     m.TYPE: CheckDefinition(m.TYPE, tuple(m.CODES), m.reads, m.evaluate) for m in _MODULES
 }
 # Chỉ Desktop chấm được (sự kiện, xác nhận của học viên): tự kiểm trên file bỏ qua
-LIVE_ONLY_TYPES = frozenset({printed_to_pdf.TYPE, observation_only.TYPE})
+LIVE_ONLY_TYPES = frozenset(
+    {printed_to_pdf.TYPE, observation_only.TYPE, learner_answer.TYPE, range_selected.TYPE}
+)
 
 
 def codes_for(check_type: str) -> tuple[str, ...]:
@@ -126,7 +132,9 @@ def run_check(check: CheckSpec, ctx: CheckContext) -> CheckResult:
         return CheckResult.not_evaluable(f"loại điều kiện chưa hỗ trợ: {check.get('type')!r}")
     try:
         return definition.evaluate(check, ctx)
-    except (MissingReferenceError, SheetNotFoundError) as exc:
+    except (MissingReferenceError, SnapshotMissingError) as exc:
+        # Bản đọc thiếu trang tính hoặc vùng (ví dụ Excel vừa đổi trang, yêu cầu đọc chưa kịp cập nhật):
+        # chưa chấm được, không làm hỏng cả lượt chấm
         return CheckResult.not_evaluable(str(exc))
     except CheckSpecError as exc:
         return CheckResult.not_evaluable(f"tham số điều kiện sai: {exc}")

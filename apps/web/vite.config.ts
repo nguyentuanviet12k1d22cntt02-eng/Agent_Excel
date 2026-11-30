@@ -14,6 +14,7 @@ export default defineConfig({
       "@": fileURLToPath(new URL("./src", import.meta.url)),
       // Lược đồ kịch bản là hợp đồng chung của 3 app: Web đọc thẳng từ schemas/, không chép
       "@schemas": `${repoRoot}schemas`,
+      "@excel-data": `${repoRoot}packages/excel_core/src/excel_core/data`,
     },
   },
   server: {

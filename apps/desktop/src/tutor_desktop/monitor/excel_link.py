@@ -13,6 +13,8 @@ Kết quả spike GĐ2 dùng ở đây:
 - Mục trong menu thả xuống (Format, mũi tên Insert/Delete) KHÔNG có AutomationId, chỉ có tên hiển thị; chỉ
   hiện trong cây UIA khi menu cha đang mở (ExpandCollapseState = Expanded), nằm dưới nút mở menu hoặc dưới
   nút cha của nó (nút tách Insert/Delete). Popup menu là cửa sổ riêng của tiến trình Excel.
+- Ô chọn Number Format (`NumberFormatGallery`, ComboBox) khi mở có các dòng General…Text là ListItem (không có
+  AutomationId) nằm dưới ô; dòng bị khuất trong danh sách có IsOffscreen = True, phải cuộn mới thấy.
 - Đọc vùng chọn (ActiveWindow.RangeSelection.Address) không làm đổi vùng chọn, đọc được cả khi menu đang mở.
 """
 
@@ -22,7 +24,6 @@ import logging
 import time
 from collections.abc import Callable, Sequence
 from contextlib import suppress
-from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
@@ -36,6 +37,7 @@ import win32gui
 import win32process
 
 from excel_core.readers.com_reader import read_workbook_com
+from excel_core.ribbon_catalog import MENU_ITEMS, RibbonLocator, ribbon_locator
 from excel_core.snapshot import ReadRequest, WorkbookSnapshot
 
 logger = logging.getLogger(__name__)
@@ -48,8 +50,11 @@ BUSY_CODES = {RPC_E_CALL_REJECTED, RPC_E_SERVERCALL_RETRYLATER, VBA_E_IGNORE}
 BUSY_ATTEMPTS = 5
 BUSY_DELAY_SECONDS = 0.1
 OPEN_ATTEMPTS = 50  # mở file: Excel có thể bận vài giây (đang tải, đang vẽ)
+XL_MINIMIZED = -4140
+XL_NORMAL = -4143
 UIA_SEARCH_DEPTH = 30
 MENU_SEARCH_DEPTH = 8
+MENU_ITEM_TYPES = frozenset({"MenuItemControl", "ListItemControl"})  # mục menu và dòng trong ô chọn (gallery)
 EXPANDED = 1  # ExpandCollapseState.Expanded
 # Lỗi khi đọc cây UIA: phần tử biến mất giữa chừng (menu vừa đóng, Ribbon vẽ lại) báo COMError
 # 0x80040201 UIA_E_ELEMENTNOTAVAILABLE; không tìm thấy thì uiautomation báo LookupError
@@ -59,33 +64,28 @@ type Com = Any
 type Rect = tuple[int, int, int, int]  # pixel vật lý: trái, trên, phải, dưới
 
 
-@dataclass(frozen=True)
-class MenuItem:
-    """Mục menu thả xuống: mở từ `parent` (idMso nút Ribbon hoặc mã mục menu cha), tìm theo tên hiển thị."""
-
-    parent: str
-    names: tuple[str, ...]  # Office tiếng Anh; thêm tên tiếng Việt khi có máy cài gói ngôn ngữ để kiểm
-
-
-# Mã theo idMso của Office (backend ghi trong step.guide); tên đã dò bằng UIA trên Excel 365 tiếng Anh
-MENU_ITEMS = {
-    "HideUnhideMenu": MenuItem("FormatCellsMenu", ("Hide & Unhide",)),
-    "ColumnsHide": MenuItem("HideUnhideMenu", ("Hide Columns",)),
-    "ColumnsUnhide": MenuItem("HideUnhideMenu", ("Unhide Columns",)),
-    "RowsHide": MenuItem("HideUnhideMenu", ("Hide Rows",)),
-    "RowsUnhide": MenuItem("HideUnhideMenu", ("Unhide Rows",)),
-    "ColumnWidth": MenuItem("FormatCellsMenu", ("Column Width",)),
-    "RowHeight": MenuItem("FormatCellsMenu", ("Row Height",)),
-    "SheetColumnsInsert": MenuItem("InsertCellstMenu_Dropdown", ("Insert Sheet Columns",)),
-    "SheetRowsInsert": MenuItem("InsertCellstMenu_Dropdown", ("Insert Sheet Rows",)),
-    "SheetColumnsDelete": MenuItem("TableDeleteRowsAndColumnsMenu_Dropdown", ("Delete Sheet Columns",)),
-    "SheetRowsDelete": MenuItem("TableDeleteRowsAndColumnsMenu_Dropdown", ("Delete Sheet Rows",)),
-}
-
-
 def menu_name(text: str) -> str:
     """Tên mục menu để so: bỏ dấu ba chấm (Column Width...), khoảng trắng thừa, không phân biệt hoa thường."""
-    return " ".join(text.replace("…", "").rstrip(".").split()).casefold()
+    return " ".join(text.replace("…", "").strip().rstrip(".").split()).casefold()
+
+
+def dialog_hwnd(owner: int, locator: RibbonLocator) -> int | None:
+    """Tìm hộp thoại đang hiện có tên và lớp khớp, thuộc đúng cửa sổ workbook."""
+    names = {menu_name(name) for name in locator.names}
+    matches: list[int] = []
+
+    def visit(hwnd: int, _: object) -> bool:
+        if (
+            win32gui.IsWindowVisible(hwnd)
+            and win32gui.GetClassName(hwnd) == locator.class_name
+            and menu_name(win32gui.GetWindowText(hwnd)) in names
+            and win32gui.GetAncestor(hwnd, win32con.GA_ROOTOWNER) == owner
+        ):
+            matches.append(hwnd)
+        return True
+
+    win32gui.EnumWindows(visit, None)
+    return matches[0] if matches else None
 
 
 class ExcelBusyError(RuntimeError):
@@ -152,6 +152,10 @@ def _reveal_window(hwnd: int) -> None:
     # Windows có thể giữ focus cho app người dùng đang nhập dù Excel đã hiện.
     with suppress(win32gui.error):
         win32gui.SetForegroundWindow(hwnd)
+    # Excel có thể giữ nền trống từ phiên COM ẩn dù cửa sổ đã được hiện lại.
+    win32gui.RedrawWindow(
+        hwnd, None, None, win32con.RDW_INVALIDATE | win32con.RDW_ALLCHILDREN | win32con.RDW_UPDATENOW
+    )
 
 
 class ExcelLink:
@@ -163,6 +167,7 @@ class ExcelLink:
         self.excel: Com = None
         self.workbook: Com = None
         self._window: auto.Control | None = None
+        self._hwnd = 0
         self._grid: auto.Control | None = None
         self._ribbon: dict[str, auto.Control] = {}  # nút Ribbon đã tìm thấy (tìm lại cả cây mất ~100 ms)
 
@@ -174,23 +179,33 @@ class ExcelLink:
             lambda: self.excel.Workbooks.Open(str(self.path)), OPEN_ATTEMPTS
         )
         if show_window:
-            hwnd = call_with_retry(self._show_workbook, OPEN_ATTEMPTS)
+            self._hwnd = call_with_retry(self._show_workbook, OPEN_ATTEMPTS)
             try:
-                _reveal_window(hwnd)
+                _reveal_window(self._hwnd)
             except win32gui.error as exc:
                 raise OSError("Không thể hiện cửa sổ Excel của file chạy thử.") from exc
         else:
             call_with_retry(self.workbook.Activate, OPEN_ATTEMPTS)
+            self._hwnd = call_with_retry(lambda: int(self.workbook.Windows(1).Hwnd), OPEN_ATTEMPTS)
 
     def _show_workbook(self) -> int:
         # Activate đổi workbook đang làm việc nhưng không tự hiện phiên COM bị ẩn.
+        # ScreenUpdating thuộc phiên Excel nên có thể còn tắt từ công cụ khác, kể cả với file đề mới.
+        if not self.excel.ScreenUpdating:
+            self.excel.ScreenUpdating = True
         if not self.excel.Visible:
             self.excel.Visible = True
         window = self.workbook.Windows(1)
         if not window.Visible:
             window.Visible = True
+        if window.WindowState == XL_MINIMIZED:
+            window.WindowState = XL_NORMAL
         window.Activate()
-        return int(window.Hwnd)
+        hwnd = int(window.Hwnd)
+        active = self.excel.ActiveWindow
+        if active is None or int(active.Hwnd) != hwnd:
+            raise OSError("Excel chưa kích hoạt được cửa sổ file chạy thử. Hãy đóng hộp thoại rồi mở lại.")
+        return hwnd
 
     def _find_open(self) -> Com:
         for index in range(1, self.excel.Workbooks.Count + 1):
@@ -218,7 +233,7 @@ class ExcelLink:
     # ------------------------------------------------------------ tọa độ trên màn hình
     @property
     def hwnd(self) -> int:
-        return int(self.excel.Hwnd)
+        return self._hwnd or int(self.excel.Hwnd)
 
     def is_foreground(self, own_pid: int) -> bool:
         """Excel (kể cả popup menu) hoặc ứng dụng gia sư đang ở trước: lúc đó mới vẽ khung chỉ dẫn."""
@@ -231,12 +246,37 @@ class ExcelLink:
 
     def selection(self, sheet: str | None) -> str | None:
         """Địa chỉ vùng đang chọn ("$D:$F", "$D:$E,$H:$H"); None nếu không ở file/sheet chạy thử."""
-        excel = self.excel
-        if excel.ActiveWorkbook is None or str(excel.ActiveWorkbook.FullName) != str(self.workbook.FullName):
+        if self._active_sheet(sheet) is None:
             return None
-        if sheet and str(excel.ActiveSheet.Name) != sheet:
+        return str(self.excel.ActiveWindow.RangeSelection.Address)
+
+    def active_sheet_name(self) -> str | None:
+        """Tên trang tính đang mở của file chạy thử; None nếu đang ở file khác (hoặc chưa có cửa sổ)."""
+        sheet = self._active_sheet(None)
+        return None if sheet is None else str(sheet.Name)
+
+    def _active_sheet(self, name: str | None) -> Com | None:
+        book = self.excel.ActiveWorkbook
+        if book is None or str(book.FullName) != str(self.workbook.FullName):
             return None
-        return str(excel.ActiveWindow.RangeSelection.Address)
+        sheet = self.excel.ActiveSheet
+        return sheet if sheet is not None and (not name or str(sheet.Name) == name) else None
+
+    def reveal_cells(self, address: str, sheet: str | None) -> bool:
+        """Cuộn cửa sổ tới vùng hướng dẫn khi đúng trang tính, giữ nguyên ô đang chọn và nội dung file."""
+        active_sheet = self._active_sheet(sheet)
+        if active_sheet is None:
+            return False
+        window = self.excel.ActiveWindow
+        target = active_sheet.Range(address)
+        visible = window.VisibleRange
+        row, col = int(target.Row), int(target.Column)
+        first_row, first_col = int(visible.Row), int(visible.Column)
+        if row < first_row or row + target.Rows.Count > first_row + visible.Rows.Count:
+            window.ScrollRow = row
+        if col < first_col or col + target.Columns.Count > first_col + visible.Columns.Count:
+            window.ScrollColumn = col
+        return True
 
     def _uia_grid(self) -> auto.Control | None:
         if self._grid is None:
@@ -274,7 +314,14 @@ class ExcelLink:
     def _ribbon_control(self, automation_id: str) -> auto.Control | None:
         control = self._ribbon.get(automation_id)
         if control is None:
-            control = self._uia_window().Control(searchDepth=UIA_SEARCH_DEPTH, AutomationId=automation_id)
+            window = self._uia_window()
+            locator = ribbon_locator(automation_id, None)
+            search = {
+                "AutomationId": locator.automation_id if locator and locator.automation_id else automation_id
+            }
+            if locator and locator.automation_id and locator.class_name:
+                search["ClassName"] = locator.class_name
+            control = window.Control(searchDepth=UIA_SEARCH_DEPTH, **search)
             if not control.Exists(0, 0):
                 return None
             self._ribbon[automation_id] = control
@@ -287,6 +334,8 @@ class ExcelLink:
     def _menu_element(self, key: str) -> auto.Control | None:
         """Mục menu đang hiện (menu cha đang mở); chưa mở thì None."""
         item = MENU_ITEMS[key]
+        if not item.parent:
+            return None
         parent = (
             self._menu_element(item.parent)
             if item.parent in MENU_ITEMS
@@ -297,9 +346,9 @@ class ExcelLink:
         wanted = {menu_name(n) for n in item.names}
 
         def compare(control: auto.Control, _depth: int) -> bool:
-            return control.ControlTypeName == "MenuItemControl" and menu_name(control.Name) in wanted
+            return control.ControlTypeName in MENU_ITEM_TYPES and menu_name(control.Name) in wanted
 
-        # Menu của nút Format nằm ngay dưới nút; menu của mũi tên Insert/Delete nằm dưới nút tách cha
+        # Menu của nút Format nằm ngay dưới nút; menu Insert/Delete và Gộp ô có thể nằm dưới nút tách cha.
         for root in (parent, parent.GetParentControl()):
             if root is None:
                 continue
@@ -308,15 +357,43 @@ class ExcelLink:
                 return found
         return None
 
+    def _scroll_box(self, element: auto.Control) -> Rect | None:
+        """Khung danh sách (MenuControl gần nhất) chứa dòng đang bị khuất."""
+        node = element.GetParentControl()
+        for _ in range(MENU_SEARCH_DEPTH):
+            if node is None:
+                return None
+            if node.ControlTypeName == "MenuControl":
+                r = node.BoundingRectangle
+                return (r.left, r.top, r.right, r.bottom) if r.width() > 0 and r.height() > 0 else None
+            node = node.GetParentControl()
+        return None
+
     def ui_target(self, control: str, tab: str | None) -> tuple[Rect, str] | None:
-        """Nút Ribbon hoặc mục menu thả xuống: (vùng, "control" | "tab"). Mục menu chỉ có khi menu đang mở."""
+        """Tìm vùng lệnh đang hiện; có thể chỉ vào menu cha hoặc thẻ để mở đường tới lệnh."""
         try:
-            if control in MENU_ITEMS:
-                element = self._menu_element(control)
-                if element is None:
+            locator = ribbon_locator(control, tab)
+            if locator and locator.kind in {"dialog", "menu_item"}:
+                if locator.kind == "dialog":
+                    hwnd = dialog_hwnd(self.hwnd, locator)
+                    element = auto.ControlFromHandle(hwnd) if hwnd else None
+                else:
+                    element = self._menu_element(control)
+                if element is not None:
+                    if locator.kind == "menu_item" and element.IsOffscreen:
+                        # Dòng bị khuất trong danh sách đang mở: chỉ vào danh sách để học viên cuộn tới
+                        box = self._scroll_box(element)
+                        if box is not None:
+                            return box, "scroll"
+                    r = element.BoundingRectangle
+                    if r.width() > 0 and r.height() > 0:
+                        return (r.left, r.top, r.right, r.bottom), "control"
+                if not locator.parent:
                     return None
-                r = element.BoundingRectangle
-                return ((r.left, r.top, r.right, r.bottom), "control") if r.width() > 0 else None
+                parent = self.ui_target(locator.parent, tab or locator.tab)
+                if parent is not None:
+                    return parent[0], "tab" if parent[1] == "tab" else "parent"
+                return None
             return self.ribbon_rect(control, tab)
         except UIA_ERRORS:
             self._ribbon.clear()  # Ribbon vẽ lại (đổi thẻ, đổi cỡ cửa sổ): tìm lại lần sau
@@ -330,13 +407,10 @@ class ExcelLink:
     def cell_rect(self, address: str, sheet: str | None) -> Rect | None:
         """Vùng ô trên màn hình; None nếu không ở sheet đang mở hoặc không hiện trong cửa sổ."""
         excel = self.excel
-        if self.excel.ActiveWorkbook is None or str(excel.ActiveWorkbook.FullName) != str(
-            self.workbook.FullName
-        ):
+        active_sheet = self._active_sheet(sheet)
+        if active_sheet is None:
             return None
-        if sheet and str(excel.ActiveSheet.Name) != sheet:
-            return None
-        visible = excel.Intersect(excel.ActiveSheet.Range(address), excel.ActiveWindow.VisibleRange)
+        visible = excel.Intersect(active_sheet.Range(address), excel.ActiveWindow.VisibleRange)
         if visible is None:
             return None
         if ctypes.windll.user32.GetDpiForWindow(self.hwnd) == ctypes.windll.user32.GetDpiForSystem():
@@ -352,6 +426,21 @@ class ExcelLink:
         last = str(visible.Cells(visible.Rows.Count, visible.Columns.Count).Address).replace("$", "")
         r1, r2 = self._uia_cell(first), self._uia_cell(last)
         return (r1[0], r1[1], r2[2], r2[3]) if r1 and r2 else None
+
+    def sheet_tab_rect(self, name: str) -> Rect | None:
+        """Tab trang tính ở đáy cửa sổ Excel (UIA TabItem, AutomationId "SheetTab"); None nếu tab khuất."""
+        try:
+            tab = self._uia_window().TabItemControl(
+                searchDepth=UIA_SEARCH_DEPTH, AutomationId="SheetTab", Name=name
+            )
+            if not tab.Exists(0, 0):
+                return None
+            r = tab.BoundingRectangle
+        except UIA_ERRORS:
+            return None
+        if r.width() <= 0 or r.height() <= 0:
+            return None
+        return r.left, r.top, r.right, r.bottom
 
     def _uia_cell(self, address: str) -> Rect | None:
         item = self._uia_window().DataItemControl(searchDepth=UIA_SEARCH_DEPTH, Name=address)
