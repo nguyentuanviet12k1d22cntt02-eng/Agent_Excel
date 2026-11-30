@@ -1,10 +1,8 @@
 import { useMemo, useState } from "react";
 
 import type { Step } from "@/api/types";
-import { ErrorAlert } from "@/components/ErrorAlert";
 import { Field } from "@/components/Field";
-import { Loading } from "@/components/Loading";
-import { cellAddress, colLetter, parseRange } from "@/lib/a1";
+import { parseRange } from "@/lib/a1";
 
 import {
   type CatalogLanguage,
@@ -18,7 +16,7 @@ import {
 } from "./ribbonCatalog";
 import { type RibbonBrowse, RibbonColumns } from "./RibbonColumns";
 import { CheckpointNodeConfig } from "./CheckpointNodeConfig";
-import { useSheetPreview } from "./scriptApi";
+import { SheetPicker } from "./SheetPicker";
 import type { NodeField } from "./saveReadiness";
 import type {
   ConfirmNode,
@@ -565,40 +563,10 @@ function RangeNodeConfig({
   onChange: (updated: RangeNode) => void;
 }) {
   const [previewRequested, setPreviewRequested] = useState(false);
-  const [anchorCell, setAnchorCell] = useState<{ c: number; r: number } | null>(null);
-  const preview = useSheetPreview(previewRequested ? exerciseId : undefined, "starter", node.sheet);
 
   const allSheets = [...new Set([...sheets, node.sheet].filter(Boolean))];
   const rangeBox = parseRange(node.range);
   const cellCount = rangeBox ? (rangeBox.r2 - rangeBox.r1 + 1) * (rangeBox.c2 - rangeBox.c1 + 1) : 0;
-
-  const cellTextMap = useMemo(() => {
-    const map = new Map<string, string>();
-    for (const cell of preview.data?.cells ?? []) {
-      map.set(cell.address, cell.text);
-    }
-    return map;
-  }, [preview.data?.cells]);
-
-  const previewRows = Math.min(preview.data?.rows ?? 12, 16);
-  const previewCols = Math.min(preview.data?.cols ?? 8, 10);
-
-  function handleCellClick(c: number, r: number) {
-    if (readOnly) return;
-    if (!anchorCell) {
-      setAnchorCell({ c, r });
-      onChange({ ...node, range: cellAddress(c, r) });
-    } else {
-      const c1 = Math.min(anchorCell.c, c);
-      const r1 = Math.min(anchorCell.r, r);
-      const c2 = Math.max(anchorCell.c, c);
-      const r2 = Math.max(anchorCell.r, r);
-      const addr =
-        c1 === c2 && r1 === r2 ? cellAddress(c1, r1) : `${cellAddress(c1, r1)}:${cellAddress(c2, r2)}`;
-      onChange({ ...node, range: addr });
-      setAnchorCell(null);
-    }
-  }
 
   return (
     <div className="node-config">
@@ -619,10 +587,7 @@ function RangeNodeConfig({
                   className="input"
                   disabled={readOnly}
                   value={node.sheet}
-                  onChange={(e) => {
-                    setAnchorCell(null);
-                    onChange({ ...node, sheet: e.target.value });
-                  }}
+                  onChange={(e) => onChange({ ...node, sheet: e.target.value })}
                 >
                   {allSheets.map((s) => (
                     <option key={s} value={s}>
@@ -722,63 +687,19 @@ function RangeNodeConfig({
 
             {!previewRequested && (
               <p className="muted small">
-                Bấm <strong>Tải bảng để chọn ô</strong> để xem trước nội dung trang tính{" "}
-                <strong>{node.sheet || "đề bài"}</strong> và bấm chọn trực tiếp ô đầu — ô cuối.
+                Bấm <strong>Tải bảng để chọn ô</strong> để xem trang tính{" "}
+                <strong>{node.sheet || "đề bài"}</strong> của file đề hoặc file đáp án và kéo chọn vùng.
               </p>
             )}
 
-            {previewRequested && preview.isPending && <Loading />}
-            {previewRequested && preview.error && <ErrorAlert error={preview.error} />}
-            {previewRequested && preview.data && (
-              <div className="node-config__sheet-wrap">
-                <p className="muted small">
-                  {anchorCell
-                    ? `Đang chọn từ ${cellAddress(anchorCell.c, anchorCell.r)} — bấm thêm ô cuối để chốt vùng.`
-                    : "Bấm ô đầu rồi bấm ô cuối để chọn dải ô."}
-                </p>
-                <table className="node-config__sheet-grid">
-                  <thead>
-                    <tr>
-                      <th />
-                      {Array.from({ length: previewCols }, (_, idx) => (
-                        <th key={idx}>{colLetter(idx + 1)}</th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {Array.from({ length: previewRows }, (_, rIdx) => {
-                      const r = rIdx + 1;
-                      return (
-                        <tr key={r}>
-                          <th>{r}</th>
-                          {Array.from({ length: previewCols }, (__, cIdx) => {
-                            const c = cIdx + 1;
-                            const addr = cellAddress(c, r);
-                            const inSelection =
-                              rangeBox !== null &&
-                              c >= rangeBox.c1 &&
-                              c <= rangeBox.c2 &&
-                              r >= rangeBox.r1 &&
-                              r <= rangeBox.r2;
-                            return (
-                              <td key={addr} data-selected={inSelection ? "true" : "false"}>
-                                <button
-                                  type="button"
-                                  disabled={readOnly}
-                                  onClick={() => handleCellClick(c, r)}
-                                  title={addr}
-                                >
-                                  {cellTextMap.get(addr) ?? ""}
-                                </button>
-                              </td>
-                            );
-                          })}
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
+            {previewRequested && exerciseId && (
+              <SheetPicker
+                exerciseId={exerciseId}
+                sheet={node.sheet}
+                range={node.range}
+                readOnly={readOnly}
+                onPick={(range) => onChange({ ...node, range })}
+              />
             )}
           </div>
         </div>

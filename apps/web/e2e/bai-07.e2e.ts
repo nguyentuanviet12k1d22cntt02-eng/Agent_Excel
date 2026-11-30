@@ -147,3 +147,29 @@ test("soạn bài kiểu bài 07 hoàn toàn bằng giao diện, lưu thành b�
   expect(report.errors).toEqual([]);
   await context.dispose();
 });
+
+test("kéo chuột trên lưới xem trước chọn vùng của khối Chọn vùng (trình duyệt thật)", async ({ page }) => {
+  const exerciseId = await createBai07();
+  await page.goto("/login");
+  await page.getByLabel("Email").fill(EMAIL);
+  await page.getByLabel("Mật khẩu").fill(PASSWORD);
+  await page.getByRole("button", { name: "Đăng nhập" }).click();
+  await expect(page).not.toHaveURL(/\/login/);
+  await page.goto(`/exercises/${exerciseId}/compose`);
+  await addStep(page, /^Bai_1/, "Chọn vùng thử", "A1", "Chọn vùng.");
+  await detail(page, 1)
+    .getByRole("button", { name: /^2\. Chọn vùng/ })
+    .click();
+  const panel = config(page, 1);
+  await panel.getByRole("button", { name: "Tải bảng để chọn ô" }).click();
+  const from = await panel.getByRole("button", { name: /^Ô B2(:|$)/ }).boundingBox();
+  const to = await panel.getByRole("button", { name: /^Ô D4(:|$)/ }).boundingBox();
+  if (!from || !to) throw new Error("không thấy ô trên lưới");
+  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 8 });
+  await page.mouse.up();
+  await expect(panel.getByLabel("Địa chỉ vùng ô (A1)")).toHaveValue("B2:D4");
+  await panel.getByRole("button", { name: "File đáp án" }).click();
+  await expect(panel.getByRole("table", { name: /Lưới Bai_1 · đáp án/ })).toBeVisible();
+});

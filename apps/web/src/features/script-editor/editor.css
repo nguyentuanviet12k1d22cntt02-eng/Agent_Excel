@@ -258,3 +258,24 @@
   padding: 8px 10px;
   margin: 8px 0;
 }
+
+/* Lưới chọn vùng (SheetPicker): cuộn khi trang tính lớn, không bôi đen chữ khi kéo */
+.node-config__sheet-scroll {
+  max-height: 360px;
+  overflow: auto;
+  user-select: none;
+}
+
+.node-config__picker-head {
+  gap: 6px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin-bottom: 6px;
+}
+
+/* Dòng hướng dẫn trên lưới đổi chữ khi đang kéo: giữ chiều cao cố định để lưới không xê dịch dưới con trỏ */
+.node-config__picker-hint {
+  display: block;
+  flex: 1 1 100%;
+  min-height: 3em;
+}
