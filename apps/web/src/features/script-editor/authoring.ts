@@ -9,7 +9,6 @@ import type { components } from "@/api/schema";
 import type { CellTarget, Check, Script, Step, UiTarget } from "@/api/types";
 
 import type { Criterion } from "./criteriaCatalog";
-import type { SheetStepGroup } from "./sheetGroups";
 import {
   type CheckpointNode,
   type ConfirmNode,
@@ -23,6 +22,13 @@ import {
   type RangeNode,
   type StepContentNode,
 } from "./stepContentNodes";
+
+/** Một nhóm trang tính trên sơ đồ kịch bản: các bước có chỉ số trong [start, end). */
+export interface SheetStepGroup {
+  sheet: string;
+  start: number;
+  end: number;
+}
 
 export const AUTHORING_FORMAT = "authoring/1";
 export const MAX_STEPS = 30;

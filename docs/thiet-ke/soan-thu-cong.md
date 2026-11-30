@@ -176,7 +176,7 @@ Thêm `authoring` (JSON null). Phiên bản tạo từ trình soạn mới luôn
 
 **Bản soạn kiểu cũ:** từ bước 1.6, PUT chỉ nhận tài liệu soạn (khác thì 422 `script_draft_format`). Bản kiểu cũ lưu trước đó (`tutor-script/1`) vẫn đọc được (`as_authoring` chuyển ngược nếu đủ cấu trúc), chốt được và bỏ được; Web báo và cho bỏ nếu bản đó còn dở không chuyển được.
 
-**Trang phiên bản** (`/scripts/{id}`) chỉ để xem và chạy thử; nút “Sửa bản này” gọi `from-version` rồi mở trang soạn. Khối chưa có biểu mẫu (`verify`, `confirm`, `question`, `raw`) hiện chỉ đọc trên sơ đồ cho tới GĐ2–3.
+**Trang phiên bản** (`/scripts/{id}`) chỉ để xem và chạy thử; nút “Sửa bản này” gọi `from-version` rồi mở trang soạn. `GET /scripts/{id}` luôn trả `authoring` (bản cũ được chuyển ngược khi đọc, không ghi lại), nên Web không còn đường suy ngược kịch bản v1 → sơ đồ (bước 2.5). Khối chưa có biểu mẫu (`verify`, `confirm`, `question`, `raw`) hiện chỉ đọc trên sơ đồ cho tới GĐ2–3.
 
 ```json
 // DraftOut

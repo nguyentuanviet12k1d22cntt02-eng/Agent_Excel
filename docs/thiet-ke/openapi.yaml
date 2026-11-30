@@ -1250,7 +1250,7 @@ components:
             content: { $ref: "#/components/schemas/TutorScript" }
             self_check_report: { $ref: "#/components/schemas/SelfCheckReport" }
             authoring:
-              description: Tài liệu soạn sinh ra bản này (trình soạn thủ công); null với bản cũ hoặc bản AI.
+              description: Tài liệu soạn để vẽ sơ đồ. Bản soạn bằng trình soạn mới lưu sẵn; bản cũ hoặc bản AI được chuyển ngược khi đọc; null nếu kịch bản sai lược đồ v1.
               type: [object, "null"]
     SelfCheckReport:
       type: object

@@ -2356,7 +2356,7 @@ export interface components {
         ScriptVersion: components["schemas"]["ScriptVersionSummary"] & {
             content: components["schemas"]["tutor-script.schema"];
             self_check_report?: components["schemas"]["SelfCheckReport"];
-            /** @description Tài liệu soạn sinh ra bản này (trình soạn thủ công); null với bản cũ hoặc bản AI. */
+            /** @description Tài liệu soạn để vẽ sơ đồ. Bản soạn bằng trình soạn mới lưu sẵn; bản cũ hoặc bản AI được chuyển ngược khi đọc; null nếu kịch bản sai lược đồ v1. */
             authoring?: Record<string, never> | null;
         };
         /**

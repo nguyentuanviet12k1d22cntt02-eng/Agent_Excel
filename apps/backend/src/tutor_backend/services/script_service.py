@@ -16,6 +16,7 @@ from openpyxl.utils.exceptions import InvalidFileException
 from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
+from excel_core.authoring import decompile_script
 from excel_core.script import self_check_files, validate_script
 from excel_core.script.grade import grade_files
 from tutor_backend.core.errors import ConflictError, InvalidError, NotFoundError
@@ -270,3 +271,13 @@ def delete_version(db: Session, version_id: uuid.UUID) -> None:
     )
     db.delete(version)
     db.commit()
+
+
+def authoring_of(version: ScriptVersion) -> dict[str, Any] | None:
+    """Tài liệu soạn để mở bản này trên sơ đồ: bản soạn bằng trình soạn mới có sẵn; bản cũ hoặc bản AI thì
+    chuyển ngược từ kịch bản (không ghi lại). Kịch bản sai lược đồ v1 thì không chuyển được (None)."""
+    if version.authoring is not None:
+        return version.authoring
+    if not validate_script(version.content).schema_ok:
+        return None
+    return decompile_script(version.content)

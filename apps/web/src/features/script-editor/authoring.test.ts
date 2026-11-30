@@ -179,6 +179,13 @@ test("trình soạn không đọc, ghi localStorage; khóa của trình soạn c
     .filter(([, code]) => code.includes("localStorage"))
     .map(([file]) => file);
   expect(offenders).toEqual([]);
+  // Bước 2.5: không còn đường suy ngược kịch bản v1 → sơ đồ trên Web (Backend chuyển ngược khi cần)
+  const derived = Object.entries(sources)
+    .filter(([, code]) =>
+      /resolveStepNodes|applyNodesToStep|repairStep|isFlowGuide|sheetStepGroups/.test(code),
+    )
+    .map(([file]) => file);
+  expect(derived).toEqual([]);
 
   localStorage.setItem("tutor-step-nodes-v2:draft:x", "{}");
   localStorage.setItem("tutor-step-nodes-v2:v:y", "{}");

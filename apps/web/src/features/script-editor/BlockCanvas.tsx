@@ -6,7 +6,7 @@ import type { Script, Step } from "@/api/types";
 
 import { DiagramCard } from "./components/DiagramCard";
 import { DiagramShell } from "./components/DiagramShell";
-import type { SheetStepGroup } from "./sheetGroups";
+import type { SheetStepGroup } from "./authoring";
 
 import "./blockCanvas.css";
 

@@ -34,6 +34,8 @@ function version(overrides: Partial<ScriptVersion> = {}): ScriptVersion {
     origin: "teacher",
     created_at: "2026-11-21T03:00:00Z",
     content: b22 as unknown as Script,
+    // Backend trả tài liệu soạn cho mọi bản (bản cũ: chuyển ngược khi đọc)
+    authoring: b22Doc as unknown as ScriptVersion["authoring"],
     self_check_report: {
       schema_ok: true,
       cross_reference_errors: [],
@@ -884,4 +886,12 @@ test("biểu mẫu Câu hỏi, Xác nhận, Kiểm chứng và tùy chọn vào 
     wrong_message: "Xem Hộp Tên.",
   });
   expect(blocks[2]).toMatchObject({ range: "C9:F19", role: "source", in_guide: true });
+});
+
+test("phiên bản có kịch bản sai lược đồ (không có tài liệu soạn) thì báo, không vẽ sơ đồ", async () => {
+  const { api } = setup();
+  api.on("GET", "/scripts/:id", version({ authoring: null }));
+  renderApp(`/scripts/${VERSION_ID}`);
+  expect(await screen.findByText(/không vẽ được thành sơ đồ/)).toBeVisible();
+  expect(screen.queryByRole("region", { name: "Sơ đồ kịch bản" })).not.toBeInTheDocument();
 });
