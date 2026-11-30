@@ -1,47 +1,58 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useBlocker, useLocation, useNavigate, useParams } from "react-router";
 
 import { ApiError } from "@/api/errors";
+import { queryKeys } from "@/api/queryKeys";
 import type { Exercise, Script, ScriptVersion } from "@/api/types";
 import { Alert } from "@/components/Alert";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { ErrorAlert } from "@/components/ErrorAlert";
 import { Loading } from "@/components/Loading";
+import { Modal } from "@/components/Modal";
 import { useExercise } from "@/features/materials/materialsApi";
+import { clearLegacyEditorStorage } from "@/lib/legacyEditorStorage";
 
 import { AddStepDialog } from "./AddStepDialog";
+import {
+  AUTHORING_FORMAT,
+  type AuthoringDoc,
+  emptyDoc,
+  errorCountByStep,
+  fixHint,
+  flatSteps,
+  insertStep,
+  issueStepIndex,
+  MAX_STEPS,
+  moveGroup,
+  moveStep,
+  nodesOfStep,
+  removeStep,
+  renameStep,
+  scriptView,
+  setStepNodes,
+  stepGroups,
+} from "./authoring";
 import { BlockCanvas } from "./BlockCanvas";
 import { EditStepDialog } from "./EditStepDialog";
 import { RunInExcelDialog } from "./RunInExcelDialog";
-import { StepDetailEditor } from "./StepDetailEditor";
 import {
-  clearStepNodeMap,
-  loadStepNodeMap,
-  repairStep,
-  resolveStepNodes,
-  saveStepNodeMap,
-  type StepContentNode,
-  type StepNodeMap,
-  stepNodesStorageKey,
-} from "./stepContentNodes";
-import { fixHint, issueCountByStep, issuePlace, nodeProblems, stepIndexOf } from "./saveReadiness";
-import {
-  type WorkingScriptDraft,
-  useFinalizeWorkingScriptDraft,
-  useSaveScript,
-  useSaveWorkingScriptDraft,
+  type AuthoringDraft,
+  discardDraft,
+  finalizeDraft,
+  useAuthoringDraftQuery,
+  useDraftFromVersion,
   useScriptVersion,
   useSheetPreview,
-  useWorkingScriptDraft,
 } from "./scriptApi";
-import { validateScript } from "./scriptSchema";
 import { sheetStepGroups } from "./sheetGroups";
-import { insertStep, MAX_STEPS, moveSheetGroup, useScriptDraft } from "./useScriptDraft";
+import { resolveStepNodes } from "./stepContentNodes";
+import { StepDetailEditor } from "./StepDetailEditor";
+import { useDraftSync } from "./useDraftSync";
 
 import "./editor.css";
 
-const AUTOSAVE_DELAY_MS = 800;
-
+/** Trang một phiên bản: chỉ xem; sửa thì mở thành bản đang soạn (soan-thu-cong.md, quyết định Q1). */
 export function ScriptEditorPage() {
   const { versionId = "" } = useParams();
   const version = useScriptVersion(versionId);
@@ -50,415 +61,328 @@ export function ScriptEditorPage() {
   if (version.error) return <ErrorAlert error={version.error} />;
   if (exercise.error) return <ErrorAlert error={exercise.error} />;
   if (!exercise.data) return <Loading />;
-  return <DiagramEditor key={version.data.id} version={version.data} exercise={exercise.data} />;
+  return <VersionViewer key={version.data.id} version={version.data} exercise={exercise.data} />;
 }
 
+/** Trang soạn thủ công của một bài: mở bản đang soạn trên máy chủ (chưa có thì bắt đầu trống). */
 export function ManualScriptEditorPage() {
   const { exerciseId = "" } = useParams();
   const exercise = useExercise(exerciseId);
-  const working = useWorkingScriptDraft(exerciseId);
+  const draft = useAuthoringDraftQuery(exerciseId);
   if (exercise.error) return <ErrorAlert error={exercise.error} />;
-  if (working.error) return <ErrorAlert error={working.error} />;
-  if (!exercise.data || working.data === undefined) return <Loading />;
-  return <DiagramEditor key={exercise.data.id} exercise={exercise.data} working={working.data} />;
+  if (draft.error) return <ErrorAlert error={draft.error} />;
+  if (!exercise.data || draft.data === undefined) return <Loading />;
+  if (draft.data && draft.data.format !== AUTHORING_FORMAT) {
+    return <LegacyDraftNotice exercise={exercise.data} onDiscarded={() => void draft.refetch()} />;
+  }
+  return <AuthoringEditor key={exercise.data.id} exercise={exercise.data} initial={draft.data} />;
 }
 
-type EditorProps = { exercise: Exercise } & (
-  { version: ScriptVersion; working?: never } | { version?: never; working: WorkingScriptDraft | null }
-);
+function useLegacyStorageNotice(): boolean {
+  const [cleared] = useState(() => clearLegacyEditorStorage() > 0);
+  return cleared;
+}
 
-/** Giữ sơ đồ và thao tác lưu; nội dung của bản cũ không bị đổi khi chỉ mở trang. */
-function DiagramEditor({ exercise, version, working }: EditorProps) {
+function LegacyDraftNotice({ exercise, onDiscarded }: { exercise: Exercise; onDiscarded: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<unknown>(null);
+  return (
+    <div className="script-studio">
+      <Alert kind="warning">
+        Bản đang soạn của bài “{exercise.title}” được lưu theo trình soạn cũ và còn dở, chưa chuyển sang sơ đồ
+        mới được. Bỏ bản này để soạn lại từ đầu, hoặc mở một phiên bản đã lưu trong lịch sử của bài rồi bấm
+        “Sửa bản này”.
+      </Alert>
+      <ErrorAlert error={error} />
+      <button
+        type="button"
+        className="btn btn--danger"
+        disabled={busy}
+        onClick={() => {
+          setBusy(true);
+          discardDraft(exercise.id)
+            .then(onDiscarded)
+            .catch(setError)
+            .finally(() => setBusy(false));
+        }}
+      >
+        Bỏ bản cũ và soạn lại
+      </button>
+    </div>
+  );
+}
+
+const STATUS_TEXT = {
+  saved: "Đã lưu trên máy chủ.",
+  dirty: "Có thay đổi, sắp tự lưu…",
+  saving: "Đang lưu…",
+  error: "Lưu chưa được (mất kết nối?), đang thử lại…",
+  conflict: "Bản đang soạn vừa được lưu ở một cửa sổ khác.",
+} as const;
+
+function AuthoringEditor({ exercise, initial }: { exercise: Exercise; initial: AuthoringDraft | null }) {
   const navigate = useNavigate();
-  const location = useLocation();
-  const initial = useMemo<Script>(
-    () =>
-      version?.content ??
-      working?.content ?? {
-        schema_version: "1",
-        revision: 1,
-        exercise: { id: exercise.code, title: exercise.title, sheet: exercise.sheet_name },
-        steps: [],
-      },
-    [version?.content, working?.content, exercise],
-  );
-  const { draft, dirty, update, moveStep, updateStep, removeStep, reset } = useScriptDraft(
-    version?.id ?? exercise.id,
-    initial,
-  );
-  const save = useSaveScript(exercise.id, version?.id);
-  const saveWorking = useSaveWorkingScriptDraft(exercise.id);
-  const finalize = useFinalizeWorkingScriptDraft(exercise.id);
-  const [revealProblems, setRevealProblems] = useState(0);
-  const problemsRef = useRef<HTMLDivElement | null>(null);
+  const client = useQueryClient();
+  const empty = useMemo(() => emptyDoc(exercise.title, exercise.sheet_name), [exercise]);
+  const sync = useDraftSync(exercise.id, initial, empty);
+  const { doc, status, issues, update } = sync;
+  const legacyCleared = useLegacyStorageNotice();
+  const view = useMemo(() => scriptView(doc, exercise.code), [doc, exercise.code]);
+  const groups = useMemo(() => stepGroups(doc), [doc]);
+  const steps = useMemo(() => flatSteps(doc), [doc]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [detailHost, setDetailHost] = useState<HTMLDivElement | null>(null);
   const [adding, setAdding] = useState<{ groupIndex?: number; beforeIndex?: number } | null>(null);
   const [deletingIndex, setDeletingIndex] = useState<number | null>(null);
   const [editingIndex, setEditingIndex] = useState<number | null>(null);
-  const [runningInExcel, setRunningInExcel] = useState(false);
-  const nodeStorageKey = stepNodesStorageKey(exercise.id, version?.id);
-  const [stepNodeMap, setStepNodeMap] = useState<StepNodeMap>(() => loadStepNodeMap(nodeStorageKey));
+  const [discarding, setDiscarding] = useState(false);
+  const [finalizing, setFinalizing] = useState(false);
+  const [actionError, setActionError] = useState<unknown>(null);
+  const [revealProblems, setRevealProblems] = useState(0);
+  const problemsRef = useRef<HTMLDivElement | null>(null);
   const leaving = useRef(false);
 
-  function updateStepNodes(stepId: string, nodes: StepContentNode[]) {
-    setStepNodeMap((previous) => {
-      const next = { ...previous, [stepId]: nodes };
-      saveStepNodeMap(nodeStorageKey, next);
-      return next;
-    });
-  }
-
-  function removeStepNodes(stepId: string) {
-    setStepNodeMap((previous) => {
-      if (!(stepId in previous)) return previous;
-      const next = Object.fromEntries(Object.entries(previous).filter(([id]) => id !== stepId));
-      saveStepNodeMap(nodeStorageKey, next);
-      return next;
-    });
-  }
-
-  function resetAll() {
-    reset();
-    setStepNodeMap({});
-    clearStepNodeMap(nodeStorageKey);
-  }
-  const groups = useMemo(() => sheetStepGroups(draft), [draft]);
-  const issues = useMemo(() => validateScript(draft), [draft]);
-  const activeIndex = draft.steps.findIndex(({ id }) => id === selectedId);
-  const activeStep = activeIndex >= 0 ? (draft.steps[activeIndex] ?? null) : null;
-  // Danh sách trang tính của file đề: cần khi thêm bước và khi sửa node con của bước (chọn trang tính
-  // làm việc). Mở trang mà chưa chọn bước thì không tải file.
+  const activeIndex = view.steps.findIndex(({ id }) => id === selectedId);
+  const activeStep = activeIndex >= 0 ? (view.steps[activeIndex] ?? null) : null;
+  const activeGroup = groups.findIndex(({ start, end }) => activeIndex >= start && activeIndex < end);
   const preview = useSheetPreview(
     adding || activeStep ? exercise.id : undefined,
     "starter",
-    draft.exercise.sheet,
+    doc.exercise.sheet,
   );
-  const activeGroup = groups.findIndex(({ start, end }) => activeIndex >= start && activeIndex < end);
-  const busy = save.isPending || saveWorking.isPending || finalize.isPending;
   const sheetNames = preview.data?.sheet_names ?? [
-    ...new Set([draft.exercise.sheet, ...groups.map(({ sheet }) => sheet)]),
+    ...new Set([doc.exercise.sheet ?? exercise.sheet_name, ...groups.map(({ sheet }) => sheet)]),
   ];
-  // Web chỉ soạn quy trình: lỗi hiển thị là lỗi lược đồ, tham chiếu chéo; chấm trên file do Desktop làm
-  const errorCounts = useMemo(() => issueCountByStep(issues), [issues]);
-  const incomplete = draft.steps
-    .map((step, index) => ({
-      index,
-      step,
-      count: resolveStepNodes(step, sheetNames, stepNodeMap[step.id]).flatMap(nodeProblems).length,
-    }))
-    .filter(({ count }) => count > 0);
-  const expectedToken = working?.edit_token ?? null;
-  const { mutate: persist, isPending: persisting, isError: persistFailed } = saveWorking;
+  const errors = issues.filter((issue) => issue.level === "error");
+  const errorCounts = useMemo(() => errorCountByStep(doc, issues), [doc, issues]);
+  const unsaved = status === "dirty" || status === "saving" || status === "error";
+  const busy = finalizing || discarding;
   const blocker = useBlocker(
     ({ currentLocation, nextLocation }) =>
-      dirty && !leaving.current && currentLocation.pathname !== nextLocation.pathname,
+      unsaved && !leaving.current && currentLocation.pathname !== nextLocation.pathname,
   );
 
   useEffect(() => {
-    if (version || !dirty || persisting || persistFailed) return;
-    const timer = window.setTimeout(() => persist({ content: draft, expectedToken }), AUTOSAVE_DELAY_MS);
-    return () => window.clearTimeout(timer);
-  }, [version, dirty, persisting, persistFailed, persist, draft, expectedToken]);
-
-  useEffect(() => {
-    leaving.current = false;
-  }, [version?.id]);
-
-  // Dữ liệu soạn trước đây có thể mang lỗi giảng viên không sửa được trên sơ đồ (yêu cầu bước trống, gợi ý
-  // cấp 3 khoanh vùng cũ): tự sửa khi mở trang để không chặn lưu
-  const needsRepair = draft.steps.some((step) => repairStep(step, draft.exercise.sheet) !== step);
-  useEffect(() => {
-    if (!needsRepair) return;
-    update((current) => ({
-      ...current,
-      steps: current.steps.map((step) => repairStep(step, current.exercise.sheet)),
-    }));
-  }, [needsRepair, update]);
-
-  useEffect(() => {
-    if (!dirty) return;
+    if (!unsaved) return;
     const warn = (event: BeforeUnloadEvent) => event.preventDefault();
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
-  }, [dirty]);
+  }, [unsaved]);
 
-  function moveBlock(from: number, to: number) {
-    const step = draft.steps[from];
-    if (!step) return;
-    moveStep(from, to - from);
-    setSelectedId(step.id);
-  }
-
-  /** Không lưu được vì lỗi: mở bảng chỗ cần sửa, chọn bước lỗi đầu tiên. */
   function showProblems() {
     setRevealProblems((n) => n + 1);
-    const first = issues.map((issue) => stepIndexOf(issue.path)).find((index) => index !== undefined);
-    if (first !== undefined) setSelectedId(draft.steps[first]?.id ?? null);
+    const first = errors.map((issue) => issueStepIndex(doc, issue.path)).find((i) => i !== undefined);
+    if (first !== undefined) setSelectedId(view.steps[first]?.id ?? null);
     window.requestAnimationFrame(() => {
       const el = problemsRef.current;
-      if (el && typeof el.scrollIntoView === "function") {
+      if (el && typeof el.scrollIntoView === "function")
         el.scrollIntoView({ behavior: "smooth", block: "center" });
-      }
     });
   }
 
-  function finished(saved: ScriptVersion) {
-    if (Object.keys(stepNodeMap).length > 0) {
-      saveStepNodeMap(stepNodesStorageKey(exercise.id, saved.id), stepNodeMap);
+  async function finalize() {
+    setActionError(null);
+    const token = await sync.flush();
+    if (!token) return;
+    setFinalizing(true);
+    try {
+      const version = await finalizeDraft(exercise.id, token);
+      client.setQueryData(queryKeys.script(version.id), version);
+      client.setQueryData(queryKeys.scriptDraft(exercise.id), null);
+      await client.invalidateQueries({ queryKey: queryKeys.exercise(exercise.id) });
+      leaving.current = true;
+      void navigate(`/scripts/${version.id}`, { state: { savedRevision: version.revision } });
+    } catch (error) {
+      setActionError(error);
+      setFinalizing(false);
     }
-    leaving.current = true;
-    void navigate(`/scripts/${saved.id}`, { state: { savedRevision: saved.revision } });
   }
 
-  async function finalizeWorking() {
-    // Ghi nốt bản đang soạn (nếu tự lưu chưa kịp) rồi chuyển nó thành bản kịch bản có số hiệu.
-    const token =
-      dirty || !working
-        ? (await saveWorking.mutateAsync({ content: draft, expectedToken })).edit_token
-        : working.edit_token;
-    finished(await finalize.mutateAsync(token));
-  }
-
-  function saveDiagram() {
-    if (issues.length > 0) {
+  function saveAsVersion() {
+    if (errors.length > 0 || (status === "saved" && !sync.compiledOk)) {
       showProblems();
       return;
     }
-    if (!version) {
-      finalizeWorking().catch(() => undefined);
-      return;
-    }
-    save.mutate(draft, {
-      onSuccess: finished,
-    });
+    void finalize();
   }
 
-  const savedRevision = (location.state as { savedRevision?: number } | null)?.savedRevision;
-  const group = groups[activeGroup];
-  const stepToDelete = deletingIndex !== null ? (draft.steps[deletingIndex] ?? null) : null;
-  const stepToEdit = editingIndex !== null ? (draft.steps[editingIndex] ?? null) : null;
-  const conflict =
-    (saveWorking.error instanceof ApiError && saveWorking.error.code === "script_draft_conflict") ||
-    (finalize.error instanceof ApiError && finalize.error.code === "script_draft_conflict");
-  const nothingToSave = version ? !dirty : draft.steps.length === 0;
-  const saveDisabled = busy || conflict || nothingToSave;
+  const noSteps = steps.length === 0;
+  const saveDisabled = busy || status === "conflict" || noSteps;
   const saveReason = busy
-    ? "Đang lưu…"
-    : conflict
-      ? "Bài này đang được sửa ở nơi khác: tải lại trang để lấy bản mới nhất."
-      : nothingToSave
-        ? version
-          ? "Chưa có thay đổi nào so với bản đã lưu."
-          : "Thêm ít nhất một bước trước khi lưu."
-        : issues.length > 0
-          ? `Còn ${String(issues.length)} lỗi: bấm để xem chỗ cần sửa.`
-          : version
-            ? "Lưu thành bản kịch bản mới."
-            : "Lưu bản đang soạn thành bản kịch bản để chạy thử và gửi duyệt.";
-  const statusText = busy
-    ? "Đang lưu sơ đồ…"
-    : issues.length > 0
-      ? `Chưa lưu được: còn ${String(issues.length)} lỗi cần sửa.`
-      : version
-        ? dirty
-          ? "Có thay đổi chưa lưu."
-          : "Sơ đồ đã được lưu."
-        : "Bản nháp tự lưu khi bạn sửa. Bấm “Lưu thành bản kịch bản” để chạy thử và gửi duyệt.";
-
-  const canvasElement = (
-    <BlockCanvas
-      expandSlot={activeStep ? setDetailHost : undefined}
-      script={draft}
-      errorCounts={errorCounts}
-      currentIndex={activeIndex}
-      groups={groups}
-      onSelect={(index) => setSelectedId(draft.steps[index]?.id ?? null)}
-      onAdd={(slot) => setAdding(slot ?? {})}
-      onMove={moveBlock}
-      onMoveGroup={(from, to) => update((current) => moveSheetGroup(current, from, to))}
-      onDelete={setDeletingIndex}
-      onEdit={setEditingIndex}
-      canAdd={!busy && draft.steps.length < MAX_STEPS}
-      readOnly={busy}
-      actions={
-        <>
-          {group && (
-            <>
-              <button
-                type="button"
-                className="btn"
-                disabled={busy || activeIndex === group.start}
-                onClick={() => moveBlock(activeIndex, activeIndex - 1)}
-              >
-                ← Trước
-              </button>
-              <button
-                type="button"
-                className="btn"
-                disabled={busy || activeIndex === group.end - 1}
-                onClick={() => moveBlock(activeIndex, activeIndex + 1)}
-              >
-                Sau →
-              </button>
-              <button
-                type="button"
-                className="btn btn--danger"
-                disabled={busy}
-                onClick={() => setDeletingIndex(activeIndex)}
-              >
-                Xóa bước
-              </button>
-            </>
-          )}
-          {dirty && (
-            <button type="button" className="btn" disabled={busy} onClick={resetAll}>
-              Bỏ thay đổi
-            </button>
-          )}
-          <button
-            type="button"
-            className="btn"
-            disabled={!version}
-            title={
-              version
-                ? "Mở ứng dụng gia sư Desktop để chạy thử bản kịch bản đã lưu trên Excel"
-                : "Lưu sơ đồ thành bản kịch bản trước để chạy thử trên Desktop"
-            }
-            onClick={() => setRunningInExcel(true)}
-          >
-            ▶ Chạy thử trên Desktop
-          </button>
-          <button
-            type="button"
-            className="btn"
-            onClick={saveDiagram}
-            disabled={saveDisabled}
-            title={saveReason}
-            data-blocked={issues.length > 0 || undefined}
-          >
-            {busy ? "Đang lưu…" : version ? "Lưu sơ đồ" : "Lưu thành bản kịch bản"}
-            {!busy && issues.length > 0 && (
-              <span className="save-badge" aria-hidden="true">
-                {issues.length}
-              </span>
-            )}
-          </button>
-        </>
-      }
-    >
-      <span className={`small ${issues.length > 0 ? "save-status--error" : "muted"}`} role="status">
-        {statusText}
-      </span>
-      {!dirty && savedRevision !== undefined && (
-        <Alert kind="success">Đã lưu thành bản {savedRevision}.</Alert>
-      )}
-      <ErrorAlert error={save.error} />
-      <ErrorAlert error={saveWorking.error} />
-      {adding && <ErrorAlert error={preview.error} />}
-      <ErrorAlert error={finalize.error} />
-      {(issues.length > 0 || incomplete.length > 0) && (
-        <div
-          ref={problemsRef}
-          key={revealProblems}
-          className={`save-problems${issues.length > 0 ? " save-problems--blocking" : ""}${
-            revealProblems > 0 ? " save-problems--flash" : ""
-          }`}
-          role="region"
-          aria-label="Chỗ cần sửa để lưu sơ đồ"
-        >
-          {issues.length > 0 && (
-            <>
-              <p className="save-problems__title">Chưa lưu được sơ đồ: còn {issues.length} lỗi cần sửa.</p>
-              <ul className="save-problems__list">
-                {issues.map((issue) => {
-                  const index = stepIndexOf(issue.path);
-                  const step = index === undefined ? undefined : draft.steps[index];
-                  return (
-                    <li key={issue.path + issue.message} className="save-problem">
-                      <p className="save-problem__what">
-                        {step ? (
-                          <strong>Bước “{step.title || "Bước chưa có tên"}”</strong>
-                        ) : (
-                          <strong>Cả kịch bản</strong>
-                        )}{" "}
-                        › <span className="save-problem__field">{issuePlace(issue.path, draft)}</span>:{" "}
-                        <span className="save-problem__error">{issue.message}</span>
-                      </p>
-                      <p className="save-problem__fix">
-                        <strong>Cách sửa:</strong> {fixHint(issue.path)}
-                      </p>
-                      {step && (
-                        <button
-                          type="button"
-                          className="btn btn--small"
-                          onClick={() => {
-                            setSelectedId(step.id);
-                            window.requestAnimationFrame(() => {
-                              const box = document.querySelector(".step-process-canvas");
-                              if (box && typeof box.scrollIntoView === "function") {
-                                box.scrollIntoView({ behavior: "smooth", block: "center" });
-                              }
-                            });
-                          }}
-                        >
-                          Mở chỗ cần sửa
-                        </button>
-                      )}
-                    </li>
-                  );
-                })}
-              </ul>
-            </>
-          )}
-          {incomplete.length > 0 && (
-            <>
-              <p className="save-problems__title save-problems__title--warn">
-                Khối chưa hoàn chỉnh (không chặn lưu, nhưng phần đó sẽ không được ghi vào kịch bản):
-              </p>
-              <ul>
-                {incomplete.map(({ index, step, count }) => (
-                  <li key={step.id}>
-                    <button
-                      type="button"
-                      className="save-problems__link"
-                      onClick={() => setSelectedId(step.id)}
-                    >
-                      Bước {index + 1} “{step.title || "Bước chưa có tên"}”
-                    </button>{" "}
-                    · {count} chỗ thiếu
-                  </li>
-                ))}
-              </ul>
-            </>
-          )}
-        </div>
-      )}
-    </BlockCanvas>
-  );
+    ? "Đang xử lý…"
+    : status === "conflict"
+      ? "Chọn cách xử lý xung đột trước."
+      : noSteps
+        ? "Thêm ít nhất một bước trước khi lưu."
+        : errors.length > 0
+          ? `Còn ${String(errors.length)} lỗi: bấm để xem chỗ cần sửa.`
+          : "Lưu bản đang soạn thành bản kịch bản để chạy thử và gửi duyệt.";
+  const stepToDelete = deletingIndex !== null ? (view.steps[deletingIndex] ?? null) : null;
+  const stepToEdit = editingIndex !== null ? (view.steps[editingIndex] ?? null) : null;
 
   return (
     <div className="script-studio">
-      {canvasElement}
+      <BlockCanvas
+        expandSlot={activeStep ? setDetailHost : undefined}
+        script={view}
+        errorCounts={errorCounts}
+        currentIndex={activeIndex}
+        groups={groups}
+        onSelect={(index) => setSelectedId(view.steps[index]?.id ?? null)}
+        onAdd={(slot) => setAdding(slot ?? {})}
+        onMove={(from, to) => {
+          const step = view.steps[from];
+          update((current) => moveStep(current, from, to - from));
+          if (step) setSelectedId(step.id);
+        }}
+        onMoveGroup={(from, to) => update((current) => moveGroup(current, from, to))}
+        onDelete={setDeletingIndex}
+        onEdit={setEditingIndex}
+        canAdd={!busy && steps.length < MAX_STEPS}
+        readOnly={busy}
+        actions={
+          <>
+            {activeGroup >= 0 && groups[activeGroup] && (
+              <>
+                <button
+                  type="button"
+                  className="btn"
+                  disabled={busy || activeIndex === groups[activeGroup].start}
+                  onClick={() => update((current) => moveStep(current, activeIndex, -1))}
+                >
+                  ← Trước
+                </button>
+                <button
+                  type="button"
+                  className="btn"
+                  disabled={busy || activeIndex === groups[activeGroup].end - 1}
+                  onClick={() => update((current) => moveStep(current, activeIndex, 1))}
+                >
+                  Sau →
+                </button>
+                <button
+                  type="button"
+                  className="btn btn--danger"
+                  disabled={busy}
+                  onClick={() => setDeletingIndex(activeIndex)}
+                >
+                  Xóa bước
+                </button>
+              </>
+            )}
+            <button
+              type="button"
+              className="btn"
+              disabled={busy || status === "saved" || status === "saving" || status === "conflict"}
+              onClick={() => void sync.flush()}
+              title="Gửi ngay các thay đổi chưa lưu lên máy chủ"
+            >
+              Lưu ngay
+            </button>
+            <button
+              type="button"
+              className="btn btn--danger"
+              disabled={busy || (initial === null && noSteps)}
+              onClick={() => setDiscarding(true)}
+              title="Bỏ bản đang soạn; các bản kịch bản đã lưu không đổi"
+            >
+              Bỏ bản đang soạn
+            </button>
+            <button
+              type="button"
+              className="btn"
+              onClick={saveAsVersion}
+              disabled={saveDisabled}
+              title={saveReason}
+              data-blocked={errors.length > 0 || undefined}
+            >
+              {finalizing ? "Đang lưu…" : "Lưu thành bản kịch bản"}
+              {!finalizing && errors.length > 0 && (
+                <span className="save-badge" aria-hidden="true">
+                  {errors.length}
+                </span>
+              )}
+            </button>
+          </>
+        }
+      >
+        <span
+          className={`small ${status === "error" || status === "conflict" ? "save-status--error" : "muted"}`}
+          role="status"
+        >
+          {STATUS_TEXT[status]}
+          {status === "error" && (
+            <>
+              {" "}
+              <button type="button" className="btn btn--small" onClick={() => void sync.flush()}>
+                Thử lại ngay
+              </button>
+            </>
+          )}
+        </span>
+        {legacyCleared && (
+          <Alert kind="info">
+            Sơ đồ giờ được lưu trên máy chủ. Các khối còn dở chỉ lưu trên trình duyệt này theo cách cũ đã được
+            dọn đi.
+          </Alert>
+        )}
+        <ErrorAlert error={actionError} />
+        {adding && <ErrorAlert error={preview.error} />}
+        {errors.length > 0 && (
+          <div
+            ref={problemsRef}
+            key={revealProblems}
+            className={`save-problems save-problems--blocking${revealProblems > 0 ? " save-problems--flash" : ""}`}
+            role="region"
+            aria-label="Chỗ cần sửa để lưu thành bản kịch bản"
+          >
+            <p className="save-problems__title">
+              Chưa lưu thành bản kịch bản được: còn {errors.length} lỗi (bản đang soạn vẫn được lưu).
+            </p>
+            <ul className="save-problems__list">
+              {errors.map((issue) => {
+                const index = issueStepIndex(doc, issue.path);
+                const step = index === undefined ? undefined : view.steps[index];
+                return (
+                  <li key={`${issue.path}:${issue.code}`} className="save-problem">
+                    <p className="save-problem__what">
+                      {step ? (
+                        <strong>Bước “{step.title || "Bước chưa có tên"}”</strong>
+                      ) : (
+                        <strong>Cả kịch bản</strong>
+                      )}
+                      : <span className="save-problem__error">{issue.message}</span>
+                    </p>
+                    <p className="save-problem__fix">
+                      <strong>Cách sửa:</strong> {fixHint(issue)}
+                    </p>
+                    {step && (
+                      <button type="button" className="btn btn--small" onClick={() => setSelectedId(step.id)}>
+                        Mở chỗ cần sửa
+                      </button>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        )}
+      </BlockCanvas>
       {activeStep && (
         <StepDetailEditor
           exerciseId={exercise.id}
           step={activeStep}
           index={activeIndex}
-          total={draft.steps.length}
+          total={view.steps.length}
           sheets={sheetNames}
           readOnly={busy}
-          issues={issues}
-          savedNodes={stepNodeMap[activeStep.id]}
-          onChangeNodes={(nextNodes) => updateStepNodes(activeStep.id, nextNodes)}
-          onChange={(updated) => updateStep(activeIndex, () => updated)}
+          issues={issues.filter((issue) => issueStepIndex(doc, issue.path) === activeIndex)}
+          nodes={nodesOfStep(steps[activeIndex]?.step ?? { id: "", blocks: [] })}
+          onChangeNodes={(nodes) => update((current) => setStepNodes(current, activeIndex, nodes))}
           onDeleteStep={() => setDeletingIndex(activeIndex)}
           onClose={() => setSelectedId(null)}
           diagramHost={detailHost}
         />
-      )}
-      {runningInExcel && version && (
-        <RunInExcelDialog version={version} dirty={dirty} onClose={() => setRunningInExcel(false)} />
       )}
       {adding && (
         <AddStepDialog
@@ -468,14 +392,13 @@ function DiagramEditor({ exercise, version, working }: EditorProps) {
           beforeIndex={adding.beforeIndex}
           onClose={() => setAdding(null)}
           onAdd={(input) => {
-            const next = insertStep(draft, input);
-            const index = input.beforeIndex ?? groups[input.groupIndex]?.end ?? draft.steps.length;
-            const createdId = next.steps[index]?.id ?? null;
-            update(() => next);
-            if (createdId) {
-              updateStepNodes(createdId, []);
-            }
-            setSelectedId(createdId);
+            let created = "";
+            update((current) => {
+              const result = insertStep(current, input);
+              created = result.stepId;
+              return result.doc;
+            });
+            setSelectedId(created || null);
             setAdding(null);
           }}
         />
@@ -490,7 +413,7 @@ function DiagramEditor({ exercise, version, working }: EditorProps) {
           }
           onClose={() => setEditingIndex(null)}
           onSave={(title) => {
-            updateStep(editingIndex, (step) => ({ ...step, title }));
+            update((current) => renameStep(current, editingIndex, title));
             setEditingIndex(null);
           }}
         />
@@ -502,12 +425,8 @@ function DiagramEditor({ exercise, version, working }: EditorProps) {
           danger
           onCancel={() => setDeletingIndex(null)}
           onConfirm={() => {
-            const stepId = stepToDelete.id;
-            removeStep(deletingIndex);
-            removeStepNodes(stepId);
-            if (selectedId === stepId) {
-              setSelectedId(null);
-            }
+            update((current) => removeStep(current, deletingIndex));
+            if (selectedId === stepToDelete.id) setSelectedId(null);
             setDeletingIndex(null);
           }}
         >
@@ -523,15 +442,181 @@ function DiagramEditor({ exercise, version, working }: EditorProps) {
           </p>
         </ConfirmDialog>
       )}
+      {discarding && (
+        <ConfirmDialog
+          title="Bỏ bản đang soạn?"
+          confirmLabel="Bỏ bản đang soạn"
+          danger
+          onCancel={() => setDiscarding(false)}
+          onConfirm={() => {
+            discardDraft(exercise.id)
+              .then(() => {
+                leaving.current = true;
+                client.setQueryData(queryKeys.scriptDraft(exercise.id), null);
+                void navigate(`/exercises/${exercise.id}`);
+              })
+              .catch((error: unknown) => {
+                setActionError(error);
+                setDiscarding(false);
+              });
+          }}
+        >
+          <p>Mọi thứ trên sơ đồ chưa lưu thành bản kịch bản sẽ mất. Các bản kịch bản đã lưu không đổi.</p>
+        </ConfirmDialog>
+      )}
+      {status === "conflict" && (
+        <Modal
+          title="Bản đang soạn đã thay đổi ở cửa sổ khác"
+          onClose={() => undefined}
+          footer={
+            <>
+              <button
+                type="button"
+                className="btn"
+                onClick={() => void sync.reloadLatest().catch(setActionError)}
+              >
+                Tải bản mới nhất
+              </button>
+              <button
+                type="button"
+                className="btn btn--primary"
+                onClick={() => void sync.overwrite().catch(setActionError)}
+              >
+                Ghi đè bằng bản ở cửa sổ này
+              </button>
+            </>
+          }
+        >
+          <p>
+            Một cửa sổ (hoặc máy) khác vừa lưu bản đang soạn của bài này. Tải bản mới nhất sẽ bỏ phần đang sửa
+            ở đây; ghi đè sẽ thay bản trên máy chủ bằng nội dung đang thấy.
+          </p>
+        </Modal>
+      )}
       {blocker.state === "blocked" && (
         <ConfirmDialog
-          title="Rời trang khi chưa lưu?"
-          confirmLabel="Bỏ thay đổi và rời trang"
+          title="Rời trang khi chưa lưu xong?"
+          confirmLabel="Rời trang"
           danger
           onCancel={() => blocker.reset()}
           onConfirm={() => blocker.proceed()}
         >
-          <p>Các thay đổi chưa lưu sẽ mất.</p>
+          <p>Thay đổi mới nhất chưa lên máy chủ và có thể mất.</p>
+        </ConfirmDialog>
+      )}
+    </div>
+  );
+}
+
+/** Xem một phiên bản (chỉ đọc). Bản có tài liệu soạn hiện đúng các khối; bản cũ hiện khối suy ra từ kịch bản. */
+function VersionViewer({ version, exercise }: { version: ScriptVersion; exercise: Exercise }) {
+  const navigate = useNavigate();
+  const location = useLocation();
+  const authoring = (version.authoring ?? null) as AuthoringDoc | null;
+  const script: Script = useMemo(
+    () => (authoring ? scriptView(authoring, exercise.code) : version.content),
+    [authoring, exercise.code, version.content],
+  );
+  const groups = useMemo(
+    () => (authoring ? stepGroups(authoring) : sheetStepGroups(script)),
+    [authoring, script],
+  );
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [detailHost, setDetailHost] = useState<HTMLDivElement | null>(null);
+  const [runningInExcel, setRunningInExcel] = useState(false);
+  const [askReplace, setAskReplace] = useState(false);
+  const fromVersion = useDraftFromVersion(exercise.id);
+  const activeIndex = script.steps.findIndex(({ id }) => id === selectedId);
+  const activeStep = activeIndex >= 0 ? (script.steps[activeIndex] ?? null) : null;
+  const preview = useSheetPreview(activeStep ? exercise.id : undefined, "starter", script.exercise.sheet);
+  const sheets = preview.data?.sheet_names ?? [
+    ...new Set([script.exercise.sheet, ...groups.map((g) => g.sheet)]),
+  ];
+  const savedRevision = (location.state as { savedRevision?: number } | null)?.savedRevision;
+  const nodes = activeStep
+    ? authoring
+      ? nodesOfStep(flatSteps(authoring)[activeIndex]?.step ?? { id: "", blocks: [] })
+      : resolveStepNodes(activeStep, sheets)
+    : [];
+
+  function edit(replace: boolean) {
+    setAskReplace(false);
+    fromVersion.mutate(
+      { versionId: version.id, replace },
+      {
+        onSuccess: () => void navigate(`/exercises/${exercise.id}/compose`),
+        onError: (error) => {
+          if (error instanceof ApiError && error.code === "script_draft_exists") setAskReplace(true);
+        },
+      },
+    );
+  }
+
+  const existsError =
+    fromVersion.error instanceof ApiError && fromVersion.error.code === "script_draft_exists";
+  return (
+    <div className="script-studio">
+      <BlockCanvas
+        expandSlot={activeStep ? setDetailHost : undefined}
+        script={script}
+        currentIndex={activeIndex}
+        groups={groups}
+        onSelect={(index) => setSelectedId(script.steps[index]?.id ?? null)}
+        onAdd={() => undefined}
+        onMove={() => undefined}
+        canAdd={false}
+        readOnly
+        actions={
+          <>
+            <button type="button" className="btn" onClick={() => setRunningInExcel(true)}>
+              ▶ Chạy thử trên Desktop
+            </button>
+            <button
+              type="button"
+              className="btn btn--primary"
+              disabled={fromVersion.isPending}
+              onClick={() => edit(false)}
+              title="Mở bản này thành bản đang soạn để sửa; lưu lại sẽ thành bản kịch bản mới"
+            >
+              Sửa bản này
+            </button>
+          </>
+        }
+      >
+        <span className="small muted" role="status">
+          Bản {version.revision} (chỉ xem). Bấm “Sửa bản này” để sửa thành bản mới.
+        </span>
+        {savedRevision !== undefined && <Alert kind="success">Đã lưu thành bản {savedRevision}.</Alert>}
+        {!existsError && <ErrorAlert error={fromVersion.error} />}
+      </BlockCanvas>
+      {activeStep && (
+        <StepDetailEditor
+          exerciseId={exercise.id}
+          step={activeStep}
+          index={activeIndex}
+          total={script.steps.length}
+          sheets={sheets}
+          readOnly
+          nodes={nodes}
+          onClose={() => setSelectedId(null)}
+          diagramHost={detailHost}
+        />
+      )}
+      {runningInExcel && (
+        <RunInExcelDialog version={version} dirty={false} onClose={() => setRunningInExcel(false)} />
+      )}
+      {askReplace && (
+        <ConfirmDialog
+          title="Thay bản đang soạn?"
+          confirmLabel="Thay bằng bản này"
+          danger
+          onCancel={() => setAskReplace(false)}
+          onConfirm={() => edit(true)}
+        >
+          <p>
+            Bạn đang có một bản đang soạn khác cho bài này. Mở bản {version.revision} để sửa sẽ thay bản đang
+            soạn đó (các bản kịch bản đã lưu không đổi).
+          </p>
         </ConfirmDialog>
       )}
     </div>

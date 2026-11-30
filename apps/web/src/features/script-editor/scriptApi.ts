@@ -6,10 +6,11 @@ import { queryKeys } from "@/api/queryKeys";
 import type { components } from "@/api/schema";
 import type { Script, ScriptVersion } from "@/api/types";
 
+import type { AuthoringDoc } from "./authoring";
+
 // Kiểu trả về của openapi-fetch đi qua bộ biến đổi Readable (bộ 4 cấp gợi ý thành mảng thường) và kiểu
 // TutorScript có thêm khóa "$defs" (xem api/types.ts): ép về kiểu kịch bản ở đúng một chỗ này.
 const asVersion = (data: unknown) => data as ScriptVersion;
-const asContent = (script: Script) => script as unknown as components["schemas"]["TutorScript"];
 
 export type PreviewFile = "starter" | "solution";
 
@@ -85,73 +86,72 @@ export function useSheetPreview(
   });
 }
 
-/** Lưu bản sửa thành revision mới (nháp); Backend kiểm lược đồ, tham chiếu chéo và chạy tự kiểm. */
-export function useSaveScript(exerciseId: string, parentVersionId?: string) {
-  const client = useQueryClient();
-  return useMutation({
-    mutationFn: async (content: Script) =>
-      asVersion(
-        await unwrap(
-          api.POST("/exercises/{exercise_id}/scripts", {
-            params: { path: { exercise_id: exerciseId } },
-            body: { parent_version_id: parentVersionId, content: asContent(content) },
-          }),
-        ),
-      ),
-    onSuccess: (version) => {
-      client.setQueryData(queryKeys.script(version.id), version);
-      return client.invalidateQueries({ queryKey: queryKeys.exercise(exerciseId) });
-    },
-  });
+export type DraftOut = components["schemas"]["ScriptDraft"];
+/** Bản đang soạn: `content` là tài liệu soạn khi `format` = authoring/1 (bản kiểu cũ còn dở thì giữ nguyên). */
+export type AuthoringDraft = Omit<DraftOut, "content"> & { content: AuthoringDoc };
+
+/** Mở bản đang soạn của người đăng nhập; bản kiểu cũ đủ cấu trúc được Backend chuyển ngược sang tài liệu soạn. */
+export async function fetchDraft(exerciseId: string): Promise<AuthoringDraft | null> {
+  return (await unwrap(
+    api.GET("/exercises/{exercise_id}/script-draft", {
+      params: { path: { exercise_id: exerciseId }, query: { as_authoring: true } },
+    }),
+  )) as AuthoringDraft | null;
 }
 
-export type WorkingScriptDraft = Omit<components["schemas"]["ScriptDraft"], "content"> & { content: Script };
-
-export function useWorkingScriptDraft(exerciseId: string) {
+export function useAuthoringDraftQuery(exerciseId: string) {
   return useQuery({
     queryKey: queryKeys.scriptDraft(exerciseId),
-    queryFn: async () =>
-      (await unwrap(
-        api.GET("/exercises/{exercise_id}/script-draft", { params: { path: { exercise_id: exerciseId } } }),
-      )) as WorkingScriptDraft | null,
+    queryFn: () => fetchDraft(exerciseId),
     staleTime: Infinity,
     gcTime: 0,
   });
 }
 
-export function useSaveWorkingScriptDraft(exerciseId: string) {
-  const client = useQueryClient();
-  return useMutation({
-    mutationFn: async ({ content, expectedToken }: { content: Script; expectedToken: string | null }) => {
-      const saved = await unwrap(
-        api.PUT("/exercises/{exercise_id}/script-draft", {
-          params: { path: { exercise_id: exerciseId } },
-          body: { content: { ...content }, expected_token: expectedToken },
-        }),
-      );
-      // So sánh với đúng nội dung Web đã gửi vì CSDL có thể đổi thứ tự các khóa JSON.
-      return { ...saved, content };
-    },
-    onSuccess: (saved) => client.setQueryData(queryKeys.scriptDraft(exerciseId), saved),
-  });
+/** Lưu dở; Backend biên dịch và trả lỗi gắn khối. Sai `expectedToken` → ApiError 409 script_draft_conflict. */
+export async function putDraft(
+  exerciseId: string,
+  content: AuthoringDoc,
+  expectedToken: string | null,
+): Promise<AuthoringDraft> {
+  const saved = await unwrap(
+    api.PUT("/exercises/{exercise_id}/script-draft", {
+      params: { path: { exercise_id: exerciseId } },
+      body: { content: { ...content }, expected_token: expectedToken },
+    }),
+  );
+  // Giữ đúng nội dung Web đã gửi vì CSDL có thể đổi thứ tự các khóa JSON.
+  return { ...saved, content };
 }
 
-export function useFinalizeWorkingScriptDraft(exerciseId: string) {
+export async function finalizeDraft(exerciseId: string, token: string): Promise<ScriptVersion> {
+  return asVersion(
+    await unwrap(
+      api.POST("/exercises/{exercise_id}/script-draft/finalize", {
+        params: { path: { exercise_id: exerciseId } },
+        body: { edit_token: token },
+      }),
+    ),
+  );
+}
+
+export async function discardDraft(exerciseId: string): Promise<void> {
+  await unwrap(
+    api.DELETE("/exercises/{exercise_id}/script-draft", { params: { path: { exercise_id: exerciseId } } }),
+  );
+}
+
+/** Mở một phiên bản thành bản đang soạn (409 script_draft_exists khi đang có bản khác và chưa cho thay). */
+export function useDraftFromVersion(exerciseId: string) {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: async (token: string) =>
-      asVersion(
-        await unwrap(
-          api.POST("/exercises/{exercise_id}/script-draft/finalize", {
-            params: { path: { exercise_id: exerciseId } },
-            body: { edit_token: token },
-          }),
-        ),
-      ),
-    onSuccess: (version) => {
-      client.setQueryData(queryKeys.script(version.id), version);
-      client.setQueryData(queryKeys.scriptDraft(exerciseId), null);
-      return client.invalidateQueries({ queryKey: queryKeys.exercise(exerciseId) });
-    },
+    mutationFn: async ({ versionId, replace }: { versionId: string; replace: boolean }) =>
+      (await unwrap(
+        api.POST("/exercises/{exercise_id}/script-draft/from-version/{version_id}", {
+          params: { path: { exercise_id: exerciseId, version_id: versionId } },
+          body: { replace },
+        }),
+      )) as unknown as AuthoringDraft,
+    onSuccess: (draft) => client.setQueryData(queryKeys.scriptDraft(exerciseId), draft),
   });
 }

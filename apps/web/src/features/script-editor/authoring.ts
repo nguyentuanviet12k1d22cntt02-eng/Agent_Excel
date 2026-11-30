@@ -1,0 +1,528 @@
+/**
+ * Tài liệu soạn authoring/1 trên Web (docs/thiet-ke/soan-thu-cong.md): kiểu dữ liệu, thao tác trên nhóm/bước,
+ * chuyển khối ↔ node của Sơ đồ nội dung, gắn lỗi của Backend về bước và khối.
+ *
+ * Web KHÔNG biên dịch sang kịch bản v1 (quyết định D2): `scriptView` chỉ dựng phần kịch bản mà sơ đồ cần để vẽ
+ * (tên bước, vùng, nhóm trang tính, điều kiện có mã). Lỗi và kết quả biên dịch thật do Backend trả về.
+ */
+import type { components } from "@/api/schema";
+import type { CellTarget, Check, Script, Step, UiTarget } from "@/api/types";
+
+import type { Criterion } from "./criteriaCatalog";
+import type { SheetStepGroup } from "./sheetGroups";
+import {
+  type CheckpointNode,
+  type FunctionNode,
+  type LockedBlockKind,
+  newBlockId,
+  type NoticeNode,
+  normalizeCheckpoint,
+  type RangeNode,
+  type StepContentNode,
+} from "./stepContentNodes";
+
+export const AUTHORING_FORMAT = "authoring/1";
+export const MAX_STEPS = 30;
+
+export type AuthoringIssue = components["schemas"]["AuthoringIssue"];
+
+export interface Anchor {
+  sheet?: string;
+  range?: string;
+}
+
+export type Block =
+  | { id: string; kind: "task"; text?: string; anchor?: Anchor }
+  | { id: string; kind: "notice"; text?: string; anchor?: Anchor }
+  | { id: string; kind: "sheet"; sheet?: string; instruction?: string }
+  | {
+      id: string;
+      kind: "range";
+      sheet?: string;
+      range?: string;
+      role?: "target" | "source";
+      label?: string;
+      instruction?: string;
+      in_targets?: boolean;
+      in_guide?: boolean;
+    }
+  | {
+      id: string;
+      kind: "ribbon";
+      control?: string;
+      tab?: string;
+      label?: string;
+      instruction?: string;
+      in_targets?: boolean;
+      in_guide?: boolean;
+    }
+  | {
+      id: string;
+      kind: "checkpoint";
+      criteria?: Criterion[];
+      uses?: string[];
+      pass_message?: string;
+      fail_message?: string;
+    }
+  | ({ id: string; kind: LockedBlockKind } & Record<string, unknown>);
+
+export interface AuthoringStep {
+  id: string;
+  title?: string;
+  skills?: string[];
+  reference_ids?: string[];
+  blocks: Block[];
+  hints?: Record<string, Record<string, unknown>>;
+  feedback?: Record<string, unknown>[];
+  signals?: Record<string, unknown>;
+}
+
+export interface AuthoringGroup {
+  id: string;
+  sheet?: string;
+  steps: AuthoringStep[];
+}
+
+export interface AuthoringDoc {
+  format: typeof AUTHORING_FORMAT;
+  exercise: { title?: string; summary?: string; sheet?: string; skills?: string[] };
+  meta?: Record<string, unknown>;
+  references?: Record<string, unknown>[];
+  global_checks?: Record<string, unknown>[];
+  completion?: Record<string, unknown>;
+  emit_sheet_groups?: boolean;
+  groups: AuthoringGroup[];
+}
+
+export function emptyDoc(title: string, sheet: string): AuthoringDoc {
+  return { format: AUTHORING_FORMAT, exercise: { title, sheet }, groups: [] };
+}
+
+export interface FlatStep {
+  group: number;
+  position: number; // vị trí trong nhóm
+  step: AuthoringStep;
+}
+
+/** Các bước theo thứ tự làm bài (nhóm nối tiếp nhau); chỉ số trong danh sách này là "chỉ số bước" của sơ đồ. */
+export function flatSteps(doc: AuthoringDoc): FlatStep[] {
+  return doc.groups.flatMap((group, g) =>
+    group.steps.map((step, position) => ({ group: g, position, step })),
+  );
+}
+
+/** Nhóm trang tính theo khoảng chỉ số bước (dùng cho sơ đồ kịch bản). */
+export function stepGroups(doc: AuthoringDoc): SheetStepGroup[] {
+  let start = 0;
+  return doc.groups.map((group) => {
+    const end = start + group.steps.length;
+    const out = { sheet: group.sheet ?? doc.exercise.sheet ?? "", start, end };
+    start = end;
+    return out;
+  });
+}
+
+const isTarget = (block: Block): block is Extract<Block, { kind: "range" }> =>
+  block.kind === "range" && block.in_targets !== false;
+
+/** Trang tính chính của bước: trang của vùng mục tiêu đầu tiên (giống excel_core step_sheet). */
+export function primarySheet(step: AuthoringStep, fallback: string): string {
+  const ranges = step.blocks.filter(isTarget);
+  const primary = ranges.find((block) => (block.role ?? "target") === "target") ?? ranges[0];
+  return primary?.sheet || fallback;
+}
+
+/** Điều kiện có mã trong bước (để Red Flag trỏ tới qua `uses`): mã tự sinh của Red Flag theo id khối. */
+export function stepChecks(step: AuthoringStep): Check[] {
+  const checks: Check[] = [];
+  for (const block of step.blocks) {
+    if (block.kind === "checkpoint") {
+      (block.criteria ?? []).forEach((criterion, j) => {
+        checks.push({ ...criterion, id: criterion.id ?? `${block.id}_${String(j + 1)}` } as unknown as Check);
+      });
+    } else if (block.kind === "verify" || block.kind === "raw") {
+      const list = (block.kind === "verify" ? block.criteria : block.checks) as
+        Record<string, unknown>[] | undefined;
+      for (const check of list ?? [])
+        if (typeof check.id === "string") checks.push(check as unknown as Check);
+    } else if (
+      (block.kind === "confirm" || block.kind === "question") &&
+      typeof block.check_id === "string"
+    ) {
+      const type = block.kind === "confirm" ? "observation_only" : "learner_answer";
+      checks.push({ type, id: block.check_id });
+    }
+  }
+  return checks;
+}
+
+function stepView(step: AuthoringStep, sheet: string): Step {
+  const task = step.blocks.find((block) => block.kind === "task");
+  const cells: CellTarget[] = step.blocks.filter(isTarget).map((block) => ({
+    ...(block.sheet ? { sheet: block.sheet } : {}),
+    range: block.range ?? "",
+    role: block.role ?? "target",
+    ...(block.label ? { label: block.label } : {}),
+  }));
+  const ui: UiTarget[] = step.blocks
+    .filter((block): block is Extract<Block, { kind: "ribbon" }> => block.kind === "ribbon")
+    .filter((block) => block.in_targets !== false && Boolean(block.control))
+    .map((block) => ({ control: block.control ?? "", ...(block.tab ? { tab: block.tab } : {}) }));
+  const highlight = cells.length > 0 ? [{ cells: cells[0] as CellTarget }] : [];
+  return {
+    id: step.id,
+    title: step.title ?? "",
+    task: task && typeof task.text === "string" ? task.text : "",
+    targets: {
+      cells: cells.length > 0 ? cells : [{ sheet, range: "", role: "target" }],
+      ...(ui.length ? { ui } : {}),
+    },
+    checks: stepChecks(step),
+    hints: [
+      { level: 1, text: "" },
+      { level: 2, text: "" },
+      { level: 3, text: "", highlight },
+      { level: 4, text: "", actions: [] },
+    ],
+  };
+}
+
+/** Phần kịch bản mà sơ đồ cần để vẽ (không phải kết quả biên dịch). */
+export function scriptView(doc: AuthoringDoc, exerciseCode: string): Script {
+  const fallback = doc.exercise.sheet ?? "";
+  return {
+    schema_version: "1",
+    revision: 1,
+    exercise: { id: exerciseCode, title: doc.exercise.title ?? "", sheet: fallback },
+    steps: flatSteps(doc).map(({ group, step }) => stepView(step, doc.groups[group]?.sheet ?? fallback)),
+    sheet_groups: doc.groups.map((group) => ({
+      sheet: group.sheet ?? fallback,
+      step_ids: group.steps.map((s) => s.id),
+    })),
+  };
+}
+
+// ---------------------------------------------------------------- khối ↔ node
+
+export function nodesOfStep(step: AuthoringStep): StepContentNode[] {
+  return step.blocks.map((block): StepContentNode => {
+    switch (block.kind) {
+      case "task":
+      case "notice":
+        return {
+          id: block.id,
+          kind: "notice",
+          title: block.kind === "task" ? "Yêu cầu bước" : "Thông báo thường",
+          message: block.text ?? "",
+          role: block.kind === "task" ? "task" : "note",
+          ...(block.anchor?.sheet ? { sheet: block.anchor.sheet } : {}),
+          anchor: block.anchor?.range ?? "",
+        } satisfies NoticeNode;
+      case "sheet":
+        return {
+          id: block.id,
+          kind: "sheet",
+          sheet: block.sheet ?? "",
+          instruction: block.instruction ?? "",
+        };
+      case "range":
+        return {
+          id: block.id,
+          kind: "range",
+          sheet: block.sheet ?? "",
+          range: block.range ?? "",
+          role: block.role ?? "target",
+          label: block.label ?? "",
+          instruction: block.instruction ?? "",
+          ...(block.in_targets !== undefined ? { inTargets: block.in_targets } : {}),
+          ...(block.in_guide !== undefined ? { inGuide: block.in_guide } : {}),
+        } satisfies RangeNode;
+      case "ribbon":
+        return {
+          id: block.id,
+          kind: "function",
+          control: block.control ?? "",
+          ...(block.tab ? { tab: block.tab } : {}),
+          label: block.label ?? "",
+          instruction: block.instruction ?? "",
+          ...(block.in_targets !== undefined ? { inTargets: block.in_targets } : {}),
+          ...(block.in_guide !== undefined ? { inGuide: block.in_guide } : {}),
+        } satisfies FunctionNode;
+      case "checkpoint": {
+        const criteria = block.criteria ?? [];
+        const first = criteria.find((c) => typeof c.range === "string");
+        return {
+          id: block.id,
+          kind: "checkpoint",
+          sheet: typeof first?.sheet === "string" ? first.sheet : "",
+          range: typeof first?.range === "string" ? first.range : "",
+          criteria,
+          existing: block.uses ?? [],
+          passMessage: block.pass_message ?? "",
+          failMessage: block.fail_message ?? "",
+        } satisfies CheckpointNode;
+      }
+      default:
+        return { id: block.id, kind: "locked", block };
+    }
+  });
+}
+
+const opt = <T>(key: string, value: T | undefined | "") =>
+  value === undefined || value === "" ? {} : { [key]: value };
+
+export function blocksOfNodes(nodes: StepContentNode[]): Block[] {
+  return nodes.map((node): Block => {
+    switch (node.kind) {
+      case "notice": {
+        const range = node.anchor?.trim() ?? "";
+        const anchor = range ? { ...opt("sheet", node.sheet), range } : undefined;
+        return {
+          id: node.id,
+          kind: node.role === "task" ? "task" : "notice",
+          text: node.message,
+          ...(anchor ? { anchor } : {}),
+        };
+      }
+      case "sheet":
+        return { id: node.id, kind: "sheet", sheet: node.sheet, ...opt("instruction", node.instruction) };
+      case "range":
+        return {
+          id: node.id,
+          kind: "range",
+          ...opt("sheet", node.sheet),
+          range: node.range,
+          role: node.role,
+          ...opt("label", node.label),
+          ...opt("instruction", node.instruction),
+          ...opt("in_targets", node.inTargets),
+          ...opt("in_guide", node.inGuide),
+        };
+      case "function":
+        return {
+          id: node.id,
+          kind: "ribbon",
+          control: node.control,
+          ...opt("tab", node.tab),
+          ...opt("label", node.label),
+          ...opt("instruction", node.instruction),
+          ...opt("in_targets", node.inTargets),
+          ...opt("in_guide", node.inGuide),
+        };
+      case "checkpoint": {
+        const flag = normalizeCheckpoint(node);
+        return {
+          id: flag.id,
+          kind: "checkpoint",
+          criteria: flag.criteria,
+          ...(flag.existing.length > 0 ? { uses: flag.existing } : {}),
+          pass_message: flag.passMessage,
+          ...opt("fail_message", flag.failMessage),
+        };
+      }
+      case "locked":
+        return node.block;
+    }
+  });
+}
+
+// ---------------------------------------------------------------- thao tác trên tài liệu
+
+function locate(doc: AuthoringDoc, index: number): FlatStep | undefined {
+  return flatSteps(doc)[index];
+}
+
+function withGroups(doc: AuthoringDoc, groups: AuthoringGroup[]): AuthoringDoc {
+  return { ...doc, groups: groups.filter((group) => group.steps.length > 0) };
+}
+
+function replaceStep(doc: AuthoringDoc, index: number, step: AuthoringStep): AuthoringDoc {
+  const at = locate(doc, index);
+  if (!at) return doc;
+  const groups = doc.groups.map((group, g) =>
+    g === at.group ? { ...group, steps: group.steps.map((s, p) => (p === at.position ? step : s)) } : group,
+  );
+  return { ...doc, groups };
+}
+
+function allBlockIds(doc: AuthoringDoc): string[] {
+  return flatSteps(doc).flatMap(({ step }) => step.blocks.map((block) => block.id));
+}
+
+function newGroupId(doc: AuthoringDoc): string {
+  const taken = new Set(doc.groups.map((group) => group.id));
+  let n = doc.groups.length + 1;
+  while (taken.has(`g${String(n)}`)) n++;
+  return `g${String(n)}`;
+}
+
+export interface NewStep {
+  title: string;
+  task: string;
+  sheet: string;
+  range: string;
+  /** Nhóm trang tính nhận bước (chỉ số trong `stepGroups`); không có thì mở nhóm mới cho trang `sheet`. */
+  groupIndex: number;
+  /** Chèn trước bước có chỉ số này (phải thuộc nhóm); bỏ trống thì nối cuối nhóm. */
+  beforeIndex?: number;
+}
+
+/** Thêm bước gồm khối Yêu cầu bước và Chọn vùng; trả về tài liệu mới và mã bước vừa tạo. */
+export function insertStep(doc: AuthoringDoc, input: NewStep): { doc: AuthoringDoc; stepId: string } {
+  const steps = flatSteps(doc);
+  if (steps.length >= MAX_STEPS) return { doc, stepId: "" };
+  const ids = new Set(steps.map(({ step }) => step.id));
+  let number = steps.length + 1;
+  while (ids.has(`step_${String(number)}`)) number++;
+  const taken = allBlockIds(doc);
+  const task = newBlockId(taken);
+  const step: AuthoringStep = {
+    id: `step_${String(number)}`,
+    title: input.title,
+    blocks: [
+      { id: task, kind: "task", text: input.task },
+      {
+        id: newBlockId([...taken, task]),
+        kind: "range",
+        sheet: input.sheet,
+        range: input.range,
+        role: "target",
+      },
+    ],
+  };
+  const target =
+    doc.groups[input.groupIndex] ??
+    doc.groups.find((group) => (group.sheet ?? doc.exercise.sheet) === input.sheet);
+  if (!target) {
+    return {
+      doc: { ...doc, groups: [...doc.groups, { id: newGroupId(doc), sheet: input.sheet, steps: [step] }] },
+      stepId: step.id,
+    };
+  }
+  const g = doc.groups.indexOf(target);
+  const start = stepGroups(doc)[g]?.start ?? 0;
+  const before = input.beforeIndex === undefined ? target.steps.length : input.beforeIndex - start;
+  const at = Math.max(0, Math.min(before, target.steps.length));
+  const groups = doc.groups.map((group, i) =>
+    i === g ? { ...group, steps: [...group.steps.slice(0, at), step, ...group.steps.slice(at)] } : group,
+  );
+  return { doc: { ...doc, groups }, stepId: step.id };
+}
+
+export function removeStep(doc: AuthoringDoc, index: number): AuthoringDoc {
+  const at = locate(doc, index);
+  if (!at) return doc;
+  const removed = at.step.id;
+  const groups = doc.groups.map((group, g) =>
+    g === at.group ? { ...group, steps: group.steps.filter((_, p) => p !== at.position) } : group,
+  );
+  const completion = doc.completion as { criteria?: { step_ids: string[] }[] } | undefined;
+  const criteria = completion?.criteria
+    ?.map((item) => ({ ...item, step_ids: item.step_ids.filter((id) => id !== removed) }))
+    .filter((item) => item.step_ids.length > 0);
+  return withGroups({ ...doc, ...(completion ? { completion: { ...completion, criteria } } : {}) }, groups);
+}
+
+/** Đổi thứ tự bước trong cùng nhóm trang tính (không kéo sang nhóm khác). */
+export function moveStep(doc: AuthoringDoc, index: number, delta: number): AuthoringDoc {
+  const at = locate(doc, index);
+  if (!at) return doc;
+  const group = doc.groups[at.group];
+  const to = at.position + delta;
+  if (!group || to < 0 || to >= group.steps.length || delta === 0) return doc;
+  const steps = [...group.steps];
+  const [step] = steps.splice(at.position, 1);
+  if (step) steps.splice(to, 0, step);
+  return { ...doc, groups: doc.groups.map((g, i) => (i === at.group ? { ...g, steps } : g)) };
+}
+
+export function moveGroup(doc: AuthoringDoc, from: number, to: number): AuthoringDoc {
+  if (from === to || !doc.groups[from] || to < 0 || to >= doc.groups.length) return doc;
+  const groups = [...doc.groups];
+  const [group] = groups.splice(from, 1);
+  if (group) groups.splice(to, 0, group);
+  return { ...doc, groups };
+}
+
+export function renameStep(doc: AuthoringDoc, index: number, title: string): AuthoringDoc {
+  const at = locate(doc, index);
+  return at ? replaceStep(doc, index, { ...at.step, title }) : doc;
+}
+
+/**
+ * Ghi các node của Sơ đồ nội dung vào bước. Trang tính chính đổi (khối Chọn vùng sang trang khác) thì bước
+ * chuyển xuống cuối nhóm của trang đó (chưa có thì mở nhóm mới ở cuối), giữ đúng thứ tự làm bài theo nhóm.
+ */
+export function setStepNodes(doc: AuthoringDoc, index: number, nodes: StepContentNode[]): AuthoringDoc {
+  const at = locate(doc, index);
+  if (!at) return doc;
+  const step = { ...at.step, blocks: blocksOfNodes(nodes) };
+  const updated = replaceStep(doc, index, step);
+  const fallback = doc.exercise.sheet ?? "";
+  const current = updated.groups[at.group];
+  const sheet = primarySheet(step, current?.sheet ?? fallback);
+  if (!current || (current.sheet ?? fallback) === sheet || doc.emit_sheet_groups === false) return updated;
+  const groups = updated.groups.map((group, g) =>
+    g === at.group ? { ...group, steps: group.steps.filter((s) => s.id !== step.id) } : group,
+  );
+  const target = groups.findIndex((group) => (group.sheet ?? fallback) === sheet);
+  const moved =
+    target >= 0
+      ? groups.map((group, g) => (g === target ? { ...group, steps: [...group.steps, step] } : group))
+      : [...groups, { id: newGroupId(updated), sheet, steps: [step] }];
+  return withGroups(updated, moved);
+}
+
+// ---------------------------------------------------------------- lỗi của Backend
+
+const STEP_PATH = /^\/groups\/(\d+)\/steps\/(\d+)(?:\/|$)/;
+
+/** Chỉ số bước (theo `flatSteps`) của một lỗi, hoặc `undefined` khi lỗi thuộc cả tài liệu. */
+export function issueStepIndex(doc: AuthoringDoc, path: string): number | undefined {
+  const match = STEP_PATH.exec(path);
+  if (!match) return undefined;
+  const [g, s] = [Number(match[1]), Number(match[2])];
+  const index = flatSteps(doc).findIndex(({ group, position }) => group === g && position === s);
+  return index >= 0 ? index : undefined;
+}
+
+/** Số lỗi chặn lưu theo từng bước (chỉ số bước → số lỗi). */
+export function errorCountByStep(doc: AuthoringDoc, issues: AuthoringIssue[]): Map<number, number> {
+  const counts = new Map<number, number>();
+  for (const issue of issues) {
+    if (issue.level !== "error") continue;
+    const index = issueStepIndex(doc, issue.path);
+    if (index !== undefined) counts.set(index, (counts.get(index) ?? 0) + 1);
+  }
+  return counts;
+}
+
+/** Cách sửa theo mã lỗi (excel_core/authoring/issues.py). */
+export function fixHint(issue: AuthoringIssue): string {
+  switch (issue.code) {
+    case "task_missing":
+      return "Bấm + Thêm, chọn “Hiển thị thông báo thường” và nhập yêu cầu của bước.";
+    case "target_missing":
+      return "Thêm khối Chọn vùng và nhập vùng ô làm bài (ví dụ E7:E10).";
+    case "range_invalid":
+      return "Mở khối được khoanh đỏ, nhập địa chỉ một ô hoặc một vùng liền kề (ví dụ B2 hoặc E7:E10).";
+    case "control_invalid":
+      return "Mở khối Chọn chức năng, chọn lại nút trên Ribbon.";
+    case "checkpoint_empty":
+      return "Mở khối Red Flag, thêm ít nhất một tiêu chí.";
+    case "too_many_guide_items":
+      return "Bước có quá nhiều thao tác Chọn vùng / Chức năng: tách bớt sang một bước mới.";
+    case "too_many_notices":
+      return "Mỗi bước tối đa 5 thông báo thường: gộp hoặc xóa bớt.";
+    case "group_sheet_duplicate":
+    case "step_id_duplicate":
+    case "block_id_duplicate":
+      return "Tải lại trang; nếu vẫn còn, xóa rồi tạo lại bước bị trùng.";
+    case "script_schema":
+      return "Mở khối được khoanh đỏ và sửa tiêu chí có nhãn “Cần sửa”.";
+    case "script_cross_reference":
+      return "Kiểm lại vùng, nút và tiêu chí của khối được nêu cho khớp nhau.";
+    default:
+      return "Mở khối được nêu và nhập đủ các ô còn trống.";
+  }
+}

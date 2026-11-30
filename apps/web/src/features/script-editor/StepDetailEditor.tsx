@@ -9,20 +9,18 @@ import { Modal } from "@/components/Modal";
 import { DiagramCard } from "./components/DiagramCard";
 import { CollapseIcon, EditIcon } from "./components/EditorIcons";
 import { NodeConfigPanel } from "./NodeConfigPanel";
+import type { AuthoringIssue } from "./authoring";
 import {
-  applyNodesToStep,
   createDefaultNode,
   MAX_CHECKPOINTS,
   NODE_KIND_META,
-  resolveStepNodes,
   type StepContentNode,
   type StepNodeKind,
   summarizeNode,
 } from "./stepContentNodes";
 import { isAfterCard } from "./dragSlot";
 import { fieldErrorsByNode, stepProblems } from "./saveReadiness";
-import type { ScriptIssue } from "./scriptSchema";
-import { move } from "./useScriptDraft";
+import { move } from "./listOps";
 
 import "./stepDetail.css";
 
@@ -72,9 +70,8 @@ export function StepDetailEditor({
   sheets,
   readOnly,
   issues = [],
-  savedNodes,
+  nodes,
   onChangeNodes,
-  onChange,
   onDeleteStep,
   diagramHost,
 }: {
@@ -86,11 +83,11 @@ export function StepDetailEditor({
   total?: number;
   sheets: string[];
   readOnly: boolean;
-  /** Lỗi lược đồ của cả kịch bản (lọc theo bước này khi hiển thị). */
-  issues?: ScriptIssue[];
-  savedNodes?: StepContentNode[];
+  /** Lỗi và cảnh báo của Backend thuộc bước này (gắn khối bằng block_id). */
+  issues?: AuthoringIssue[];
+  /** Các khối của bước theo thứ tự trên sơ đồ (khối của tài liệu soạn). */
+  nodes: StepContentNode[];
   onChangeNodes?: (nodes: StepContentNode[]) => void;
-  onChange: (step: Step) => void;
   onDeleteStep?: () => void;
   onClose?: () => void;
 }) {
@@ -105,9 +102,8 @@ export function StepDetailEditor({
 
   const primaryCell = step.targets.cells[0];
   const currentSheet = primaryCell?.sheet ?? sheets[0] ?? "";
-  const nodes = resolveStepNodes(step, sheets, savedNodes);
   const activeNode = nodes.find((n) => n.id === selectedNodeId) ?? nodes[0];
-  const problems = stepProblems(step, index, nodes, issues);
+  const problems = stepProblems(nodes, issues);
   const problemNodes = new Set(problems.map((p) => p.nodeId).filter(Boolean));
   const fieldErrors = fieldErrorsByNode(problems);
   // Lỗi của bước không gắn được vào khối nào (ví dụ đã xóa khối Yêu cầu bước): báo đỏ ở đầu sơ đồ
@@ -122,7 +118,6 @@ export function StepDetailEditor({
 
   function commitNodes(nextNodes: StepContentNode[]) {
     onChangeNodes?.(nextNodes);
-    onChange(applyNodesToStep(step, nextNodes));
   }
 
   function handleUpdateNode(updated: StepContentNode) {
@@ -244,11 +239,12 @@ export function StepDetailEditor({
                   Trang tính: {currentSheet} <span>{nodes.length} khối quy trình</span>
                 </h3>
                 {stepLevel.map((problem) => (
-                  <p key={problem.path} className="step-process__missing" role="alert">
-                    ⚠ {problem.where}: {problem.message}{" "}
-                    {problem.path?.endsWith("/task")
-                      ? "Bấm + Thêm, chọn “Hiển thị thông báo thường” và nhập yêu cầu của bước."
-                      : ""}
+                  <p
+                    key={`${problem.path ?? ""}:${problem.message}`}
+                    className="step-process__missing"
+                    role="alert"
+                  >
+                    ⚠ {problem.where}: {problem.message} {problem.fix}
                   </p>
                 ))}
                 {nodes.length === 0 ? (

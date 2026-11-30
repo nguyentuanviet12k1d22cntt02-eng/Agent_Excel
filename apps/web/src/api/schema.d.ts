@@ -2251,9 +2251,9 @@ export interface components {
             hidden_cols: string[];
         };
         /**
-         * @description Nội dung bản đang soạn. Có `format: authoring/1` là tài liệu soạn
-         *     (schemas/authoring/v1/authoring.schema.json, docs/thiet-ke/soan-thu-cong.md); không có `format` là bản
-         *     soạn kiểu cũ theo lược đồ kịch bản v1 cho phép trường còn trống.
+         * @description Nội dung bản đang soạn: tài liệu soạn `format: authoring/1` (schemas/authoring/v1/authoring.schema.json,
+         *     docs/thiet-ke/soan-thu-cong.md). PUT chỉ nhận định dạng này (422 script_draft_format nếu khác); bản soạn
+         *     kiểu cũ lưu trước đó (format tutor-script/1) vẫn đọc và chốt được.
          */
         ScriptDraftContent: {
             [key: string]: unknown;
