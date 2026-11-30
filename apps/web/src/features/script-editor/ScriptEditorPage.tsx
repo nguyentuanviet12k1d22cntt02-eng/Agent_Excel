@@ -133,6 +133,7 @@ function AuthoringEditor({ exercise, initial }: { exercise: Exercise; initial: A
   const groups = useMemo(() => stepGroups(doc), [doc]);
   const steps = useMemo(() => flatSteps(doc), [doc]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [focus, setFocus] = useState<{ blockId: string; seq: number } | null>(null);
   const [detailHost, setDetailHost] = useState<HTMLDivElement | null>(null);
   const [adding, setAdding] = useState<{ groupIndex?: number; beforeIndex?: number } | null>(null);
   const [deletingIndex, setDeletingIndex] = useState<number | null>(null);
@@ -418,7 +419,17 @@ function AuthoringEditor({ exercise, initial }: { exercise: Exercise; initial: A
                       <strong>Cách sửa:</strong> {fixHint(issue)}
                     </p>
                     {step && (
-                      <button type="button" className="btn btn--small" onClick={() => setSelectedId(step.id)}>
+                      <button
+                        type="button"
+                        className="btn btn--small"
+                        onClick={() => {
+                          setSelectedId(step.id);
+                          if (issue.block_id) {
+                            const blockId = issue.block_id;
+                            setFocus((previous) => ({ blockId, seq: (previous?.seq ?? 0) + 1 }));
+                          }
+                        }}
+                      >
                         Mở chỗ cần sửa
                       </button>
                     )}
@@ -439,6 +450,7 @@ function AuthoringEditor({ exercise, initial }: { exercise: Exercise; initial: A
           readOnly={busy}
           issues={issues.filter((issue) => issueStepIndex(doc, issue.path) === activeIndex)}
           nodes={nodesOfStep(steps[activeIndex]?.step ?? { id: "", blocks: [] })}
+          focus={focus}
           onChangeNodes={(nodes) => update((current) => setStepNodes(current, activeIndex, nodes))}
           onDeleteStep={() => setDeletingIndex(activeIndex)}
           onClose={() => setSelectedId(null)}
