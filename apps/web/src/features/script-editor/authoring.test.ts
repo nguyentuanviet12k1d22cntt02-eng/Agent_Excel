@@ -7,12 +7,14 @@ import {
   type AuthoringDoc,
   type AuthoringIssue,
   blocksOfNodes,
+  duplicateStep,
   errorCountByStep,
   flatSteps,
   insertStep,
   issueStepIndex,
   moveGroup,
   moveStep,
+  moveStepToGroup,
   nodesOfStep,
   removeStep,
   renameStep,
@@ -184,4 +186,44 @@ test("trình soạn không đọc, ghi localStorage; khóa của trình soạn c
   expect(clearLegacyEditorStorage()).toBe(2);
   expect(localStorage.getItem("tutor-refresh-token")).toBe("giữ nguyên");
   expect(clearLegacyEditorStorage()).toBe(0);
+});
+
+test("nhân bản bước: Red Flag của bản sao trỏ tới điều kiện của chính bản sao, không trùng mã cũ", () => {
+  const source = B22();
+  const step = flatSteps(source)[0]?.step;
+  if (!step) throw new Error("thiếu bước");
+  // Thêm Red Flag dùng điều kiện có mã của khối Kiểm chứng và tiêu chí tự sinh mã
+  const verify = step.blocks[4] as unknown as { criteria: { id?: string }[] };
+  verify.criteria[0] = { ...verify.criteria[0], id: "co_cong_thuc" };
+  step.blocks.push({
+    id: "bflag01",
+    kind: "checkpoint",
+    criteria: [{ type: "is_formula", range: "F9" }],
+    uses: ["co_cong_thuc"],
+    pass_message: "Đạt.",
+  });
+  step.blocks.push({ id: "bflag02", kind: "checkpoint", uses: ["bflag01_1"], pass_message: "Đạt." });
+  const { doc: copied, stepId } = duplicateStep(source, 0);
+  const copy = flatSteps(copied)[1]?.step;
+  expect(stepId).toBe("s1_first_total_2");
+  expect(copy?.title).toBe("Tổng tiền ngày đầu tiên (bản sao)");
+  const blocks = copy?.blocks ?? [];
+  const newVerify = blocks[4] as unknown as { criteria: { id?: string }[] };
+  expect(newVerify.criteria[0]?.id).toBe("co_cong_thuc_2");
+  const [flag1, flag2] = blocks.slice(5) as { id: string; uses?: string[] }[];
+  expect(flag1?.uses).toEqual(["co_cong_thuc_2"]);
+  expect(flag2?.uses).toEqual([`${flag1?.id ?? ""}_1`]);
+  for (const block of blocks) expect(block.id).toMatch(BLOCK_ID);
+  expect(flatSteps(source)[0]?.step.blocks).toHaveLength(7); // bản gốc không đổi
+});
+
+test("chuyển bước sang nhóm khác: vào đúng vị trí, vùng mục tiêu sang trang mới, nhóm rỗng bị bỏ", () => {
+  const source = TWO();
+  const moved = moveStepToGroup(source, 0, 1, 1);
+  expect(moved.groups.map((g) => [g.sheet, g.steps.map((s) => s.id)])).toEqual([
+    ["Danh_muc", ["gop_tieu_de", "nhap_chi_nhanh"]],
+  ]);
+  const range = moved.groups[0]?.steps[0]?.blocks.find((b) => b.kind === "range") as { sheet?: string };
+  expect(range.sheet).toBe("Danh_muc");
+  expect(moveStepToGroup(source, 0, 0)).toBe(source);
 });

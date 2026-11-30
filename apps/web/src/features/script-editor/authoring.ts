@@ -473,6 +473,135 @@ export function setStepNodes(doc: AuthoringDoc, index: number, nodes: StepConten
   return withGroups(updated, moved);
 }
 
+/** Mọi mã điều kiện ghi rõ trong tài liệu (để nhân bản không sinh mã trùng). */
+function explicitCheckIds(doc: AuthoringDoc): Set<string> {
+  const ids = new Set<string>();
+  for (const { step } of flatSteps(doc)) {
+    for (const block of step.blocks as Record<string, unknown>[]) {
+      const lists = [block.criteria, block.checks].filter(Array.isArray) as Record<string, unknown>[][];
+      for (const check of lists.flat()) if (typeof check.id === "string") ids.add(check.id);
+      if (typeof block.check_id === "string") ids.add(block.check_id);
+    }
+  }
+  return ids;
+}
+
+function uniqueId(base: string, taken: Set<string>, max = 40): string {
+  let n = 2;
+  const stem = base.slice(0, max - 4);
+  while (taken.has(`${stem}_${String(n)}`)) n++;
+  const id = `${stem}_${String(n)}`;
+  taken.add(id);
+  return id;
+}
+
+/**
+ * Nhân bản bước ngay sau bước gốc (cùng nhóm): mã bước, mã khối, mã điều kiện đều mới; Red Flag của bản sao
+ * trỏ tới điều kiện của chính bản sao.
+ */
+export function duplicateStep(doc: AuthoringDoc, index: number): { doc: AuthoringDoc; stepId: string } {
+  const steps = flatSteps(doc);
+  const at = steps[index];
+  if (!at || steps.length >= MAX_STEPS) return { doc, stepId: "" };
+  const stepIds = new Set(steps.map(({ step }) => step.id));
+  const checkIds = explicitCheckIds(doc);
+  const blockIds = allBlockIds(doc);
+  const renamed = new Map<string, string>(); // mã điều kiện cũ → mới
+  const blockMap = new Map<string, string>(); // mã khối cũ → mới
+  for (const block of at.step.blocks) {
+    const id = newBlockId(blockIds);
+    blockIds.push(id);
+    blockMap.set(block.id, id);
+  }
+  const rename = (id: unknown) => {
+    if (typeof id !== "string") return id;
+    const known = renamed.get(id);
+    if (known) return known;
+    const next = uniqueId(id, checkIds);
+    renamed.set(id, next);
+    return next;
+  };
+  const withIds = (list: unknown) =>
+    Array.isArray(list)
+      ? (list as Record<string, unknown>[]).map((check) =>
+          typeof check.id === "string" ? { ...check, id: rename(check.id) } : { ...check },
+        )
+      : list;
+  const blocks = at.step.blocks.map((block) => {
+    const copy: Record<string, unknown> = { ...structuredClone(block), id: blockMap.get(block.id) };
+    if ("criteria" in copy) copy.criteria = withIds(copy.criteria);
+    if ("checks" in copy) copy.checks = withIds(copy.checks);
+    if (typeof copy.check_id === "string") copy.check_id = rename(copy.check_id);
+    return copy as Block;
+  });
+  // Red Flag dùng thêm điều kiện của khối khác: trỏ sang điều kiện tương ứng của bản sao
+  const retarget = (use: string) => {
+    const known = renamed.get(use);
+    if (known) return known;
+    const generated = /^(b[a-z0-9]{6})_(\d+)$/.exec(use);
+    const mapped = generated?.[1] ? blockMap.get(generated[1]) : undefined;
+    return mapped ? `${mapped}_${generated?.[2] ?? ""}` : use;
+  };
+  for (const block of blocks) {
+    if (block.kind === "checkpoint" && block.uses) block.uses = block.uses.map(retarget);
+  }
+  const copy: AuthoringStep = {
+    ...structuredClone(at.step),
+    id: uniqueId(at.step.id, stepIds),
+    title: `${at.step.title ?? ""} (bản sao)`.trim(),
+    blocks,
+  };
+  const groups = doc.groups.map((group, g) =>
+    g === at.group
+      ? {
+          ...group,
+          steps: [...group.steps.slice(0, at.position + 1), copy, ...group.steps.slice(at.position + 1)],
+        }
+      : group,
+  );
+  return { doc: { ...doc, groups }, stepId: copy.id };
+}
+
+/**
+ * Chuyển bước sang nhóm trang tính khác (trước bước `beforeIndex`, bỏ trống thì cuối nhóm). Bước làm trên
+ * trang tính của nhóm nên các vùng mục tiêu đang ở trang cũ được chuyển sang trang mới (tầng 2 yêu cầu trang
+ * chính của bước khớp nhóm).
+ */
+export function moveStepToGroup(
+  doc: AuthoringDoc,
+  index: number,
+  groupIndex: number,
+  beforeIndex?: number,
+): AuthoringDoc {
+  const at = locate(doc, index);
+  const target = doc.groups[groupIndex];
+  if (!at || !target || at.group === groupIndex) return doc;
+  const fallback = doc.exercise.sheet ?? "";
+  const from = doc.groups[at.group]?.sheet ?? fallback;
+  const to = target.sheet ?? fallback;
+  const step: AuthoringStep = {
+    ...at.step,
+    blocks: at.step.blocks.map((block) =>
+      // Chỉ vùng mục tiêu: vùng nguồn (dữ liệu tham chiếu) vẫn có thể nằm ở trang cũ
+      isTarget(block) && (block.role ?? "target") === "target" && (block.sheet ?? fallback) === from
+        ? { ...block, sheet: to }
+        : block,
+    ),
+  };
+  const start = stepGroups(doc)[groupIndex]?.start ?? 0;
+  const position =
+    beforeIndex === undefined
+      ? target.steps.length
+      : Math.max(0, Math.min(beforeIndex - start, target.steps.length));
+  const groups = doc.groups.map((group, g) => {
+    if (g === at.group) return { ...group, steps: group.steps.filter((_, p) => p !== at.position) };
+    if (g === groupIndex)
+      return { ...group, steps: [...group.steps.slice(0, position), step, ...group.steps.slice(position)] };
+    return group;
+  });
+  return withGroups(doc, groups);
+}
+
 // ---------------------------------------------------------------- lỗi của Backend
 
 const STEP_PATH = /^\/groups\/(\d+)\/steps\/(\d+)(?:\/|$)/;

@@ -402,7 +402,7 @@ test("xóa bước có hộp xác nhận; sửa tên bước bằng bút chì", 
   ]);
 });
 
-test("đổi trang tính ở khối Chọn vùng thì bước sang nhóm trang đó; đổi thứ tự nhóm; không kéo bước sang nhóm khác", async () => {
+test("đổi trang tính ở khối Chọn vùng thì bước sang nhóm trang đó; kéo bước sang nhóm khác; đổi thứ tự nhóm", async () => {
   const { server } = setup();
   renderApp(COMPOSE);
   const diagram = await canvas();
@@ -420,7 +420,7 @@ test("đổi trang tính ở khối Chọn vùng thì bước sang nhóm trang �
     "true",
   );
 
-  // Không kéo được bước của nhóm Bài 01 sang nhóm Bài 02
+  // Kéo bước của nhóm Bài 01 thả trước bước đầu của nhóm Bài 02: bước sang nhóm đó, vùng mục tiêu sang trang đó
   const transfer = { setData: vi.fn(), effectAllowed: "none", dropEffect: "none" };
   fireEvent.dragStart(diagram.getByRole("button", { name: /^1\. Tổng tiền/ }), { dataTransfer: transfer });
   fireEvent.dragOver(lane.getByRole("button", { name: /^1\. Sao chép công thức/ }), {
@@ -436,8 +436,78 @@ test("đổi trang tính ở khối Chọn vùng thì bước sang nhóm trang �
   await saveNow(server, user);
   const doc = server.doc as AuthoringDoc;
   expect(doc.groups.map((g) => [g.sheet, g.steps.map((s) => s.id)])).toEqual([
-    ["Bài 02", ["s2_copy_down"]],
-    ["Bài 01", ["s1_first_total", "s3_grand_total"]],
+    ["Bài 02", ["s1_first_total", "s2_copy_down"]],
+    ["Bài 01", ["s3_grand_total"]],
+  ]);
+  const moved = doc.groups[0]?.steps[0]?.blocks.filter((b) => b.kind === "range") as {
+    sheet?: string;
+    role?: string;
+  }[];
+  expect(moved.map((b) => [b.role, b.sheet])).toEqual([
+    ["target", "Bài 02"],
+    ["source", undefined],
+  ]);
+});
+
+test("nhân bản bước: đứng ngay sau bước gốc, mã bước, mã khối, mã điều kiện đều mới", async () => {
+  const { server } = setup();
+  renderApp(COMPOSE);
+  const diagram = await canvas();
+  const user = userEvent.setup();
+  await user.click(diagram.getByRole("button", { name: /^Nhân bản bước 1/ }));
+  expect(diagram.getByRole("button", { name: /^2\. Tổng tiền ngày đầu tiên \(bản sao\)/ })).toHaveAttribute(
+    "aria-current",
+    "true",
+  );
+  await saveNow(server, user);
+  const steps = flatSteps(server.doc as AuthoringDoc).map(({ step }) => step);
+  expect(steps.map((s) => s.id)).toEqual([
+    "s1_first_total",
+    "s1_first_total_2",
+    "s2_copy_down",
+    "s3_grand_total",
+  ]);
+  const ids = steps.flatMap((s) => s.blocks.map((b) => b.id));
+  expect(new Set(ids).size).toBe(ids.length);
+});
+
+test("bàn phím: Alt+↓ đổi thứ tự bước, Delete hỏi xóa; chọn nhóm trong hộp sửa bước để chuyển nhóm", async () => {
+  const { server } = setup();
+  renderApp(COMPOSE);
+  const diagram = await canvas();
+  const user = userEvent.setup();
+  diagram.getByRole("button", { name: /^1\. Tổng tiền/ }).focus();
+  await user.keyboard("{Alt>}{ArrowDown}{/Alt}");
+  expect(diagram.getByRole("button", { name: /^2\. Tổng tiền/ })).toBeInTheDocument();
+  diagram.getByRole("button", { name: /^2\. Tổng tiền/ }).focus();
+  await user.keyboard("{Delete}");
+  await user.click(
+    within(screen.getByRole("dialog", { name: "Xóa bước khỏi kịch bản?" })).getByRole("button", {
+      name: "Hủy",
+    }),
+  );
+
+  // Tạo nhóm Bài 02 rồi chuyển bước 3 sang đó bằng hộp sửa bước (chỉ bàn phím)
+  await addStep(user, "Ở trang 2");
+  await user.click(diagram.getByRole("button", { name: /^Sửa bước 4/ }));
+  const edit = within(screen.getByRole("dialog", { name: "Sửa bước 4" }));
+  expect(edit.queryByLabelText("Nhóm trang tính")).not.toBeInTheDocument(); // một nhóm thì không có lựa chọn
+  await user.click(edit.getByRole("button", { name: "Hủy" }));
+  const detail = await openStep(diagram, /^4\. Ở trang 2/, 4);
+  await user.click(detail.getAllByRole("button", { name: /Chọn vùng/ })[0]!);
+  const select = within(screen.getByRole("region", { name: "Cấu hình node bước 4" })).getByLabelText(
+    "Trang tính làm việc",
+  );
+  await within(select).findByRole("option", { name: "Bài 02" });
+  await user.selectOptions(select, "Bài 02");
+  await user.click(diagram.getByRole("button", { name: /^Sửa bước 3/ }));
+  const move = within(screen.getByRole("dialog", { name: "Sửa bước 3" }));
+  await user.selectOptions(move.getByLabelText("Nhóm trang tính"), "Bài 02");
+  await user.click(move.getByRole("button", { name: "Lưu" }));
+  await saveNow(server, user);
+  expect((server.doc as AuthoringDoc).groups.map((g) => [g.sheet, g.steps.map((s) => s.id)])).toEqual([
+    ["Bài 01", ["s2_copy_down", "s1_first_total"]],
+    ["Bài 02", ["step_4", "s3_grand_total"]],
   ]);
 });
 

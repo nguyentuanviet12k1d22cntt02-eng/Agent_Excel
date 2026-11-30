@@ -1,4 +1,4 @@
-import { useState, type DragEvent, type ReactNode } from "react";
+import { type DragEvent, type KeyboardEvent, type ReactNode, useState } from "react";
 
 import { isAfterCard } from "./dragSlot";
 
@@ -22,6 +22,8 @@ export function BlockCanvas({
   onAdd,
   onMove,
   onMoveGroup,
+  onMoveToGroup,
+  onDuplicate,
   canAdd,
   readOnly,
   onDelete,
@@ -40,6 +42,10 @@ export function BlockCanvas({
   onMove: (from: number, to: number) => void;
   /** Đổi thứ tự ưu tiên của cả nhóm trang tính (vị trí nhóm cũ → mới). */
   onMoveGroup?: (from: number, to: number) => void;
+  /** Kéo bước sang nhóm trang tính khác (trước bước `beforeIndex`). Không có thì chỉ kéo trong nhóm. */
+  onMoveToGroup?: (from: number, groupIndex: number, beforeIndex: number) => void;
+  /** Nhân bản bước (nút trên khối bước). */
+  onDuplicate?: (index: number) => void;
   onDelete?: (index: number) => void;
   /** Sửa thông tin của khối bước (tên bước): nút bút chì hoặc bấm đúp vào khối. */
   onEdit?: (index: number) => void;
@@ -97,8 +103,11 @@ export function BlockCanvas({
     if (readOnly || drag === null || drag.kind === "group") return false;
     if (drag.kind === "new") return canAdd;
     const group = groups[groupIndex];
-    return group !== undefined && drag.index >= group.start && drag.index < group.end;
+    if (!group) return false;
+    return (drag.index >= group.start && drag.index < group.end) || onMoveToGroup !== undefined;
   }
+
+  const groupOf = (index: number) => groups.findIndex(({ start, end }) => index >= start && index < end);
 
   function over(event: DragEvent<HTMLElement>, groupIndex: number, beforeIndex: number) {
     if (!accepts(groupIndex) || drag === null) return;
@@ -116,12 +125,34 @@ export function BlockCanvas({
     event.preventDefault();
     end();
     if (drag.kind === "new") onAdd({ groupIndex, beforeIndex });
-    else {
+    else if (groupOf(drag.index) !== groupIndex) {
+      onMoveToGroup?.(drag.index, groupIndex, beforeIndex);
+      setNotice(`Đã chuyển bước sang nhóm ${groups[groupIndex]?.sheet ?? ""}.`);
+    } else {
       const target = beforeIndex > drag.index ? beforeIndex - 1 : beforeIndex;
       if (target === drag.index) return;
       onMove(drag.index, target);
       const group = groups[groupIndex];
       if (group) setNotice(`Đã chuyển khối tới vị trí ${String(target - group.start + 1)}.`);
+    }
+  }
+
+  /** Bàn phím trên khối bước: Alt+↑/↓ đổi thứ tự trong nhóm, Delete xóa (có hỏi lại). */
+  function keyOnStep(event: KeyboardEvent<HTMLElement>, index: number, groupIndex: number) {
+    // Chỉ khi đang đứng trên chính khối bước (không phải ô nhập trong sơ đồ nội dung lồng bên trong)
+    const target = event.target as HTMLElement;
+    if (readOnly || !target.classList.contains("block-canvas__card")) return;
+    const group = groups[groupIndex];
+    if (!group) return;
+    if (event.altKey && (event.key === "ArrowUp" || event.key === "ArrowDown")) {
+      const to = index + (event.key === "ArrowUp" ? -1 : 1);
+      if (to < group.start || to >= group.end) return;
+      event.preventDefault();
+      onMove(index, to);
+      setNotice(`Đã chuyển khối tới vị trí ${String(to - group.start + 1)}.`);
+    } else if (event.key === "Delete" && onDelete) {
+      event.preventDefault();
+      onDelete(index);
     }
   }
 
@@ -144,6 +175,7 @@ export function BlockCanvas({
         data-drop-after={after}
         onDragOver={(event) => over(event, groupIndex, index + Number(isAfterCard(event)))}
         onDrop={(event) => drop(event, groupIndex, index + Number(isAfterCard(event)))}
+        onKeyDown={(event) => keyOnStep(event, index, groupIndex)}
       >
         <DiagramCard
           order={order}
@@ -185,6 +217,33 @@ export function BlockCanvas({
             >
               <path d="M12 20h9" />
               <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" />
+            </svg>
+          </button>
+        )}
+        {onDuplicate && !readOnly && canAdd && (
+          <button
+            type="button"
+            className="block-canvas__copy-btn"
+            title="Nhân bản bước này"
+            aria-label={`Nhân bản bước ${String(order)}: ${title}`}
+            onClick={(event) => {
+              event.stopPropagation();
+              onDuplicate(index);
+            }}
+          >
+            <svg
+              width="13"
+              height="13"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <rect x="9" y="9" width="13" height="13" rx="2" />
+              <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
             </svg>
           </button>
         )}
@@ -309,14 +368,17 @@ export function BlockCanvas({
                 {script.steps
                   .slice(from, to)
                   .map((step, offset) => node(step, from + offset, offset + 1, groupIndex))}
-                {drag?.kind === "new" && (
+                {(drag?.kind === "new" ||
+                  (drag?.kind === "step" &&
+                    onMoveToGroup !== undefined &&
+                    groupOf(drag.index) !== groupIndex)) && (
                   <li
                     className="block-canvas__drop"
                     data-drop={slot?.groupIndex === groupIndex && slot.beforeIndex === to}
                     onDragOver={(event) => over(event, groupIndex, to)}
                     onDrop={(event) => drop(event, groupIndex, to)}
                   >
-                    Thêm ở cuối
+                    {drag.kind === "new" ? "Thêm ở cuối" : "Chuyển xuống cuối nhóm này"}
                   </li>
                 )}
               </ol>
