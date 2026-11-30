@@ -53,16 +53,22 @@ interface Server {
   format: "authoring/1" | "tutor-script/1";
 }
 
+/** `issues`: lỗi cố định, hoặc hàm tính lỗi theo nội dung (như Backend biên dịch lại mỗi lần lưu). */
 function setup({
   draft = draftDoc(),
   issues = [],
-}: { draft?: AuthoringDoc | null; issues?: AuthoringIssue[] } = {}) {
+}: {
+  draft?: AuthoringDoc | null;
+  issues?: AuthoringIssue[] | ((doc: AuthoringDoc) => AuthoringIssue[]);
+} = {}) {
   const api = installFakeApi();
+  const issuesOf = (doc: AuthoringDoc | null) =>
+    typeof issues === "function" ? (doc ? issues(doc) : []) : issues;
   const server: Server = {
     doc: draft,
     token: draft ? "token-0" : null,
     saves: 0,
-    issues,
+    issues: issuesOf(draft),
     format: "authoring/1",
   };
   const out = () =>
@@ -89,6 +95,7 @@ function setup({
     server.doc = content;
     server.token = `token-${String(server.saves)}`;
     server.format = "authoring/1";
+    server.issues = issuesOf(content);
     return out();
   });
   api.on("DELETE", "/exercises/:id/script-draft", () => {
@@ -770,4 +777,56 @@ test("Ctrl+Z hoàn tác trên sơ đồ, còn trong ô nhập thì để ô nh�
     timeout: 4000,
   });
   expect(server.saves).toBe(0);
+});
+
+test("Mở chỗ cần sửa đưa con trỏ vào đúng ô lỗi; xóa khối lỗi thì lỗi biến mất sau lần lưu", async () => {
+  const rangeIssue = (doc: AuthoringDoc): AuthoringIssue[] =>
+    flatSteps(doc).some(({ step }) => step.blocks.some((b) => b.id === "b000007"))
+      ? [
+          {
+            level: "error",
+            code: "range_invalid",
+            path: "/groups/0/steps/1/blocks/1/range",
+            message: "Địa chỉ không phải vùng liền kề kiểu A1.",
+            block_id: "b000007",
+          },
+        ]
+      : [];
+  const { server } = setup({ issues: rangeIssue });
+  renderApp(COMPOSE);
+  await canvas();
+  const user = userEvent.setup();
+  const problems = within(screen.getByRole("region", { name: "Chỗ cần sửa để lưu thành bản kịch bản" }));
+  await user.click(problems.getByRole("button", { name: "Mở chỗ cần sửa" }));
+  const config = within(screen.getByRole("region", { name: "Cấu hình node bước 2" }));
+  const field = config.getByLabelText("Địa chỉ vùng ô (A1)");
+  expect(field).toHaveAttribute("aria-invalid", "true");
+  await waitFor(() => expect(field).toHaveFocus());
+
+  const detail = within(screen.getByRole("region", { name: /^Sơ đồ nội dung bước 2/ }));
+  await user.click(detail.getByRole("button", { name: /^Xóa$/ }));
+  await user.click(
+    within(screen.getByRole("dialog", { name: /^Xóa / })).getByRole("button", { name: "Xóa khối" }),
+  );
+  await saveNow(server, user);
+  expect(
+    screen.queryByRole("region", { name: "Chỗ cần sửa để lưu thành bản kịch bản" }),
+  ).not.toBeInTheDocument();
+});
+
+test("nhân bản khối: bản sao đứng ngay sau, mã khối mới; khối Yêu cầu bước không nhân bản được", async () => {
+  const { server } = setup();
+  renderApp(COMPOSE);
+  const diagram = await canvas();
+  const user = userEvent.setup();
+  const detail = await openStep(diagram, /^1\. Tổng tiền/, 1);
+  expect(detail.queryByRole("button", { name: "Nhân bản khối 1" })).not.toBeInTheDocument();
+  await user.click(detail.getByRole("button", { name: "Nhân bản khối 2" }));
+  expect(detail.getByText("6 khối quy trình")).toBeInTheDocument();
+  await saveNow(server, user);
+  const blocks = flatSteps(server.doc as AuthoringDoc)[0]?.step.blocks ?? [];
+  const [, original, copy] = blocks;
+  expect({ ...copy, id: original?.id }).toEqual(original);
+  expect(copy?.id).toMatch(BLOCK_ID);
+  expect(copy?.id).not.toBe(original?.id);
 });

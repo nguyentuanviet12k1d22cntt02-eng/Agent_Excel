@@ -143,6 +143,31 @@ export function newBlockId(taken: Iterable<string> = []): string {
   }
 }
 
+/**
+ * Bản sao của một khối, đặt mã khối mới. Mã điều kiện ghi rõ trong khối được bỏ đi để không trùng với khối gốc
+ * (tiêu chí của Red Flag tự sinh mã theo mã khối mới; khối chỉ đọc mất mã thì Red Flag không trỏ tới được nữa).
+ */
+export function duplicateNode(node: StepContentNode, nodes: StepContentNode[]): StepContentNode {
+  const id = newBlockId(nodes.map((n) => n.id));
+  const stripIds = (list: unknown) =>
+    Array.isArray(list)
+      ? (list as Record<string, unknown>[]).map((item) =>
+          Object.fromEntries(Object.entries(item).filter(([key]) => key !== "id")),
+        )
+      : list;
+  if (node.kind === "checkpoint") {
+    return { ...structuredClone(node), id, criteria: stripIds(node.criteria) as Criterion[] };
+  }
+  if (node.kind === "locked") {
+    const block: Record<string, unknown> = { ...structuredClone(node.block), id };
+    if ("criteria" in block) block.criteria = stripIds(block.criteria);
+    if ("checks" in block) block.checks = stripIds(block.checks);
+    delete block.check_id;
+    return { id, kind: "locked", block: block as LockedNode["block"] };
+  }
+  return { ...structuredClone(node), id };
+}
+
 export function createDefaultNode(
   kind: StepNodeKind,
   nodes: StepContentNode[],

@@ -1,4 +1,4 @@
-import { type DragEvent, useRef, useState } from "react";
+import { type DragEvent, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
 import type { Step } from "@/api/types";
@@ -12,6 +12,7 @@ import { NodeConfigPanel } from "./NodeConfigPanel";
 import type { AuthoringIssue } from "./authoring";
 import {
   createDefaultNode,
+  duplicateNode,
   MAX_CHECKPOINTS,
   NODE_KIND_META,
   type StepContentNode,
@@ -71,6 +72,7 @@ export function StepDetailEditor({
   readOnly,
   issues = [],
   nodes,
+  focus,
   onChangeNodes,
   onDeleteStep,
   diagramHost,
@@ -88,6 +90,8 @@ export function StepDetailEditor({
   /** Các khối của bước theo thứ tự trên sơ đồ (khối của tài liệu soạn). */
   nodes: StepContentNode[];
   onChangeNodes?: (nodes: StepContentNode[]) => void;
+  /** "Mở chỗ cần sửa": chọn khối này và đưa con trỏ vào ô đang báo lỗi. `seq` đổi mỗi lần bấm. */
+  focus?: { blockId: string; seq: number } | null;
   onDeleteStep?: () => void;
   onClose?: () => void;
 }) {
@@ -108,6 +112,23 @@ export function StepDetailEditor({
   const fieldErrors = fieldErrorsByNode(problems);
   // Lỗi của bước không gắn được vào khối nào (ví dụ đã xóa khối Yêu cầu bước): báo đỏ ở đầu sơ đồ
   const stepLevel = problems.filter((p) => p.blocking && !p.nodeId);
+
+  // Đến chỗ lỗi: mỗi lần bấm (seq mới) thì chọn đúng khối và mở sơ đồ; sau khi vẽ thì đặt con trỏ vào ô lỗi
+  const [handledFocus, setHandledFocus] = useState(0);
+  if (focus && focus.seq !== handledFocus) {
+    setHandledFocus(focus.seq);
+    setSelectedNodeId(focus.blockId);
+    setCollapsedStepId(null);
+  }
+  useEffect(() => {
+    if (!focus) return;
+    const frame = window.requestAnimationFrame(() => {
+      const panel = configSectionRef.current;
+      if (panel && typeof panel.scrollIntoView === "function") panel.scrollIntoView({ block: "nearest" });
+      panel?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [focus]);
 
   function focusConfigPanel() {
     const el = configSectionRef.current;
@@ -335,6 +356,26 @@ export function StepDetailEditor({
                                     <ArrowIcon direction="right" />
                                   </button>
                                 </>
+                              )}
+                              {!(node.kind === "notice" && node.role === "task") && (
+                                <button
+                                  type="button"
+                                  className="step-process__action-btn"
+                                  title={`Nhân bản ${summary.tag}`}
+                                  aria-label={`Nhân bản khối ${String(order + 1)}`}
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    const copy = duplicateNode(node, nodes);
+                                    commitNodes([
+                                      ...nodes.slice(0, order + 1),
+                                      copy,
+                                      ...nodes.slice(order + 1),
+                                    ]);
+                                    setSelectedNodeId(copy.id);
+                                  }}
+                                >
+                                  ⧉
+                                </button>
                               )}
                               <button
                                 type="button"
