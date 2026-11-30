@@ -12,6 +12,9 @@ import type { Criterion } from "./criteriaCatalog";
 import type { SheetStepGroup } from "./sheetGroups";
 import {
   type CheckpointNode,
+  type ConfirmNode,
+  type QuestionNode,
+  type VerifyNode,
   type FunctionNode,
   type LockedBlockKind,
   newBlockId,
@@ -63,6 +66,26 @@ export type Block =
       uses?: string[];
       pass_message?: string;
       fail_message?: string;
+    }
+  | { id: string; kind: "verify"; criteria?: Criterion[] }
+  | {
+      id: string;
+      kind: "confirm";
+      confirm_text?: string;
+      check_id?: string;
+      sheet?: string;
+      description?: string;
+    }
+  | {
+      id: string;
+      kind: "question";
+      prompt?: string;
+      answer?: string;
+      correct_message?: string;
+      wrong_message?: string;
+      check_id?: string;
+      sheet?: string;
+      description?: string;
     }
   | ({ id: string; kind: LockedBlockKind } & Record<string, unknown>);
 
@@ -135,16 +158,17 @@ export function primarySheet(step: AuthoringStep, fallback: string): string {
 /** Điều kiện có mã trong bước (để Red Flag trỏ tới qua `uses`): mã tự sinh của Red Flag theo id khối. */
 export function stepChecks(step: AuthoringStep): Check[] {
   const checks: Check[] = [];
+  const withId = (list: unknown) =>
+    ((Array.isArray(list) ? list : []) as Record<string, unknown>[]).filter((c) => typeof c.id === "string");
   for (const block of step.blocks) {
     if (block.kind === "checkpoint") {
       (block.criteria ?? []).forEach((criterion, j) => {
         checks.push({ ...criterion, id: criterion.id ?? `${block.id}_${String(j + 1)}` } as unknown as Check);
       });
-    } else if (block.kind === "verify" || block.kind === "raw") {
-      const list = (block.kind === "verify" ? block.criteria : block.checks) as
-        Record<string, unknown>[] | undefined;
-      for (const check of list ?? [])
-        if (typeof check.id === "string") checks.push(check as unknown as Check);
+    } else if (block.kind === "verify") {
+      for (const check of withId(block.criteria)) checks.push(check as unknown as Check);
+    } else if (block.kind === "raw") {
+      for (const check of withId(block.checks)) checks.push(check as unknown as Check);
     } else if (
       (block.kind === "confirm" || block.kind === "question") &&
       typeof block.check_id === "string"
@@ -204,6 +228,14 @@ export function scriptView(doc: AuthoringDoc, exerciseCode: string): Script {
 
 // ---------------------------------------------------------------- khối ↔ node
 
+function sessionFields(block: { check_id?: string; sheet?: string; description?: string }) {
+  return {
+    ...(block.check_id ? { checkId: block.check_id } : {}),
+    ...(block.sheet ? { checkSheet: block.sheet } : {}),
+    ...(block.description ? { description: block.description } : {}),
+  };
+}
+
 export function nodesOfStep(step: AuthoringStep): StepContentNode[] {
   return step.blocks.map((block): StepContentNode => {
     switch (block.kind) {
@@ -262,6 +294,34 @@ export function nodesOfStep(step: AuthoringStep): StepContentNode[] {
           failMessage: block.fail_message ?? "",
         } satisfies CheckpointNode;
       }
+      case "verify": {
+        const criteria = block.criteria ?? [];
+        const first = criteria.find((c) => typeof c.range === "string");
+        return {
+          id: block.id,
+          kind: "verify",
+          sheet: typeof first?.sheet === "string" ? first.sheet : "",
+          range: typeof first?.range === "string" ? first.range : "",
+          criteria,
+        } satisfies VerifyNode;
+      }
+      case "confirm":
+        return {
+          id: block.id,
+          kind: "confirm",
+          confirmText: block.confirm_text ?? "",
+          ...sessionFields(block),
+        } satisfies ConfirmNode;
+      case "question":
+        return {
+          id: block.id,
+          kind: "question",
+          prompt: block.prompt ?? "",
+          answer: block.answer ?? "",
+          correctMessage: block.correct_message ?? "",
+          wrongMessage: block.wrong_message ?? "",
+          ...sessionFields(block),
+        } satisfies QuestionNode;
       default:
         return { id: block.id, kind: "locked", block };
     }
@@ -320,6 +380,29 @@ export function blocksOfNodes(nodes: StepContentNode[]): Block[] {
           ...opt("fail_message", flag.failMessage),
         };
       }
+      case "verify":
+        return { id: node.id, kind: "verify", criteria: node.criteria };
+      case "confirm":
+        return {
+          id: node.id,
+          kind: "confirm",
+          confirm_text: node.confirmText,
+          ...opt("check_id", node.checkId),
+          ...opt("sheet", node.checkSheet),
+          ...opt("description", node.description),
+        };
+      case "question":
+        return {
+          id: node.id,
+          kind: "question",
+          prompt: node.prompt,
+          answer: node.answer,
+          correct_message: node.correctMessage,
+          wrong_message: node.wrongMessage,
+          ...opt("check_id", node.checkId),
+          ...opt("sheet", node.checkSheet),
+          ...opt("description", node.description),
+        };
       case "locked":
         return node.block;
     }

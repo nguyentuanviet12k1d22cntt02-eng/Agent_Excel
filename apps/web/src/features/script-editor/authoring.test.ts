@@ -31,7 +31,7 @@ const B22 = () => doc(b22Doc);
 const TWO = () => doc(twoSheets);
 const BLOCK_ID = /^b[a-z0-9]{6}$/;
 
-test("khối của tài liệu soạn đổi thành node rồi đổi lại không mất gì, kể cả khối chưa có biểu mẫu", () => {
+test("khối của tài liệu soạn đổi thành node rồi đổi lại không mất gì", () => {
   for (const source of [B22(), TWO()]) {
     for (const { step } of flatSteps(source)) {
       expect(blocksOfNodes(nodesOfStep(step))).toEqual(step.blocks);
@@ -39,7 +39,7 @@ test("khối của tài liệu soạn đổi thành node rồi đổi lại khô
   }
   const first = flatSteps(B22())[0]?.step;
   const kinds = nodesOfStep(first ?? { id: "", blocks: [] }).map((node) => node.kind);
-  expect(kinds).toEqual(["notice", "range", "range", "function", "locked"]);
+  expect(kinds).toEqual(["notice", "range", "range", "function", "verify"]);
 });
 
 test("sửa một node chỉ đổi đúng khối đó, khối chỉ đọc giữ nguyên vị trí", () => {

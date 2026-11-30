@@ -94,7 +94,7 @@ test("soạn, đóng trình duyệt, mở trình duyệt khác vẫn đủ (kể
   const first = await signedIn(browser);
   await first.goto(compose);
   await addStep(first, "Tổng tiền ngày đầu", "F9", "Tính Tổng tiền ngày đầu bằng hàm SUM.");
-  await addBlock(first, 1, /Red Flag/);
+  await addBlock(first, 1, /Red Flag · Điểm kiểm tra/);
   await addStep(first, "Sao chép công thức", "F9:F19", "Sao chép công thức xuống các ngày còn lại.");
   // Khối Chọn vùng còn dở (chưa nhập vùng): trước đây chỉ nằm trong trình duyệt, giờ phải lên máy chủ
   await addBlock(first, 2, /Chọn vùng/);

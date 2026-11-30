@@ -203,6 +203,15 @@ Thêm `authoring` (JSON null). Phiên bản tạo từ trình soạn mới luôn
 - Lần đầu mở bài mà trình duyệt còn khóa `tutor-step-nodes-v2:*` của trình soạn cũ: hỏi giảng viên có nhập vào bản đang soạn không, nhập xong xóa khóa. Sau GĐ1, CI chặn mọi `localStorage` trong `features/script-editor`.
 - Danh mục (`/catalog/*`) tải một lần mỗi phiên, kèm phiên bản danh mục.
 
+## 7a. Danh mục dùng chung (cập nhật bước 2.3)
+
+Danh mục lệnh Ribbon (`excel_core/data/ribbon_catalog.json`) và danh mục loại điều kiện được Web đọc **trực tiếp
+từ file dữ liệu của `excel_core` lúc build** (alias `@excel-data`), cùng file mà Desktop dùng. Vì vậy chưa cần
+API `/catalog/ribbon`, `/catalog/checks` như dự kiến ở quyết định D5: dữ liệu vẫn chỉ có một nguồn. API chỉ cần
+khi danh mục được sửa lúc chạy (giai đoạn 9, quản lý danh mục).
+
+Khối `verify`, `confirm`, `question` có biểu mẫu từ bước 2.3; chỉ còn `raw` là chỉ đọc (quyết định Q3).
+
 ## 8. Kiểm thử bắt buộc
 
 | Thứ | Nơi | Nội dung |

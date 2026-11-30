@@ -1,0 +1,83 @@
+{
+  "format": "authoring/1",
+  "exercise": {
+    "title": "Gộp, bỏ gộp ô và Hộp Tên (kiểu bài 07)",
+    "summary": "Gộp tiêu đề ở Bai_1, bỏ gộp tiêu đề ở Bai_2 rồi đọc địa chỉ ô trên Hộp Tên.",
+    "sheet": "Bai_1",
+    "skills": ["cell_formatting", "data_entry"]
+  },
+  "groups": [
+    {
+      "id": "g_bai_1",
+      "sheet": "Bai_1",
+      "steps": [
+        {
+          "id": "gop_tieu_de",
+          "title": "Gộp ô tiêu đề",
+          "blocks": [
+            { "id": "b07a001", "kind": "task", "text": "Gộp vùng B2:F2 thành một ô tiêu đề." },
+            { "id": "b07a002", "kind": "range", "sheet": "Bai_1", "range": "B2:F2", "role": "target", "label": "dòng tiêu đề" },
+            { "id": "b07a003", "kind": "ribbon", "control": "MergeCenter", "tab": "TabHome", "label": "Merge & Center" },
+            {
+              "id": "b07a004",
+              "kind": "checkpoint",
+              "criteria": [{ "type": "merged", "sheet": "Bai_1", "range": "B2:F2", "merged": true }],
+              "pass_message": "Đã gộp xong tiêu đề."
+            }
+          ],
+          "hints": {
+            "1": { "text": "Tiêu đề nên nằm trên một ô lớn giữa bảng." },
+            "2": { "text": "Dùng nút Merge & Center ở thẻ Home." }
+          }
+        }
+      ]
+    },
+    {
+      "id": "g_bai_2",
+      "sheet": "Bai_2",
+      "steps": [
+        {
+          "id": "bo_gop",
+          "title": "Bỏ gộp ô tiêu đề",
+          "blocks": [
+            { "id": "b07b001", "kind": "task", "text": "Bỏ gộp vùng A1:D1 ở trang Bai_2." },
+            { "id": "b07b002", "kind": "sheet", "sheet": "Bai_2" },
+            { "id": "b07b003", "kind": "range", "sheet": "Bai_2", "range": "A1:D1", "role": "target" },
+            { "id": "b07b004", "kind": "ribbon", "control": "MergeCenterMenu_Dropdown", "tab": "TabHome", "label": "Mở menu gộp ô", "in_targets": false },
+            { "id": "b07b005", "kind": "ribbon", "control": "UnmergeCells", "tab": "TabHome", "label": "Unmerge Cells" },
+            {
+              "id": "b07b006",
+              "kind": "checkpoint",
+              "criteria": [{ "type": "merged", "sheet": "Bai_2", "range": "A1:D1", "merged": false }],
+              "pass_message": "Đã bỏ gộp."
+            }
+          ],
+          "hints": {
+            "1": { "text": "Ô gộp có thể tách lại thành các ô riêng." },
+            "2": { "text": "Mở menu cạnh nút Merge & Center, chọn Unmerge Cells." }
+          }
+        },
+        {
+          "id": "hop_ten",
+          "title": "Đọc địa chỉ ô trên Hộp Tên",
+          "blocks": [
+            { "id": "b07c001", "kind": "task", "text": "Chọn ô Tổng cộng rồi đọc địa chỉ trên Hộp Tên." },
+            { "id": "b07c002", "kind": "range", "sheet": "Bai_2", "range": "C5", "role": "target", "label": "ô Tổng cộng" },
+            {
+              "id": "b07c003",
+              "kind": "question",
+              "prompt": "Hộp Tên hiện địa chỉ nào khi chọn ô Tổng cộng?",
+              "answer": "C5",
+              "correct_message": "Đúng, ô Tổng cộng là C5: cột C, dòng 5.",
+              "wrong_message": "Nhìn Hộp Tên ở góc trái, trên cột A."
+            }
+          ],
+          "hints": {
+            "1": { "text": "Mỗi ô có địa chỉ gồm chữ cột và số dòng." },
+            "2": { "text": "Hộp Tên nằm bên trái thanh công thức." }
+          }
+        }
+      ]
+    }
+  ]
+}

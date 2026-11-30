@@ -21,9 +21,11 @@ import { CheckpointNodeConfig } from "./CheckpointNodeConfig";
 import { useSheetPreview } from "./scriptApi";
 import type { NodeField } from "./saveReadiness";
 import type {
+  ConfirmNode,
   FunctionNode,
   LockedNode,
   NoticeNode,
+  QuestionNode,
   RangeNode,
   SheetNode,
   StepContentNode,
@@ -99,7 +101,13 @@ export function NodeConfigPanel({
       {node.kind === "function" && (
         <FunctionNodeConfig node={node} errors={fieldErrors} readOnly={readOnly} onChange={onChange} />
       )}
-      {node.kind === "checkpoint" && (
+      {node.kind === "confirm" && (
+        <ConfirmNodeConfig node={node} errors={fieldErrors} readOnly={readOnly} onChange={onChange} />
+      )}
+      {node.kind === "question" && (
+        <QuestionNodeConfig node={node} errors={fieldErrors} readOnly={readOnly} onChange={onChange} />
+      )}
+      {(node.kind === "checkpoint" || node.kind === "verify") && (
         <CheckpointNodeConfig
           node={node}
           errors={fieldErrors}
@@ -364,7 +372,7 @@ function FunctionNodeConfig({
     <div className="node-config">
       <header className="node-config__header">
         <div>
-          <span className="node-config__badge node-config__badge--function">2 · Chọn chức năng</span>
+          <span className="node-config__badge node-config__badge--function">Chọn chức năng</span>
           <h3>{node.label || node.control || "Cấu hình nút lệnh / chức năng Excel"}</h3>
           {selectedPath && (
             <p className="muted small node-config__path" aria-label="Vị trí trên Ribbon">
@@ -399,6 +407,14 @@ function FunctionNodeConfig({
           </button>
         </div>
       </header>
+      <FlowOptions
+        guideLabel="Dẫn học viên bấm nút này (một thao tác trong luồng)"
+        targetLabel="Ghi vào thành phần giao diện của bước (khoanh ở gợi ý cấp 3)"
+        inGuide={node.inGuide ?? true}
+        inTargets={node.inTargets ?? true}
+        readOnly={readOnly}
+        onChange={(flags) => onChange({ ...node, ...flags })}
+      />
 
       <div className="node-config__browser">
         <Field
@@ -632,6 +648,14 @@ function RangeNodeConfig({
               )}
             </Field>
           </div>
+          <FlowOptions
+            guideLabel="Dẫn học viên chọn vùng này (một thao tác trong luồng)"
+            targetLabel="Ghi vào các vùng của bước (khoanh ở gợi ý, kiểm vùng làm bài)"
+            inGuide={node.inGuide ?? node.role === "target"}
+            inTargets={node.inTargets ?? true}
+            readOnly={readOnly}
+            onChange={(flags) => onChange({ ...node, ...flags })}
+          />
 
           <Field
             label="Địa chỉ vùng ô (A1)"
@@ -827,6 +851,150 @@ function SheetNodeConfig({
           </Field>
         </div>
       </div>
+    </div>
+  );
+}
+
+/** Khối có vào luồng dẫn (guide) và có ghi vào vùng/thành phần của bước (targets) hay không. */
+function FlowOptions({
+  guideLabel,
+  targetLabel,
+  inGuide,
+  inTargets,
+  readOnly,
+  onChange,
+}: {
+  guideLabel: string;
+  targetLabel: string;
+  inGuide: boolean;
+  inTargets: boolean;
+  readOnly: boolean;
+  onChange: (flags: { inGuide: boolean; inTargets: boolean }) => void;
+}) {
+  return (
+    <fieldset className="node-config__flow" disabled={readOnly}>
+      <legend className="small muted">Khối này dùng để</legend>
+      <label>
+        <input
+          type="checkbox"
+          checked={inGuide}
+          onChange={(e) => onChange({ inGuide: e.target.checked, inTargets })}
+        />{" "}
+        {guideLabel}
+      </label>
+      <label>
+        <input
+          type="checkbox"
+          checked={inTargets}
+          onChange={(e) => onChange({ inGuide, inTargets: e.target.checked })}
+        />{" "}
+        {targetLabel}
+      </label>
+      {!inGuide && !inTargets && (
+        <p className="small save-status--error">
+          Khối không vào luồng cũng không vào vùng của bước: sẽ bị bỏ qua.
+        </p>
+      )}
+    </fieldset>
+  );
+}
+
+function ConfirmNodeConfig({
+  node,
+  errors,
+  readOnly,
+  onChange,
+}: {
+  node: ConfirmNode;
+  errors: FieldErrors;
+  readOnly: boolean;
+  onChange: (updated: ConfirmNode) => void;
+}) {
+  return (
+    <div className="node-config">
+      <header className="node-config__header">
+        <div>
+          <span className="node-config__badge">Học viên bấm Đã xong</span>
+          <h3>Bước quan sát, nhận xét</h3>
+          <p className="muted small">
+            Gia sư không chấm được trên file: học viên tự bấm Đã xong. Bước có kết quả trên Excel nên dùng Red
+            Flag hoặc Kiểm chứng.
+          </p>
+        </div>
+      </header>
+      <Field label="Câu nhắc cạnh nút Đã xong" error={errors.message}>
+        {(props) => (
+          <textarea
+            {...props}
+            className="input textarea"
+            rows={2}
+            disabled={readOnly}
+            value={node.confirmText}
+            onChange={(e) => onChange({ ...node, confirmText: e.target.value })}
+          />
+        )}
+      </Field>
+    </div>
+  );
+}
+
+function QuestionNodeConfig({
+  node,
+  errors,
+  readOnly,
+  onChange,
+}: {
+  node: QuestionNode;
+  errors: FieldErrors;
+  readOnly: boolean;
+  onChange: (updated: QuestionNode) => void;
+}) {
+  const text = (
+    label: string,
+    key: "prompt" | "correctMessage" | "wrongMessage",
+    error: string | undefined,
+    hint?: string,
+  ) => (
+    <Field label={label} error={error} hint={hint}>
+      {(props) => (
+        <textarea
+          {...props}
+          className="input textarea"
+          rows={2}
+          disabled={readOnly}
+          value={node[key]}
+          onChange={(e) => onChange({ ...node, [key]: e.target.value })}
+        />
+      )}
+    </Field>
+  );
+  return (
+    <div className="node-config">
+      <header className="node-config__header">
+        <div>
+          <span className="node-config__badge">Câu hỏi trả lời trên Desktop</span>
+          <h3>{node.prompt || "Câu hỏi cho học viên"}</h3>
+        </div>
+      </header>
+      {text("Câu hỏi", "prompt", errors.message)}
+      <Field
+        label="Câu trả lời đúng"
+        error={errors.answer}
+        hint="So không phân biệt hoa thường, bỏ khoảng trắng hai đầu. Tối đa 120 ký tự."
+      >
+        {(props) => (
+          <input
+            {...props}
+            className="input"
+            maxLength={120}
+            disabled={readOnly}
+            value={node.answer}
+            onChange={(e) => onChange({ ...node, answer: e.target.value })}
+          />
+        )}
+      </Field>
+      {text("Lời khen khi đúng", "correctMessage", errors.passMessage, "Giải thích ngắn vì sao đúng.")}
+      {text("Lời giải thích khi sai", "wrongMessage", errors.failMessage, "Gợi ý để học viên thử lại.")}
     </div>
   );
 }

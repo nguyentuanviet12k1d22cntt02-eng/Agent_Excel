@@ -62,7 +62,16 @@ function ArrowIcon({ direction }: { direction: "left" | "right" }) {
   );
 }
 
-const NODE_KIND_ORDER: StepNodeKind[] = ["notice", "sheet", "range", "function", "checkpoint"];
+const NODE_KIND_ORDER: StepNodeKind[] = [
+  "notice",
+  "sheet",
+  "range",
+  "function",
+  "checkpoint",
+  "verify",
+  "confirm",
+  "question",
+];
 
 export function StepDetailEditor({
   exerciseId,

@@ -12,7 +12,15 @@ const CONTROL_PATTERN = /^[A-Za-z][A-Za-z0-9_]{1,63}$/;
 
 /** Ô trong bảng cấu hình khối có thể bị thiếu / sai (để tô đỏ đúng ô). */
 export type NodeField =
-  "message" | "anchor" | "sheet" | "range" | "control" | "criteria" | "passMessage" | "failMessage";
+  | "message"
+  | "anchor"
+  | "sheet"
+  | "range"
+  | "control"
+  | "criteria"
+  | "passMessage"
+  | "failMessage"
+  | "answer";
 
 export interface NodeProblem {
   field: NodeField;
@@ -41,6 +49,27 @@ export function nodeProblems(node: StepContentNode): NodeProblem[] {
       : [{ field: "range", message: "Chưa nhập vùng ô hợp lệ (ví dụ E7:E10)." }];
   }
   if (node.kind === "locked") return [];
+  if (node.kind === "confirm") {
+    return node.confirmText.trim()
+      ? []
+      : [{ field: "message", message: "Chưa nhập câu nhắc cạnh nút Đã xong." }];
+  }
+  if (node.kind === "question") {
+    const missing: [boolean, NodeField, string][] = [
+      [!node.prompt.trim(), "message", "Chưa nhập câu hỏi."],
+      [!node.answer.trim(), "answer", "Chưa nhập câu trả lời đúng."],
+      [!node.correctMessage.trim(), "passMessage", "Chưa nhập lời khen khi đúng."],
+      [!node.wrongMessage.trim(), "failMessage", "Chưa nhập lời giải thích khi sai."],
+    ];
+    return missing.filter(([bad]) => bad).map(([, field, message]) => ({ field, message }));
+  }
+  if (node.kind === "verify") {
+    const invalid = node.criteria.filter((c) => criterionIssues(c).length > 0).length;
+    if (node.criteria.length === 0) return [{ field: "criteria", message: "Chưa có điều kiện nào." }];
+    return invalid > 0
+      ? [{ field: "criteria", message: `${String(invalid)} điều kiện còn lỗi (nhãn “Cần sửa”).` }]
+      : [];
+  }
   if (node.kind === "function") {
     return CONTROL_PATTERN.test(node.control.trim())
       ? []
@@ -93,7 +122,9 @@ export function fieldOfPath(path: string): NodeField {
   const named = path.split("/").filter((p) => p && !/^\d+$/.test(p));
   const last = named.at(-1) ?? "";
   if (named.includes("anchor")) return "anchor";
-  if (last === "pass_message") return "passMessage";
+  if (last === "pass_message" || last === "correct_message") return "passMessage";
+  if (last === "wrong_message") return "failMessage";
+  if (last === "answer") return "answer";
   if (last === "fail_message") return "failMessage";
   if (last === "control" || last === "tab") return "control";
   if (last === "sheet") return "sheet";

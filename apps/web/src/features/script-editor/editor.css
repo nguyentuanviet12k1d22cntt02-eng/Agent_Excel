@@ -248,3 +248,13 @@
   color: #b91c1c;
   font-weight: 600;
 }
+
+/* Khối vào luồng dẫn / vào vùng của bước (Chọn vùng, Chọn chức năng) */
+.node-config__flow {
+  display: grid;
+  gap: 4px;
+  border: 1px dashed var(--studio-line, #d0d7e2);
+  border-radius: 8px;
+  padding: 8px 10px;
+  margin: 8px 0;
+}

@@ -3,10 +3,11 @@ import { parseRange } from "@/lib/a1";
 
 import { type Criterion, newCriterion } from "./criteriaCatalog";
 
-export type StepNodeKind = "notice" | "sheet" | "function" | "range" | "checkpoint";
+export type StepNodeKind =
+  "notice" | "sheet" | "function" | "range" | "checkpoint" | "verify" | "confirm" | "question";
 
-/** Khối của tài liệu soạn chưa có biểu mẫu trên Web (kiểm chứng, Đã xong, câu hỏi, phần giữ nguyên): chỉ đọc. */
-export type LockedBlockKind = "verify" | "confirm" | "question" | "raw";
+/** Khối của tài liệu soạn chưa có biểu mẫu trên Web (phần giữ nguyên từ kịch bản cũ): chỉ đọc. */
+export type LockedBlockKind = "raw";
 
 export interface NoticeNode {
   id: string;
@@ -102,7 +103,50 @@ export interface LockedNode {
   block: { id: string; kind: LockedBlockKind } & Record<string, unknown>;
 }
 
-export type StepContentNode = NoticeNode | SheetNode | FunctionNode | RangeNode | CheckpointNode | LockedNode;
+/** Kiểm chứng kết quả: bước đạt khi mọi điều kiện đạt (không phải cổng giữa luồng như Red Flag). */
+export interface VerifyNode {
+  id: string;
+  kind: "verify";
+  /** Trang tính và vùng mặc định cho điều kiện mới và cho "Lấy từ đáp án". */
+  sheet: string;
+  range: string;
+  criteria: Criterion[];
+}
+
+/** Chung cho khối thành điều kiện học viên tự làm trên Desktop (giữ mã, trang tính, mô tả của kịch bản cũ). */
+interface SessionCheckFields {
+  checkId?: string;
+  checkSheet?: string;
+  description?: string;
+}
+
+/** Học viên tự bấm "Đã xong" (observation_only). */
+export interface ConfirmNode extends SessionCheckFields {
+  id: string;
+  kind: "confirm";
+  confirmText: string;
+}
+
+/** Câu hỏi học viên trả lời trên Desktop (learner_answer). */
+export interface QuestionNode extends SessionCheckFields {
+  id: string;
+  kind: "question";
+  prompt: string;
+  answer: string;
+  correctMessage: string;
+  wrongMessage: string;
+}
+
+export type StepContentNode =
+  | NoticeNode
+  | SheetNode
+  | FunctionNode
+  | RangeNode
+  | CheckpointNode
+  | VerifyNode
+  | ConfirmNode
+  | QuestionNode
+  | LockedNode;
 
 /** Lược đồ cho tối đa 5 thông báo thường mỗi bước. */
 export const MAX_NOTICES = 5;
@@ -130,6 +174,19 @@ export const NODE_KIND_META: Record<StepNodeKind, { label: string; shortDesc: st
     shortDesc:
       "Cổng kiểm soát luồng đặt giữa các khối: cờ đúng thì không dẫn lại các thao tác trước cờ; cờ cuối đúng thì kết thúc bước; sai thì chỉ đúng ô sai để sửa.",
   },
+  verify: {
+    label: "Kiểm chứng kết quả",
+    shortDesc:
+      "Điều kiện bước phải đạt (không chặn giữa luồng như Red Flag): bước xong khi mọi điều kiện đạt.",
+  },
+  confirm: {
+    label: "Học viên bấm Đã xong",
+    shortDesc: "Bước quan sát, nhận xét: học viên tự bấm nút Đã xong, gia sư không chấm được trên file.",
+  },
+  question: {
+    label: "Câu hỏi trả lời trên Desktop",
+    shortDesc: "Học viên gõ câu trả lời ngắn trên cửa sổ gia sư; gia sư so với đáp án và giải thích.",
+  },
 };
 
 /** Mã khối mới theo tài liệu soạn: "b" + 6 chữ thường/số, không trùng `taken` (soan-thu-cong.md mục 2.3). */
@@ -155,8 +212,13 @@ export function duplicateNode(node: StepContentNode, nodes: StepContentNode[]): 
           Object.fromEntries(Object.entries(item).filter(([key]) => key !== "id")),
         )
       : list;
-  if (node.kind === "checkpoint") {
+  if (node.kind === "checkpoint" || node.kind === "verify") {
     return { ...structuredClone(node), id, criteria: stripIds(node.criteria) as Criterion[] };
+  }
+  if (node.kind === "confirm" || node.kind === "question") {
+    const copy = { ...structuredClone(node), id };
+    delete copy.checkId;
+    return copy;
   }
   if (node.kind === "locked") {
     const block: Record<string, unknown> = { ...structuredClone(node.block), id };
@@ -203,6 +265,22 @@ export function createDefaultNode(
       tab: "TabHome",
       label: "",
       instruction: "",
+    };
+  }
+  if (kind === "confirm") {
+    return { id, kind: "confirm", confirmText: "Quan sát xong thì bấm Đã xong để tiếp tục." };
+  }
+  if (kind === "question") {
+    return { id, kind: "question", prompt: "", answer: "", correctMessage: "", wrongMessage: "" };
+  }
+  if (kind === "verify") {
+    const target = step.targets.cells.find((c) => c.role === "target") ?? step.targets.cells[0];
+    const scope = { sheet: target?.sheet ?? sheets[0] ?? "", range: target?.range ?? "" };
+    return {
+      id,
+      kind: "verify",
+      ...scope,
+      criteria: target?.range ? [newCriterion("value_equals", scope)] : [],
     };
   }
   if (kind === "checkpoint") {
@@ -381,35 +459,40 @@ function checkpointNode(step: Step, index: number, defaultSheet: string): Checkp
   };
 }
 
-const LOCKED_LABELS: Record<LockedBlockKind, string> = {
-  verify: "Kiểm chứng kết quả",
-  confirm: "Học viên bấm Đã xong",
-  question: "Câu hỏi trả lời trên Desktop",
-  raw: "Phần giữ nguyên từ bản cũ",
-};
+const LOCKED_LABELS: Record<LockedBlockKind, string> = { raw: "Phần giữ nguyên từ bản cũ" };
 
 export function summarizeNode(node: StepContentNode): { tag: string; title: string; meta: string } {
+  if (node.kind === "verify") {
+    return {
+      tag: "Kiểm chứng kết quả",
+      title: `${String(node.criteria.length)} điều kiện`,
+      meta: node.range.trim() ? `Kiểm ${node.range.trim()}` : "Bước đạt khi mọi điều kiện đạt",
+    };
+  }
+  if (node.kind === "confirm") {
+    return {
+      tag: "Học viên bấm Đã xong",
+      title: node.confirmText || "(Chưa nhập câu nhắc)",
+      meta: "Không chấm trên file",
+    };
+  }
+  if (node.kind === "question") {
+    return {
+      tag: "Câu hỏi trả lời trên Desktop",
+      title: node.prompt || "(Chưa nhập câu hỏi)",
+      meta: node.answer ? `Đáp án: ${node.answer}` : "Chưa nhập đáp án",
+    };
+  }
   if (node.kind === "locked") {
     const block = node.block;
     const count = (key: string) => (Array.isArray(block[key]) ? (block[key] as unknown[]).length : 0);
-    const title =
-      block.kind === "verify"
-        ? `${String(count("criteria"))} điều kiện`
-        : block.kind === "confirm"
-          ? typeof block.confirm_text === "string"
-            ? block.confirm_text
-            : ""
-          : block.kind === "question"
-            ? typeof block.prompt === "string"
-              ? block.prompt
-              : ""
-            : [
-                count("guide_items") ? `${String(count("guide_items"))} thao tác` : "",
-                count("checks") ? `${String(count("checks"))} điều kiện` : "",
-                block.operation ? "thao tác cấu trúc" : "",
-              ]
-                .filter(Boolean)
-                .join(", ");
+    const title = [
+      count("guide_items") ? `${String(count("guide_items"))} thao tác` : "",
+      count("checks") ? `${String(count("checks"))} điều kiện` : "",
+      block.operation ? "thao tác cấu trúc" : "",
+    ]
+      .filter(Boolean)
+      .join(", ");
     return { tag: LOCKED_LABELS[block.kind], title: title || "(trống)", meta: "Chỉ đọc · chưa có biểu mẫu" };
   }
   if (node.kind === "notice") {

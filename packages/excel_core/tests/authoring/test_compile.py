@@ -95,3 +95,44 @@ def test_issue_serialises_for_the_api():
         "message": "Chưa nhập vùng ô.",
         "block_id": "bk3m9qb",
     }
+
+
+def bai_07_workbooks(folder):
+    """Cặp đề/đáp án kiểu bài 07 (số liệu giả): Bai_1 gộp B2:F2; Bai_2 bỏ gộp A1:D1, ô Tổng cộng ở C5."""
+    import openpyxl
+
+    paths = {}
+    for name, solution in (("de", False), ("dap-an", True)):
+        wb = openpyxl.Workbook()
+        first = wb.active
+        first.title = "Bai_1"
+        first["B2"] = "BẢNG GIÁ (số liệu giả)"
+        second = wb.create_sheet("Bai_2")
+        second["A1"] = "DANH SÁCH"
+        second["B5"], second["C5"] = "Tổng cộng", 42
+        if solution:
+            first.merge_cells("B2:F2")
+        else:
+            second.merge_cells("A1:D1")
+        path = folder / f"{name}.xlsx"
+        wb.save(path)
+        paths[name] = path
+    return paths["de"], paths["dap-an"]
+
+
+def test_bai_07_example_compiles_and_passes_self_check_on_its_workbooks(tmp_path):
+    from excel_core.script import self_check_files
+
+    doc = json.loads((V1 / "examples" / "bai-07-hai-trang.json").read_text(encoding="utf-8"))
+    result = compile_authoring(doc, "bai-07-thu")
+    assert result.errors == ()
+    script = result.script
+    assert [g["sheet"] for g in script["sheet_groups"]] == ["Bai_1", "Bai_2"]
+    second = script["steps"][1]
+    assert [g["action"] for g in second["guide"]] == ["select_sheet", "select_cells", "click", "click"]
+    assert second["checkpoints"] == [{"after": 4, "checks": ["b07b006_1"], "pass_message": "Đã bỏ gộp."}]
+    assert second["targets"]["ui"] == [
+        {"tab": "TabHome", "control": "UnmergeCells", "label": "Unmerge Cells"}
+    ]
+    report = self_check_files(script, *bai_07_workbooks(tmp_path))
+    assert report.ok, report.errors
