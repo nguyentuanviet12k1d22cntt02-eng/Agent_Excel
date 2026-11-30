@@ -1,0 +1,360 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/nguyentuanviet12k1d22cntt02-eng/Agent_Excel/schemas/authoring/v1/authoring.schema.json",
+  "title": "Tài liệu soạn kịch bản (authoring/1)",
+  "description": "Thứ giảng viên sửa trên trình soạn thủ công, lưu đúng như trên sơ đồ kể cả khối chưa đủ trường. Biên dịch sang kịch bản chạy tutor-script v1 bằng excel_core.authoring. Lược đồ này chỉ giữ cấu trúc; trường bắt buộc để biên dịch do bộ biên dịch kiểm. Thiết kế: docs/thiet-ke/soan-thu-cong.md.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format", "exercise", "groups"],
+  "properties": {
+    "format": { "description": "Định dạng và phiên bản tài liệu soạn.", "const": "authoring/1" },
+    "exercise": { "$ref": "#/$defs/exercise" },
+    "meta": {
+      "description": "Thông tin nguồn gốc của kịch bản cũ (meta của v1), giữ nguyên khi chuyển ngược. Chỉ đọc trên trình soạn.",
+      "type": "object"
+    },
+    "references": {
+      "description": "Nguồn trích dẫn, như references của v1.",
+      "type": "array",
+      "maxItems": 100,
+      "items": { "$ref": "#/$defs/reference" }
+    },
+    "global_checks": {
+      "description": "Điều kiện toàn bài (bảo vệ dữ liệu), như global_checks của v1.",
+      "type": "array",
+      "maxItems": 20,
+      "items": { "$ref": "#/$defs/criterion" }
+    },
+    "completion": {
+      "description": "Màn hình hoàn thành, như completion của v1.",
+      "type": "object"
+    },
+    "emit_sheet_groups": {
+      "description": "Có ghi sheet_groups vào kịch bản chạy không. Mặc định có; kịch bản cũ chưa có sheet_groups thì chuyển ngược đặt false để không đổi kịch bản.",
+      "type": "boolean"
+    },
+    "groups": {
+      "description": "Các nhóm bước theo trang tính, theo thứ tự làm bài.",
+      "type": "array",
+      "maxItems": 30,
+      "items": { "$ref": "#/$defs/group" }
+    }
+  },
+  "$defs": {
+    "id": {
+      "description": "Mã định danh như kịch bản v1: chữ thường, số, gạch dưới, tối đa 40 ký tự.",
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]{0,39}$"
+    },
+    "block_id": {
+      "description": "Mã khối: 'b' và 6 chữ thường/số, duy nhất trong cả tài liệu. Web sinh ngẫu nhiên; chuyển ngược sinh theo thứ tự.",
+      "type": "string",
+      "pattern": "^b[a-z0-9]{6}$"
+    },
+    "text": {
+      "description": "Chữ do giảng viên nhập. Được phép trống khi đang soạn; bộ biên dịch báo nếu cần.",
+      "type": "string",
+      "maxLength": 600
+    },
+    "address": {
+      "description": "Địa chỉ ô hoặc vùng kiểu A1 đang nhập dở. Bộ biên dịch kiểm hợp lệ.",
+      "type": "string",
+      "maxLength": 40
+    },
+    "sheet_name": { "type": "string", "maxLength": 31 },
+    "skills": {
+      "description": "Nhóm kỹ năng (ma trận T1.3), như exercise.skills của v1.",
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "enum": [
+          "data_entry",
+          "cell_formatting",
+          "number_formatting",
+          "sheet_structure",
+          "page_setup",
+          "formula_basics",
+          "function_math_stat",
+          "function_logical",
+          "function_text",
+          "function_datetime",
+          "function_lookup",
+          "sort",
+          "filter",
+          "chart"
+        ]
+      }
+    },
+    "exercise": {
+      "description": "Thông tin bài. Mã bài không lưu ở đây: Backend gắn mã của bài khi biên dịch.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "title": { "type": "string", "maxLength": 200 },
+        "summary": { "type": "string", "maxLength": 1000 },
+        "sheet": { "description": "Trang tính làm bài mặc định.", "$ref": "#/$defs/sheet_name" },
+        "skills": { "$ref": "#/$defs/skills" }
+      }
+    },
+    "reference": {
+      "description": "Một nguồn trích dẫn.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "kind": { "enum": ["textbook", "exercise_file", "teacher_note"] },
+        "title": { "type": "string", "maxLength": 200 },
+        "location": { "type": "string", "maxLength": 200 },
+        "quote": { "type": "string", "maxLength": 1000 },
+        "textbook_chunk_id": {
+          "description": "Đoạn giáo trình đã chọn qua tìm kiếm RAG (chỉ dùng trên trình soạn, không vào kịch bản chạy).",
+          "type": "string",
+          "maxLength": 64
+        }
+      }
+    },
+    "criterion": {
+      "description": "Một điều kiện kiểm chứng theo lược đồ v1 (check). id tùy chọn: thiếu thì bộ biên dịch tự sinh khi cần. Tham số được bộ biên dịch kiểm bằng lược đồ v1.",
+      "type": "object",
+      "required": ["type"],
+      "properties": {
+        "type": { "type": "string", "maxLength": 40 },
+        "id": { "$ref": "#/$defs/id" }
+      }
+    },
+    "anchor": {
+      "description": "Ô hoặc vùng mà thông báo hiện cạnh.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "sheet": { "$ref": "#/$defs/sheet_name" },
+        "range": { "$ref": "#/$defs/address" }
+      }
+    },
+    "group": {
+      "description": "Nhóm bước làm trên cùng một trang tính.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "steps"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "sheet": { "$ref": "#/$defs/sheet_name" },
+        "steps": { "type": "array", "maxItems": 30, "items": { "$ref": "#/$defs/step" } }
+      }
+    },
+    "step": {
+      "description": "Một bước: các khối theo thứ tự trên sơ đồ, gợi ý 4 cấp, phản hồi, tín hiệu.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "blocks"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "title": { "type": "string", "maxLength": 120 },
+        "skills": { "$ref": "#/$defs/skills" },
+        "reference_ids": { "type": "array", "items": { "$ref": "#/$defs/id" } },
+        "blocks": { "type": "array", "maxItems": 60, "items": { "$ref": "#/$defs/block" } },
+        "hints": {
+          "description": "Gợi ý theo cấp \"1\" đến \"4\". Thiếu cấp nào thì dùng câu mặc định và có cảnh báo.",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "1": { "$ref": "#/$defs/hint" },
+            "2": { "$ref": "#/$defs/hint" },
+            "3": { "$ref": "#/$defs/hint" },
+            "4": { "$ref": "#/$defs/hint" }
+          }
+        },
+        "feedback": {
+          "type": "array",
+          "maxItems": 40,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "code": { "type": "string", "maxLength": 60 },
+              "message": { "$ref": "#/$defs/text" },
+              "severity": { "enum": ["error", "info"] }
+            }
+          }
+        },
+        "signals": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "idle_seconds": { "type": "integer" },
+            "immediate_codes": { "type": "array", "items": { "type": "string", "maxLength": 60 } },
+            "max_auto_level": { "type": "integer" }
+          }
+        }
+      }
+    },
+    "hint": {
+      "description": "Một cấp gợi ý. auto (mặc định true): cấp 3 khoanh các vùng mục tiêu và nút của bước, cấp 4 liệt kê lời dẫn của từng thao tác. auto = false: dùng nguyên highlight (cấp 3) hoặc actions, guide, alternative (cấp 4) như v1.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "text": { "$ref": "#/$defs/text" },
+        "reference_ids": { "type": "array", "items": { "$ref": "#/$defs/id" } },
+        "auto": { "type": "boolean" },
+        "highlight": { "type": "array", "items": { "type": "object" } },
+        "actions": { "type": "array", "items": { "$ref": "#/$defs/text" } },
+        "guide": { "type": "array", "items": { "type": "object" } },
+        "alternative": { "$ref": "#/$defs/text" }
+      }
+    },
+    "block": {
+      "description": "Một khối trên sơ đồ của bước. Loại khối sẽ được thêm dần theo kế hoạch (select_lines, operation, formula, fill, dialog...).",
+      "oneOf": [
+        { "$ref": "#/$defs/block_task" },
+        { "$ref": "#/$defs/block_notice" },
+        { "$ref": "#/$defs/block_sheet" },
+        { "$ref": "#/$defs/block_range" },
+        { "$ref": "#/$defs/block_ribbon" },
+        { "$ref": "#/$defs/block_checkpoint" },
+        { "$ref": "#/$defs/block_verify" },
+        { "$ref": "#/$defs/block_confirm" },
+        { "$ref": "#/$defs/block_question" },
+        { "$ref": "#/$defs/block_raw" }
+      ]
+    },
+    "block_task": {
+      "description": "Thẻ yêu cầu của bước (step.task, step.task_anchor). Mỗi bước đúng một khối.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "kind"],
+      "properties": {
+        "id": { "$ref": "#/$defs/block_id" },
+        "kind": { "const": "task" },
+        "text": { "$ref": "#/$defs/text" },
+        "anchor": { "$ref": "#/$defs/anchor" }
+      }
+    },
+    "block_notice": {
+      "description": "Thông báo thường (step.notices, tối đa 5).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "kind"],
+      "properties": {
+        "id": { "$ref": "#/$defs/block_id" },
+        "kind": { "const": "notice" },
+        "text": { "$ref": "#/$defs/text" },
+        "anchor": { "$ref": "#/$defs/anchor" }
+      }
+    },
+    "block_sheet": {
+      "description": "Thao tác mở trang tính (guide select_sheet).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "kind"],
+      "properties": {
+        "id": { "$ref": "#/$defs/block_id" },
+        "kind": { "const": "sheet" },
+        "sheet": { "$ref": "#/$defs/sheet_name" },
+        "instruction": { "$ref": "#/$defs/text" }
+      }
+    },
+    "block_range": {
+      "description": "Vùng ô của bước. in_targets (mặc định true): ghi vào targets.cells. in_guide (mặc định true với vùng mục tiêu, false với vùng nguồn): thêm thao tác select_cells.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "kind"],
+      "properties": {
+        "id": { "$ref": "#/$defs/block_id" },
+        "kind": { "const": "range" },
+        "sheet": { "$ref": "#/$defs/sheet_name" },
+        "range": { "$ref": "#/$defs/address" },
+        "role": { "enum": ["target", "source"] },
+        "label": { "type": "string", "maxLength": 60 },
+        "instruction": { "$ref": "#/$defs/text" },
+        "in_targets": { "type": "boolean" },
+        "in_guide": { "type": "boolean" }
+      }
+    },
+    "block_ribbon": {
+      "description": "Nút Ribbon, mục menu hoặc Hộp Tên. in_targets (mặc định true): ghi vào targets.ui. in_guide (mặc định true): thêm thao tác click.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "kind"],
+      "properties": {
+        "id": { "$ref": "#/$defs/block_id" },
+        "kind": { "const": "ribbon" },
+        "control": { "type": "string", "maxLength": 64 },
+        "tab": { "type": "string", "maxLength": 64 },
+        "label": { "type": "string", "maxLength": 60 },
+        "instruction": { "$ref": "#/$defs/text" },
+        "in_targets": { "type": "boolean" },
+        "in_guide": { "type": "boolean" }
+      }
+    },
+    "block_checkpoint": {
+      "description": "Red Flag: cổng kiểm soát luồng đặt sau các thao tác đứng trước nó. criteria: điều kiện riêng của cờ; uses: id điều kiện của khối khác trong bước dùng thêm làm bằng chứng.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "kind"],
+      "properties": {
+        "id": { "$ref": "#/$defs/block_id" },
+        "kind": { "const": "checkpoint" },
+        "criteria": { "type": "array", "maxItems": 20, "items": { "$ref": "#/$defs/criterion" } },
+        "uses": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/id" } },
+        "pass_message": { "$ref": "#/$defs/text" },
+        "fail_message": { "$ref": "#/$defs/text" }
+      }
+    },
+    "block_verify": {
+      "description": "Kiểm chứng kết quả: bước đạt khi mọi điều kiện đạt, không phải cổng giữa luồng.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "kind"],
+      "properties": {
+        "id": { "$ref": "#/$defs/block_id" },
+        "kind": { "const": "verify" },
+        "criteria": { "type": "array", "maxItems": 40, "items": { "$ref": "#/$defs/criterion" } }
+      }
+    },
+    "block_confirm": {
+      "description": "Học viên tự bấm Đã xong (observation_only).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "kind"],
+      "properties": {
+        "id": { "$ref": "#/$defs/block_id" },
+        "kind": { "const": "confirm" },
+        "confirm_text": { "$ref": "#/$defs/text" },
+        "check_id": { "$ref": "#/$defs/id" },
+        "sheet": { "$ref": "#/$defs/sheet_name" },
+        "description": { "type": "string", "maxLength": 600 }
+      }
+    },
+    "block_question": {
+      "description": "Câu hỏi học viên trả lời trên Desktop (learner_answer).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "kind"],
+      "properties": {
+        "id": { "$ref": "#/$defs/block_id" },
+        "kind": { "const": "question" },
+        "prompt": { "$ref": "#/$defs/text" },
+        "answer": { "type": "string", "maxLength": 120 },
+        "correct_message": { "$ref": "#/$defs/text" },
+        "wrong_message": { "$ref": "#/$defs/text" },
+        "check_id": { "$ref": "#/$defs/id" },
+        "sheet": { "$ref": "#/$defs/sheet_name" },
+        "description": { "type": "string", "maxLength": 600 }
+      }
+    },
+    "block_raw": {
+      "description": "Phần kịch bản v1 chưa có khối tương ứng, giữ nguyên văn khi chuyển ngược. Chỉ đọc: không sửa JSON trực tiếp (quyết định Q3).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "kind"],
+      "properties": {
+        "id": { "$ref": "#/$defs/block_id" },
+        "kind": { "const": "raw" },
+        "guide_items": { "type": "array", "items": { "type": "object" } },
+        "checks": { "type": "array", "items": { "type": "object" } },
+        "operation": { "type": "object" }
+      }
+    }
+  }
+}

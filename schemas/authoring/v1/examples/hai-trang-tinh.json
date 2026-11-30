@@ -1,0 +1,79 @@
+{
+  "format": "authoring/1",
+  "exercise": {
+    "title": "Gộp tiêu đề và nhập danh mục chi nhánh",
+    "summary": "Gộp ô tiêu đề trang Ban_hang rồi nhập tên chi nhánh ở trang Danh_muc.",
+    "sheet": "Ban_hang",
+    "skills": ["cell_formatting", "data_entry"]
+  },
+  "references": [
+    { "id": "ref_de", "kind": "exercise_file", "title": "Yêu cầu của đề", "location": "Ban_hang!B2" }
+  ],
+  "global_checks": [{ "type": "data_unchanged", "id": "giu_doanh_thu", "range": "B5:B7" }],
+  "groups": [
+    {
+      "id": "g_ban_hang",
+      "sheet": "Ban_hang",
+      "steps": [
+        {
+          "id": "gop_tieu_de",
+          "title": "Gộp ô tiêu đề",
+          "skills": ["cell_formatting"],
+          "blocks": [
+            { "id": "b000001", "kind": "task", "text": "Gộp vùng B2:F2 thành một ô tiêu đề.", "anchor": { "range": "B2" } },
+            { "id": "b000002", "kind": "range", "sheet": "Ban_hang", "range": "B2:F2", "role": "target", "label": "dòng tiêu đề", "instruction": "Chọn vùng B2:F2." },
+            { "id": "b000003", "kind": "ribbon", "control": "MergeCenter", "tab": "TabHome", "label": "Merge & Center", "instruction": "Bấm Merge & Center." },
+            {
+              "id": "b000004",
+              "kind": "checkpoint",
+              "criteria": [{ "type": "merged", "range": "B2:F2", "merged": true }],
+              "pass_message": "Đã gộp xong tiêu đề.",
+              "fail_message": "Vùng B2:F2 chưa được gộp."
+            }
+          ],
+          "hints": {
+            "1": { "text": "Tiêu đề nên nằm giữa bảng, trên một ô lớn." },
+            "2": { "text": "Dùng nút Merge & Center ở thẻ Home." }
+          },
+          "feedback": [{ "code": "not_merged", "message": "Vùng tiêu đề chưa được gộp thành một ô." }]
+        }
+      ]
+    },
+    {
+      "id": "g_danh_muc",
+      "sheet": "Danh_muc",
+      "steps": [
+        {
+          "id": "nhap_chi_nhanh",
+          "title": "Nhập tên chi nhánh",
+          "skills": ["data_entry"],
+          "reference_ids": ["ref_de"],
+          "blocks": [
+            { "id": "b000005", "kind": "task", "text": "Nhập tên ba chi nhánh vào C4:C6 của trang Danh_muc." },
+            { "id": "b000006", "kind": "notice", "text": "Nhập đúng trang Danh_muc, không nhập ở Ban_hang.", "anchor": { "sheet": "Danh_muc", "range": "C3" } },
+            { "id": "b000007", "kind": "sheet", "sheet": "Danh_muc" },
+            { "id": "b000008", "kind": "range", "sheet": "Danh_muc", "range": "C4:C6", "role": "target", "label": "cột Tên chi nhánh" },
+            { "id": "b000009", "kind": "verify", "criteria": [{ "type": "value_equals", "sheet": "Danh_muc", "range": "C4:C6", "expected": { "from": "solution" } }] },
+            {
+              "id": "b00000a",
+              "kind": "question",
+              "prompt": "Ô chứa tên chi nhánh thứ hai có địa chỉ là gì?",
+              "answer": "C5",
+              "correct_message": "Đúng, chi nhánh thứ hai ở ô C5.",
+              "wrong_message": "Xem lại Hộp Tên khi chọn ô của chi nhánh thứ hai."
+            }
+          ],
+          "hints": {
+            "1": { "text": "Danh mục chi nhánh nằm ở trang tính khác." },
+            "2": { "text": "Bấm tab trang tính ở đáy cửa sổ để chuyển trang." }
+          },
+          "signals": { "idle_seconds": 60, "max_auto_level": 3 }
+        }
+      ]
+    }
+  ],
+  "completion": {
+    "message": "Bạn đã hoàn thành bài.",
+    "criteria": [{ "text": "Gộp ô tiêu đề", "step_ids": ["gop_tieu_de"] }]
+  }
+}
