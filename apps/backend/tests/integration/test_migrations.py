@@ -2,13 +2,11 @@
 
 from pathlib import Path
 
-from alembic.autogenerate import compare_metadata
-from alembic.migration import MigrationContext
+from alembic import command
 from sqlalchemy import create_engine, inspect
 
 import tutor_backend.models  # noqa: F401 — nạp đủ bảng
-from tutor_backend.db.base import Base
-from tutor_backend.db.migrate import downgrade_database, upgrade_database
+from tutor_backend.db.migrate import alembic_config, downgrade_database, upgrade_database
 
 ERD_TABLES = {
     "users",
@@ -39,14 +37,8 @@ def test_migration_creates_every_erd_table(database_url: str):
 
 
 def test_migration_matches_models(database_url: str):
-    # Sửa model mà quên tạo migration thì test này đỏ
-    engine = create_engine(database_url)
-    try:
-        with engine.connect() as connection:
-            context = MigrationContext.configure(connection, opts={"compare_type": True})
-            assert compare_metadata(context, Base.metadata) == []
-    finally:
-        engine.dispose()
+    # Dùng cùng cấu hình autogenerate với CLI, kể cả phần loại trừ dữ liệu lịch sử.
+    command.check(alembic_config(database_url, configure_logger=False))
 
 
 def test_downgrade_then_upgrade_again(tmp_path: Path):

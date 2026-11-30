@@ -34,9 +34,11 @@ export function ExerciseCreatePage() {
   const [textbookIds, setTextbookIds] = useState<string[]>([]);
   const sheets = useSheetNames(starterFile);
   const errors = fieldErrors(create.error);
+  const sheetOptions = sheets.status === "ok" ? sheets.names : [];
+  const openingSheet = sheetName || sheetOptions[0] || "";
 
   const codeValid = EXERCISE_CODE_PATTERN.test(code);
-  const canSubmit = title.trim() && codeValid && starterFile && solutionFile && sheetName.trim();
+  const canSubmit = title.trim() && codeValid && starterFile && solutionFile && openingSheet.trim();
 
   function changeTitle(value: string) {
     setTitle(value);
@@ -50,7 +52,7 @@ export function ExerciseCreatePage() {
       {
         code,
         title: title.trim(),
-        sheetName: sheetName.trim(),
+        sheetName: openingSheet.trim(),
         starterFile,
         solutionFile,
         promptFile,
@@ -61,7 +63,6 @@ export function ExerciseCreatePage() {
     );
   }
 
-  const sheetOptions = sheets.status === "ok" ? sheets.names : [];
   const codeError =
     errors.code ??
     (code.length > 0 && !codeValid ? "Mã bài chưa đúng dạng (xem hướng dẫn bên dưới)." : undefined);
@@ -135,7 +136,8 @@ export function ExerciseCreatePage() {
             )}
           </Field>
           <Field
-            label="Sheet làm bài"
+            label="Trang tính mở đầu"
+            hint="Mặc định là trang đầu tiên của file đề."
             error={
               errors.sheet_name ??
               (sheets.status === "error" ? `${sheets.message}. Gõ tên sheet bằng tay.` : undefined)
@@ -143,8 +145,7 @@ export function ExerciseCreatePage() {
           >
             {(p) =>
               sheetOptions.length > 0 ? (
-                <select {...p} required value={sheetName} onChange={(e) => setSheetName(e.target.value)}>
-                  <option value="">— Chọn sheet —</option>
+                <select {...p} required value={openingSheet} onChange={(e) => setSheetName(e.target.value)}>
                   {sheetOptions.map((name) => (
                     <option key={name} value={name}>
                       {name}
@@ -174,7 +175,7 @@ export function ExerciseCreatePage() {
               />
             )}
           </Field>
-          <Field label="Đề bài dạng chữ (tùy chọn)" hint="AI đọc phần này khi chia bước và viết gợi ý." full>
+          <Field label="Đề bài dạng chữ (tùy chọn)" full>
             {(p) => (
               <textarea
                 {...p}

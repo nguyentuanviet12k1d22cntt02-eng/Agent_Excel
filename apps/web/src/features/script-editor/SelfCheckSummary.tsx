@@ -85,7 +85,7 @@ export function SelfCheckSummary({
             </Alert>
           )}
           {remaining.length > 0 && (
-            <Alert kind="error" title="AI chưa sửa được sau các lần thử">
+            <Alert kind="error" title="Lỗi ghi nhận khi tạo bản nháp cũ">
               <ul>
                 {remaining.map((e) => (
                   <li key={e}>{e}</li>

@@ -1,6 +1,6 @@
 # apps/backend — Backend FastAPI
 
-Quản lý người dùng, học liệu, RAG giáo trình, tác tử sinh kịch bản, vòng đời kịch bản, tiến độ và nhật ký.
+Quản lý người dùng, học liệu, tra cứu giáo trình, vòng đời kịch bản, tiến độ và nhật ký.
 
 - **Package:** `tutor_backend` (trong `src/`). Cấu trúc và trách nhiệm từng thư mục: [cấu trúc thư mục](../../docs/quy-uoc/cau-truc-thu-muc.md#appsbackendsrctutor_backend)
 - **Thiết kế:** [kiến trúc](../../docs/thiet-ke/kien-truc.md), [CSDL](../../docs/thiet-ke/csdl.md), [API](../../docs/thiet-ke/openapi.yaml)
@@ -31,14 +31,6 @@ Rà lại file sinh ra trước khi commit. Test `test_migrations.py` báo đỏ
 
 Mọi lỗi trả về `application/problem+json` dạng `{"code": "...", "message": "...", "errors": [...]}`. `code` ổn định để Web và Desktop hiện thông báo tiếng Việt; service ném `AppError` (`core/errors.py`), router không tự tạo response lỗi.
 
-## Sinh kịch bản bằng AI (T5.5)
+## Kịch bản hướng dẫn
 
-Luồng: `POST /exercises/{id}/generation-jobs` → tiến trình nền: **phân tích bài** (diff đề/đáp án, nhãn cột thật, vùng nguồn, vùng giữ nguyên, điều kiện kiểm chứng suy ra từ đáp án; `ai/exercise_analysis.py`, `ai/check_synthesis.py`) → **tìm giáo trình** (`ai/rag.py`) → **LLM chia bước và viết lời** (`ai/plan.py`, prompt trong `ai/prompts/`) → **dựng kịch bản v1** (`ai/script_builder.py`) → **kiểm 3 tầng**, còn lỗi thì gửi lỗi cho LLM sửa, tối đa `GENERATION_MAX_ATTEMPTS` lần (`ai/script_agent.py`) → lưu revision nháp `origin=ai` kèm báo cáo tự kiểm.
-
-AI không viết tham số điều kiện kiểm chứng (T2.6: hay sai) và không thấy địa chỉ ô, số liệu cụ thể; mã thay đổi, nút Ribbon, mã lỗi đều là danh sách đóng trong lược đồ structured output.
-
-Thử nhanh không cần Web (dùng `LLM_API_KEY` trong `.env`):
-
-```powershell
-.venv\Scripts\python -m tutor_backend generate --starter de.xlsx --solution dap-an.xlsx --sheet "Bài 01" --code b22-ham-tinh-tong --title "Hàm SUM" --out kich-ban.json
-```
+Backend lưu, kiểm tra, duyệt và phát hành kịch bản v1. Bản đã lưu có thể mở trên Web và chạy thử bằng Desktop. Tính năng tự động sinh kịch bản cũ đã được gỡ trong T5.5.

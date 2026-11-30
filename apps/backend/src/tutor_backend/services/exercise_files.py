@@ -89,7 +89,6 @@ def check_exercise_files(starter: Path, solution: Path, sheet: str) -> list[str]
         + [(n, "file đáp án") for n in names["solution_file"] if n not in names["starter_file"]]
     ]
     warnings += _layout_warnings(starter_snapshot.sheet(sheet), solution_snapshot.sheet(sheet))
-    changes = [c for c in diff_workbooks(starter_snapshot, solution_snapshot) if c.sheet == sheet]
-    if not changes:
-        warnings.append("File đáp án không khác file đề ở sheet làm bài: không có gì để hướng dẫn")
+    if not diff_workbooks(starter_snapshot, solution_snapshot).changes:
+        warnings.append("File đáp án không khác file đề: không có gì để hướng dẫn")
     return warnings

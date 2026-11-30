@@ -74,9 +74,9 @@ def run_preview(app: QApplication, version_id: str | None) -> int:
         QMessageBox.critical(None, APP_NAME, f"Không tải được kịch bản: {exc}")
         return 1
     session = PreviewSession(bundle["content"], bundle["references"], layout_starter(path, bundle["content"]))
-    watcher = ExcelWatcher(path)
+    watcher = ExcelWatcher(path, show_excel=True)
     watcher.set_request(session.read_request())
-    window = PreviewWindow(session, bundle, watcher, OverlayManager(app))
+    window = PreviewWindow(session, bundle, watcher, OverlayManager(app), settings=settings)
     window.show()
     watcher.start()
     return app.exec()

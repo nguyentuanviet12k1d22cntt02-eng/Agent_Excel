@@ -17,7 +17,7 @@ export function ExercisesPage() {
     <>
       <PageHeader
         title="Bài tập"
-        subtitle="Mỗi bài gồm file đề và file đáp án cùng bố cục; AI sinh kịch bản hướng dẫn từ hai file này."
+        subtitle="Quản lý file đề, file đáp án và các bản kịch bản của từng bài."
         actions={
           <Link to="/exercises/new" className="btn btn--primary">
             Tạo bài tập
@@ -47,7 +47,7 @@ export function ExercisesPage() {
               <tr>
                 <th>Tên bài</th>
                 <th>Mã bài</th>
-                <th>Sheet làm bài</th>
+                <th>Trang tính mở đầu</th>
                 <th>Kịch bản mới nhất</th>
                 <th>Đang phát hành</th>
               </tr>

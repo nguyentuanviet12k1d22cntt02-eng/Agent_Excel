@@ -3,14 +3,17 @@
 import copy
 import io
 import json
+import uuid
 from collections.abc import Callable
 from pathlib import Path
 
 import openpyxl
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy.orm import Session
 
-from tutor_backend.models import User
+from tutor_backend.models import ScriptVersion, User
+from tutor_backend.models.enums import ScriptOrigin
 
 EXAMPLE = (
     Path(__file__).resolve().parents[4]
@@ -132,13 +135,32 @@ def test_invalid_transitions_and_reject(client: TestClient, setup, b22_script: d
     assert rejected["reviewed_at"] is not None
 
 
-def test_ai_draft_edited_by_teacher_is_marked(client: TestClient, setup, fake_llm, b22_plan_factory):
-    headers, exercise = setup
-    fake_llm([b22_plan_factory()])
-    job = client.post(f"/api/v1/exercises/{exercise['id']}/generation-jobs", json={}, headers=headers).json()
-    ai_version = client.get(f"/api/v1/scripts/{job['result_version_id']}", headers=headers).json()
-    edited = save(client, setup, ai_version["content"], parent=ai_version["id"]).json()
+def test_teacher_can_open_and_edit_legacy_ai_draft(client: TestClient, setup, b22_script: dict, db: Session):
+    headers, _ = setup
+    draft_id = save(client, setup, b22_script).json()["id"]
+    version = db.get(ScriptVersion, uuid.UUID(draft_id))
+    assert version is not None
+    version.origin = ScriptOrigin.AI
+    db.commit()
+
+    existing = client.get(f"/api/v1/scripts/{draft_id}", headers=headers)
+    preview = client.get(f"/api/v1/scripts/{draft_id}/preview-bundle", headers=headers)
+    assert preview.status_code == 200
+    assert preview.json()["version_id"] == draft_id
+    assert existing.status_code == 200
+    assert existing.json()["origin"] == "ai"
+    edited = save(client, setup, existing.json()["content"], parent=draft_id).json()
     assert (edited["origin"], edited["revision"]) == ("ai_edited", 2)
+
+
+def test_removed_generation_routes_return_not_found(client: TestClient, setup):
+    headers, exercise = setup
+    jobs_url = f"/api/v1/exercises/{exercise['id']}/generation-jobs"
+    job_url = f"/api/v1/generation-jobs/{uuid.uuid4()}"
+
+    assert client.get(jobs_url, headers=headers).status_code == 404
+    assert client.post(jobs_url, json={}, headers=headers).status_code == 404
+    assert client.get(job_url, headers=headers).status_code == 404
 
 
 def test_self_check_endpoint_returns_report(client: TestClient, setup, b22_script: dict):

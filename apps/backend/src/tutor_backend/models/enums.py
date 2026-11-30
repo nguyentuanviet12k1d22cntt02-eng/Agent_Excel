@@ -28,13 +28,6 @@ class FileType(StrEnum):
     DOCX = "docx"
 
 
-class JobStatus(StrEnum):
-    QUEUED = "queued"
-    RUNNING = "running"
-    SUCCEEDED = "succeeded"
-    FAILED = "failed"
-
-
 class ScriptStatus(StrEnum):
     DRAFT = "draft"
     PENDING_REVIEW = "pending_review"

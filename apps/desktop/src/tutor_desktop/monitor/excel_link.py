@@ -21,6 +21,7 @@ import ctypes
 import logging
 import time
 from collections.abc import Callable, Sequence
+from contextlib import suppress
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -28,7 +29,9 @@ from typing import Any
 import pythoncom
 import pywintypes
 import uiautomation as auto
+import win32api
 import win32com.client
+import win32con
 import win32gui
 import win32process
 
@@ -134,6 +137,23 @@ def attach_or_start_excel() -> Com:
         return excel
 
 
+def _reveal_window(hwnd: int) -> None:
+    """Đưa cửa sổ file chạy thử về vùng nhìn thấy, giữ nguyên cỡ cửa sổ."""
+    if win32gui.IsIconic(hwnd):
+        win32gui.ShowWindow(hwnd, win32con.SW_RESTORE)
+    elif not win32gui.IsWindowVisible(hwnd):
+        win32gui.ShowWindow(hwnd, win32con.SW_SHOW)
+    rect = win32gui.GetWindowRect(hwnd)
+    if not win32api.MonitorFromRect(rect, win32con.MONITOR_DEFAULTTONULL):
+        monitor = win32api.MonitorFromRect(rect, win32con.MONITOR_DEFAULTTONEAREST)
+        left, top, _, _ = win32api.GetMonitorInfo(monitor)["Work"]
+        flags = win32con.SWP_NOSIZE | win32con.SWP_NOZORDER | win32con.SWP_NOACTIVATE
+        win32gui.SetWindowPos(hwnd, 0, left, top, 0, 0, flags)
+    # Windows có thể giữ focus cho app người dùng đang nhập dù Excel đã hiện.
+    with suppress(win32gui.error):
+        win32gui.SetForegroundWindow(hwnd)
+
+
 class ExcelLink:
     """Một file đang mở trong Excel để chạy thử. `excel_factory` cho test đưa phiên Excel riêng vào."""
 
@@ -147,12 +167,30 @@ class ExcelLink:
         self._ribbon: dict[str, auto.Control] = {}  # nút Ribbon đã tìm thấy (tìm lại cả cây mất ~100 ms)
 
     # ------------------------------------------------------------ mở, kiểm còn mở
-    def open(self) -> None:
+    def open(self, *, show_window: bool = False) -> None:
+        """Mở workbook và hiện cửa sổ nếu đây là phiên chạy thử tương tác."""
         self.excel = self._factory()
         self.workbook = call_with_retry(self._find_open, OPEN_ATTEMPTS) or call_with_retry(
             lambda: self.excel.Workbooks.Open(str(self.path)), OPEN_ATTEMPTS
         )
-        call_with_retry(self.workbook.Activate, OPEN_ATTEMPTS)
+        if show_window:
+            hwnd = call_with_retry(self._show_workbook, OPEN_ATTEMPTS)
+            try:
+                _reveal_window(hwnd)
+            except win32gui.error as exc:
+                raise OSError("Không thể hiện cửa sổ Excel của file chạy thử.") from exc
+        else:
+            call_with_retry(self.workbook.Activate, OPEN_ATTEMPTS)
+
+    def _show_workbook(self) -> int:
+        # Activate đổi workbook đang làm việc nhưng không tự hiện phiên COM bị ẩn.
+        if not self.excel.Visible:
+            self.excel.Visible = True
+        window = self.workbook.Windows(1)
+        if not window.Visible:
+            window.Visible = True
+        window.Activate()
+        return int(window.Hwnd)
 
     def _find_open(self) -> Com:
         for index in range(1, self.excel.Workbooks.Count + 1):

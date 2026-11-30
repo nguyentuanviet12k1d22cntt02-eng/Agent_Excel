@@ -7,7 +7,7 @@ import { useSearchPassages } from "./materialsApi";
 
 const PREVIEW_CHARS = 400;
 
-/** Thử tìm đoạn giáo trình như AI sẽ tìm khi sinh kịch bản (BM25, gõ không dấu vẫn được). */
+/** Tìm đoạn giáo trình theo từ khóa (BM25, hỗ trợ tiếng Việt không dấu). */
 export function PassageSearch() {
   const [input, setInput] = useState("");
   const [query, setQuery] = useState("");
@@ -24,8 +24,8 @@ export function PassageSearch() {
         <h2>Thử tìm trong giáo trình</h2>
       </div>
       <p className="muted small">
-        Gõ chủ đề của bài (ví dụ “hàm VLOOKUP”, “định dạng số”) để xem AI sẽ trích những đoạn nào. Chỉ tìm
-        trong giáo trình đã sẵn sàng.
+        Gõ chủ đề của bài (ví dụ “hàm VLOOKUP”, “định dạng số”) để tìm các đoạn liên quan trong giáo trình đã
+        sẵn sàng.
       </p>
       <form className="row" onSubmit={handleSubmit} role="search">
         <input

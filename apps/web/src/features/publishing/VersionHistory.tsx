@@ -40,7 +40,7 @@ export function VersionHistory({ exercise }: { exercise: Exercise }) {
       </p>
       {versions.isPending && <Loading />}
       <ErrorAlert error={versions.error} />
-      {versions.data?.length === 0 && <p className="muted">Chưa có bản nào. Bấm “Sinh kịch bản” ở trên.</p>}
+      {versions.data?.length === 0 && <p className="muted">Chưa có kịch bản cho bài này.</p>}
       {versions.data && versions.data.length > 0 && (
         <div className="table-wrap">
           <table className="table table--compact">

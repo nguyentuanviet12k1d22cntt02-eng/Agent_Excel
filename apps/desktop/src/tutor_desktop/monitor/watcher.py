@@ -82,14 +82,22 @@ class ExcelWatcher(QThread):
     changed = pyqtSignal()  # người làm vừa sửa ô
     printed = pyqtSignal()
     marks_ready = pyqtSignal(list)  # list[MarkRect]
+    foreground_changed = pyqtSignal(bool)
     guide_moved = pyqtSignal(int)  # chỗ đang dẫn trong chuỗi thao tác của bước
     closed = pyqtSignal()
     failed = pyqtSignal(str)
 
-    def __init__(self, path: Path, excel_factory: Callable[[], Any] = attach_or_start_excel) -> None:
+    def __init__(
+        self,
+        path: Path,
+        excel_factory: Callable[[], Any] = attach_or_start_excel,
+        *,
+        show_excel: bool = False,
+    ) -> None:
         super().__init__()
         self.path = path
         self._factory = excel_factory
+        self._show_excel = show_excel
         self._lock = threading.Lock()
         self._request = ReadRequest()
         self._highlights: list[Highlight] = []
@@ -97,6 +105,7 @@ class ExcelWatcher(QThread):
         self._stop = False
         self._events: Any = None
         self._read_failures = 0
+        self._foreground: bool | None = None
         self._guide: Guide | None = None
         self._guide_index = -1
         self._last_selection: str | None = None
@@ -156,7 +165,7 @@ class ExcelWatcher(QThread):
 
     def _open(self) -> ExcelLink:
         link = ExcelLink(self.path, self._factory)
-        link.open()
+        link.open(show_window=self._show_excel)
         events = win32com.client.WithEvents(link.excel, _AppEvents)
         events.watcher, events.full_name = self, str(call_with_retry(lambda: link.workbook.FullName))
         self._events = events  # giữ tham chiếu: mất thì không nhận sự kiện nữa
@@ -258,10 +267,12 @@ class ExcelWatcher(QThread):
     def _marks(
         self, link: ExcelLink, highlights: list[Highlight], guide: Guide | None = None
     ) -> list[MarkRect]:
-        if not highlights and guide is None:
-            return []
         try:
-            if not link.is_foreground(os.getpid()):
+            foreground = link.is_foreground(os.getpid())
+            if foreground != self._foreground:
+                self._foreground = foreground
+                self.foreground_changed.emit(foreground)
+            if not foreground or (not highlights and guide is None):
                 return []
             busy = link.is_busy()
             if guide is not None and guide.items:

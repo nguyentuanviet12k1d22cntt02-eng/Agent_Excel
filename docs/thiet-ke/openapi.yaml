@@ -452,53 +452,6 @@ paths:
               schema: { type: string, contentMediaType: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet }
         "404": { $ref: "#/components/responses/NotFound" }
 
-  /exercises/{exercise_id}/generation-jobs:
-    parameters: [{ $ref: "#/components/parameters/ExerciseId" }]
-    get:
-      tags: [scripts]
-      summary: Các lần sinh kịch bản của bài (mới nhất trước, tối đa 20)
-      description: Web mở lại trang bài vẫn thấy job đang chạy và lịch sử sinh (T6.3).
-      x-roles: [admin, teacher]
-      responses:
-        "200":
-          description: Các job
-          content:
-            application/json:
-              schema: { type: array, items: { $ref: "#/components/schemas/GenerationJob" } }
-        "404": { $ref: "#/components/responses/NotFound" }
-    post:
-      tags: [scripts]
-      summary: Yêu cầu AI sinh kịch bản (chạy nền)
-      x-roles: [admin, teacher]
-      requestBody:
-        required: false
-        content:
-          application/json:
-            schema:
-              type: object
-              properties:
-                model: { type: string, description: Ghi đè mô hình mặc định, ví dụ mercury-2 }
-                instructions: { type: string, maxLength: 2000, description: Lưu ý thêm của giảng viên cho AI }
-      responses:
-        "202":
-          description: Đã xếp hàng
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/GenerationJob" }
-        "409": { $ref: "#/components/responses/Conflict" }
-  /generation-jobs/{job_id}:
-    parameters: [{ name: job_id, in: path, required: true, schema: { $ref: "#/components/schemas/Id" } }]
-    get:
-      tags: [scripts]
-      summary: Trạng thái job sinh kịch bản (Web hỏi định kỳ)
-      x-roles: [admin, teacher]
-      responses:
-        "200":
-          description: Job
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/GenerationJob" }
-
   /exercises/{exercise_id}/scripts:
     parameters: [{ $ref: "#/components/parameters/ExerciseId" }]
     get:
@@ -1023,25 +976,6 @@ components:
         row_heights: { type: object, additionalProperties: { type: number }, description: Dòng → điểm }
         hidden_rows: { type: array, items: { type: integer } }
         hidden_cols: { type: array, items: { type: string } }
-    GenerationJob:
-      type: object
-      required: [id, exercise_id, status]
-      properties:
-        id: { $ref: "#/components/schemas/Id" }
-        exercise_id: { $ref: "#/components/schemas/Id" }
-        status: { enum: [queued, running, succeeded, failed] }
-        stage: { type: string, description: "Bước đang chạy: diff, rag, procedure, llm, self_check" }
-        attempts: { type: integer }
-        model: { type: string }
-        prompt_tokens: { type: integer }
-        completion_tokens: { type: integer }
-        duration_ms: { type: integer }
-        result_version_id: { $ref: "#/components/schemas/Id" }
-        error: { type: string }
-        instructions: { type: string, description: Lưu ý thêm của giảng viên cho AI }
-        created_at: { type: string, format: date-time }
-        started_at: { type: string, format: date-time }
-        finished_at: { type: string, format: date-time }
     ScriptVersionSummary:
       type: object
       required: [id, exercise_id, revision, status, origin]
@@ -1105,7 +1039,7 @@ components:
         warnings: { type: array, items: { type: string }, description: Điểm giảng viên nên xem lại }
         generation:
           type: object
-          description: Chỉ có ở bản AI sinh, cho tới khi chạy lại tự kiểm (T5.5)
+          description: Dữ liệu lịch sử của bản nháp AI cũ, cho tới khi chạy lại tự kiểm
           properties:
             attempts: { type: integer }
             model: { type: string }

@@ -1,7 +1,7 @@
 # T5.8 — Đánh giá chất lượng sinh kịch bản bằng AI
 
 **Task:** T5.8 · **Báo cáo:** mục 5.2 (đánh giá kỹ thuật) · **Ngày chạy:** 07/11/2026 · **Mô hình:** Inception `mercury-3`
-**Code:** `apps/backend/src/tutor_backend/ai/evaluation.py` · **Chạy lại:** `.venv\Scripts\python -m tutor_backend evaluate --runs 3`
+Báo cáo lịch sử của phiên bản sinh kịch bản cũ. Mã sinh và lệnh đánh giá đã được gỡ trong T5.5.
 
 ## 1. Cách đánh giá
 
@@ -47,8 +47,7 @@
 
 ## 4. Giới hạn và việc tiếp theo
 
-- **Bài tự soạn, không phải bài trung tâm.** Bố cục giống b09/b22 gốc nhưng số liệu và chữ là của nhóm. Chạy lại trên bài thật (máy có `samples/_local/`):
-  `.venv\Scripts\python -m tutor_backend evaluate --runs 3 --samples-dir samples\_local --out ket-qua.md`
-- **"Tỷ lệ bước phải sửa"** (so bản AI với bản giảng viên sửa, `origin = ai_edited`) cần dữ liệu thật từ giảng viên dùng Web (GĐ6, GĐ8). Hàm `edit_rate()` đã có; khi có dữ liệu thì lấy từ bảng `script_versions` (bản `ai` và bản con `ai_edited`).
+- **Bài tự soạn.** Bố cục giống b09/b22 gốc nhưng số liệu và chữ là của nhóm.
+- **"Tỷ lệ bước phải sửa"** (so bản AI với bản giảng viên sửa, `origin = ai_edited`) cần dữ liệu thật từ giảng viên dùng Web (GĐ6, GĐ8). Các bản lưu trong `script_versions` còn thông tin nguồn gốc `ai` và `ai_edited`.
 - **Chất lượng lời gợi ý** (đúng sư phạm, dễ hiểu) chưa đo tự động: cần giảng viên chấm theo thang (gợi ý cho GVHD: 1–5 điểm cho từng cấp gợi ý của 10 bước ngẫu nhiên).
 - **RAG** chưa tham gia lần đánh giá này (chưa có giáo trình công khai). Khi có giáo trình trung tâm: so có/không có đoạn giáo trình trong prompt.

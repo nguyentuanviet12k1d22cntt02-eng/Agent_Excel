@@ -143,18 +143,32 @@ class OverlayManager:
         device = win32api.GetMonitorInfo(handle)["Device"]
         return next((m for m in self.monitors if m.device == device), None)
 
+    def _locate(self, mark: MarkRect) -> tuple[_Monitor, QRect] | None:
+        x1, y1, x2, y2 = mark.rect
+        monitor = self._monitor_at((x1 + x2) // 2, (y1 + y2) // 2)
+        if monitor is None:
+            return None
+        ox, oy = monitor.origin
+        d = monitor.dpr
+        rect = QRect(round((x1 - ox) / d), round((y1 - oy) / d), round((x2 - x1) / d), round((y2 - y1) / d))
+        return monitor, rect
+
+    def screen_rect(self, mark: MarkRect) -> tuple[QScreen, QRect] | None:
+        """Đổi tọa độ vùng Excel sang tọa độ màn hình của Qt."""
+        located = self._locate(mark)
+        if located is None:
+            return None
+        monitor, rect = located
+        screen = monitor.overlay.screen()
+        return screen, rect.translated(screen.geometry().topLeft())
+
     def show(self, marks: list[MarkRect]) -> None:
         per_monitor: dict[str, list[_Box]] = {m.device: [] for m in self.monitors}
         for mark in marks:
-            x1, y1, x2, y2 = mark.rect
-            monitor = self._monitor_at((x1 + x2) // 2, (y1 + y2) // 2)
-            if monitor is None:
+            located = self._locate(mark)
+            if located is None:
                 continue
-            ox, oy = monitor.origin
-            d = monitor.dpr
-            rect = QRect(
-                round((x1 - ox) / d), round((y1 - oy) / d), round((x2 - x1) / d), round((y2 - y1) / d)
-            )
+            monitor, rect = located
             color = COLORS.get(mark.role, COLORS["target"])
             per_monitor[monitor.device].append(_Box(rect, mark.label, color, mark.role == "source"))
         for monitor in self.monitors:

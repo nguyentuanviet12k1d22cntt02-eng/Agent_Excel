@@ -22,3 +22,7 @@ build = ["pyinstaller==6.22.3"]
 
 [project.gui-scripts]
 gia-su-excel = "tutor_desktop.__main__:main"
+
+# Ảnh mascot phải đi cùng gói Desktop khi cài ngoài môi trường editable.
+[tool.setuptools.package-data]
+tutor_desktop = ["ui/resources/*.webp", "ui/resources/LICENSE-page-mascot.txt"]

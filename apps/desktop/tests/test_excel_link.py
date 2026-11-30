@@ -7,6 +7,7 @@ coi là lỗi thật và dừng luồng giám sát.
 import os
 from pathlib import Path
 from typing import Any
+from unittest.mock import Mock
 
 import pytest
 import pywintypes
@@ -16,6 +17,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 from PyQt6.QtWidgets import QApplication  # noqa: E402
 
 from excel_core.snapshot import ReadRequest  # noqa: E402
+from tutor_desktop.monitor import excel_link  # noqa: E402
 from tutor_desktop.monitor.excel_link import (  # noqa: E402
     VBA_E_IGNORE,
     ExcelBusyError,
@@ -74,6 +76,27 @@ def test_busy_excel_is_not_mistaken_for_a_closed_workbook():
     link.workbook = _Workbook(CLOSED)
     with pytest.raises(WorkbookClosedError):
         link.ensure_open()
+
+
+def test_revealing_a_minimized_window_restores_it_and_moves_it_onto_a_monitor(monkeypatch):
+    hwnd = 123
+    gui, api, flags = excel_link.win32gui, excel_link.win32api, excel_link.win32con
+    show, move = Mock(), Mock()
+    monkeypatch.setattr(gui, "IsIconic", lambda _: True)
+    monkeypatch.setattr(gui, "ShowWindow", show)
+    monkeypatch.setattr(gui, "GetWindowRect", lambda _: (-32000, -32000, -31200, -31400))
+    monkeypatch.setattr(gui, "SetWindowPos", move)
+    monkeypatch.setattr(gui, "SetForegroundWindow", Mock(side_effect=gui.error("Windows giữ focus")))
+    monkeypatch.setattr(
+        api, "MonitorFromRect", lambda _, flag: None if flag == flags.MONITOR_DEFAULTTONULL else 1
+    )
+    monkeypatch.setattr(api, "GetMonitorInfo", lambda _: {"Work": (40, 50, 800, 600)})
+
+    excel_link._reveal_window(hwnd)
+
+    show.assert_called_once_with(hwnd, flags.SW_RESTORE)
+    position_flags = flags.SWP_NOSIZE | flags.SWP_NOZORDER | flags.SWP_NOACTIVATE
+    move.assert_called_once_with(hwnd, 0, 40, 50, 0, 0, position_flags)
 
 
 class _Link:

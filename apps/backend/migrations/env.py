@@ -4,7 +4,7 @@ from logging.config import fileConfig
 from typing import Any
 
 from alembic import context
-from sqlalchemy import DateTime, engine_from_config, pool
+from sqlalchemy import DateTime, ForeignKeyConstraint, engine_from_config, pool
 
 import tutor_backend.models  # noqa: F401 — nạp đủ bảng vào Base.metadata
 from tutor_backend.core.config import get_settings
@@ -28,6 +28,19 @@ def _render_item(type_: str, obj: Any, autogen_context: Any) -> str | bool:
     if type_ == "type" and isinstance(obj, DateTime):
         return f"sa.DateTime(timezone={obj.timezone})"
     return False
+
+
+def _include_object(obj: Any, name: str, type_: str, reflected: bool, compare_to: Any) -> bool:
+    """Giữ bảng và liên kết lịch sử của các lượt sinh cũ khi tự tạo migration."""
+    if not reflected or compare_to is not None:
+        return True
+    if type_ == "table":
+        return name != "generation_jobs"
+    if type_ == "column":
+        return (obj.table.name, name) != ("script_versions", "job_id")
+    if isinstance(obj, ForeignKeyConstraint):
+        return (obj.table.name, obj.column_keys) != ("script_versions", ["job_id"])
+    return True
 
 
 def run_migrations_offline() -> None:
@@ -62,6 +75,7 @@ def _run(connection: Any) -> None:
         render_as_batch=True,
         render_item=_render_item,
         compare_type=True,
+        include_object=_include_object,
     )
     with context.begin_transaction():
         context.run_migrations()

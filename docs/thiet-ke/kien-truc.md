@@ -62,7 +62,7 @@ flowchart TB
 | Backend | FastAPI, SQLAlchemy 2, Alembic, Pydantic | Đã cam kết trong đề cương; sinh OpenAPI tự động cho Web |
 | CSDL | **PostgreSQL 16** khi triển khai; SQLite cho test nhanh | Quy mô lớp học; JSON (`jsonb`) cho nội dung kịch bản và nhật ký; tìm kiếm toàn văn tiếng Việt cho RAG |
 | Tìm đoạn giáo trình (RAG) | **Bước 1:** tìm toàn văn (PostgreSQL full-text / BM25). **Bước 2:** thêm embedding khi chọn xong nhà cung cấp (T5.4) | Inception không có API embedding (T0.4). Giáo trình một khóa chỉ vài trăm đoạn, tìm toàn văn đã đủ để bắt đầu; so sánh hai cách ở T5.8 |
-| Tiến trình nền | Hàng đợi trong tiến trình (thread pool) + bảng `generation_jobs` | Vài giảng viên sinh cùng lúc, không cần Celery/Redis. Web hỏi trạng thái định kỳ |
+| Tiến trình nền | Hàng đợi trong tiến trình (thread pool) | Lập chỉ mục giáo trình. Web hỏi trạng thái định kỳ |
 | Lưu file | Thư mục trên máy chủ (`STORAGE_DIR`), tên file theo id | Đơn giản; đường dẫn lưu trong CSDL |
 | Xác thực | Mật khẩu băm argon2 + **JWT** (access 60 phút, refresh 14 ngày) | Dùng chung cho Web và Desktop |
 | Web | React + TypeScript (Vite), kiểu dữ liệu sinh từ `openapi.yaml` | Đề cương; quy tắc code mục 3 |
@@ -119,6 +119,8 @@ flowchart LR
 - Tọa độ overlay: monitor tính (COM khi DPI cửa sổ = DPI hệ thống, ngược lại UIA, T2.5) rồi gửi cho `ui/`.
 
 ## 5. Luồng "sinh – duyệt – phát hành"
+
+Phần sinh trong sơ đồ là thiết kế v1 lưu để đối chiếu. Mã triển khai và API sinh cũ đã được gỡ trong T5.5.
 
 ```mermaid
 sequenceDiagram

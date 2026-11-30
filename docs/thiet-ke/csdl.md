@@ -179,7 +179,7 @@ Mọi bảng có `created_at` (và `updated_at` khi có sửa); sơ đồ lượ
 
 | Bảng | Mục đích | Ghi chú |
 |---|---|---|
-| `generation_jobs` | Mỗi lần bấm "Sinh kịch bản" | Lưu mô hình, số lần thử, token, thời gian: dữ liệu cho đánh giá kỹ thuật (đề cương 5.2) |
+| `generation_jobs` | Lịch sử lượt sinh AI cũ | Giữ dữ liệu đánh giá kỹ thuật của luồng đã gỡ trong T5.5 |
 | `script_versions` | **Mỗi revision là một dòng, không sửa đè** | `content` là toàn bộ kịch bản JSON (đã qua lược đồ). `parent_version_id`: revision được sửa từ revision nào → so được AI sinh với giảng viên sửa. `self_check_report`: kết quả tự kiểm 3 tầng |
 
 Ràng buộc của `script_versions`:
@@ -215,5 +215,5 @@ Một đợt thực nghiệm: ~60 học viên × ~10 bài × ~150 sự kiện nh
 | `users`, `classes`, `class_members`, `class_exercises` | `models/user.py`, `models/class_.py`… | `services/account_service.py`, `class_service.py` |
 | `textbooks`, `textbook_chunks`, `exercise_textbooks` | `models/textbook.py` | `services/material_service.py`, `ai/rag.py` |
 | `exercises` | `models/exercise.py` | `services/exercise_service.py` |
-| `generation_jobs`, `script_versions` | `models/generation_job.py`, `models/script_version.py` | `services/script_service.py`, `services/publish_service.py` |
+| `script_versions` | `models/script_version.py` | `services/script_service.py`, `services/publish_service.py` |
 | `practice_sessions`, `step_progress`, `event_logs`, `skill_states`, `survey_responses` | `models/practice.py`… | `services/progress_service.py`, `services/report_service.py` |

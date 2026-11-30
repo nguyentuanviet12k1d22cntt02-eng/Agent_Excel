@@ -50,7 +50,6 @@ def create_version(
     created_by: uuid.UUID | None,
     report: dict[str, Any] | None = None,
     parent_version_id: uuid.UUID | None = None,
-    job_id: uuid.UUID | None = None,
 ) -> ScriptVersion:
     """Lưu một revision nháp mới; `revision` trong nội dung khớp số revision trong CSDL."""
     revision = next_revision(db, exercise.id)
@@ -64,7 +63,6 @@ def create_version(
         content=content,
         self_check_report=report,
         parent_version_id=parent_version_id,
-        job_id=job_id,
         created_by=created_by,
     )
     db.add(version)
@@ -132,7 +130,7 @@ def save_revision(
         if parent.exercise_id != exercise.id:
             raise InvalidError("Revision gốc thuộc bài khác", code="parent_mismatch")
         if parent.origin in (ScriptOrigin.AI, ScriptOrigin.AI_EDITED):
-            origin = ScriptOrigin.AI_EDITED  # để so được phần AI sinh với phần giảng viên sửa (T5.8)
+            origin = ScriptOrigin.AI_EDITED  # giữ nguồn gốc của bản nháp AI đã lưu
     report, _ = full_report(content, *_exercise_files(store, exercise))
     version = create_version(
         db,

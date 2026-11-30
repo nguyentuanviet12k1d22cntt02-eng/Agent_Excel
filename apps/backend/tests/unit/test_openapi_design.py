@@ -30,10 +30,7 @@ def test_every_operation_declares_roles_except_auth():
     assert missing == []
 
 
-def test_desktop_never_gets_generation_endpoints():
-    """Desktop (vai trò student) không được gọi sinh kịch bản: Desktop không gọi AI."""
-    spec = load()
-    for path, item in spec["paths"].items():
-        for method, op in item.items():
-            if method in METHODS and "generation" in path:
-                assert "student" not in op.get("x-roles", []), f"{method.upper()} {path}"
+def test_removed_generation_endpoints_are_absent_from_design_spec():
+    paths = load()["paths"]
+    assert "/exercises/{exercise_id}/generation-jobs" not in paths
+    assert "/generation-jobs/{job_id}" not in paths

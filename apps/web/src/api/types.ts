@@ -16,7 +16,6 @@ export type StudyGroup = Schemas["StudyGroup"];
 export type Textbook = Schemas["Textbook"];
 export type Passage = Schemas["Passage"];
 export type Exercise = Schemas["Exercise"];
-export type GenerationJob = Schemas["GenerationJob"];
 export type ScriptVersionSummary = Schemas["ScriptVersionSummary"];
 export type ScriptStatus = ScriptVersionSummary["status"];
 export type ScriptOrigin = ScriptVersionSummary["origin"];

@@ -161,7 +161,6 @@ test("lịch sử bản trên trang bài: người tạo, người duyệt, so s
   });
   api.on("GET", "/textbooks", []);
   api.on("GET", "/exercises/:id", exercise({ latest_version: edited, published_version: edited }));
-  api.on("GET", "/exercises/:id/generation-jobs", []);
   api.on("GET", "/exercises/:id/scripts", [edited, ai]);
   api.on("GET", "/scripts/:id", (_req, params) =>
     params.id === EDITED_ID ? { ...edited, content: editedScript() } : { ...ai, content: SCRIPT },
@@ -171,6 +170,7 @@ test("lịch sử bản trên trang bài: người tạo, người duyệt, so s
   const user = userEvent.setup();
 
   expect(await screen.findByText(/Học viên đang dùng bản 2/)).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Sinh kịch bản" })).not.toBeInTheDocument();
   expect(await screen.findByText("Trưởng Bộ Môn")).toBeInTheDocument();
   expect(screen.getByText("AI sinh, giảng viên sửa")).toBeInTheDocument();
   await user.click(screen.getByRole("button", { name: "So với bản 1" }));

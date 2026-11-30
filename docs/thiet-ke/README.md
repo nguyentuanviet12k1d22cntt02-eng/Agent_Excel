@@ -13,7 +13,7 @@ Bộ tài liệu này là **Chương 3 của báo cáo** ("Khảo sát, phân t�
 | 5 | [luat-goi-y.md](luat-goi-y.md) | T3.4 | 3.6 | Cơ sở lý thuyết, 11 luật tăng/giảm cấp gợi ý, giảm dần trợ giúp theo kỹ năng |
 | 6 | [snapshot.md](snapshot.md) | T3.3 | 3.4, 4.4 | Mô hình snapshot workbook dùng chung, chuẩn hóa openpyxl/COM, sự kiện quan sát |
 | 7 | [csdl.md](csdl.md) | T3.6 | 3.4 | ERD 15 bảng, ràng buộc, quyền riêng tư |
-| 8 | [openapi.yaml](openapi.yaml) | T3.7 | 3.4 | REST API: 31 đường dẫn, 39 thao tác (OpenAPI 3.1) |
+| 8 | [openapi.yaml](openapi.yaml) | T3.7 | 3.4 | Đặc tả REST API đang dùng (OpenAPI 3.1) |
 
 **File máy đọc được** (có test trong CI): [`schemas/tutor-script/v1/`](../../schemas/tutor-script/v1/) (lược đồ + 2 ví dụ), [openapi.yaml](openapi.yaml).
 

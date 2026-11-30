@@ -46,8 +46,8 @@ test("tạo bài: chọn sheet từ file đề, gợi ý mã bài, gửi đủ t
   expect(screen.getByLabelText("Mã bài")).toHaveValue("ham-tinh-tong-sum");
   await user.upload(screen.getByLabelText("File đề (.xlsx)"), fixtureXlsx("b22", "de.xlsx"));
   await user.upload(screen.getByLabelText("File đáp án (.xlsx)"), fixtureXlsx("b22", "dap-an.xlsx"));
-  const sheet = await screen.findByRole("combobox", { name: "Sheet làm bài" });
-  await user.selectOptions(sheet, "Bài 01");
+  const sheet = await screen.findByRole("combobox", { name: "Trang tính mở đầu" });
+  expect(sheet).toHaveValue("Bài 01");
   await user.type(screen.getByLabelText("Đề bài dạng chữ (tùy chọn)"), "Tính tổng tiền.");
   await user.click(await screen.findByRole("checkbox", { name: "Giáo trình Excel cơ bản" }));
   await user.click(screen.getByRole("button", { name: "Tạo bài tập" }));
@@ -80,7 +80,7 @@ test("Backend báo file đáp án chưa tính thì hiện ngay dưới ô file",
   await user.type(await screen.findByLabelText("Tên bài"), "Bài thử");
   await user.upload(screen.getByLabelText("File đề (.xlsx)"), fixtureXlsx("b22", "de.xlsx"));
   await user.upload(screen.getByLabelText("File đáp án (.xlsx)"), fixtureXlsx("b22", "dap-an.xlsx"));
-  await user.selectOptions(await screen.findByRole("combobox", { name: "Sheet làm bài" }), "Bài 01");
+  await user.selectOptions(await screen.findByRole("combobox", { name: "Trang tính mở đầu" }), "Bài 01");
   await user.click(screen.getByRole("button", { name: "Tạo bài tập" }));
 
   expect(await screen.findByRole("alert")).toHaveTextContent("File đáp án chưa có giá trị đã tính");

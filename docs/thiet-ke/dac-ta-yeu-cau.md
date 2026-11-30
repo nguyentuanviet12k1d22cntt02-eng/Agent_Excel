@@ -62,6 +62,9 @@ flowchart LR
 ### Đặc tả các ca sử dụng chính
 
 **UC-W05 — Sinh kịch bản bằng AI** (P1)
+
+Luồng dưới đây mô tả thiết kế v1. Tính năng sinh cũ đã được gỡ trong T5.5.
+
 - *Tiền điều kiện:* bài tập có file đề và file đáp án (cùng bố cục); có thể có đề bài PDF và giáo trình liên kết.
 - *Luồng chính:* (1) Giảng viên bấm "Sinh kịch bản". (2) Backend so sánh file đề với đáp án → danh sách thay đổi kèm ngữ cảnh "giữ nguyên". (3) Tìm đoạn giáo trình liên quan (RAG). (4) Gọi LLM sinh kịch bản theo lược đồ. (5) Kiểm 3 tầng: lược đồ, tham chiếu chéo, tự kiểm trên file (mỗi điều kiện đạt trên đáp án và không đạt trên đề; độ phủ diff; số liệu và địa chỉ ô trong chữ gợi ý có thật). (6) Không đạt thì gửi lỗi cho LLM sửa, tối đa N lần. (7) Lưu bản nháp kèm báo cáo tự kiểm. (8) Web hiện trạng thái tiến trình rồi mở bản nháp.
 - *Luồng phụ:* LLM lỗi hoặc hết lượt sửa → bản nháp vẫn lưu, các mục chưa đạt được **đánh dấu đỏ** cho giảng viên.
