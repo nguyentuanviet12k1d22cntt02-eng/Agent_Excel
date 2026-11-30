@@ -52,6 +52,7 @@ def create_version(
     report: dict[str, Any] | None = None,
     parent_version_id: uuid.UUID | None = None,
     version_id: uuid.UUID | None = None,
+    authoring: dict[str, Any] | None = None,
 ) -> ScriptVersion:
     """Lưu một revision nháp mới; `revision` trong nội dung khớp số revision trong CSDL."""
     revision = next_revision(db, exercise.id)
@@ -67,6 +68,7 @@ def create_version(
         self_check_report=report,
         parent_version_id=parent_version_id,
         created_by=created_by,
+        authoring=authoring,
     )
     db.add(version)
     db.flush()
@@ -126,8 +128,12 @@ def save_revision(
     parent_version_id: uuid.UUID | None,
     *,
     version_id: uuid.UUID | None = None,
+    authoring: dict[str, Any] | None = None,
 ) -> ScriptVersion:
-    """Giảng viên lưu bản mới (tạo hoặc sửa). Chỉ kiểm tầng 1–2, không chấm trên file."""
+    """Giảng viên lưu bản mới (tạo hoặc sửa). Chỉ kiểm tầng 1–2, không chấm trên file.
+
+    `authoring`: tài liệu soạn sinh ra `content` (trình soạn thủ công), lưu kèm để mở lại đúng như trên sơ đồ.
+    """
     if content.get("exercise", {}).get("id") != exercise.code:
         errors = [{"path": "/exercise/id", "message": f"phải là mã bài {exercise.code}"}]
         raise InvalidError("Kịch bản không thuộc bài tập này", code="exercise_mismatch", errors=errors)
@@ -157,6 +163,7 @@ def save_revision(
         report=report,
         parent_version_id=parent_version_id,
         version_id=version_id,
+        authoring=authoring,
     )
     db.commit()
     return version

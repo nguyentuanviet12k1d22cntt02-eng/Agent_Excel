@@ -1109,7 +1109,10 @@ export interface paths {
         /** Mở bản kịch bản đang soạn của người đăng nhập */
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description Chuyển ngược bản soạn kiểu cũ (tutor-script/1) đủ cấu trúc sang tài liệu soạn authoring/1, chưa ghi lại. */
+                    as_authoring?: boolean;
+                };
                 header?: never;
                 path: {
                     exercise_id: components["parameters"]["ExerciseId"];
@@ -1165,6 +1168,81 @@ export interface paths {
             };
         };
         post?: never;
+        /** Bỏ bản đang soạn (các phiên bản đã lưu không đổi) */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    exercise_id: components["parameters"]["ExerciseId"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Đã bỏ, hoặc không có bản đang soạn */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                404: components["responses"]["NotFound"];
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/exercises/{exercise_id}/script-draft/from-version/{version_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                exercise_id: components["parameters"]["ExerciseId"];
+                version_id: components["parameters"]["VersionId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mở một phiên bản để sửa thành bản đang soạn (authoring/1, có base_version_id) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    exercise_id: components["parameters"]["ExerciseId"];
+                    version_id: components["parameters"]["VersionId"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /**
+                         * @description Thay bản đang soạn hiện có nếu có.
+                         * @default false
+                         */
+                        replace?: boolean;
+                    };
+                };
+            };
+            responses: {
+                /** @description Bản đang soạn mới mở từ phiên bản */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ScriptDraft"];
+                    };
+                };
+                404: components["responses"]["NotFound"];
+                409: components["responses"]["Conflict"];
+            };
+        };
         delete?: never;
         options?: never;
         head?: never;
@@ -2172,9 +2250,24 @@ export interface components {
             hidden_rows: number[];
             hidden_cols: string[];
         };
-        /** @description Cấu trúc kịch bản dùng trong trình soạn, cho phép trường còn trống và bước chưa hoàn chỉnh. */
+        /**
+         * @description Nội dung bản đang soạn. Có `format: authoring/1` là tài liệu soạn
+         *     (schemas/authoring/v1/authoring.schema.json, docs/thiet-ke/soan-thu-cong.md); không có `format` là bản
+         *     soạn kiểu cũ theo lược đồ kịch bản v1 cho phép trường còn trống.
+         */
         ScriptDraftContent: {
             [key: string]: unknown;
+        };
+        /** @description Lỗi (chặn lưu thành phiên bản) hoặc cảnh báo của tài liệu soạn, gắn vị trí trong tài liệu. */
+        AuthoringIssue: {
+            /** @enum {unknown} */
+            level: "error" | "warning";
+            /** @description Mã trong excel_core/authoring/issues.py */
+            code: string;
+            /** @description JSON pointer trong tài liệu soạn */
+            path: string;
+            message: string;
+            block_id?: string | null;
         };
         WorkbookSuggestions: {
             total: number;
@@ -2227,7 +2320,15 @@ export interface components {
             edit_token: components["schemas"]["Id"];
             /** Format: date-time */
             updated_at: string;
+            /** @enum {unknown} */
+            format: "authoring/1" | "tutor-script/1";
             content: components["schemas"]["ScriptDraftContent"];
+            /** @description Phiên bản đang được sửa; null là soạn mới. */
+            base_version_id: components["schemas"]["Id"] | null;
+            saved_count: number;
+            /** @description Biên dịch được thành kịch bản v1 (không còn lỗi). */
+            compiled_ok: boolean;
+            issues: components["schemas"]["AuthoringIssue"][];
         };
         ScriptVersionSummary: {
             id: components["schemas"]["Id"];
@@ -2255,6 +2356,8 @@ export interface components {
         ScriptVersion: components["schemas"]["ScriptVersionSummary"] & {
             content: components["schemas"]["tutor-script.schema"];
             self_check_report?: components["schemas"]["SelfCheckReport"];
+            /** @description Tài liệu soạn sinh ra bản này (trình soạn thủ công); null với bản cũ hoặc bản AI. */
+            authoring?: Record<string, never> | null;
         };
         /**
          * @description Kết quả kiểm 3 tầng (luoc-do-kich-ban.md mục 3). Tầng 3 (`checks` trở xuống) chỉ có khi kịch bản qua
