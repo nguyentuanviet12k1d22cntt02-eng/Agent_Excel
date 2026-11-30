@@ -4,6 +4,9 @@
 kéo đổi thứ tự và lưu. Các biểu mẫu, khu vực cấu hình và công cụ soạn cũ đã được gỡ khỏi Web. Những phần
 bên dưới mô tả mục tiêu nghiệp vụ để thiết kế lại, không phải toàn bộ tính năng đang có trên giao diện.
 
+**Cập nhật 28/11/2026:** các bước triển khai chi tiết, kèm kiểm thử từng bước và thiết kế lưu trữ trên máy chủ,
+nằm ở [kế hoạch xây dựng lại trình soạn thủ công](ke-hoach-xay-dung-lai-soan-thu-cong.md).
+
 ## 1. Mục tiêu và phạm vi
 
 Giảng viên có thể đi từ bài tập chưa có kịch bản đến bản phát hành cho học viên, bằng Web quản trị và chế độ chạy thử trên Desktop. Luồng này chạy khi Backend không có khóa LLM, khi nhà cung cấp từ chối vì hết hạn mức hoặc khi dịch vụ AI gián đoạn. Giảng viên dùng biểu mẫu trong Web cho mọi kiểu thao tác, điều kiện kiểm chứng và trường kịch bản thuộc phạm vi đã nghiệm thu.

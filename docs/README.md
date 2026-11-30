@@ -4,7 +4,7 @@ Tài liệu viết bằng tiếng Việt. Tên file và thư mục theo [quy t�
 
 | Thư mục | Chứa gì | Hiện có |
 |---|---|---|
-| [`quan-ly/`](quan-ly/) | Kế hoạch, tiến độ, biên bản họp | [ke-hoach-trien-khai.md](quan-ly/ke-hoach-trien-khai.md) · [bien-ban-ra-soat-thiet-ke.md](quan-ly/bien-ban-ra-soat-thiet-ke.md) |
+| [`quan-ly/`](quan-ly/) | Kế hoạch, tiến độ, biên bản họp | [ke-hoach-trien-khai.md](quan-ly/ke-hoach-trien-khai.md) · [bien-ban-ra-soat-thiet-ke.md](quan-ly/bien-ban-ra-soat-thiet-ke.md) · [ke-hoach-soan-bai-thu-cong.md](quan-ly/ke-hoach-soan-bai-thu-cong.md) · [ke-hoach-xay-dung-lai-soan-thu-cong.md](quan-ly/ke-hoach-xay-dung-lai-soan-thu-cong.md) |
 | [`quy-uoc/`](quy-uoc/) | Quy ước của nhóm, **đọc trước khi bắt đầu code** | [lam-viec-nhom.md](quy-uoc/lam-viec-nhom.md) · [quy-tac-code.md](quy-uoc/quy-tac-code.md) · [dat-ten.md](quy-uoc/dat-ten.md) · [cau-truc-thu-muc.md](quy-uoc/cau-truc-thu-muc.md) |
 | [`task/`](task/) | Kết quả của từng task: `t<gđ>-<số>-<mô-tả>.md` | [t0-4-chon-llm.md](task/t0-4-chon-llm.md) · [t0-5-ra-soat-gd1.md](task/t0-5-ra-soat-gd1.md) · [t1-3-ma-tran-ky-nang.md](task/t1-3-ma-tran-ky-nang.md) · [t2-7-bao-cao-spike.md](task/t2-7-bao-cao-spike.md) · [t5-8-danh-gia-sinh-kich-ban.md](task/t5-8-danh-gia-sinh-kich-ban.md) |
 | [`kich-ban-tay/`](kich-ban-tay/) | Kịch bản hướng dẫn viết tay (T1.4, T1.5) | [b09-du-lieu-dang-so.md](kich-ban-tay/b09-du-lieu-dang-so.md) · [b22-ham-tinh-tong.md](kich-ban-tay/b22-ham-tinh-tong.md) |

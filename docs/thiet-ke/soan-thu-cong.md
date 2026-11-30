@@ -1,0 +1,217 @@
+# Thiết kế trình soạn kịch bản thủ công
+
+**Trạng thái:** đã chốt các câu hỏi thiết kế (mục 9), chờ GVHD xác nhận (bước 0.4 của [kế hoạch xây dựng lại](../quan-ly/ke-hoach-xay-dung-lai-soan-thu-cong.md)). Tài liệu này là hợp đồng cho các bước từ GĐ1 trở đi; thay đổi phải sửa ở đây trước khi sửa code.
+
+Đọc kèm: [lược đồ kịch bản v1](luoc-do-kich-ban.md), [danh mục điều kiện](danh-muc-dieu-kien.md), [luật gợi ý](luat-goi-y.md), [CSDL](csdl.md), [OpenAPI](openapi.yaml).
+
+## 1. Hai loại tài liệu
+
+| | Tài liệu soạn (`authoring/1`) | Kịch bản chạy (`tutor-script` v1) |
+|---|---|---|
+| Ai đọc, ai ghi | Web ghi và đọc; Backend kiểm và lưu | Backend sinh ra; Desktop đọc |
+| Lược đồ | `schemas/authoring/v1/authoring.schema.json` (mới) | `schemas/tutor-script/v1/tutor-script.schema.json` |
+| Cho phép chưa xong | Có: khối thiếu trường, bước chưa có kiểm chứng | Không: phải qua tầng 1–2 |
+| Lưu ở | `script_drafts.content`, `script_versions.authoring` | `script_versions.content` |
+| Sinh ra bằng | Giảng viên thao tác trên sơ đồ | `excel_core.authoring.compile()` |
+
+```mermaid
+flowchart LR
+  W[Web: sơ đồ kịch bản] -- PUT tài liệu soạn --> B[Backend]
+  B -- compile + tầng 1–2 --> B
+  B -- issues gắn khối --> W
+  B -- finalize: lưu content + authoring --> V[(script_versions)]
+  V -- content --> D[Desktop]
+  V -- authoring, hoặc decompile(content) với bản cũ --> W
+```
+
+Web **không** biên dịch và **không** lưu nội dung soạn trong `localStorage`. Mọi thứ thấy trên sơ đồ có trong tài liệu soạn trên máy chủ.
+
+## 2. Lược đồ tài liệu soạn v1
+
+### 2.1. Gốc
+
+| Trường | Kiểu | Ghi chú |
+|---|---|---|
+| `format` | `"authoring/1"` | Bắt buộc |
+| `exercise` | `{ title, summary?, sheet, skills[] }` | Mã bài không lưu ở đây: Backend gắn `exercise.id = exercises.code` khi biên dịch |
+| `references[]` | `{ id, kind, title, location?, quote?, textbook_chunk_id? }` | `kind`: `textbook` hoặc `exercise_file` như v1 |
+| `global_checks[]` | `Criterion` | Như `global_check` của v1 |
+| `completion` | `{ message?, criteria[]: { text, step_ids[] } }` | Tùy chọn |
+| `groups[]` | `Group` | Thứ tự nhóm là thứ tự làm bài |
+
+`Group = { id, sheet, steps[]: Step }`. Biên dịch ra `sheet_groups` và nối `steps` theo đúng thứ tự nhóm.
+
+### 2.2. Bước
+
+| Trường | Kiểu | Ghi chú |
+|---|---|---|
+| `id` | id v1 (`^[a-z][a-z0-9_]*$`, ≤ 40) | Ổn định suốt đời bước, dùng trong `completion` và nhật ký |
+| `title` | chuỗi | |
+| `skills[]`, `reference_ids[]` | | Ghi đè theo bước |
+| `blocks[]` | `Block` | Thứ tự đúng như trên sơ đồ |
+| `hints` | `{ "1"…"4": { text, reference_ids[], auto } }` | `auto = true`: cấp 3 (vùng khoanh) và cấp 4 (các thao tác) được sinh từ khối; giảng viên sửa thì `auto = false` |
+| `feedback[]` | `{ code, message, severity }` | Như v1 |
+| `signals` | `{ idle_seconds?, immediate_codes[], max_auto_level? }` | Như v1 |
+
+### 2.3. Khối
+
+Mọi khối có `id` (`^b[a-z0-9]{6}$`, duy nhất trong **cả tài liệu**, Web sinh ngẫu nhiên) và `kind`. Các trường khác được phép thiếu trong bản đang soạn; khối thiếu trường bắt buộc thì không được biên dịch và có lỗi gắn đúng trường.
+
+| `kind` | Trường (★ bắt buộc để biên dịch) | Giai đoạn |
+|---|---|---|
+| `task` | ★`text`, `anchor { sheet, range }` | GĐ1 |
+| `notice` | ★`text`, `anchor` | GĐ1 |
+| `sheet` | ★`sheet`, `instruction` | GĐ1 |
+| `range` | ★`sheet`, ★`range`, ★`role` (`target`/`source`), `label`, `instruction` | GĐ1 |
+| `ribbon` | ★`control`, `tab`, `label`, `instruction` | GĐ1 |
+| `checkpoint` | ★`criteria[]` hoặc `uses[]` (id khối có tiêu chí), ★`pass_message`, `fail_message` | GĐ1 |
+| `confirm` | ★`confirm_text` | GĐ1 |
+| `question` | ★`prompt`, ★`answer`, ★`correct_message`, ★`wrong_message` | GĐ1 |
+| `raw` | `guide_items[]`, `checks[]`, `operation` (nguyên văn từ v1, chỉ đọc) | GĐ1 |
+| `select_lines` | ★`sheet`, ★`axis`, ★`lines[]`, `instruction` | GĐ4 |
+| `observe` | ★`control`, `tab`, `instruction` | GĐ4 |
+| `operation` | ★`action`, ★`axis`, ★`lines[]`, `count`, `sizes` | GĐ4 |
+| `formula` | ★`range`, ★`function`, `arguments[]`, `require` (`function`/`result`/`exact`) | GĐ5 |
+| `fill` | ★`source`, ★`range`, `method` (`fill_handle`/`copy_paste`) | GĐ5 |
+| `dialog` | ★`dialog`, `tab`, ★`control`, `instruction` | GĐ6 |
+
+`Criterion` là một điều kiện v1 không có `id` (id do biên dịch sinh).
+
+## 3. Biên dịch `authoring/1 → tutor-script v1`
+
+Hàm thuần, tất định: `compile(doc, exercise_code) -> CompileResult(script | None, issues[])`, trong `packages/excel_core/src/excel_core/authoring/compile.py`.
+
+### 3.1. Từng bước
+
+Duyệt `blocks` theo thứ tự, giữ biến `guide` (danh sách thao tác) và bảng nguồn (vị trí trong kịch bản → khối):
+
+| Khối | Ghi vào bước v1 |
+|---|---|
+| `task` | `task`, `task_anchor`. Thiếu khối `task` → lấy `notice` đầu tiên, nếu không có thì lỗi |
+| `notice` | thêm vào `notices[]` (tối đa 5) |
+| `sheet` | `guide += select_sheet` |
+| `range` mục tiêu | `targets.cells += …`, `guide += select_cells` |
+| `range` nguồn | `targets.cells += …` (không vào `guide`) |
+| `ribbon` / `observe` | `targets.ui += …`, `guide += click` / `observe` |
+| `select_lines` | `guide += select` |
+| `operation` | `operation` (mỗi bước tối đa một), thêm điều kiện trạng thái sau thao tác từ `excel_core.procedure` |
+| `checkpoint` | `checks += criteria` (id sinh), `checkpoints += { after: len(guide) lúc gặp khối, checks: [...], pass_message, fail_message }` |
+| `confirm`, `question` | `checks += observation_only` / `learner_answer` |
+| `raw` | chép nguyên `guide_items`, `checks`, `operation` vào đúng vị trí |
+
+Sau khi duyệt:
+
+- `hints`: cấp 1–2 lấy chữ giảng viên viết; cấp 3 `auto` thì `highlight` = các `range` mục tiêu và `ribbon` của bước; cấp 4 `auto` thì `actions` = lời dẫn của từng thao tác trong `guide`.
+- Bước không có điều kiện nào → thêm `observation_only` mặc định và **cảnh báo** `no_auto_check`.
+- `guide` dài hơn 20 → lỗi, không cắt bớt.
+
+### 3.2. Mã điều kiện
+
+Điều kiện sinh từ khối `b1k9x2a` có id `b1k9x2a_1`, `b1k9x2a_2`… (độ dài ≤ 40, duy nhất vì id khối duy nhất). Điều kiện trong khối `raw` giữ id cũ. Như vậy sửa một khối không đổi id điều kiện của khối khác, và nhật ký Desktop đối chiếu được giữa các phiên bản.
+
+### 3.3. Lỗi và cảnh báo
+
+```json
+{
+  "level": "error",
+  "code": "range_invalid",
+  "path": "/groups/0/steps/2/blocks/1/range",
+  "block_id": "b1k9x2a",
+  "message": "Vùng ô \"F9:\" không hợp lệ."
+}
+```
+
+- `level`: `error` chặn **lưu thành phiên bản**, không chặn lưu dở; `warning` không chặn gì.
+- Lỗi tầng 1–2 của kịch bản v1 (`ScriptIssue.path` dạng `/steps/3/checks/1`) được dịch về khối qua bảng nguồn; không dịch được thì gắn vào bước.
+- Danh sách `code` công bố trong `excel_core/authoring/issues.py`, Web chỉ dựa vào `code` và `path`, không phân tích `message`.
+
+## 4. Chuyển ngược `tutor-script v1 → authoring/1`
+
+`decompile(script) -> doc` dùng khi mở phiên bản cũ chưa có `authoring` và khi nhập JSON.
+
+- Nhận ra mẫu `range`/`ribbon`/`sheet`/`checkpoint`/`confirm`/`question` như bảng 3.1 theo chiều ngược.
+- Phần không nhận ra (thao tác loại chưa có khối, `operation`, điều kiện không thuộc cờ nào) gom vào khối `raw` đặt đúng vị trí trong luồng.
+- Điều kiện bắt buộc: `compile(decompile(s)).script == s` (trừ thứ tự khóa) cho mọi kịch bản v1 hợp lệ. Test khứ hồi chạy trên mọi ví dụ v1 và dữ liệu thử.
+
+## 5. Lưu trữ
+
+### 5.1. Bảng `script_drafts` (migration `0003_authoring`)
+
+| Cột | Kiểu | Ghi chú |
+|---|---|---|
+| `exercise_id`, `author_id` | UUID, khóa chính | Có sẵn. Một bản đang soạn cho mỗi bài × người soạn |
+| `edit_token` | UUID | Có sẵn. Đổi mỗi lần lưu, dùng chống ghi đè |
+| `format` | `varchar(20)` | Mới. `authoring/1`; hàng cũ đặt `tutor-script/1` |
+| `content` | JSON | Có sẵn. Tài liệu soạn (hàng cũ: kịch bản v1) |
+| `base_version_id` | UUID null, FK `script_versions` `ON DELETE SET NULL` | Mới. Phiên bản đang sửa; null là soạn mới |
+| `compiled` | JSON null | Mới. Kết quả biên dịch gần nhất (null khi còn lỗi) |
+| `issues` | JSON | Mới. Lỗi/cảnh báo gần nhất |
+| `saved_count` | integer | Mới. Số lần lưu, để hiển thị và đo |
+| `updated_at` | timestamp | Có sẵn |
+
+**Chuyển dữ liệu:** migration chỉ thêm cột và đặt `format = 'tutor-script/1'` cho hàng cũ, không import `excel_core`. Khi đọc một hàng `tutor-script/1`, dịch vụ gọi `decompile` và trả tài liệu soạn; lần lưu kế tiếp ghi lại dưới dạng `authoring/1`.
+
+### 5.2. Bảng `script_versions`
+
+Thêm `authoring` (JSON null). Phiên bản tạo từ trình soạn mới luôn có; bản cũ để null và được `decompile` khi mở.
+
+### 5.3. Bảng mới ở các giai đoạn sau
+
+`script_preview_runs` (GĐ8) và `script_templates` (GĐ9) theo bảng 2.3 của kế hoạch; thiết kế chi tiết bổ sung vào đây khi tới giai đoạn đó.
+
+## 6. API
+
+Đều yêu cầu vai trò giảng viên hoặc quản trị. Bản đang soạn chỉ người soạn đọc và ghi được.
+
+| Phương thức, đường dẫn | Vào | Ra | Lỗi |
+|---|---|---|---|
+| `GET /exercises/{id}/script-draft` | | `DraftOut` hoặc 404 khi chưa có | |
+| `PUT /exercises/{id}/script-draft` | `{ expected_token, content }` | `DraftOut` | 409 `script_draft_conflict`; 413 `script_draft_too_large` (> 1 MB); 422 khi `content` sai lược đồ tài liệu soạn |
+| `POST /exercises/{id}/script-draft/from-version/{version_id}` | `{ replace: bool }` | `DraftOut` | 409 `script_draft_exists` khi đang có bản khác và `replace = false` |
+| `DELETE /exercises/{id}/script-draft` | | 204 | |
+| `POST /exercises/{id}/script-draft/finalize` | `{ edit_token }` | `ScriptVersionSummary` | 409 `script_draft_conflict`; 422 `script_draft_invalid` kèm `issues` |
+| `POST /exercises/{id}/script-draft/self-check` (GĐ8) | `{ edit_token }` | báo cáo tầng 3 gắn khối | 422 khi còn lỗi biên dịch |
+
+```json
+// DraftOut
+{
+  "edit_token": "1f0c…",
+  "updated_at": "2026-12-03T08:15:00Z",
+  "saved_count": 37,
+  "base_version_id": null,
+  "content": { "format": "authoring/1", "…": "…" },
+  "compiled_ok": false,
+  "issues": [{ "level": "error", "code": "range_invalid", "path": "…", "block_id": "b1k9x2a", "message": "…" }]
+}
+```
+
+- **Gửi lặp:** PUT cùng nội dung với bản đã lưu trả lại bản đó, không đổi `edit_token` (giữ hành vi hiện có).
+- **Hai tab:** tab có `expected_token` cũ nhận 409; Web giữ nội dung đang nhập, hỏi "Tải bản mới nhất" hay "Ghi đè bằng bản của tôi" (ghi đè = PUT lại với token mới nhất).
+- **Phiên bản gốc thay đổi:** nếu `base_version_id` đã được duyệt hoặc phát hành trong lúc sửa, finalize vẫn tạo phiên bản mới (trạng thái nháp) với `parent_version_id = base_version_id`.
+
+## 7. Web
+
+- Trạng thái trình soạn = tài liệu soạn trong bộ nhớ + `edit_token` + `issues` từ lần lưu gần nhất.
+- Tự lưu 800 ms sau lần sửa cuối, một yêu cầu một lúc; trạng thái "Đang lưu / Đã lưu lúc … / Lỗi lưu (thử lại)"; nút "Lưu ngay".
+- Hoàn tác/làm lại: ngăn xếp 100 bản tài liệu trong bộ nhớ, không gửi lên máy chủ, mất khi đóng trang (đã lưu thì không mất dữ liệu).
+- Lần đầu mở bài mà trình duyệt còn khóa `tutor-step-nodes-v2:*` của trình soạn cũ: hỏi giảng viên có nhập vào bản đang soạn không, nhập xong xóa khóa. Sau GĐ1, CI chặn mọi `localStorage` trong `features/script-editor`.
+- Danh mục (`/catalog/*`) tải một lần mỗi phiên, kèm phiên bản danh mục.
+
+## 8. Kiểm thử bắt buộc
+
+| Thứ | Nơi | Nội dung |
+|---|---|---|
+| Lược đồ tài liệu soạn | `schemas/authoring/v1/examples/` | Ví dụ hợp lệ, cả bản đang soạn thiếu trường |
+| Biên dịch | `schemas/authoring/v1/conformance/compile.json` | Đầu vào → kịch bản mong đợi hoặc danh sách `code` + `path` |
+| Khứ hồi | `packages/excel_core/tests/authoring/` | `compile(decompile(s)) == s` trên ví dụ v1 và dữ liệu thử |
+| API | `apps/backend/tests/test_script_draft_api.py` | Quyền, 409, gửi lặp, 413, finalize có lỗi, mở từ phiên bản |
+| Web | Vitest + Playwright | Tải lại vẫn còn khối dở, hai tab, mất mạng, không dùng `localStorage` |
+| Dữ liệu thử | `packages/excel_core/tests/fixtures/authoring/` | 8 nhóm bài, bài làm đúng/sai (đã có từ bước 0.3) |
+
+## 9. Quyết định đã chốt (28/11/2026, trưởng nhóm; GVHD xác nhận khi duyệt PR)
+
+| # | Câu hỏi | Quyết định | Lý do |
+|---|---|---|---|
+| Q1 | Nhiều giảng viên cùng soạn một bản? | **Không.** Mỗi người một bản đang soạn cho mỗi bài; muốn tiếp tục bài của người khác thì mở từ phiên bản đã lưu của họ (`from-version`) | Tránh phải làm sửa đồng thời theo thời gian thực; phạm vi đề tài không cần |
+| Q2 | Gửi duyệt có bắt buộc tự kiểm tầng 3 đạt? | **Không bắt buộc, nhưng phải có ghi chú miễn trừ** cho từng điều kiện chưa đạt; người duyệt thấy rõ danh sách miễn trừ | Có điều kiện chỉ kiểm được trên Excel thật (in PDF, chọn vùng, câu trả lời) |
+| Q3 | Khối `raw` có cho sửa JSON trực tiếp? | **Không.** Khối `raw` chỉ đọc, có nút xóa; khi đã có khối tương ứng thì có nút "Chuyển thành khối" | Giữ đúng mục tiêu "không bắt sửa JSON" (FR-W08); tránh lỗi khó thấy |
