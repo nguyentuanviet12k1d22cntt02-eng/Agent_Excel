@@ -5,6 +5,7 @@ dịch và chuyển ngược phiên bản cũ.
 """
 
 from excel_core.authoring.compile import CompileResult, compile_authoring
+from excel_core.authoring.decompile import decompile_script
 from excel_core.authoring.issues import AuthoringIssue, Code, Level
 from excel_core.authoring.schema import FORMAT, authoring_schema_issues, find_authoring_schema_file
 
@@ -16,5 +17,6 @@ __all__ = [
     "Level",
     "authoring_schema_issues",
     "compile_authoring",
+    "decompile_script",
     "find_authoring_schema_file",
 ]

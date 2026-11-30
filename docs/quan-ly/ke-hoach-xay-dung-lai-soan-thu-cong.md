@@ -136,6 +136,8 @@ Biên dịch tất định: cùng tài liệu ra cùng JSON (sắp khóa ổn đ
 | **1.7** | Hoàn tác/làm lại trong bộ nhớ (lịch sử 100 thao tác, `Ctrl+Z`, `Ctrl+Y`), không đẩy lịch sử lên máy chủ | Vitest: thêm, sửa, xóa khối rồi hoàn tác về đúng tài liệu cũ | — |
 | **1.8** | Kiểm thử đầu cuối bằng Playwright (thư viện mới, ghi lý do trong PR): đăng nhập → soạn hai bước → đóng trình duyệt → mở trình duyệt khác → còn đủ → lưu thành phiên bản | `npm run e2e` chạy trên Backend thật (SQLite) trong CI | Ca chạy ổn định 10 lần liên tiếp |
 
+**Tiến độ GĐ1 (28/11/2026):** 1.1 lược đồ `authoring/1` (`feature/T6.8-luoc-do-tai-lieu-soan`); 1.2 bộ biên dịch, 22 ca conformance (`feature/T6.8-bien-dich-tai-lieu-soan`), đo 30 bước ~118 ms trong đó tầng 1–2 của v1 ~80 ms; 1.3 chuyển ngược, khứ hồi khớp 14/14 kịch bản v1 hợp lệ có trên máy và tự kiểm tầng 3 của b22 không đổi (`feature/T6.8-chuyen-nguoc-kich-ban`). Còn 1.4–1.8 (CSDL, API, Web, hoàn tác, Playwright).
+
 ### Giai đoạn 2 — Khung trình soạn trên mô hình mới (T6.8, T6.9, ≈ 8 ngày)
 
 | Bước | Việc | Kiểm thử ngay | Xong khi |

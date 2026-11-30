@@ -62,10 +62,11 @@ Mọi khối có `id` (`^b[a-z0-9]{6}$`, duy nhất trong **cả tài liệu**, 
 | `task` | ★`text`, `anchor { sheet, range }` | GĐ1 |
 | `notice` | ★`text`, `anchor` | GĐ1 |
 | `sheet` | ★`sheet`, `instruction` | GĐ1 |
-| `range` | ★`sheet`, ★`range`, ★`role` (`target`/`source`), `label`, `instruction` | GĐ1 |
-| `ribbon` | ★`control`, `tab`, `label`, `instruction` | GĐ1 |
-| `checkpoint` | ★`criteria[]` hoặc `uses[]` (id khối có tiêu chí), ★`pass_message`, `fail_message` | GĐ1 |
-| `confirm` | ★`confirm_text` | GĐ1 |
+| `range` | ★`range`, `sheet`, `role` (`target`/`source`), `label`, `instruction`, `in_targets` (mặc định true), `in_guide` (mặc định true với vùng mục tiêu) | GĐ1 |
+| `ribbon` | ★`control`, `tab`, `label`, `instruction`, `in_targets`, `in_guide` (mặc định true) | GĐ1 |
+| `checkpoint` | ★`criteria[]` hoặc `uses[]` (id điều kiện của khối khác trong bước), ★`pass_message`, `fail_message` | GĐ1 |
+| `verify` | `criteria[]` — kiểm chứng kết quả, bước đạt khi mọi điều kiện đạt (không phải cổng giữa luồng) | GĐ1 |
+| `confirm` | ★`confirm_text`, `check_id`, `sheet`, `description` | GĐ1 |
 | `question` | ★`prompt`, ★`answer`, ★`correct_message`, ★`wrong_message` | GĐ1 |
 | `raw` | `guide_items[]`, `checks[]`, `operation` (nguyên văn từ v1, chỉ đọc) | GĐ1 |
 | `select_lines` | ★`sheet`, ★`axis`, ★`lines[]`, `instruction` | GĐ4 |
@@ -95,7 +96,8 @@ Duyệt `blocks` theo thứ tự, giữ biến `guide` (danh sách thao tác) v�
 | `ribbon` / `observe` | `targets.ui += …`, `guide += click` / `observe` |
 | `select_lines` | `guide += select` |
 | `operation` | `operation` (mỗi bước tối đa một), thêm điều kiện trạng thái sau thao tác từ `excel_core.procedure` |
-| `checkpoint` | `checks += criteria` (id sinh), `checkpoints += { after: len(guide) lúc gặp khối, checks: [...], pass_message, fail_message }` |
+| `checkpoint` | `checks += criteria` (id sinh nếu thiếu), `checkpoints += { after: len(guide) lúc gặp khối, checks: criteria + uses, pass_message, fail_message }` |
+| `verify` | `checks += criteria` (giữ id nếu có, không sinh) |
 | `confirm`, `question` | `checks += observation_only` / `learner_answer` |
 | `raw` | chép nguyên `guide_items`, `checks`, `operation` vào đúng vị trí |
 
