@@ -639,3 +639,65 @@ test("sửa rồi trả về đúng nội dung đã lưu thì không gửi lại
   });
   expect(server.saves).toBe(0);
 });
+
+test("hoàn tác và làm lại bằng nút; hoàn tác về đúng bản đã lưu thì không cần gửi lại", async () => {
+  const { server } = setup();
+  renderApp(COMPOSE);
+  const diagram = await canvas();
+  const user = userEvent.setup();
+  const undo = screen.getByRole("button", { name: /Hoàn tác/ });
+  const redo = screen.getByRole("button", { name: /Làm lại/ });
+  expect(undo).toBeDisabled();
+  await user.click(diagram.getByRole("button", { name: /^1\. Tổng tiền/ }));
+  await user.click(diagram.getByRole("button", { name: "Sau →" }));
+  expect(diagram.getByRole("button", { name: /^2\. Tổng tiền/ })).toBeInTheDocument();
+  await user.click(undo);
+  expect(diagram.getByRole("button", { name: /^1\. Tổng tiền/ })).toBeInTheDocument();
+  expect(redo).toBeEnabled();
+  await user.click(redo);
+  expect(diagram.getByRole("button", { name: /^2\. Tổng tiền/ })).toBeInTheDocument();
+  await user.click(undo);
+  await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Đã lưu trên máy chủ."), {
+    timeout: 4000,
+  });
+  expect(server.saves).toBe(0);
+});
+
+test("Ctrl+Z hoàn tác trên sơ đồ, còn trong ô nhập thì để ô nhập tự xử lý; gõ liền một mạch là một lần hoàn tác", async () => {
+  const { server } = setup();
+  renderApp(COMPOSE);
+  const diagram = await canvas();
+  const user = userEvent.setup();
+  await user.click(diagram.getByRole("button", { name: /^Xóa bước 2/ }));
+  await user.click(
+    within(screen.getByRole("dialog", { name: "Xóa bước khỏi kịch bản?" })).getByRole("button", {
+      name: "Xóa bước",
+    }),
+  );
+  expect(diagram.queryByRole("button", { name: /Sao chép công thức/ })).not.toBeInTheDocument();
+  await user.keyboard("{Control>}z{/Control}");
+  expect(diagram.getByRole("button", { name: /^2\. Sao chép công thức/ })).toBeInTheDocument();
+  await user.keyboard("{Control>}y{/Control}");
+  expect(diagram.queryByRole("button", { name: /Sao chép công thức/ })).not.toBeInTheDocument();
+  await user.keyboard("{Control>}z{/Control}");
+
+  const detail = await openStep(diagram, /^1\. Tổng tiền/, 1);
+  await user.click(detail.getByRole("button", { name: /^1\. Thông báo thường:/ }));
+  const message = within(screen.getByRole("region", { name: "Cấu hình node bước 1" })).getByLabelText(
+    "Nội dung thông báo",
+  );
+  const original = (message as HTMLTextAreaElement).value;
+  await user.type(message, " Dùng SUM.");
+  // Ctrl+Z trong ô nhập: sơ đồ không hoàn tác (chữ vẫn còn trên khối)
+  await user.keyboard("{Control>}z{/Control}");
+  expect(detail.getByRole("button", { name: /Dùng SUM\./ })).toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: /Hoàn tác/ }));
+  expect(detail.getByRole("button", { name: /^1\. Thông báo thường:/ })).toHaveAccessibleName(
+    new RegExp(original.slice(0, 20)),
+  );
+  expect(detail.queryByRole("button", { name: /Dùng SUM\./ })).not.toBeInTheDocument();
+  await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Đã lưu trên máy chủ."), {
+    timeout: 4000,
+  });
+  expect(server.saves).toBe(0);
+});

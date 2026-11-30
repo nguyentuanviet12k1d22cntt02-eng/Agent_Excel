@@ -162,6 +162,23 @@ function AuthoringEditor({ exercise, initial }: { exercise: Exercise; initial: A
       unsaved && !leaving.current && currentLocation.pathname !== nextLocation.pathname,
   );
 
+  // Ctrl+Z / Ctrl+Y (Ctrl+Shift+Z) hoàn tác trên sơ đồ; đang gõ trong ô nhập thì để ô nhập tự hoàn tác chữ
+  const { undo, redo } = sync;
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (!(event.ctrlKey || event.metaKey) || event.altKey) return;
+      const target = event.target as HTMLElement | null;
+      if (target?.closest("input, textarea, select, [contenteditable='true']")) return;
+      const key = event.key.toLowerCase();
+      if (key === "z" && !event.shiftKey) undo();
+      else if (key === "y" || (key === "z" && event.shiftKey)) redo();
+      else return;
+      event.preventDefault();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [undo, redo]);
+
   useEffect(() => {
     if (!unsaved) return;
     const warn = (event: BeforeUnloadEvent) => event.preventDefault();
@@ -270,6 +287,24 @@ function AuthoringEditor({ exercise, initial }: { exercise: Exercise; initial: A
                 </button>
               </>
             )}
+            <button
+              type="button"
+              className="btn"
+              disabled={busy || !sync.canUndo || status === "conflict"}
+              onClick={undo}
+              title="Hoàn tác lần sửa trước (Ctrl+Z)"
+            >
+              ↶ Hoàn tác
+            </button>
+            <button
+              type="button"
+              className="btn"
+              disabled={busy || !sync.canRedo || status === "conflict"}
+              onClick={redo}
+              title="Làm lại lần sửa vừa hoàn tác (Ctrl+Y)"
+            >
+              ↷ Làm lại
+            </button>
             <button
               type="button"
               className="btn"

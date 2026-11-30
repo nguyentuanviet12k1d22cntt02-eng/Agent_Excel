@@ -12,6 +12,10 @@ import { type AuthoringDraft, fetchDraft, putDraft } from "./scriptApi";
 
 export const AUTOSAVE_DELAY_MS = 800;
 export const RETRY_DELAY_MS = 3000;
+/** Số lần hoàn tác tối đa; lịch sử chỉ nằm trong bộ nhớ trang (không gửi lên máy chủ). */
+export const HISTORY_LIMIT = 100;
+/** Các lần sửa liền nhau trong khoảng này (gõ phím) gộp thành một lần hoàn tác. */
+export const COALESCE_MS = 400;
 
 /** saved: máy chủ đã có đúng nội dung đang thấy; dirty: có sửa chưa gửi; error: lần gửi lỗi, sẽ thử lại. */
 export type SaveStatus = "saved" | "dirty" | "saving" | "error" | "conflict";
@@ -23,8 +27,13 @@ export interface DraftSync {
   compiledOk: boolean;
   savedAt: string | null;
   saveError: unknown;
-  /** Sửa tài liệu (tự lưu sau AUTOSAVE_DELAY_MS). */
+  /** Sửa tài liệu (tự lưu sau AUTOSAVE_DELAY_MS). Sửa không đổi nội dung thì bỏ qua. */
   update: (change: (doc: AuthoringDoc) => AuthoringDoc) => void;
+  canUndo: boolean;
+  canRedo: boolean;
+  /** Về lần sửa trước (tự lưu như mọi lần sửa). */
+  undo: () => void;
+  redo: () => void;
   /** Gửi ngay phần chưa lưu; trả mã lần lưu hiện tại (null khi chưa lưu được). */
   flush: () => Promise<string | null>;
   /** Xung đột: lấy bản mới nhất trên máy chủ, bỏ phần đang sửa ở tab này. */
@@ -92,14 +101,58 @@ export function useDraftSync(
     return run;
   }, [exerciseId, applySaved]);
 
-  const update = useCallback((change: (doc: AuthoringDoc) => AuthoringDoc) => {
-    setDoc((current) => {
-      const next = change(current);
-      docRef.current = next;
-      return next;
-    });
+  // Lịch sử hoàn tác: bản trước mỗi lần sửa (past) và bản đã hoàn tác (future)
+  const past = useRef<AuthoringDoc[]>([]);
+  const future = useRef<AuthoringDoc[]>([]);
+  const lastEditAt = useRef(0);
+  const [historySize, setHistorySize] = useState({ past: 0, future: 0 });
+  const syncHistory = useCallback(
+    () => setHistorySize({ past: past.current.length, future: future.current.length }),
+    [],
+  );
+
+  const show = useCallback((next: AuthoringDoc) => {
+    docRef.current = next;
+    setDoc(next);
     if (statusRef.current !== "conflict" && statusRef.current !== "saving") setStatus("dirty");
   }, []);
+
+  const update = useCallback(
+    (change: (doc: AuthoringDoc) => AuthoringDoc) => {
+      const current = docRef.current;
+      const next = change(current);
+      if (next === current || same(next, current)) return;
+      const now = Date.now();
+      if (past.current.length === 0 || now - lastEditAt.current > COALESCE_MS) {
+        past.current = [...past.current, current].slice(-HISTORY_LIMIT);
+      }
+      lastEditAt.current = now;
+      future.current = [];
+      syncHistory();
+      show(next);
+    },
+    [show, syncHistory],
+  );
+
+  const undo = useCallback(() => {
+    const previous = past.current.at(-1);
+    if (!previous) return;
+    past.current = past.current.slice(0, -1);
+    future.current = [...future.current, docRef.current];
+    lastEditAt.current = 0;
+    syncHistory();
+    show(previous);
+  }, [show, syncHistory]);
+
+  const redo = useCallback(() => {
+    const next = future.current.at(-1);
+    if (!next) return;
+    future.current = future.current.slice(0, -1);
+    past.current = [...past.current, docRef.current];
+    lastEditAt.current = 0;
+    syncHistory();
+    show(next);
+  }, [show, syncHistory]);
 
   // Tự lưu: sửa xong chờ một chút rồi gửi; lỗi mạng thì thử lại sau RETRY_DELAY_MS
   useEffect(() => {
@@ -132,8 +185,12 @@ export function useDraftSync(
     }
     docRef.current = latest.content;
     setDoc(latest.content);
+    // Bỏ phần đang sửa ở cửa sổ này: lịch sử hoàn tác cũ không còn khớp
+    past.current = [];
+    future.current = [];
+    syncHistory();
     applySaved(latest);
-  }, [exerciseId, applySaved]);
+  }, [exerciseId, applySaved, syncHistory]);
 
   const overwrite = useCallback(async () => {
     const latest = await fetchDraft(exerciseId);
@@ -143,5 +200,20 @@ export function useDraftSync(
     await send();
   }, [exerciseId, send]);
 
-  return { doc, status, issues, compiledOk, savedAt, saveError, update, flush, reloadLatest, overwrite };
+  return {
+    doc,
+    status,
+    issues,
+    compiledOk,
+    savedAt,
+    saveError,
+    update,
+    canUndo: historySize.past > 0,
+    canRedo: historySize.future > 0,
+    undo,
+    redo,
+    flush,
+    reloadLatest,
+    overwrite,
+  };
 }
