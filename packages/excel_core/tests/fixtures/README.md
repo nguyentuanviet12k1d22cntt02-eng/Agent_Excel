@@ -26,3 +26,13 @@ Dựng lại trong một phiên Excel riêng và xuất bằng chứng đối ch
 ```
 
 Thêm `--only A47 B10` để chỉ dựng các trường hợp đó.
+
+## Bộ dữ liệu thử của trình soạn thủ công (T6.9)
+
+`authoring/<nhóm>/` có 8 nhóm bài theo ma trận nghiệm thu trong [kế hoạch xây dựng lại trình soạn](../../../../docs/quan-ly/ke-hoach-xay-dung-lai-soan-thu-cong.md): địa chỉ ô và nhiều trang tính, nhập liệu và định dạng, công thức, cấu trúc, sắp xếp và lọc, trang in, biểu đồ, quan sát và tương tác. Mỗi nhóm có `de.xlsx`, `dap-an.xlsx`, bài làm đúng `dung.xlsx` và ít nhất hai bài làm sai `sai-<lỗi>.xlsx`. Điều kiện kiểm chứng và mã lỗi mong đợi của từng bài làm ghi trong `authoring_cases.json`, test ở `tests/test_authoring_fixtures.py`. Số liệu giả, do nhóm tự soạn.
+
+Dựng lại (nhóm `cong-thuc` cần Excel để có giá trị đã tính của công thức; `--only cong-thuc` để dựng một nhóm):
+
+```powershell
+.venv\Scripts\python packages\excel_core\tests\fixtures\build_authoring_fixtures.py
+```
