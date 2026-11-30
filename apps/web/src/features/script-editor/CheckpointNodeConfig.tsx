@@ -22,6 +22,7 @@ import type { NodeField } from "./saveReadiness";
 import { useWorkbookSuggestions } from "./scriptApi";
 import {
   type CheckpointNode,
+  type VerifyNode,
   type FunctionNode,
   normalizeCheckpoint,
   type StepContentNode,
@@ -46,7 +47,8 @@ export function CheckpointNodeConfig({
   readOnly,
   onChange,
 }: {
-  node: CheckpointNode;
+  /** Red Flag (cổng giữa luồng) hoặc Kiểm chứng kết quả (bước đạt khi mọi điều kiện đạt): cùng biểu mẫu tiêu chí. */
+  node: CheckpointNode | VerifyNode;
   /** Ô thiếu / sai (tô đỏ). */
   errors?: Partial<Record<NodeField, string>>;
   step?: Step;
@@ -55,9 +57,27 @@ export function CheckpointNodeConfig({
   exerciseId?: string;
   sheets: string[];
   readOnly: boolean;
-  onChange: (updated: CheckpointNode) => void;
+  onChange: (updated: CheckpointNode | VerifyNode) => void;
 }) {
-  const node = normalizeCheckpoint(rawNode);
+  const isVerify = rawNode.kind === "verify";
+  const node = normalizeCheckpoint(
+    rawNode.kind === "verify"
+      ? { ...rawNode, kind: "checkpoint", existing: [], passMessage: "", failMessage: "" }
+      : rawNode,
+  );
+  // Khối Kiểm chứng chỉ giữ vùng mặc định và điều kiện (không có thông điệp, không dùng điều kiện khối khác)
+  const emit = (updated: CheckpointNode) =>
+    onChange(
+      isVerify
+        ? {
+            id: updated.id,
+            kind: "verify",
+            sheet: updated.sheet,
+            range: updated.range,
+            criteria: updated.criteria,
+          }
+        : updated,
+    );
   const [open, setOpen] = useState<number | null>(null);
   const [mode, setMode] = useState<AddMode>("solution");
   const rangeBox = parseRange(node.range.trim());
@@ -78,7 +98,7 @@ export function CheckpointNodeConfig({
   );
 
   function setCriteria(criteria: Criterion[]) {
-    onChange({ ...node, criteria });
+    emit({ ...node, criteria });
   }
 
   function add(items: Criterion[], expand = false) {
@@ -90,7 +110,7 @@ export function CheckpointNodeConfig({
 
   function toggleExisting(id: string, on: boolean) {
     const next = on ? [...node.existing, id] : node.existing.filter((x) => x !== id);
-    onChange({ ...node, existing: [...new Set(next)] });
+    emit({ ...node, existing: [...new Set(next)] });
   }
 
   return (
@@ -98,29 +118,37 @@ export function CheckpointNodeConfig({
       <header className="node-config__header">
         <div>
           <span className="node-config__badge node-config__badge--checkpoint">
-            🚩 4 · Red Flag — Điểm kiểm tra
+            {isVerify ? "✓ Kiểm chứng kết quả" : "🚩 Red Flag — Điểm kiểm tra"}
           </span>
-          <h3>Cổng kiểm soát luồng của bước</h3>
+          <h3>{isVerify ? "Điều kiện bước phải đạt" : "Cổng kiểm soát luồng của bước"}</h3>
         </div>
       </header>
 
-      <details className="node-config__gate-rules" aria-label="Cách điểm kiểm tra hoạt động">
-        <summary>Cách cờ hoạt động (PASS · FAIL · CHƯA KIỂM CHỨNG)</summary>
-        <p>
-          <strong className="node-config__gate-pass">PASS</strong> Mọi tiêu chí chấm được và đạt → không dẫn
-          lại các thao tác (Vùng, Chức năng) đứng trước cờ trên sơ đồ. Cờ ở cuối luồng đạt → hoàn thành bước
-          ngay, dừng hướng dẫn và gợi ý.
+      {isVerify ? (
+        <p className="muted small">
+          Bước đạt khi mọi điều kiện ở đây đạt; khác Red Flag, khối này không chặn hay dẫn lại thao tác giữa
+          luồng.
         </p>
-        <p>
-          <strong className="node-config__gate-fail">FAIL</strong> Cờ cuối luồng chỉ được chấm khi học viên đã
-          làm tới đoạn cuối (mọi cờ giữa đã đạt) và đã thao tác ở đoạn đó; chưa đạt → khoanh đỏ đúng ô sai và
-          dẫn sửa chỗ đó, không làm lại cả quy trình. Cờ giữa chưa đạt thì gia sư dẫn tiếp như bình thường.
-        </p>
-        <p>
-          <strong className="node-config__gate-wait">CHƯA KIỂM CHỨNG</strong> Chưa chấm được → không bao giờ
-          tự tính là đạt.
-        </p>
-      </details>
+      ) : (
+        <details className="node-config__gate-rules" aria-label="Cách điểm kiểm tra hoạt động">
+          <summary>Cách cờ hoạt động (PASS · FAIL · CHƯA KIỂM CHỨNG)</summary>
+          <p>
+            <strong className="node-config__gate-pass">PASS</strong> Mọi tiêu chí chấm được và đạt → không dẫn
+            lại các thao tác (Vùng, Chức năng) đứng trước cờ trên sơ đồ. Cờ ở cuối luồng đạt → hoàn thành bước
+            ngay, dừng hướng dẫn và gợi ý.
+          </p>
+          <p>
+            <strong className="node-config__gate-fail">FAIL</strong> Cờ cuối luồng chỉ được chấm khi học viên
+            đã làm tới đoạn cuối (mọi cờ giữa đã đạt) và đã thao tác ở đoạn đó; chưa đạt → khoanh đỏ đúng ô
+            sai và dẫn sửa chỗ đó, không làm lại cả quy trình. Cờ giữa chưa đạt thì gia sư dẫn tiếp như bình
+            thường.
+          </p>
+          <p>
+            <strong className="node-config__gate-wait">CHƯA KIỂM CHỨNG</strong> Chưa chấm được → không bao giờ
+            tự tính là đạt.
+          </p>
+        </details>
+      )}
 
       <div className="node-config__search-row">
         <Field label="Trang tính mặc định">
@@ -130,7 +158,7 @@ export function CheckpointNodeConfig({
               className="input"
               disabled={readOnly}
               value={node.sheet}
-              onChange={(e) => onChange({ ...node, sheet: e.target.value })}
+              onChange={(e) => emit({ ...node, sheet: e.target.value })}
             >
               {allSheets.map((s) => (
                 <option key={s} value={s}>
@@ -152,7 +180,7 @@ export function CheckpointNodeConfig({
               className="input"
               disabled={readOnly}
               value={node.range}
-              onChange={(e) => onChange({ ...node, range: e.target.value.toUpperCase() })}
+              onChange={(e) => emit({ ...node, range: e.target.value.toUpperCase() })}
               placeholder="E7:E10"
             />
           )}
@@ -229,7 +257,7 @@ export function CheckpointNodeConfig({
             })}
           </ul>
 
-          {existing.length > 0 && (
+          {!isVerify && existing.length > 0 && (
             <fieldset className="node-config__criteria" disabled={readOnly}>
               <legend>Dùng thêm điều kiện sẵn có của bước</legend>
               {existing.map(({ check, id }) => (
@@ -294,46 +322,52 @@ export function CheckpointNodeConfig({
         )}
       </div>
 
-      <div className="flag-messages">
-        <Field
-          label="Câu báo khi PASS"
-          hint="Hiện cho học viên khi kết quả đã đúng."
-          error={errors.passMessage}
-        >
-          {(props) => (
-            <textarea
-              {...props}
-              className="input textarea"
-              rows={2}
-              disabled={readOnly}
-              value={node.passMessage}
-              onChange={(e) => onChange({ ...node, passMessage: e.target.value })}
-              placeholder="Ví dụ: Định dạng số đã đúng, bước này hoàn thành."
-            />
-          )}
-        </Field>
-        <Field
-          label="Câu dẫn sửa khi FAIL (tùy chọn)"
-          hint="Để trống: dùng phản hồi theo mã lỗi hoặc câu mặc định chỉ ô sai."
-          error={errors.failMessage}
-        >
-          {(props) => (
-            <textarea
-              {...props}
-              className="input textarea"
-              rows={2}
-              disabled={readOnly}
-              value={node.failMessage}
-              onChange={(e) => onChange({ ...node, failMessage: e.target.value })}
-              placeholder="Ví dụ: Vùng E7:E10 chưa đúng định dạng Số, sửa các ô được khoanh đỏ."
-            />
-          )}
-        </Field>
-      </div>
-      <p className={`small node-config__gate-status${ready ? "" : " node-config__gate-status--off"}`}>
-        {ready
-          ? `Đang bật: ${String(total)} tiêu chí làm bằng chứng.`
-          : "Chưa bật: cần ít nhất một tiêu chí hợp lệ và câu báo khi PASS."}
+      {!isVerify && (
+        <div className="flag-messages">
+          <Field
+            label="Câu báo khi PASS"
+            hint="Hiện cho học viên khi kết quả đã đúng."
+            error={errors.passMessage}
+          >
+            {(props) => (
+              <textarea
+                {...props}
+                className="input textarea"
+                rows={2}
+                disabled={readOnly}
+                value={node.passMessage}
+                onChange={(e) => emit({ ...node, passMessage: e.target.value })}
+                placeholder="Ví dụ: Định dạng số đã đúng, bước này hoàn thành."
+              />
+            )}
+          </Field>
+          <Field
+            label="Câu dẫn sửa khi FAIL (tùy chọn)"
+            hint="Để trống: dùng phản hồi theo mã lỗi hoặc câu mặc định chỉ ô sai."
+            error={errors.failMessage}
+          >
+            {(props) => (
+              <textarea
+                {...props}
+                className="input textarea"
+                rows={2}
+                disabled={readOnly}
+                value={node.failMessage}
+                onChange={(e) => emit({ ...node, failMessage: e.target.value })}
+                placeholder="Ví dụ: Vùng E7:E10 chưa đúng định dạng Số, sửa các ô được khoanh đỏ."
+              />
+            )}
+          </Field>
+        </div>
+      )}
+      <p
+        className={`small node-config__gate-status${ready || (isVerify && total > 0) ? "" : " node-config__gate-status--off"}`}
+      >
+        {isVerify
+          ? `Bước cần đạt ${String(total)} điều kiện.`
+          : ready
+            ? `Đang bật: ${String(total)} tiêu chí làm bằng chứng.`
+            : "Chưa bật: cần ít nhất một tiêu chí hợp lệ và câu báo khi PASS."}
         {invalid > 0 && ` ${String(invalid)} tiêu chí còn lỗi sẽ không được lưu.`}
       </p>
     </div>

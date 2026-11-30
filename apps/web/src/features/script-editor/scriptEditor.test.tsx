@@ -205,7 +205,7 @@ test("thêm bước: có sẵn khối Yêu cầu bước và Chọn vùng, lưu 
   expect((await canvas()).getByRole("button", { name: /^4\. Quan sát dữ liệu/ })).toBeInTheDocument();
 });
 
-test("sửa Yêu cầu bước chỉ đổi đúng khối đó; khối chưa có biểu mẫu hiện chỉ đọc và được giữ nguyên", async () => {
+test("sửa Yêu cầu bước chỉ đổi đúng khối đó; khối Kiểm chứng mở biểu mẫu điều kiện và được giữ nguyên", async () => {
   const { server } = setup();
   renderApp(COMPOSE);
   const diagram = await canvas();
@@ -216,9 +216,9 @@ test("sửa Yêu cầu bước chỉ đổi đúng khối đó; khối chưa có
   expect(detail.getByText("5 khối quy trình")).toBeInTheDocument();
 
   await user.click(detail.getByRole("button", { name: /^5\. Kiểm chứng kết quả: 3 điều kiện/ }));
-  const locked = within(screen.getByRole("region", { name: "Cấu hình node bước 1" }));
-  expect(locked.getByText(/chỉ đọc/)).toBeInTheDocument();
-  expect(locked.getByLabelText("Nội dung khối chỉ đọc")).toHaveTextContent("formula_uses_function");
+  const verify = within(screen.getByRole("region", { name: "Cấu hình node bước 1" }));
+  expect(verify.getByText("Bước cần đạt 3 điều kiện.")).toBeInTheDocument();
+  expect(verify.queryByLabelText("Câu báo khi PASS")).not.toBeInTheDocument();
 
   await user.click(detail.getByRole("button", { name: /^1\. Thông báo thường:/ }));
   const config = within(screen.getByRole("region", { name: "Cấu hình node bước 1" }));
@@ -294,7 +294,7 @@ test("thêm Red Flag và cấu hình tiêu chí; cờ lưu thành khối checkpo
   const detail = await openStep(diagram, /^1\. Tổng tiền/, 1);
   await user.click(detail.getByRole("button", { name: "Thêm" }));
   const dialog = within(screen.getByRole("dialog", { name: "Thêm khối mới vào Bước 1" }));
-  await user.click(dialog.getByRole("radio", { name: /Red Flag/ }));
+  await user.click(dialog.getByRole("radio", { name: /Red Flag · Điểm kiểm tra/ }));
   await user.click(dialog.getByRole("button", { name: "Thêm khối" }));
 
   const config = within(screen.getByRole("region", { name: "Cấu hình node bước 1" }));
@@ -328,7 +328,7 @@ test("nút + chèn khối mới vào giữa hai khối", async () => {
   const total = detail.getAllByRole("button", { name: /^\d+\. / }).length;
   await user.click(detail.getByRole("button", { name: "Chèn khối giữa khối 1 và 2" }));
   const dialog = within(screen.getByRole("dialog", { name: "Thêm khối mới vào Bước 1" }));
-  await user.click(dialog.getByRole("radio", { name: /Red Flag/ }));
+  await user.click(dialog.getByRole("radio", { name: /Red Flag · Điểm kiểm tra/ }));
   await user.click(dialog.getByRole("button", { name: "Thêm khối" }));
   const cards = detail.getAllByRole("button", { name: /^\d+\. / });
   expect(cards).toHaveLength(total + 1);
@@ -829,4 +829,59 @@ test("nhân bản khối: bản sao đứng ngay sau, mã khối mới; khối Y
   expect({ ...copy, id: original?.id }).toEqual(original);
   expect(copy?.id).toMatch(BLOCK_ID);
   expect(copy?.id).not.toBe(original?.id);
+});
+
+test("biểu mẫu Câu hỏi, Xác nhận, Kiểm chứng và tùy chọn vào luồng của Chọn vùng lưu đúng khối", async () => {
+  const { server } = setup();
+  renderApp(COMPOSE);
+  const diagram = await canvas();
+  const user = userEvent.setup();
+  const detail = await openStep(diagram, /^3\. Dòng TỔNG CỘNG/, 3);
+  const add = async (kind: RegExp) => {
+    await user.click(detail.getByRole("button", { name: "Thêm" }));
+    const dialog = within(screen.getByRole("dialog", { name: "Thêm khối mới vào Bước 3" }));
+    await user.click(dialog.getByRole("radio", { name: kind }));
+    await user.click(dialog.getByRole("button", { name: "Thêm khối" }));
+    return within(screen.getByRole("region", { name: "Cấu hình node bước 3" }));
+  };
+
+  let config = await add(/Câu hỏi trả lời trên Desktop/);
+  await user.type(config.getByLabelText("Câu hỏi"), "Ô TỔNG CỘNG cột Bún là ô nào?");
+  await user.type(config.getByLabelText("Câu trả lời đúng"), "C20");
+  await user.type(config.getByLabelText("Lời khen khi đúng"), "Đúng.");
+  await user.type(config.getByLabelText("Lời giải thích khi sai"), "Xem Hộp Tên.");
+
+  config = await add(/Học viên bấm Đã xong/);
+  expect(config.getByLabelText("Câu nhắc cạnh nút Đã xong")).toHaveValue(
+    "Quan sát xong thì bấm Đã xong để tiếp tục.",
+  );
+
+  config = await add(/Kiểm chứng kết quả/);
+  expect(config.getByText(/Bước cần đạt 1 điều kiện/)).toBeInTheDocument();
+
+  // Vùng nguồn C9:F19 không vào luồng; bật "dẫn học viên chọn vùng này"
+  await user.click(detail.getByRole("button", { name: /^3\. Chọn vùng: C9:F19/ }));
+  config = within(screen.getByRole("region", { name: "Cấu hình node bước 3" }));
+  const guided = config.getByRole("checkbox", { name: /Dẫn học viên chọn vùng này/ });
+  expect(guided).not.toBeChecked();
+  await user.click(guided);
+
+  await saveNow(server, user);
+  const blocks = flatSteps(server.doc as AuthoringDoc)[2]?.step.blocks ?? [];
+  expect(blocks.map((b) => b.kind)).toEqual([
+    "task",
+    "range",
+    "range",
+    "verify",
+    "question",
+    "confirm",
+    "verify",
+  ]);
+  expect(blocks[4]).toMatchObject({
+    prompt: "Ô TỔNG CỘNG cột Bún là ô nào?",
+    answer: "C20",
+    correct_message: "Đúng.",
+    wrong_message: "Xem Hộp Tên.",
+  });
+  expect(blocks[2]).toMatchObject({ range: "C9:F19", role: "source", in_guide: true });
 });

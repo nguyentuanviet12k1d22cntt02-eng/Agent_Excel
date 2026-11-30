@@ -18,12 +18,13 @@ process.env.E2E_PASSWORD ??= `E2e-${randomBytes(12).toString("base64url")}`;
 process.env.E2E_DIR ??= join(tmpdir(), `tutor-e2e-${String(process.pid)}`);
 process.env.E2E_BACKEND_URL ??= `http://127.0.0.1:${String(BACKEND_PORT)}`;
 
-const python =
+// Ca kiểm thử cần chạy python (dựng workbook thử) đọc lại qua biến này
+const python = (process.env.E2E_PYTHON_EXE ??=
   process.env.E2E_PYTHON ??
   resolve(
     import.meta.dirname,
     process.platform === "win32" ? "../../.venv/Scripts/python.exe" : "../../.venv/bin/python",
-  );
+  ));
 
 export default defineConfig({
   testDir: "e2e",

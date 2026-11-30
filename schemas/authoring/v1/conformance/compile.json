@@ -1569,6 +1569,929 @@
     ],
     "values": {}
    }
+  },
+  {
+   "name": "khoi-thong-bao-co-vi-tri",
+   "doc": {
+    "format": "authoring/1",
+    "exercise": {
+     "title": "T",
+     "sheet": "S"
+    },
+    "groups": [
+     {
+      "id": "g1",
+      "sheet": "S",
+      "steps": [
+       {
+        "id": "s1",
+        "title": "Bước 1",
+        "blocks": [
+         {
+          "id": "b000001",
+          "kind": "task",
+          "text": "Làm."
+         },
+         {
+          "id": "b000002",
+          "kind": "range",
+          "range": "A1"
+         },
+         {
+          "id": "b000003",
+          "kind": "notice",
+          "text": "Lưu ý.",
+          "anchor": {
+           "range": "b3"
+          }
+         }
+        ],
+        "hints": {
+         "1": {
+          "text": "h1"
+         },
+         "2": {
+          "text": "h2"
+         }
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "expect": {
+    "errors": [],
+    "warnings": [
+     [
+      "no_auto_check",
+      "/groups/0/steps/0"
+     ]
+    ],
+    "values": {
+     "/steps/0/notices": [
+      {
+       "text": "Lưu ý.",
+       "anchor": {
+        "range": "B3"
+       }
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "thong-bao-o-trang-tinh-khong-thuoc-buoc",
+   "doc": {
+    "format": "authoring/1",
+    "exercise": {
+     "title": "T",
+     "sheet": "S"
+    },
+    "groups": [
+     {
+      "id": "g1",
+      "sheet": "S",
+      "steps": [
+       {
+        "id": "s1",
+        "title": "Bước 1",
+        "blocks": [
+         {
+          "id": "b000001",
+          "kind": "task",
+          "text": "Làm."
+         },
+         {
+          "id": "b000002",
+          "kind": "range",
+          "range": "A1"
+         },
+         {
+          "id": "b000003",
+          "kind": "notice",
+          "text": "Lưu ý.",
+          "anchor": {
+           "sheet": "S2",
+           "range": "B3"
+          }
+         }
+        ],
+        "hints": {
+         "1": {
+          "text": "h1"
+         },
+         "2": {
+          "text": "h2"
+         }
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "expect": {
+    "errors": [
+     [
+      "script_cross_reference",
+      "/groups/0/steps/0/blocks/2/anchor"
+     ]
+    ],
+    "warnings": [
+     [
+      "no_auto_check",
+      "/groups/0/steps/0"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "khoi-yeu-cau-co-vi-tri",
+   "doc": {
+    "format": "authoring/1",
+    "exercise": {
+     "title": "T",
+     "sheet": "S"
+    },
+    "groups": [
+     {
+      "id": "g1",
+      "sheet": "S",
+      "steps": [
+       {
+        "id": "s1",
+        "title": "Bước 1",
+        "blocks": [
+         {
+          "id": "b000001",
+          "kind": "task",
+          "text": "Làm.",
+          "anchor": {
+           "range": "c2"
+          }
+         },
+         {
+          "id": "b000002",
+          "kind": "range",
+          "range": "A1"
+         }
+        ],
+        "hints": {
+         "1": {
+          "text": "h1"
+         },
+         "2": {
+          "text": "h2"
+         }
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "expect": {
+    "errors": [],
+    "warnings": [
+     [
+      "no_auto_check",
+      "/groups/0/steps/0"
+     ]
+    ],
+    "values": {
+     "/steps/0/task_anchor": {
+      "range": "C2"
+     }
+    }
+   }
+  },
+  {
+   "name": "khoi-chon-trang-tinh",
+   "doc": {
+    "format": "authoring/1",
+    "exercise": {
+     "title": "T",
+     "sheet": "S"
+    },
+    "groups": [
+     {
+      "id": "g1",
+      "sheet": "S",
+      "steps": [
+       {
+        "id": "s1",
+        "title": "Bước 1",
+        "blocks": [
+         {
+          "id": "b000001",
+          "kind": "task",
+          "text": "Làm."
+         },
+         {
+          "id": "b000003",
+          "kind": "sheet",
+          "sheet": "S2"
+         },
+         {
+          "id": "b000002",
+          "kind": "range",
+          "range": "A1",
+          "sheet": "S"
+         }
+        ],
+        "hints": {
+         "1": {
+          "text": "h1"
+         },
+         "2": {
+          "text": "h2"
+         }
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "expect": {
+    "errors": [],
+    "warnings": [
+     [
+      "no_auto_check",
+      "/groups/0/steps/0"
+     ]
+    ],
+    "values": {
+     "/steps/0/guide": [
+      {
+       "action": "select_sheet",
+       "sheet": "S2",
+       "text": "Bấm vào trang tính S2 ở đáy cửa sổ Excel."
+      },
+      {
+       "action": "select_cells",
+       "range": "A1",
+       "text": "Chọn vùng A1."
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "khoi-vung-nguon-vao-luong",
+   "doc": {
+    "format": "authoring/1",
+    "exercise": {
+     "title": "T",
+     "sheet": "S"
+    },
+    "groups": [
+     {
+      "id": "g1",
+      "sheet": "S",
+      "steps": [
+       {
+        "id": "s1",
+        "title": "Bước 1",
+        "blocks": [
+         {
+          "id": "b000001",
+          "kind": "task",
+          "text": "Làm."
+         },
+         {
+          "id": "b000003",
+          "kind": "range",
+          "range": "C1:C5",
+          "role": "source",
+          "in_guide": true
+         },
+         {
+          "id": "b000002",
+          "kind": "range",
+          "range": "A1",
+          "in_guide": false
+         }
+        ],
+        "hints": {
+         "1": {
+          "text": "h1"
+         },
+         "2": {
+          "text": "h2"
+         }
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "expect": {
+    "errors": [],
+    "warnings": [
+     [
+      "no_auto_check",
+      "/groups/0/steps/0"
+     ]
+    ],
+    "values": {
+     "/steps/0/guide": [
+      {
+       "action": "select_cells",
+       "range": "C1:C5",
+       "text": "Chọn vùng C1:C5."
+      }
+     ],
+     "/steps/0/targets/cells": [
+      {
+       "range": "C1:C5",
+       "role": "source"
+      },
+      {
+       "range": "A1",
+       "role": "target"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "khoi-vung-chi-trong-luong",
+   "doc": {
+    "format": "authoring/1",
+    "exercise": {
+     "title": "T",
+     "sheet": "S"
+    },
+    "groups": [
+     {
+      "id": "g1",
+      "sheet": "S",
+      "steps": [
+       {
+        "id": "s1",
+        "title": "Bước 1",
+        "blocks": [
+         {
+          "id": "b000001",
+          "kind": "task",
+          "text": "Làm."
+         },
+         {
+          "id": "b000002",
+          "kind": "range",
+          "range": "A1",
+          "in_guide": false
+         },
+         {
+          "id": "b000003",
+          "kind": "range",
+          "range": "D1",
+          "in_targets": false,
+          "instruction": "Chọn D1."
+         }
+        ],
+        "hints": {
+         "1": {
+          "text": "h1"
+         },
+         "2": {
+          "text": "h2"
+         }
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "expect": {
+    "errors": [],
+    "warnings": [
+     [
+      "no_auto_check",
+      "/groups/0/steps/0"
+     ]
+    ],
+    "values": {
+     "/steps/0/guide": [
+      {
+       "action": "select_cells",
+       "range": "D1",
+       "text": "Chọn D1."
+      }
+     ],
+     "/steps/0/targets/cells": [
+      {
+       "range": "A1",
+       "role": "target"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "khoi-nut-chi-trong-luong",
+   "doc": {
+    "format": "authoring/1",
+    "exercise": {
+     "title": "T",
+     "sheet": "S"
+    },
+    "groups": [
+     {
+      "id": "g1",
+      "sheet": "S",
+      "steps": [
+       {
+        "id": "s1",
+        "title": "Bước 1",
+        "blocks": [
+         {
+          "id": "b000001",
+          "kind": "task",
+          "text": "Làm."
+         },
+         {
+          "id": "b000002",
+          "kind": "range",
+          "range": "A1"
+         },
+         {
+          "id": "b000003",
+          "kind": "ribbon",
+          "control": "MergeCenterMenu_Dropdown",
+          "tab": "TabHome",
+          "in_targets": false
+         },
+         {
+          "id": "b000004",
+          "kind": "ribbon",
+          "control": "UnmergeCells",
+          "tab": "TabHome",
+          "label": "Bỏ gộp"
+         }
+        ],
+        "hints": {
+         "1": {
+          "text": "h1"
+         },
+         "2": {
+          "text": "h2"
+         }
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "expect": {
+    "errors": [],
+    "warnings": [
+     [
+      "no_auto_check",
+      "/groups/0/steps/0"
+     ]
+    ],
+    "values": {
+     "/steps/0/guide": [
+      {
+       "action": "select_cells",
+       "range": "A1",
+       "text": "Chọn vùng A1."
+      },
+      {
+       "action": "click",
+       "control": "MergeCenterMenu_Dropdown",
+       "tab": "TabHome",
+       "text": "Bấm MergeCenterMenu_Dropdown."
+      },
+      {
+       "action": "click",
+       "control": "UnmergeCells",
+       "tab": "TabHome",
+       "text": "Bấm Bỏ gộp."
+      }
+     ],
+     "/steps/0/targets/ui": [
+      {
+       "tab": "TabHome",
+       "control": "UnmergeCells",
+       "label": "Bỏ gộp"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "khoi-nut-khong-vao-luong",
+   "doc": {
+    "format": "authoring/1",
+    "exercise": {
+     "title": "T",
+     "sheet": "S"
+    },
+    "groups": [
+     {
+      "id": "g1",
+      "sheet": "S",
+      "steps": [
+       {
+        "id": "s1",
+        "title": "Bước 1",
+        "blocks": [
+         {
+          "id": "b000001",
+          "kind": "task",
+          "text": "Làm."
+         },
+         {
+          "id": "b000002",
+          "kind": "range",
+          "range": "A1"
+         },
+         {
+          "id": "b000003",
+          "kind": "ribbon",
+          "control": "AutoSum",
+          "in_guide": false
+         }
+        ],
+        "hints": {
+         "1": {
+          "text": "h1"
+         },
+         "2": {
+          "text": "h2"
+         }
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "expect": {
+    "errors": [],
+    "warnings": [
+     [
+      "no_auto_check",
+      "/groups/0/steps/0"
+     ]
+    ],
+    "values": {
+     "/steps/0/guide": [
+      {
+       "action": "select_cells",
+       "range": "A1",
+       "text": "Chọn vùng A1."
+      }
+     ],
+     "/steps/0/targets/ui": [
+      {
+       "control": "AutoSum"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "khoi-kiem-chung-giu-ma",
+   "doc": {
+    "format": "authoring/1",
+    "exercise": {
+     "title": "T",
+     "sheet": "S"
+    },
+    "groups": [
+     {
+      "id": "g1",
+      "sheet": "S",
+      "steps": [
+       {
+        "id": "s1",
+        "title": "Bước 1",
+        "blocks": [
+         {
+          "id": "b000001",
+          "kind": "task",
+          "text": "Làm."
+         },
+         {
+          "id": "b000002",
+          "kind": "range",
+          "range": "A1"
+         },
+         {
+          "id": "b000003",
+          "kind": "verify",
+          "criteria": [
+           {
+            "type": "is_formula",
+            "range": "A1",
+            "id": "co_cong_thuc"
+           },
+           {
+            "type": "value_equals",
+            "range": "A1",
+            "expected": {
+             "from": "solution"
+            }
+           }
+          ]
+         }
+        ],
+        "hints": {
+         "1": {
+          "text": "h1"
+         },
+         "2": {
+          "text": "h2"
+         }
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "expect": {
+    "errors": [],
+    "warnings": [],
+    "values": {
+     "/steps/0/checks": [
+      {
+       "type": "is_formula",
+       "range": "A1",
+       "id": "co_cong_thuc"
+      },
+      {
+       "type": "value_equals",
+       "range": "A1",
+       "expected": {
+        "from": "solution"
+       }
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "khoi-xac-nhan",
+   "doc": {
+    "format": "authoring/1",
+    "exercise": {
+     "title": "T",
+     "sheet": "S"
+    },
+    "groups": [
+     {
+      "id": "g1",
+      "sheet": "S",
+      "steps": [
+       {
+        "id": "s1",
+        "title": "Bước 1",
+        "blocks": [
+         {
+          "id": "b000001",
+          "kind": "task",
+          "text": "Làm."
+         },
+         {
+          "id": "b000002",
+          "kind": "range",
+          "range": "A1"
+         },
+         {
+          "id": "b000003",
+          "kind": "confirm",
+          "confirm_text": "Quan sát xong bấm Đã xong.",
+          "check_id": "da_xem"
+         }
+        ],
+        "hints": {
+         "1": {
+          "text": "h1"
+         },
+         "2": {
+          "text": "h2"
+         }
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "expect": {
+    "errors": [],
+    "warnings": [],
+    "values": {
+     "/steps/0/checks": [
+      {
+       "type": "observation_only",
+       "id": "da_xem",
+       "confirm_text": "Quan sát xong bấm Đã xong."
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "khoi-cau-hoi",
+   "doc": {
+    "format": "authoring/1",
+    "exercise": {
+     "title": "T",
+     "sheet": "S"
+    },
+    "groups": [
+     {
+      "id": "g1",
+      "sheet": "S",
+      "steps": [
+       {
+        "id": "s1",
+        "title": "Bước 1",
+        "blocks": [
+         {
+          "id": "b000001",
+          "kind": "task",
+          "text": "Làm."
+         },
+         {
+          "id": "b000002",
+          "kind": "range",
+          "range": "A1"
+         },
+         {
+          "id": "b000003",
+          "kind": "question",
+          "prompt": "Ô nào?",
+          "answer": "A1",
+          "correct_message": "Đúng.",
+          "wrong_message": "Sai."
+         }
+        ],
+        "hints": {
+         "1": {
+          "text": "h1"
+         },
+         "2": {
+          "text": "h2"
+         }
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "expect": {
+    "errors": [],
+    "warnings": [],
+    "values": {
+     "/steps/0/checks": [
+      {
+       "type": "learner_answer",
+       "prompt": "Ô nào?",
+       "answer": "A1",
+       "correct_message": "Đúng.",
+       "wrong_message": "Sai."
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "red-flag-dung-them-dieu-kien-kiem-chung",
+   "doc": {
+    "format": "authoring/1",
+    "exercise": {
+     "title": "T",
+     "sheet": "S"
+    },
+    "groups": [
+     {
+      "id": "g1",
+      "sheet": "S",
+      "steps": [
+       {
+        "id": "s1",
+        "title": "Bước 1",
+        "blocks": [
+         {
+          "id": "b000001",
+          "kind": "task",
+          "text": "Làm."
+         },
+         {
+          "id": "b000002",
+          "kind": "range",
+          "range": "A1"
+         },
+         {
+          "id": "b000003",
+          "kind": "verify",
+          "criteria": [
+           {
+            "type": "is_formula",
+            "range": "A1",
+            "id": "co_cong_thuc"
+           }
+          ]
+         },
+         {
+          "id": "b000004",
+          "kind": "checkpoint",
+          "uses": [
+           "co_cong_thuc"
+          ],
+          "pass_message": "Đạt."
+         }
+        ],
+        "hints": {
+         "1": {
+          "text": "h1"
+         },
+         "2": {
+          "text": "h2"
+         }
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "expect": {
+    "errors": [],
+    "warnings": [],
+    "values": {
+     "/steps/0/checkpoints": [
+      {
+       "after": 1,
+       "checks": [
+        "co_cong_thuc"
+       ],
+       "pass_message": "Đạt."
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "khoi-thong-bao-trong",
+   "doc": {
+    "format": "authoring/1",
+    "exercise": {
+     "title": "T",
+     "sheet": "S"
+    },
+    "groups": [
+     {
+      "id": "g1",
+      "sheet": "S",
+      "steps": [
+       {
+        "id": "s1",
+        "title": "Bước 1",
+        "blocks": [
+         {
+          "id": "b000001",
+          "kind": "task",
+          "text": "Làm."
+         },
+         {
+          "id": "b000002",
+          "kind": "range",
+          "range": "A1"
+         },
+         {
+          "id": "b000003",
+          "kind": "notice",
+          "text": ""
+         }
+        ],
+        "hints": {
+         "1": {
+          "text": "h1"
+         },
+         "2": {
+          "text": "h2"
+         }
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "expect": {
+    "errors": [
+     [
+      "field_missing",
+      "/groups/0/steps/0/blocks/2/text"
+     ]
+    ],
+    "warnings": [
+     [
+      "no_auto_check",
+      "/groups/0/steps/0"
+     ]
+    ]
+   }
   }
  ]
 }

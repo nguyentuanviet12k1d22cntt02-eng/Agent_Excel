@@ -1,0 +1,102 @@
+"""Desktop chạy kịch bản biên dịch từ tài liệu soạn (bước 2.3 kế hoạch xây dựng lại trình soạn).
+
+Bài kiểu bài 07 soạn bằng các khối của trình soạn (examples/bai-07-hai-trang.json): phiên chạy thử dẫn đúng
+chuỗi thao tác của từng bước, cờ Red Flag đạt khi bài làm đúng, câu hỏi Hộp Tên chấm đúng/sai.
+Không cần Excel: trạng thái bài làm lấy từ file đáp án đọc bằng openpyxl.
+"""
+
+import json
+from pathlib import Path
+
+import openpyxl
+
+from excel_core.authoring import compile_authoring, find_authoring_schema_file
+from excel_core.readers import full_request, read_workbook
+from excel_core.snapshot import merge_requests, snapshot_to_dict
+from tutor_desktop.agent.guide import parse_guide
+from tutor_desktop.agent.preview_session import PreviewSession
+
+EXAMPLE = find_authoring_schema_file().parent / "examples" / "bai-07-hai-trang.json"
+
+
+def workbooks(folder: Path) -> tuple[Path, Path]:
+    """Cặp đề/đáp án (số liệu giả): Bai_1 gộp B2:F2; Bai_2 bỏ gộp A1:D1, ô Tổng cộng ở C5."""
+    paths = []
+    for name, solution in (("de", False), ("dap-an", True)):
+        wb = openpyxl.Workbook()
+        first = wb.active
+        first.title = "Bai_1"
+        first["B2"] = "BẢNG GIÁ (số liệu giả)"
+        second = wb.create_sheet("Bai_2")
+        second["A1"] = "DANH SÁCH"
+        second["B5"], second["C5"] = "Tổng cộng", 42
+        if solution:
+            first.merge_cells("B2:F2")
+        else:
+            second.merge_cells("A1:D1")
+        path = folder / f"{name}.xlsx"
+        wb.save(path)
+        paths.append(path)
+    return paths[0], paths[1]
+
+
+def compiled() -> dict:
+    result = compile_authoring(json.loads(EXAMPLE.read_text(encoding="utf-8")), "bai-07-thu")
+    assert result.errors == ()
+    return result.script
+
+
+def session(tmp_path: Path) -> tuple[PreviewSession, Path, Path]:
+    starter, solution = workbooks(tmp_path)
+    references = {
+        name: snapshot_to_dict(read_workbook(path, full_request(path)))
+        for name, path in (("starter", starter), ("solution", solution))
+    }
+    return PreviewSession(compiled(), references), starter, solution
+
+
+def read_like_desktop(preview: PreviewSession, path: Path):
+    """Đọc bài làm như luồng giám sát: vùng đang dùng cộng phần bước hiện tại cần (read_request)."""
+    return read_workbook(path, merge_requests([full_request(path), preview.read_request()]))
+
+
+def test_each_step_guides_the_actions_authored_as_blocks():
+    script = compiled()
+    actions = [
+        [(item.action, item.control or item.range or item.sheet) for item in parse_guide(step)]
+        for step in script["steps"]
+    ]
+    assert actions == [
+        [("select_cells", "B2:F2"), ("click", "MergeCenter")],
+        [
+            ("select_sheet", "Bai_2"),
+            ("select_cells", "A1:D1"),
+            ("click", "MergeCenterMenu_Dropdown"),
+            ("click", "UnmergeCells"),
+        ],
+        [("select_cells", "C5")],
+    ]
+
+
+def test_untouched_starter_stays_on_the_first_step(tmp_path):
+    preview, starter, _ = session(tmp_path)
+    evaluation = preview.evaluate(read_like_desktop(preview, starter))
+    assert (evaluation.advanced, preview.index) == (False, 0)
+
+
+def test_correct_work_goes_through_every_step_and_the_name_box_question(tmp_path):
+    preview, _, solution = session(tmp_path)
+    for _ in range(5):
+        if preview.finished or preview.question is not None:
+            break
+        # Như luồng giám sát thật: có sự kiện sửa bài (SheetChange) trong bước rồi mới chấm
+        preview.note_change()
+        preview.evaluate(read_like_desktop(preview, solution))
+    assert preview.index == 2 and preview.question is not None
+    preview.submit_answer("B5")  # sai: chưa qua bước
+    assert not preview.evaluate(read_like_desktop(preview, solution)).advanced
+    preview.submit_answer("  c5 ")  # đúng (không phân biệt hoa thường, bỏ khoảng trắng)
+    assert preview.answer_correct
+    preview.confirm()  # học viên bấm Tiếp tục sau khi trả lời đúng
+    preview.evaluate(read_like_desktop(preview, solution))
+    assert preview.finished
