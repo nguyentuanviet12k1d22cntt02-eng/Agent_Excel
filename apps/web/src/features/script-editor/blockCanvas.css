@@ -212,7 +212,8 @@
 }
 
 .block-canvas__delete-btn,
-.block-canvas__edit-btn {
+.block-canvas__edit-btn,
+.block-canvas__copy-btn {
   position: absolute;
   top: 9px;
   right: 10px;
@@ -238,8 +239,26 @@
 .block-canvas__node:hover .block-canvas__delete-btn,
 .block-canvas__delete-btn:focus-visible,
 .block-canvas__node:hover .block-canvas__edit-btn,
-.block-canvas__edit-btn:focus-visible {
+.block-canvas__edit-btn:focus-visible,
+.block-canvas__node:hover .block-canvas__copy-btn,
+.block-canvas__copy-btn:focus-visible {
   opacity: 1;
+}
+
+/* Nút nhân bản bên trái nút sửa */
+.block-canvas__copy-btn {
+  right: 62px;
+}
+
+.block-canvas__copy-btn:hover {
+  background: var(--studio-blue-soft, #e0ecff);
+  color: var(--studio-blue, #1d4ed8);
+  border-color: currentColor;
+  opacity: 1;
+}
+
+.block-canvas__node:has(> .block-canvas__copy-btn) > .block-canvas__card .block-canvas__card-top {
+  padding-inline-end: 52px;
 }
 
 /* Nút sửa nằm bên trái nút xóa; chừa chỗ để chấm kéo thả của khối không bị đè */

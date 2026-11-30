@@ -24,8 +24,10 @@ import {
   insertStep,
   issueStepIndex,
   MAX_STEPS,
+  duplicateStep,
   moveGroup,
   moveStep,
+  moveStepToGroup,
   nodesOfStep,
   removeStep,
   renameStep,
@@ -186,6 +188,16 @@ function AuthoringEditor({ exercise, initial }: { exercise: Exercise; initial: A
     return () => window.removeEventListener("beforeunload", warn);
   }, [unsaved]);
 
+  function duplicate(index: number) {
+    let created = "";
+    update((current) => {
+      const result = duplicateStep(current, index);
+      created = result.stepId;
+      return result.doc;
+    });
+    if (created) setSelectedId(created);
+  }
+
   function showProblems() {
     setRevealProblems((n) => n + 1);
     const first = errors.map((issue) => issueStepIndex(doc, issue.path)).find((i) => i !== undefined);
@@ -253,6 +265,12 @@ function AuthoringEditor({ exercise, initial }: { exercise: Exercise; initial: A
           if (step) setSelectedId(step.id);
         }}
         onMoveGroup={(from, to) => update((current) => moveGroup(current, from, to))}
+        onMoveToGroup={(from, groupIndex, beforeIndex) => {
+          const step = view.steps[from];
+          update((current) => moveStepToGroup(current, from, groupIndex, beforeIndex));
+          if (step) setSelectedId(step.id);
+        }}
+        onDuplicate={duplicate}
         onDelete={setDeletingIndex}
         onEdit={setEditingIndex}
         canAdd={!busy && steps.length < MAX_STEPS}
@@ -276,6 +294,14 @@ function AuthoringEditor({ exercise, initial }: { exercise: Exercise; initial: A
                   onClick={() => update((current) => moveStep(current, activeIndex, 1))}
                 >
                   Sau →
+                </button>
+                <button
+                  type="button"
+                  className="btn"
+                  disabled={busy || steps.length >= MAX_STEPS}
+                  onClick={() => duplicate(activeIndex)}
+                >
+                  Nhân bản
                 </button>
                 <button
                   type="button"
@@ -447,8 +473,14 @@ function AuthoringEditor({ exercise, initial }: { exercise: Exercise; initial: A
             1
           }
           onClose={() => setEditingIndex(null)}
-          onSave={(title) => {
-            update((current) => renameStep(current, editingIndex, title));
+          groups={groups.map(({ sheet }) => sheet)}
+          groupIndex={groups.findIndex(({ start, end }) => editingIndex >= start && editingIndex < end)}
+          onSave={(title, groupIndex) => {
+            const from = groups.findIndex(({ start, end }) => editingIndex >= start && editingIndex < end);
+            update((current) => {
+              const renamed = renameStep(current, editingIndex, title);
+              return groupIndex === from ? renamed : moveStepToGroup(renamed, editingIndex, groupIndex);
+            });
             setEditingIndex(null);
           }}
         />

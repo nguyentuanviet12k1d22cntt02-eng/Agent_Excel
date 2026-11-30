@@ -11,16 +11,22 @@ import { Modal } from "@/components/Modal";
 export function EditStepDialog({
   step,
   order,
+  groups = [],
+  groupIndex = 0,
   onSave,
   onClose,
 }: {
   step: Step;
   order: number;
-  onSave: (title: string) => void;
+  /** Trang tính của các nhóm: chọn nhóm khác để chuyển bước sang đó (dùng được bằng bàn phím). */
+  groups?: string[];
+  groupIndex?: number;
+  onSave: (title: string, groupIndex: number) => void;
   onClose: () => void;
 }) {
   const formId = useId();
   const [title, setTitle] = useState(step.title);
+  const [group, setGroup] = useState(groupIndex);
   const [submitted, setSubmitted] = useState(false);
   const empty = !title.trim();
 
@@ -46,7 +52,7 @@ export function EditStepDialog({
           event.preventDefault();
           setSubmitted(true);
           if (empty) return;
-          onSave(title.trim());
+          onSave(title.trim(), group);
         }}
       >
         <Field label="Tên bước" error={submitted && empty ? "Nhập tên bước." : undefined}>
@@ -60,8 +66,22 @@ export function EditStepDialog({
             />
           )}
         </Field>
+        {groups.length > 1 && (
+          <Field label="Nhóm trang tính">
+            {(props) => (
+              <select {...props} value={group} onChange={(e) => setGroup(Number(e.target.value))}>
+                {groups.map((sheet, index) => (
+                  <option key={`${sheet}-${String(index)}`} value={index}>
+                    {sheet}
+                  </option>
+                ))}
+              </select>
+            )}
+          </Field>
+        )}
         <p className="muted small">
-          Vùng ô và yêu cầu của bước sửa trong sơ đồ nội dung (khối Chọn vùng, khối Yêu cầu bước).
+          Vùng ô và yêu cầu của bước sửa trong sơ đồ nội dung (khối Chọn vùng, khối Yêu cầu bước). Chuyển bước
+          sang nhóm khác thì vùng mục tiêu của bước chuyển sang trang tính của nhóm đó.
         </p>
       </form>
     </Modal>
