@@ -7,8 +7,13 @@
   "additionalProperties": false,
   "required": ["format", "exercise", "groups"],
   "properties": {
-    "format": { "description": "Định dạng và phiên bản tài liệu soạn.", "const": "authoring/1" },
-    "exercise": { "$ref": "#/$defs/exercise" },
+    "format": {
+      "description": "Định dạng và phiên bản tài liệu soạn.",
+      "const": "authoring/1"
+    },
+    "exercise": {
+      "$ref": "#/$defs/exercise"
+    },
     "meta": {
       "description": "Thông tin nguồn gốc của kịch bản cũ (meta của v1), giữ nguyên khi chuyển ngược. Chỉ đọc trên trình soạn.",
       "type": "object"
@@ -17,13 +22,17 @@
       "description": "Nguồn trích dẫn, như references của v1.",
       "type": "array",
       "maxItems": 100,
-      "items": { "$ref": "#/$defs/reference" }
+      "items": {
+        "$ref": "#/$defs/reference"
+      }
     },
     "global_checks": {
       "description": "Điều kiện toàn bài (bảo vệ dữ liệu), như global_checks của v1.",
       "type": "array",
       "maxItems": 20,
-      "items": { "$ref": "#/$defs/criterion" }
+      "items": {
+        "$ref": "#/$defs/criterion"
+      }
     },
     "completion": {
       "description": "Màn hình hoàn thành, như completion của v1.",
@@ -37,7 +46,9 @@
       "description": "Các nhóm bước theo trang tính, theo thứ tự làm bài.",
       "type": "array",
       "maxItems": 30,
-      "items": { "$ref": "#/$defs/group" }
+      "items": {
+        "$ref": "#/$defs/group"
+      }
     }
   },
   "$defs": {
@@ -61,7 +72,10 @@
       "type": "string",
       "maxLength": 40
     },
-    "sheet_name": { "type": "string", "maxLength": 31 },
+    "sheet_name": {
+      "type": "string",
+      "maxLength": 31
+    },
     "skills": {
       "description": "Nhóm kỹ năng (ma trận T1.3), như exercise.skills của v1.",
       "type": "array",
@@ -90,10 +104,21 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "title": { "type": "string", "maxLength": 200 },
-        "summary": { "type": "string", "maxLength": 1000 },
-        "sheet": { "description": "Trang tính làm bài mặc định.", "$ref": "#/$defs/sheet_name" },
-        "skills": { "$ref": "#/$defs/skills" }
+        "title": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "summary": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "sheet": {
+          "description": "Trang tính làm bài mặc định.",
+          "$ref": "#/$defs/sheet_name"
+        },
+        "skills": {
+          "$ref": "#/$defs/skills"
+        }
       }
     },
     "reference": {
@@ -102,11 +127,24 @@
       "additionalProperties": false,
       "required": ["id"],
       "properties": {
-        "id": { "$ref": "#/$defs/id" },
-        "kind": { "enum": ["textbook", "exercise_file", "teacher_note"] },
-        "title": { "type": "string", "maxLength": 200 },
-        "location": { "type": "string", "maxLength": 200 },
-        "quote": { "type": "string", "maxLength": 1000 },
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "kind": {
+          "enum": ["textbook", "exercise_file", "teacher_note"]
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "location": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "quote": {
+          "type": "string",
+          "maxLength": 1000
+        },
         "textbook_chunk_id": {
           "description": "Đoạn giáo trình đã chọn qua tìm kiếm RAG (chỉ dùng trên trình soạn, không vào kịch bản chạy).",
           "type": "string",
@@ -119,8 +157,13 @@
       "type": "object",
       "required": ["type"],
       "properties": {
-        "type": { "type": "string", "maxLength": 40 },
-        "id": { "$ref": "#/$defs/id" }
+        "type": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "id": {
+          "$ref": "#/$defs/id"
+        }
       }
     },
     "anchor": {
@@ -128,8 +171,12 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "sheet": { "$ref": "#/$defs/sheet_name" },
-        "range": { "$ref": "#/$defs/address" }
+        "sheet": {
+          "$ref": "#/$defs/sheet_name"
+        },
+        "range": {
+          "$ref": "#/$defs/address"
+        }
       }
     },
     "group": {
@@ -138,9 +185,19 @@
       "additionalProperties": false,
       "required": ["id", "steps"],
       "properties": {
-        "id": { "$ref": "#/$defs/id" },
-        "sheet": { "$ref": "#/$defs/sheet_name" },
-        "steps": { "type": "array", "maxItems": 30, "items": { "$ref": "#/$defs/step" } }
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "sheet": {
+          "$ref": "#/$defs/sheet_name"
+        },
+        "steps": {
+          "type": "array",
+          "maxItems": 30,
+          "items": {
+            "$ref": "#/$defs/step"
+          }
+        }
       }
     },
     "step": {
@@ -149,20 +206,46 @@
       "additionalProperties": false,
       "required": ["id", "blocks"],
       "properties": {
-        "id": { "$ref": "#/$defs/id" },
-        "title": { "type": "string", "maxLength": 120 },
-        "skills": { "$ref": "#/$defs/skills" },
-        "reference_ids": { "type": "array", "items": { "$ref": "#/$defs/id" } },
-        "blocks": { "type": "array", "maxItems": 60, "items": { "$ref": "#/$defs/block" } },
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "skills": {
+          "$ref": "#/$defs/skills"
+        },
+        "reference_ids": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/id"
+          }
+        },
+        "blocks": {
+          "type": "array",
+          "maxItems": 60,
+          "items": {
+            "$ref": "#/$defs/block"
+          }
+        },
         "hints": {
           "description": "Gợi ý theo cấp \"1\" đến \"4\". Thiếu cấp nào thì dùng câu mặc định và có cảnh báo.",
           "type": "object",
           "additionalProperties": false,
           "properties": {
-            "1": { "$ref": "#/$defs/hint" },
-            "2": { "$ref": "#/$defs/hint" },
-            "3": { "$ref": "#/$defs/hint" },
-            "4": { "$ref": "#/$defs/hint" }
+            "1": {
+              "$ref": "#/$defs/hint"
+            },
+            "2": {
+              "$ref": "#/$defs/hint"
+            },
+            "3": {
+              "$ref": "#/$defs/hint"
+            },
+            "4": {
+              "$ref": "#/$defs/hint"
+            }
           }
         },
         "feedback": {
@@ -172,9 +255,16 @@
             "type": "object",
             "additionalProperties": false,
             "properties": {
-              "code": { "type": "string", "maxLength": 60 },
-              "message": { "$ref": "#/$defs/text" },
-              "severity": { "enum": ["error", "info"] }
+              "code": {
+                "type": "string",
+                "maxLength": 60
+              },
+              "message": {
+                "$ref": "#/$defs/text"
+              },
+              "severity": {
+                "enum": ["error", "info"]
+              }
             }
           }
         },
@@ -182,9 +272,19 @@
           "type": "object",
           "additionalProperties": false,
           "properties": {
-            "idle_seconds": { "type": "integer" },
-            "immediate_codes": { "type": "array", "items": { "type": "string", "maxLength": 60 } },
-            "max_auto_level": { "type": "integer" }
+            "idle_seconds": {
+              "type": "integer"
+            },
+            "immediate_codes": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "maxLength": 60
+              }
+            },
+            "max_auto_level": {
+              "type": "integer"
+            }
           }
         }
       }
@@ -194,28 +294,182 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "text": { "$ref": "#/$defs/text" },
-        "reference_ids": { "type": "array", "items": { "$ref": "#/$defs/id" } },
-        "auto": { "type": "boolean" },
-        "highlight": { "type": "array", "items": { "type": "object" } },
-        "actions": { "type": "array", "items": { "$ref": "#/$defs/text" } },
-        "guide": { "type": "array", "items": { "type": "object" } },
-        "alternative": { "$ref": "#/$defs/text" }
+        "text": {
+          "$ref": "#/$defs/text"
+        },
+        "reference_ids": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/id"
+          }
+        },
+        "auto": {
+          "type": "boolean"
+        },
+        "highlight": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        },
+        "actions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/text"
+          }
+        },
+        "guide": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        },
+        "alternative": {
+          "$ref": "#/$defs/text"
+        }
       }
     },
     "block": {
-      "description": "Một khối trên sơ đồ của bước. Loại khối sẽ được thêm dần theo kế hoạch (select_lines, operation, formula, fill, dialog...).",
-      "oneOf": [
-        { "$ref": "#/$defs/block_task" },
-        { "$ref": "#/$defs/block_notice" },
-        { "$ref": "#/$defs/block_sheet" },
-        { "$ref": "#/$defs/block_range" },
-        { "$ref": "#/$defs/block_ribbon" },
-        { "$ref": "#/$defs/block_checkpoint" },
-        { "$ref": "#/$defs/block_verify" },
-        { "$ref": "#/$defs/block_confirm" },
-        { "$ref": "#/$defs/block_question" },
-        { "$ref": "#/$defs/block_raw" }
+      "description": "Một khối trên sơ đồ của bước. Loại khối sẽ được thêm dần theo kế hoạch (select_lines, operation, formula, fill, dialog...). Chọn định nghĩa theo kind (if/then) để báo lỗi đúng loại khối.",
+      "type": "object",
+      "required": ["id", "kind"],
+      "properties": {
+        "kind": {
+          "enum": [
+            "task",
+            "notice",
+            "sheet",
+            "range",
+            "ribbon",
+            "checkpoint",
+            "verify",
+            "confirm",
+            "question",
+            "raw"
+          ]
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "task"
+              }
+            }
+          },
+          "then": {
+            "$ref": "#/$defs/block_task"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "notice"
+              }
+            }
+          },
+          "then": {
+            "$ref": "#/$defs/block_notice"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "sheet"
+              }
+            }
+          },
+          "then": {
+            "$ref": "#/$defs/block_sheet"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "range"
+              }
+            }
+          },
+          "then": {
+            "$ref": "#/$defs/block_range"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "ribbon"
+              }
+            }
+          },
+          "then": {
+            "$ref": "#/$defs/block_ribbon"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "checkpoint"
+              }
+            }
+          },
+          "then": {
+            "$ref": "#/$defs/block_checkpoint"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "verify"
+              }
+            }
+          },
+          "then": {
+            "$ref": "#/$defs/block_verify"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "confirm"
+              }
+            }
+          },
+          "then": {
+            "$ref": "#/$defs/block_confirm"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "question"
+              }
+            }
+          },
+          "then": {
+            "$ref": "#/$defs/block_question"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "raw"
+              }
+            }
+          },
+          "then": {
+            "$ref": "#/$defs/block_raw"
+          }
+        }
       ]
     },
     "block_task": {
@@ -224,10 +478,18 @@
       "additionalProperties": false,
       "required": ["id", "kind"],
       "properties": {
-        "id": { "$ref": "#/$defs/block_id" },
-        "kind": { "const": "task" },
-        "text": { "$ref": "#/$defs/text" },
-        "anchor": { "$ref": "#/$defs/anchor" }
+        "id": {
+          "$ref": "#/$defs/block_id"
+        },
+        "kind": {
+          "const": "task"
+        },
+        "text": {
+          "$ref": "#/$defs/text"
+        },
+        "anchor": {
+          "$ref": "#/$defs/anchor"
+        }
       }
     },
     "block_notice": {
@@ -236,10 +498,18 @@
       "additionalProperties": false,
       "required": ["id", "kind"],
       "properties": {
-        "id": { "$ref": "#/$defs/block_id" },
-        "kind": { "const": "notice" },
-        "text": { "$ref": "#/$defs/text" },
-        "anchor": { "$ref": "#/$defs/anchor" }
+        "id": {
+          "$ref": "#/$defs/block_id"
+        },
+        "kind": {
+          "const": "notice"
+        },
+        "text": {
+          "$ref": "#/$defs/text"
+        },
+        "anchor": {
+          "$ref": "#/$defs/anchor"
+        }
       }
     },
     "block_sheet": {
@@ -248,10 +518,18 @@
       "additionalProperties": false,
       "required": ["id", "kind"],
       "properties": {
-        "id": { "$ref": "#/$defs/block_id" },
-        "kind": { "const": "sheet" },
-        "sheet": { "$ref": "#/$defs/sheet_name" },
-        "instruction": { "$ref": "#/$defs/text" }
+        "id": {
+          "$ref": "#/$defs/block_id"
+        },
+        "kind": {
+          "const": "sheet"
+        },
+        "sheet": {
+          "$ref": "#/$defs/sheet_name"
+        },
+        "instruction": {
+          "$ref": "#/$defs/text"
+        }
       }
     },
     "block_range": {
@@ -260,15 +538,34 @@
       "additionalProperties": false,
       "required": ["id", "kind"],
       "properties": {
-        "id": { "$ref": "#/$defs/block_id" },
-        "kind": { "const": "range" },
-        "sheet": { "$ref": "#/$defs/sheet_name" },
-        "range": { "$ref": "#/$defs/address" },
-        "role": { "enum": ["target", "source"] },
-        "label": { "type": "string", "maxLength": 60 },
-        "instruction": { "$ref": "#/$defs/text" },
-        "in_targets": { "type": "boolean" },
-        "in_guide": { "type": "boolean" }
+        "id": {
+          "$ref": "#/$defs/block_id"
+        },
+        "kind": {
+          "const": "range"
+        },
+        "sheet": {
+          "$ref": "#/$defs/sheet_name"
+        },
+        "range": {
+          "$ref": "#/$defs/address"
+        },
+        "role": {
+          "enum": ["target", "source"]
+        },
+        "label": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "instruction": {
+          "$ref": "#/$defs/text"
+        },
+        "in_targets": {
+          "type": "boolean"
+        },
+        "in_guide": {
+          "type": "boolean"
+        }
       }
     },
     "block_ribbon": {
@@ -277,14 +574,33 @@
       "additionalProperties": false,
       "required": ["id", "kind"],
       "properties": {
-        "id": { "$ref": "#/$defs/block_id" },
-        "kind": { "const": "ribbon" },
-        "control": { "type": "string", "maxLength": 64 },
-        "tab": { "type": "string", "maxLength": 64 },
-        "label": { "type": "string", "maxLength": 60 },
-        "instruction": { "$ref": "#/$defs/text" },
-        "in_targets": { "type": "boolean" },
-        "in_guide": { "type": "boolean" }
+        "id": {
+          "$ref": "#/$defs/block_id"
+        },
+        "kind": {
+          "const": "ribbon"
+        },
+        "control": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "tab": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "label": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "instruction": {
+          "$ref": "#/$defs/text"
+        },
+        "in_targets": {
+          "type": "boolean"
+        },
+        "in_guide": {
+          "type": "boolean"
+        }
       }
     },
     "block_checkpoint": {
@@ -293,12 +609,32 @@
       "additionalProperties": false,
       "required": ["id", "kind"],
       "properties": {
-        "id": { "$ref": "#/$defs/block_id" },
-        "kind": { "const": "checkpoint" },
-        "criteria": { "type": "array", "maxItems": 20, "items": { "$ref": "#/$defs/criterion" } },
-        "uses": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/id" } },
-        "pass_message": { "$ref": "#/$defs/text" },
-        "fail_message": { "$ref": "#/$defs/text" }
+        "id": {
+          "$ref": "#/$defs/block_id"
+        },
+        "kind": {
+          "const": "checkpoint"
+        },
+        "criteria": {
+          "type": "array",
+          "maxItems": 20,
+          "items": {
+            "$ref": "#/$defs/criterion"
+          }
+        },
+        "uses": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/id"
+          }
+        },
+        "pass_message": {
+          "$ref": "#/$defs/text"
+        },
+        "fail_message": {
+          "$ref": "#/$defs/text"
+        }
       }
     },
     "block_verify": {
@@ -307,9 +643,19 @@
       "additionalProperties": false,
       "required": ["id", "kind"],
       "properties": {
-        "id": { "$ref": "#/$defs/block_id" },
-        "kind": { "const": "verify" },
-        "criteria": { "type": "array", "maxItems": 40, "items": { "$ref": "#/$defs/criterion" } }
+        "id": {
+          "$ref": "#/$defs/block_id"
+        },
+        "kind": {
+          "const": "verify"
+        },
+        "criteria": {
+          "type": "array",
+          "maxItems": 40,
+          "items": {
+            "$ref": "#/$defs/criterion"
+          }
+        }
       }
     },
     "block_confirm": {
@@ -318,12 +664,25 @@
       "additionalProperties": false,
       "required": ["id", "kind"],
       "properties": {
-        "id": { "$ref": "#/$defs/block_id" },
-        "kind": { "const": "confirm" },
-        "confirm_text": { "$ref": "#/$defs/text" },
-        "check_id": { "$ref": "#/$defs/id" },
-        "sheet": { "$ref": "#/$defs/sheet_name" },
-        "description": { "type": "string", "maxLength": 600 }
+        "id": {
+          "$ref": "#/$defs/block_id"
+        },
+        "kind": {
+          "const": "confirm"
+        },
+        "confirm_text": {
+          "$ref": "#/$defs/text"
+        },
+        "check_id": {
+          "$ref": "#/$defs/id"
+        },
+        "sheet": {
+          "$ref": "#/$defs/sheet_name"
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 600
+        }
       }
     },
     "block_question": {
@@ -332,15 +691,35 @@
       "additionalProperties": false,
       "required": ["id", "kind"],
       "properties": {
-        "id": { "$ref": "#/$defs/block_id" },
-        "kind": { "const": "question" },
-        "prompt": { "$ref": "#/$defs/text" },
-        "answer": { "type": "string", "maxLength": 120 },
-        "correct_message": { "$ref": "#/$defs/text" },
-        "wrong_message": { "$ref": "#/$defs/text" },
-        "check_id": { "$ref": "#/$defs/id" },
-        "sheet": { "$ref": "#/$defs/sheet_name" },
-        "description": { "type": "string", "maxLength": 600 }
+        "id": {
+          "$ref": "#/$defs/block_id"
+        },
+        "kind": {
+          "const": "question"
+        },
+        "prompt": {
+          "$ref": "#/$defs/text"
+        },
+        "answer": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "correct_message": {
+          "$ref": "#/$defs/text"
+        },
+        "wrong_message": {
+          "$ref": "#/$defs/text"
+        },
+        "check_id": {
+          "$ref": "#/$defs/id"
+        },
+        "sheet": {
+          "$ref": "#/$defs/sheet_name"
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 600
+        }
       }
     },
     "block_raw": {
@@ -349,11 +728,27 @@
       "additionalProperties": false,
       "required": ["id", "kind"],
       "properties": {
-        "id": { "$ref": "#/$defs/block_id" },
-        "kind": { "const": "raw" },
-        "guide_items": { "type": "array", "items": { "type": "object" } },
-        "checks": { "type": "array", "items": { "type": "object" } },
-        "operation": { "type": "object" }
+        "id": {
+          "$ref": "#/$defs/block_id"
+        },
+        "kind": {
+          "const": "raw"
+        },
+        "guide_items": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        },
+        "checks": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        },
+        "operation": {
+          "type": "object"
+        }
       }
     }
   }

@@ -41,9 +41,9 @@ def test_unfinished_blocks_are_still_valid_while_drafting():
         (lambda d: d.update(format="authoring/2"), "/format"),
         (
             lambda d: d["groups"][0]["steps"][0]["blocks"].append({"id": "b000001", "kind": "teleport"}),
-            "/groups/0/steps/0/blocks/4",
+            "/groups/0/steps/0/blocks/4/kind",
         ),
-        (lambda d: d["groups"][0]["steps"][0]["blocks"][0].update(id="B-1"), "/groups/0/steps/0/blocks/0"),
+        (lambda d: d["groups"][0]["steps"][0]["blocks"][0].update(id="B-1"), "/groups/0/steps/0/blocks/0/id"),
         (lambda d: d["groups"][0]["steps"][0].update(id="Step 1"), "/groups/0/steps/0/id"),
         (
             lambda d: d["groups"][0]["steps"][0]["blocks"][1].update(colour="red"),
