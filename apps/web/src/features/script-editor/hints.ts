@@ -131,7 +131,14 @@ export function guideTexts(step: AuthoringStep): string[] {
       case "ribbon": {
         const control = clean(block.control);
         if (block.in_guide === false || !control) return [];
-        return [clean(block.instruction) || `Bấm ${clean(block.label) || control}.`];
+        const name = clean(block.label) || control;
+        return [clean(block.instruction) || (block.observe ? `Quan sát nút ${name}.` : `Bấm ${name}.`)];
+      }
+      case "lines": {
+        const lines = (block.lines ?? []).map((line) => clean(line).toUpperCase()).filter(Boolean);
+        if (!block.axis || lines.length === 0) return [];
+        const what = block.axis === "cols" ? "cột" : "dòng";
+        return [clean(block.instruction) || `Chọn ${what} ${lines.join(", ")}.`];
       }
       case "raw": {
         const items = (block as { guide_items?: { text?: unknown }[] }).guide_items ?? [];

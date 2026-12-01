@@ -330,7 +330,7 @@
       }
     },
     "block": {
-      "description": "Một khối trên sơ đồ của bước. Loại khối sẽ được thêm dần theo kế hoạch (select_lines, operation, formula, fill, dialog...). Chọn định nghĩa theo kind (if/then) để báo lỗi đúng loại khối.",
+      "description": "Một khối trên sơ đồ của bước. Loại khối sẽ được thêm dần theo kế hoạch (operation, formula, fill, dialog...). Chọn định nghĩa theo kind (if/then) để báo lỗi đúng loại khối.",
       "type": "object",
       "required": ["id", "kind"],
       "properties": {
@@ -341,6 +341,7 @@
             "sheet",
             "range",
             "ribbon",
+            "lines",
             "checkpoint",
             "verify",
             "confirm",
@@ -408,6 +409,18 @@
           },
           "then": {
             "$ref": "#/$defs/block_ribbon"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "lines"
+              }
+            }
+          },
+          "then": {
+            "$ref": "#/$defs/block_lines"
           }
         },
         {
@@ -569,7 +582,7 @@
       }
     },
     "block_ribbon": {
-      "description": "Nút Ribbon, mục menu hoặc Hộp Tên. in_targets (mặc định true): ghi vào targets.ui. in_guide (mặc định true): thêm thao tác click.",
+      "description": "Nút Ribbon, mục menu hoặc Hộp Tên. in_targets (mặc định true): ghi vào targets.ui. in_guide (mặc định true): thêm thao tác click, hoặc observe khi observe = true (chỉ cho xem nút, không bấm).",
       "type": "object",
       "additionalProperties": false,
       "required": ["id", "kind"],
@@ -600,6 +613,38 @@
         },
         "in_guide": {
           "type": "boolean"
+        },
+        "observe": {
+          "type": "boolean",
+          "description": "true: thao tác trong luồng là observe (gia sư chỉ nút để học viên quan sát), không phải click."
+        }
+      }
+    },
+    "block_lines": {
+      "description": "Chọn cả cột hoặc cả dòng (guide select). Danh sách có thể không liền nhau (D, E, H): vùng chọn phải phủ đúng các cột/dòng này.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "kind"],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/block_id"
+        },
+        "kind": {
+          "const": "lines"
+        },
+        "axis": {
+          "enum": ["cols", "rows"]
+        },
+        "lines": {
+          "type": "array",
+          "maxItems": 50,
+          "items": {
+            "type": "string",
+            "maxLength": 8
+          }
+        },
+        "instruction": {
+          "$ref": "#/$defs/text"
         }
       }
     },

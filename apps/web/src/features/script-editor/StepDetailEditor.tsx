@@ -66,6 +66,7 @@ const NODE_KIND_ORDER: StepNodeKind[] = [
   "notice",
   "sheet",
   "range",
+  "lines",
   "function",
   "checkpoint",
   "verify",

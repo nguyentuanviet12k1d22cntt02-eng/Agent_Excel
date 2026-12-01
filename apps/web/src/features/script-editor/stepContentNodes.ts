@@ -4,7 +4,7 @@ import { parseRange } from "@/lib/a1";
 import { type Criterion, newCriterion } from "./criteriaCatalog";
 
 export type StepNodeKind =
-  "notice" | "sheet" | "function" | "range" | "checkpoint" | "verify" | "confirm" | "question";
+  "notice" | "sheet" | "function" | "range" | "lines" | "checkpoint" | "verify" | "confirm" | "question";
 
 /** Khối của tài liệu soạn chưa có biểu mẫu trên Web (phần giữ nguyên từ kịch bản cũ): chỉ đọc. */
 export type LockedBlockKind = "raw";
@@ -40,6 +40,17 @@ export interface FunctionNode {
   inTargets?: boolean;
   /** Thêm thao tác bấm nút vào luồng (mặc định có). */
   inGuide?: boolean;
+  /** Thao tác trong luồng chỉ cho học viên quan sát nút (`observe`), không bấm. */
+  observe?: boolean;
+}
+
+/** Chọn cả cột hoặc cả dòng (thao tác `select`); danh sách có thể không liền nhau như D, E, H. */
+export interface LinesNode {
+  id: string;
+  kind: "lines";
+  axis: "cols" | "rows";
+  lines: string[];
+  instruction: string;
 }
 
 export interface RangeNode {
@@ -142,6 +153,7 @@ export type StepContentNode =
   | SheetNode
   | FunctionNode
   | RangeNode
+  | LinesNode
   | CheckpointNode
   | VerifyNode
   | ConfirmNode
@@ -168,6 +180,11 @@ export const NODE_KIND_META: Record<StepNodeKind, { label: string; shortDesc: st
   range: {
     label: "Chọn vùng",
     shortDesc: "Chỉ định trang tính và vùng ô mục tiêu hoặc dữ liệu tham chiếu.",
+  },
+  lines: {
+    label: "Chọn cột/dòng",
+    shortDesc:
+      "Dẫn học viên chọn cả cột hoặc cả dòng (bấm tiêu đề), kể cả các cột không liền nhau như D, E, H.",
   },
   checkpoint: {
     label: "Red Flag · Điểm kiểm tra",
@@ -266,6 +283,9 @@ export function createDefaultNode(
       label: "",
       instruction: "",
     };
+  }
+  if (kind === "lines") {
+    return { id, kind: "lines", axis: "cols", lines: [], instruction: "" };
   }
   if (kind === "confirm") {
     return { id, kind: "confirm", confirmText: "Quan sát xong thì bấm Đã xong để tiếp tục." };
@@ -368,11 +388,19 @@ export function summarizeNode(node: StepContentNode): { tag: string; title: stri
       meta: "Bấm tab ở đáy cửa sổ Excel",
     };
   }
+  if (node.kind === "lines") {
+    const what = node.axis === "cols" ? "Cột" : "Dòng";
+    return {
+      tag: "Chọn cột/dòng",
+      title: node.lines.length > 0 ? `${what} ${node.lines.join(", ")}` : `(Chưa nhập ${what.toLowerCase()})`,
+      meta: "Bấm tiêu đề cột/dòng",
+    };
+  }
   if (node.kind === "function") {
     const title = node.label.trim() || node.control.trim() || "(Chưa chọn chức năng)";
     const tabPart = node.tab?.trim() ? `${node.tab.trim()} · ` : "";
     return {
-      tag: "Chọn chức năng",
+      tag: node.observe ? "Quan sát nút" : "Chọn chức năng",
       title,
       meta: node.control.trim() ? `${tabPart}${node.control.trim()}` : "Chưa gắn mã lệnh",
     };

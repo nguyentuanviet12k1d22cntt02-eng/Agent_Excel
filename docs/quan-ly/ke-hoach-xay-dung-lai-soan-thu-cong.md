@@ -170,6 +170,8 @@ Biên dịch tất định: cùng tài liệu ra cùng JSON (sắp khóa ổn đ
 | **4.2** | Khối **Thao tác cấu trúc** (ẩn, hiện, chèn, xóa, đổi kích thước): mô phỏng bằng `excel_core.procedure`, hiện trạng thái mong đợi sau thao tác, tự đề xuất Red Flag theo trạng thái đó | Test `excel_core`: trạng thái mô phỏng khớp đáp án bài 06 sau đủ 6 bước; xem lại PH-01, PH-02 (xfail) có ảnh hưởng không | Bài 06 soạn lại hoàn toàn bằng giao diện, tự kiểm đạt |
 | **4.3** | Chạy thử bài 06 trên Excel thật: dẫn đúng từng bước, quay lui khi lệch | `EXCEL_TESTS=1 pytest apps/desktop/tests/test_procedure_preview_matrix.py`; xử lý PH-20, PH-21, PH-22 hoặc ghi lý do còn để lại | Kết quả Excel thật ghi trong PR |
 
+**Tiến độ GĐ4 (01/12/2026):** 4.1 khối **Chọn cột/dòng** (`lines`: trục, danh sách cột/dòng, gõ được “D, E, H”, “D:F”, “3-5”) và tùy chọn **Quan sát nút** của khối Ribbon (`observe`); biên dịch, chuyển ngược (bài quy trình b01/bài 06 chỉ còn thao tác cấu trúc ở khối `raw`), 6 ca conformance, Vitest biểu mẫu (`feature/T6.9-khoi-cot-dong`).
+
 ### Giai đoạn 5 — Quy trình dùng hàm (T6.9, T7.7, ≈ 14 ngày)
 
 | Bước | Việc | Kiểm thử ngay | Xong khi |

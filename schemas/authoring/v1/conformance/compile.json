@@ -3498,6 +3498,573 @@
     "warnings": [],
     "values": {}
    }
+  },
+  {
+   "name": "khoi-chon-cot-khong-lien-nhau",
+   "doc": {
+    "format": "authoring/1",
+    "exercise": {
+     "title": "T",
+     "sheet": "S"
+    },
+    "groups": [
+     {
+      "id": "g1",
+      "sheet": "S",
+      "steps": [
+       {
+        "id": "s1",
+        "title": "Bước 1",
+        "blocks": [
+         {
+          "id": "bl00001",
+          "kind": "task",
+          "text": "Ẩn cột."
+         },
+         {
+          "id": "bl00002",
+          "kind": "range",
+          "range": "D2:H10",
+          "in_guide": false
+         },
+         {
+          "id": "bl00003",
+          "kind": "lines",
+          "axis": "cols",
+          "lines": [
+           "d",
+           "E",
+           "H"
+          ]
+         },
+         {
+          "id": "bl00004",
+          "kind": "ribbon",
+          "control": "FormatCellsMenu",
+          "tab": "TabHome",
+          "label": "Format"
+         },
+         {
+          "id": "bl00099",
+          "kind": "verify",
+          "criteria": [
+           {
+            "type": "row_col_hidden",
+            "cols": "D",
+            "hidden": true
+           }
+          ]
+         }
+        ],
+        "hints": {
+         "1": {
+          "text": "Nhắc mục tiêu."
+         },
+         "2": {
+          "text": "Nêu công cụ."
+         }
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "expect": {
+    "errors": [],
+    "warnings": [],
+    "values": {
+     "/steps/0/guide": [
+      {
+       "action": "select",
+       "axis": "cols",
+       "lines": [
+        "D",
+        "E",
+        "H"
+       ],
+       "text": "Chọn cột D, E, H."
+      },
+      {
+       "action": "click",
+       "control": "FormatCellsMenu",
+       "tab": "TabHome",
+       "text": "Bấm Format."
+      }
+     ],
+     "/steps/0/targets": {
+      "cells": [
+       {
+        "range": "D2:H10",
+        "role": "target"
+       }
+      ],
+      "ui": [
+       {
+        "tab": "TabHome",
+        "control": "FormatCellsMenu",
+        "label": "Format"
+       }
+      ]
+     },
+     "/steps/0/hints/2/highlight": [
+      {
+       "cells": {
+        "range": "D2:H10",
+        "role": "target"
+       }
+      },
+      {
+       "ui": {
+        "tab": "TabHome",
+        "control": "FormatCellsMenu"
+       }
+      }
+     ],
+     "/steps/0/hints/3/actions": [
+      "Chọn cột D, E, H.",
+      "Bấm Format."
+     ]
+    }
+   }
+  },
+  {
+   "name": "khoi-chon-dong-co-loi-dan",
+   "doc": {
+    "format": "authoring/1",
+    "exercise": {
+     "title": "T",
+     "sheet": "S"
+    },
+    "groups": [
+     {
+      "id": "g1",
+      "sheet": "S",
+      "steps": [
+       {
+        "id": "s1",
+        "title": "Bước 1",
+        "blocks": [
+         {
+          "id": "bl10001",
+          "kind": "task",
+          "text": "Ẩn cột."
+         },
+         {
+          "id": "bl10002",
+          "kind": "range",
+          "range": "D2:H10",
+          "in_guide": false
+         },
+         {
+          "id": "bl10003",
+          "kind": "lines",
+          "axis": "rows",
+          "lines": [
+           "3",
+           "4"
+          ],
+          "instruction": "Kéo chọn tiêu đề dòng 3 → 4."
+         },
+         {
+          "id": "bl10099",
+          "kind": "verify",
+          "criteria": [
+           {
+            "type": "row_col_hidden",
+            "cols": "D",
+            "hidden": true
+           }
+          ]
+         }
+        ],
+        "hints": {
+         "1": {
+          "text": "Nhắc mục tiêu."
+         },
+         "2": {
+          "text": "Nêu công cụ."
+         }
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "expect": {
+    "errors": [],
+    "warnings": [],
+    "values": {
+     "/steps/0/guide": [
+      {
+       "action": "select",
+       "axis": "rows",
+       "lines": [
+        "3",
+        "4"
+       ],
+       "text": "Kéo chọn tiêu đề dòng 3 → 4."
+      }
+     ],
+     "/steps/0/targets": {
+      "cells": [
+       {
+        "range": "D2:H10",
+        "role": "target"
+       }
+      ]
+     },
+     "/steps/0/hints/2/highlight": [
+      {
+       "cells": {
+        "range": "D2:H10",
+        "role": "target"
+       }
+      }
+     ],
+     "/steps/0/hints/3/actions": [
+      "Kéo chọn tiêu đề dòng 3 → 4."
+     ]
+    }
+   }
+  },
+  {
+   "name": "khoi-chon-cot-sai-truc",
+   "doc": {
+    "format": "authoring/1",
+    "exercise": {
+     "title": "T",
+     "sheet": "S"
+    },
+    "groups": [
+     {
+      "id": "g1",
+      "sheet": "S",
+      "steps": [
+       {
+        "id": "s1",
+        "title": "Bước 1",
+        "blocks": [
+         {
+          "id": "bl20001",
+          "kind": "task",
+          "text": "Ẩn cột."
+         },
+         {
+          "id": "bl20002",
+          "kind": "range",
+          "range": "D2:H10",
+          "in_guide": false
+         },
+         {
+          "id": "bl20003",
+          "kind": "lines",
+          "axis": "cols",
+          "lines": [
+           "D",
+           "3"
+          ]
+         },
+         {
+          "id": "bl20099",
+          "kind": "verify",
+          "criteria": [
+           {
+            "type": "row_col_hidden",
+            "cols": "D",
+            "hidden": true
+           }
+          ]
+         }
+        ],
+        "hints": {
+         "1": {
+          "text": "Nhắc mục tiêu."
+         },
+         "2": {
+          "text": "Nêu công cụ."
+         }
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "expect": {
+    "errors": [
+     [
+      "range_invalid",
+      "/groups/0/steps/0/blocks/2/lines"
+     ]
+    ],
+    "warnings": [],
+    "values": {}
+   }
+  },
+  {
+   "name": "khoi-chon-cot-trung",
+   "doc": {
+    "format": "authoring/1",
+    "exercise": {
+     "title": "T",
+     "sheet": "S"
+    },
+    "groups": [
+     {
+      "id": "g1",
+      "sheet": "S",
+      "steps": [
+       {
+        "id": "s1",
+        "title": "Bước 1",
+        "blocks": [
+         {
+          "id": "bl30001",
+          "kind": "task",
+          "text": "Ẩn cột."
+         },
+         {
+          "id": "bl30002",
+          "kind": "range",
+          "range": "D2:H10",
+          "in_guide": false
+         },
+         {
+          "id": "bl30003",
+          "kind": "lines",
+          "axis": "cols",
+          "lines": [
+           "D",
+           "D"
+          ]
+         },
+         {
+          "id": "bl30099",
+          "kind": "verify",
+          "criteria": [
+           {
+            "type": "row_col_hidden",
+            "cols": "D",
+            "hidden": true
+           }
+          ]
+         }
+        ],
+        "hints": {
+         "1": {
+          "text": "Nhắc mục tiêu."
+         },
+         "2": {
+          "text": "Nêu công cụ."
+         }
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "expect": {
+    "errors": [
+     [
+      "range_invalid",
+      "/groups/0/steps/0/blocks/2/lines"
+     ]
+    ],
+    "warnings": [],
+    "values": {}
+   }
+  },
+  {
+   "name": "khoi-chon-cot-thieu-truc",
+   "doc": {
+    "format": "authoring/1",
+    "exercise": {
+     "title": "T",
+     "sheet": "S"
+    },
+    "groups": [
+     {
+      "id": "g1",
+      "sheet": "S",
+      "steps": [
+       {
+        "id": "s1",
+        "title": "Bước 1",
+        "blocks": [
+         {
+          "id": "bl40001",
+          "kind": "task",
+          "text": "Ẩn cột."
+         },
+         {
+          "id": "bl40002",
+          "kind": "range",
+          "range": "D2:H10",
+          "in_guide": false
+         },
+         {
+          "id": "bl40003",
+          "kind": "lines",
+          "lines": [
+           "D"
+          ]
+         },
+         {
+          "id": "bl40099",
+          "kind": "verify",
+          "criteria": [
+           {
+            "type": "row_col_hidden",
+            "cols": "D",
+            "hidden": true
+           }
+          ]
+         }
+        ],
+        "hints": {
+         "1": {
+          "text": "Nhắc mục tiêu."
+         },
+         "2": {
+          "text": "Nêu công cụ."
+         }
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "expect": {
+    "errors": [
+     [
+      "field_missing",
+      "/groups/0/steps/0/blocks/2/axis"
+     ]
+    ],
+    "warnings": [],
+    "values": {}
+   }
+  },
+  {
+   "name": "khoi-nut-quan-sat",
+   "doc": {
+    "format": "authoring/1",
+    "exercise": {
+     "title": "T",
+     "sheet": "S"
+    },
+    "groups": [
+     {
+      "id": "g1",
+      "sheet": "S",
+      "steps": [
+       {
+        "id": "s1",
+        "title": "Bước 1",
+        "blocks": [
+         {
+          "id": "bl50001",
+          "kind": "task",
+          "text": "Ẩn cột."
+         },
+         {
+          "id": "bl50002",
+          "kind": "range",
+          "range": "D2:H10",
+          "in_guide": false
+         },
+         {
+          "id": "bl50003",
+          "kind": "ribbon",
+          "control": "FormatCellsMenu",
+          "tab": "TabHome",
+          "label": "Format",
+          "observe": true
+         },
+         {
+          "id": "bl50004",
+          "kind": "ribbon",
+          "control": "HideUnhideMenu",
+          "in_targets": false,
+          "observe": true,
+          "instruction": "Nhìn mục Hide & Unhide."
+         },
+         {
+          "id": "bl50099",
+          "kind": "verify",
+          "criteria": [
+           {
+            "type": "row_col_hidden",
+            "cols": "D",
+            "hidden": true
+           }
+          ]
+         }
+        ],
+        "hints": {
+         "1": {
+          "text": "Nhắc mục tiêu."
+         },
+         "2": {
+          "text": "Nêu công cụ."
+         }
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "expect": {
+    "errors": [],
+    "warnings": [],
+    "values": {
+     "/steps/0/guide": [
+      {
+       "action": "observe",
+       "control": "FormatCellsMenu",
+       "tab": "TabHome",
+       "text": "Quan sát nút Format."
+      },
+      {
+       "action": "observe",
+       "control": "HideUnhideMenu",
+       "text": "Nhìn mục Hide & Unhide."
+      }
+     ],
+     "/steps/0/targets": {
+      "cells": [
+       {
+        "range": "D2:H10",
+        "role": "target"
+       }
+      ],
+      "ui": [
+       {
+        "tab": "TabHome",
+        "control": "FormatCellsMenu",
+        "label": "Format"
+       }
+      ]
+     },
+     "/steps/0/hints/2/highlight": [
+      {
+       "cells": {
+        "range": "D2:H10",
+        "role": "target"
+       }
+      },
+      {
+       "ui": {
+        "tab": "TabHome",
+        "control": "FormatCellsMenu"
+       }
+      }
+     ],
+     "/steps/0/hints/3/actions": [
+      "Quan sát nút Format.",
+      "Nhìn mục Hide & Unhide."
+     ]
+    }
+   }
   }
  ]
 }

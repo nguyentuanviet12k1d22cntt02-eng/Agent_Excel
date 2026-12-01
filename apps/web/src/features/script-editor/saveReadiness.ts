@@ -6,12 +6,14 @@ import { parseRange } from "@/lib/a1";
 
 import { type AuthoringIssue, fixHint } from "./authoring";
 import { criterionIssues } from "./criteriaCatalog";
+import { linesProblem } from "./lines";
 import { normalizeCheckpoint, type StepContentNode, summarizeNode } from "./stepContentNodes";
 
 const CONTROL_PATTERN = /^[A-Za-z][A-Za-z0-9_]{1,63}$/;
 
 /** Ô trong bảng cấu hình khối có thể bị thiếu / sai (để tô đỏ đúng ô). */
 export type NodeField =
+  | "lines"
   | "message"
   | "anchor"
   | "sheet"
@@ -47,6 +49,10 @@ export function nodeProblems(node: StepContentNode): NodeProblem[] {
     return parseRange(node.range.trim().toUpperCase())
       ? []
       : [{ field: "range", message: "Chưa nhập vùng ô hợp lệ (ví dụ E7:E10)." }];
+  }
+  if (node.kind === "lines") {
+    const problem = linesProblem(node.lines, node.axis);
+    return problem ? [{ field: "lines", message: problem }] : [];
   }
   if (node.kind === "locked") return [];
   if (node.kind === "confirm") {
@@ -127,6 +133,7 @@ export function fieldOfPath(path: string): NodeField {
   if (last === "answer") return "answer";
   if (last === "fail_message") return "failMessage";
   if (last === "control" || last === "tab") return "control";
+  if (last === "lines" || last === "axis") return "lines";
   if (last === "sheet") return "sheet";
   if (last === "range" || last === "blocks") return "range";
   if (named.includes("criteria") || named.includes("uses") || named.includes("checks")) return "criteria";

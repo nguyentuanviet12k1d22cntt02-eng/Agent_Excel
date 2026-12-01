@@ -16,6 +16,7 @@ import {
 } from "./ribbonCatalog";
 import { type RibbonBrowse, RibbonColumns } from "./RibbonColumns";
 import { CheckpointNodeConfig } from "./CheckpointNodeConfig";
+import { LinesNodeConfig } from "./LinesNodeConfig";
 import { SheetPicker } from "./SheetPicker";
 import type { NodeField } from "./saveReadiness";
 import type {
@@ -116,6 +117,9 @@ export function NodeConfigPanel({
           readOnly={readOnly}
           onChange={onChange}
         />
+      )}
+      {node.kind === "lines" && (
+        <LinesNodeConfig node={node} errors={fieldErrors} readOnly={readOnly} onChange={onChange} />
       )}
       {node.kind === "locked" && <LockedNodeView node={node} />}
       {node.kind === "range" && (
@@ -413,6 +417,15 @@ function FunctionNodeConfig({
         readOnly={readOnly}
         onChange={(flags) => onChange({ ...node, ...flags })}
       />
+      <label className="node-config__observe">
+        <input
+          type="checkbox"
+          disabled={readOnly || node.inGuide === false}
+          checked={node.observe ?? false}
+          onChange={(e) => onChange({ ...node, observe: e.target.checked || undefined })}
+        />{" "}
+        Chỉ cho học viên quan sát nút này, không bấm (thao tác “quan sát” trong luồng)
+      </label>
 
       <div className="node-config__browser">
         <Field

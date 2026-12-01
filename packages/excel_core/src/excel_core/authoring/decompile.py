@@ -1,8 +1,9 @@
 """Chuyển ngược kịch bản v1 → tài liệu soạn authoring/1 (soan-thu-cong.md mục 4).
 
 Dùng khi mở phiên bản cũ chưa có tài liệu soạn và khi nhập JSON. Yêu cầu: biên dịch lại ra đúng kịch bản cũ
-(`compile_authoring(decompile_script(s)) == s`, bỏ qua danh sách rỗng tùy chọn). Phần chưa có khối tương ứng
-(chọn cột/dòng, quan sát nút, thao tác cấu trúc) giữ nguyên văn trong khối `raw`.
+(`compile_authoring(decompile_script(s)) == s`, bỏ qua danh sách rỗng tùy chọn). Chọn cột/dòng thành khối
+`lines`, quan sát nút thành khối Ribbon có `observe`; phần chưa có khối tương ứng (thao tác cấu trúc) giữ
+nguyên văn trong khối `raw`.
 
 Bố cục khối của một bước: Yêu cầu bước, thông báo, rồi luồng thao tác theo `guide` (Red Flag xen đúng vị trí
 `after`, chỉ trỏ điều kiện qua `uses`), rồi vùng và nút không vào luồng, rồi các khối giữ điều kiện theo đúng
@@ -93,7 +94,12 @@ def _range_block(
 
 
 def _ribbon_block(
-    block_id: str, target: Mapping[str, Any], *, in_guide: bool, text: str | None = None
+    block_id: str,
+    target: Mapping[str, Any],
+    *,
+    in_guide: bool,
+    text: str | None = None,
+    observe: bool = False,
 ) -> Json:
     block: Json = {"id": block_id, "kind": "ribbon", "control": target["control"]}
     for key in ("tab", "label"):
@@ -102,6 +108,8 @@ def _ribbon_block(
     if text is not None:
         block["instruction"] = text
     block["in_guide"] = in_guide
+    if observe:
+        block["observe"] = True
     return block
 
 
@@ -168,7 +176,18 @@ def _flow(step: Mapping[str, Any], ids: _BlockIds) -> list[Json]:
             blocks += [_range_block(ids(), cell, in_guide=False) for cell in cells[ci:match]]
             blocks.append(_range_block(ids(), cells[match], in_guide=True, text=item["text"]))
             ci = match + 1
-        elif action == "click":
+        elif action == "select":
+            blocks.append(
+                {
+                    "id": ids(),
+                    "kind": "lines",
+                    "axis": item["axis"],
+                    "lines": list(item["lines"]),
+                    "instruction": item["text"],
+                }
+            )
+        elif action in ("click", "observe"):
+            observe = action == "observe"
             match = next(
                 (
                     j
@@ -179,12 +198,11 @@ def _flow(step: Mapping[str, Any], ids: _BlockIds) -> list[Json]:
             )
             if match is None:
                 target = {key: item[key] for key in ("control", "tab") if key in item}
-                blocks.append(
-                    {**_ribbon_block(ids(), target, in_guide=True, text=item["text"]), "in_targets": False}
-                )
+                block = _ribbon_block(ids(), target, in_guide=True, text=item["text"], observe=observe)
+                blocks.append({**block, "in_targets": False})
                 continue
             blocks += [_ribbon_block(ids(), target, in_guide=False) for target in ui[ui_index:match]]
-            blocks.append(_ribbon_block(ids(), ui[match], in_guide=True, text=item["text"]))
+            blocks.append(_ribbon_block(ids(), ui[match], in_guide=True, text=item["text"], observe=observe))
             ui_index = match + 1
         elif action == "select_sheet":
             blocks.append({"id": ids(), "kind": "sheet", "sheet": item["sheet"], "instruction": item["text"]})

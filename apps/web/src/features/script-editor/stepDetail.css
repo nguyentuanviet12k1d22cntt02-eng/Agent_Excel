@@ -1611,3 +1611,11 @@ details.node-config__gate-rules[open] > summary {
   gap: 8px;
   align-items: center;
 }
+
+/* Khối chức năng chỉ để quan sát (GĐ4 bước 4.1) */
+.node-config__observe {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.875rem;
+}
