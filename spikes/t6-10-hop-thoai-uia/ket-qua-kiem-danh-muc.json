@@ -1,0 +1,1416 @@
+{
+ "excel_build": 20326.0,
+ "excel_ui_lcid": 1033,
+ "dialogs": [
+  {
+   "id": "FormatCells",
+   "controls": {
+    "ok": {
+     "found": true,
+     "ms": 159.1,
+     "rect": [
+      372,
+      452,
+      76,
+      24
+     ]
+    },
+    "cancel": {
+     "found": true,
+     "ms": 111.9,
+     "rect": [
+      456,
+      452,
+      76,
+      24
+     ]
+    },
+    "category": {
+     "found": true,
+     "ms": 98.8,
+     "rect": [
+      23,
+      85,
+      122,
+      264
+     ]
+    },
+    "category_general": {
+     "found": true,
+     "ms": 119.2,
+     "rect": [
+      23,
+      85,
+      122,
+      13
+     ]
+    },
+    "category_number": {
+     "found": true,
+     "ms": 106.5,
+     "rect": [
+      23,
+      98,
+      122,
+      13
+     ]
+    },
+    "category_currency": {
+     "found": true,
+     "ms": 124.8,
+     "rect": [
+      23,
+      111,
+      122,
+      13
+     ]
+    },
+    "category_accounting": {
+     "found": true,
+     "ms": 115.7,
+     "rect": [
+      23,
+      124,
+      122,
+      13
+     ]
+    },
+    "category_date": {
+     "found": true,
+     "ms": 127.3,
+     "rect": [
+      23,
+      137,
+      122,
+      13
+     ]
+    },
+    "category_time": {
+     "found": true,
+     "ms": 136.5,
+     "rect": [
+      23,
+      150,
+      122,
+      13
+     ]
+    },
+    "category_percentage": {
+     "found": true,
+     "ms": 79.7,
+     "rect": [
+      23,
+      163,
+      122,
+      13
+     ]
+    },
+    "category_fraction": {
+     "found": true,
+     "ms": 133.0,
+     "rect": [
+      23,
+      176,
+      122,
+      13
+     ]
+    },
+    "category_scientific": {
+     "found": true,
+     "ms": 131.9,
+     "rect": [
+      23,
+      189,
+      122,
+      13
+     ]
+    },
+    "category_text": {
+     "found": true,
+     "ms": 128.8,
+     "rect": [
+      23,
+      202,
+      122,
+      13
+     ]
+    },
+    "category_special": {
+     "found": true,
+     "ms": 140.3,
+     "rect": [
+      23,
+      215,
+      122,
+      13
+     ]
+    },
+    "category_custom": {
+     "found": true,
+     "ms": 131.4,
+     "rect": [
+      23,
+      228,
+      122,
+      13
+     ]
+    },
+    "decimal_places": {
+     "found": true,
+     "ms": 150.6,
+     "rect": [
+      241,
+      128,
+      59,
+      20
+     ]
+    },
+    "currency_symbol": {
+     "found": true,
+     "ms": 132.2,
+     "rect": [
+      203,
+      151,
+      320,
+      22
+     ]
+    },
+    "negative_numbers": {
+     "found": true,
+     "ms": 152.7,
+     "rect": [
+      154,
+      192,
+      369,
+      160
+     ]
+    },
+    "custom_type": {
+     "found": true,
+     "ms": 135.1,
+     "rect": [
+      154,
+      144,
+      369,
+      20
+     ]
+    },
+    "date_type": {
+     "found": true,
+     "ms": 127.3,
+     "rect": [
+      154,
+      144,
+      369,
+      95
+     ]
+    },
+    "date_locale": {
+     "found": true,
+     "ms": 138.7,
+     "rect": [
+      154,
+      258,
+      369,
+      22
+     ]
+    },
+    "horizontal": {
+     "found": true,
+     "ms": 132.5,
+     "rect": [
+      32,
+      105,
+      149,
+      22
+     ]
+    },
+    "vertical": {
+     "found": true,
+     "ms": 120.8,
+     "rect": [
+      32,
+      146,
+      149,
+      22
+     ]
+    },
+    "indent": {
+     "found": true,
+     "ms": 105.0,
+     "rect": [
+      190,
+      126,
+      59,
+      20
+     ]
+    },
+    "wrap_text": {
+     "found": true,
+     "ms": 117.9,
+     "rect": [
+      32,
+      215,
+      70,
+      16
+     ]
+    },
+    "shrink_to_fit": {
+     "found": true,
+     "ms": 111.2,
+     "rect": [
+      32,
+      234,
+      81,
+      16
+     ]
+    },
+    "merge_cells": {
+     "found": true,
+     "ms": 120.1,
+     "rect": [
+      32,
+      253,
+      78,
+      16
+     ]
+    },
+    "orientation_degrees": {
+     "found": true,
+     "ms": 132.2,
+     "rect": [
+      410,
+      217,
+      59,
+      20
+     ]
+    },
+    "text_direction": {
+     "found": true,
+     "ms": 156.2,
+     "rect": [
+      32,
+      313,
+      98,
+      22
+     ]
+    },
+    "font_name": {
+     "found": true,
+     "ms": 171.9,
+     "rect": [
+      23,
+      85,
+      266,
+      20
+     ]
+    },
+    "font_style": {
+     "found": true,
+     "ms": 189.7,
+     "rect": [
+      298,
+      85,
+      121,
+      20
+     ]
+    },
+    "font_size": {
+     "found": true,
+     "ms": 181.9,
+     "rect": [
+      428,
+      85,
+      95,
+      20
+     ]
+    },
+    "underline": {
+     "found": true,
+     "ms": 161.8,
+     "rect": [
+      23,
+      206,
+      266,
+      22
+     ]
+    },
+    "font_color": {
+     "found": true,
+     "ms": 189.8,
+     "rect": [
+      298,
+      207,
+      121,
+      20
+     ]
+    },
+    "strikethrough": {
+     "found": true,
+     "ms": 167.6,
+     "rect": [
+      32,
+      251,
+      92,
+      16
+     ]
+    },
+    "superscript": {
+     "found": true,
+     "ms": 174.4,
+     "rect": [
+      32,
+      270,
+      78,
+      16
+     ]
+    },
+    "subscript": {
+     "found": true,
+     "ms": 217.8,
+     "rect": [
+      32,
+      289,
+      68,
+      16
+     ]
+    },
+    "line_none": {
+     "found": true,
+     "ms": 110.2,
+     "rect": [
+      33,
+      106,
+      55,
+      17
+     ]
+    },
+    "line_thin": {
+     "found": true,
+     "ms": 124.5,
+     "rect": [
+      33,
+      203,
+      55,
+      16
+     ]
+    },
+    "line_medium": {
+     "found": true,
+     "ms": 135.0,
+     "rect": [
+      97,
+      171,
+      55,
+      16
+     ]
+    },
+    "line_thick": {
+     "found": true,
+     "ms": 119.8,
+     "rect": [
+      97,
+      187,
+      55,
+      16
+     ]
+    },
+    "line_double": {
+     "found": true,
+     "ms": 128.2,
+     "rect": [
+      97,
+      203,
+      55,
+      16
+     ]
+    },
+    "line_dotted": {
+     "found": true,
+     "ms": 99.3,
+     "rect": [
+      33,
+      139,
+      55,
+      16
+     ]
+    },
+    "line_dashed": {
+     "found": true,
+     "ms": 119.3,
+     "rect": [
+      33,
+      187,
+      55,
+      16
+     ]
+    },
+    "border_color": {
+     "found": true,
+     "ms": 176.4,
+     "rect": [
+      32,
+      247,
+      121,
+      20
+     ]
+    },
+    "preset_none": {
+     "found": true,
+     "ms": 169.8,
+     "rect": [
+      213,
+      89,
+      44,
+      39
+     ]
+    },
+    "preset_outline": {
+     "found": true,
+     "ms": 175.4,
+     "rect": [
+      266,
+      89,
+      44,
+      39
+     ]
+    },
+    "preset_inside": {
+     "found": true,
+     "ms": 194.7,
+     "rect": [
+      319,
+      89,
+      44,
+      39
+     ]
+    },
+    "border_top": {
+     "found": true,
+     "ms": 210.2,
+     "rect": [
+      180,
+      172,
+      24,
+      23
+     ]
+    },
+    "border_bottom": {
+     "found": true,
+     "ms": 204.3,
+     "rect": [
+      180,
+      247,
+      24,
+      23
+     ]
+    },
+    "border_left": {
+     "found": true,
+     "ms": 182.7,
+     "rect": [
+      213,
+      273,
+      24,
+      23
+     ]
+    },
+    "border_right": {
+     "found": true,
+     "ms": 198.2,
+     "rect": [
+      339,
+      273,
+      24,
+      23
+     ]
+    },
+    "border_inside_horizontal": {
+     "found": true,
+     "ms": 212.7,
+     "rect": [
+      180,
+      209,
+      24,
+      23
+     ]
+    },
+    "border_inside_vertical": {
+     "found": true,
+     "ms": 185.5,
+     "rect": [
+      276,
+      273,
+      24,
+      23
+     ]
+    },
+    "border_diagonal_down": {
+     "found": true,
+     "ms": 188.8,
+     "rect": [
+      372,
+      273,
+      24,
+      23
+     ]
+    },
+    "border_diagonal_up": {
+     "found": true,
+     "ms": 189.2,
+     "rect": [
+      180,
+      273,
+      24,
+      23
+     ]
+    },
+    "fill_no_color": {
+     "found": true,
+     "ms": 77.6,
+     "rect": [
+      33,
+      87,
+      180,
+      23
+     ]
+    },
+    "fill_dark_red": {
+     "found": true,
+     "ms": 378.6,
+     "rect": [
+      33,
+      238,
+      18,
+      18
+     ]
+    },
+    "fill_red": {
+     "found": true,
+     "ms": 357.1,
+     "rect": [
+      51,
+      238,
+      18,
+      18
+     ]
+    },
+    "fill_orange": {
+     "found": true,
+     "ms": 371.1,
+     "rect": [
+      69,
+      238,
+      18,
+      18
+     ]
+    },
+    "fill_yellow": {
+     "found": true,
+     "ms": 367.1,
+     "rect": [
+      87,
+      238,
+      18,
+      18
+     ]
+    },
+    "fill_light_green": {
+     "found": true,
+     "ms": 416.9,
+     "rect": [
+      105,
+      238,
+      18,
+      18
+     ]
+    },
+    "fill_green": {
+     "found": true,
+     "ms": 410.1,
+     "rect": [
+      123,
+      238,
+      18,
+      18
+     ]
+    },
+    "fill_light_blue": {
+     "found": true,
+     "ms": 434.7,
+     "rect": [
+      141,
+      238,
+      18,
+      18
+     ]
+    },
+    "fill_blue": {
+     "found": true,
+     "ms": 410.1,
+     "rect": [
+      159,
+      238,
+      18,
+      18
+     ]
+    },
+    "fill_dark_blue": {
+     "found": true,
+     "ms": 360.4,
+     "rect": [
+      177,
+      238,
+      18,
+      18
+     ]
+    },
+    "fill_purple": {
+     "found": true,
+     "ms": 362.2,
+     "rect": [
+      195,
+      238,
+      18,
+      18
+     ]
+    },
+    "fill_more_colors": {
+     "found": true,
+     "ms": 458.2,
+     "rect": [
+      118,
+      268,
+      91,
+      24
+     ]
+    },
+    "fill_effects": {
+     "found": true,
+     "ms": 430.7,
+     "rect": [
+      30,
+      268,
+      80,
+      24
+     ]
+    },
+    "pattern_color": {
+     "found": true,
+     "ms": 457.4,
+     "rect": [
+      282,
+      85,
+      174,
+      23
+     ]
+    },
+    "pattern_style": {
+     "found": true,
+     "ms": 44.8,
+     "rect": [
+      282,
+      127,
+      174,
+      23
+     ]
+    },
+    "locked": {
+     "found": true,
+     "ms": 79.2,
+     "rect": [
+      23,
+      69,
+      56,
+      16
+     ]
+    },
+    "hidden": {
+     "found": true,
+     "ms": 76.6,
+     "rect": [
+      23,
+      88,
+      58,
+      16
+     ]
+    }
+   },
+   "class_ok": true,
+   "title_ok": true,
+   "tabs": {
+    "number": true,
+    "alignment": true,
+    "font": true,
+    "border": true,
+    "fill": true,
+    "protection": true
+   },
+   "closed": true
+  },
+  {
+   "id": "Sort",
+   "controls": {
+    "add_level": {
+     "found": true,
+     "ms": 55.6,
+     "rect": [
+      14,
+      38,
+      87,
+      26
+     ]
+    },
+    "delete_level": {
+     "found": true,
+     "ms": 51.4,
+     "rect": [
+      103,
+      38,
+      99,
+      26
+     ]
+    },
+    "copy_level": {
+     "found": true,
+     "ms": 45.7,
+     "rect": [
+      204,
+      38,
+      92,
+      26
+     ]
+    },
+    "move_up": {
+     "found": true,
+     "ms": 44.2,
+     "rect": [
+      300,
+      38,
+      26,
+      26
+     ]
+    },
+    "move_down": {
+     "found": true,
+     "ms": 56.0,
+     "rect": [
+      328,
+      38,
+      26,
+      26
+     ]
+    },
+    "options": {
+     "found": true,
+     "ms": 65.7,
+     "rect": [
+      356,
+      38,
+      71,
+      26
+     ]
+    },
+    "has_headers": {
+     "found": true,
+     "ms": 23.5,
+     "rect": [
+      458,
+      43,
+      128,
+      16
+     ]
+    },
+    "sort_by": {
+     "found": true,
+     "ms": 24.8,
+     "rect": [
+      69,
+      90,
+      130,
+      21
+     ]
+    },
+    "sort_on": {
+     "found": true,
+     "ms": 29.2,
+     "rect": [
+      210,
+      90,
+      181,
+      21
+     ]
+    },
+    "order": {
+     "found": true,
+     "ms": 59.2,
+     "rect": [
+      402,
+      90,
+      181,
+      21
+     ]
+    },
+    "ok": {
+     "found": true,
+     "ms": 51.3,
+     "rect": [
+      427,
+      237,
+      75,
+      23
+     ]
+    },
+    "cancel": {
+     "found": true,
+     "ms": 51.8,
+     "rect": [
+      511,
+      237,
+      75,
+      23
+     ]
+    },
+    "then_by": {
+     "found": true,
+     "ms": 160.2,
+     "rect": [
+      69,
+      113,
+      130,
+      21
+     ]
+    }
+   },
+   "class_ok": true,
+   "title_ok": true,
+   "closed": true
+  },
+  {
+   "id": "PageSetup",
+   "controls": {
+    "print": {
+     "found": true,
+     "ms": 160.7,
+     "rect": [
+      274,
+      380,
+      76,
+      24
+     ]
+    },
+    "print_preview": {
+     "found": true,
+     "ms": 161.2,
+     "rect": [
+      358,
+      380,
+      85,
+      24
+     ]
+    },
+    "ok": {
+     "found": true,
+     "ms": 165.7,
+     "rect": [
+      376,
+      421,
+      76,
+      24
+     ]
+    },
+    "cancel": {
+     "found": true,
+     "ms": 171.7,
+     "rect": [
+      460,
+      421,
+      76,
+      24
+     ]
+    },
+    "portrait": {
+     "found": true,
+     "ms": 132.0,
+     "rect": [
+      83,
+      89,
+      58,
+      16
+     ]
+    },
+    "landscape": {
+     "found": true,
+     "ms": 116.8,
+     "rect": [
+      219,
+      89,
+      74,
+      16
+     ]
+    },
+    "adjust_to": {
+     "found": true,
+     "ms": 106.7,
+     "rect": [
+      32,
+      161,
+      70,
+      16
+     ]
+    },
+    "scale_percent": {
+     "found": true,
+     "ms": 122.0,
+     "rect": [
+      111,
+      159,
+      47,
+      20
+     ]
+    },
+    "fit_to": {
+     "found": true,
+     "ms": 132.2,
+     "rect": [
+      32,
+      184,
+      50,
+      16
+     ]
+    },
+    "fit_pages_wide": {
+     "found": true,
+     "ms": 146.0,
+     "rect": [
+      111,
+      182,
+      59,
+      20
+     ]
+    },
+    "fit_pages_tall": {
+     "found": true,
+     "ms": 127.4,
+     "rect": [
+      262,
+      182,
+      59,
+      20
+     ]
+    },
+    "paper_size": {
+     "found": true,
+     "ms": 125.5,
+     "rect": [
+      97,
+      231,
+      430,
+      22
+     ]
+    },
+    "first_page_number": {
+     "found": true,
+     "ms": 147.8,
+     "rect": [
+      129,
+      289,
+      42,
+      20
+     ]
+    },
+    "margin_top": {
+     "found": true,
+     "ms": 134.4,
+     "rect": [
+      251,
+      85,
+      47,
+      20
+     ]
+    },
+    "margin_bottom": {
+     "found": true,
+     "ms": 137.0,
+     "rect": [
+      251,
+      277,
+      47,
+      20
+     ]
+    },
+    "margin_left": {
+     "found": true,
+     "ms": 126.0,
+     "rect": [
+      151,
+      181,
+      47,
+      20
+     ]
+    },
+    "margin_right": {
+     "found": true,
+     "ms": 159.1,
+     "rect": [
+      351,
+      181,
+      47,
+      20
+     ]
+    },
+    "margin_header": {
+     "found": true,
+     "ms": 135.7,
+     "rect": [
+      351,
+      85,
+      47,
+      20
+     ]
+    },
+    "margin_footer": {
+     "found": true,
+     "ms": 139.2,
+     "rect": [
+      351,
+      277,
+      47,
+      20
+     ]
+    },
+    "center_horizontally": {
+     "found": true,
+     "ms": 149.6,
+     "rect": [
+      32,
+      320,
+      82,
+      16
+     ]
+    },
+    "center_vertically": {
+     "found": true,
+     "ms": 147.3,
+     "rect": [
+      32,
+      339,
+      66,
+      16
+     ]
+    },
+    "header": {
+     "found": true,
+     "ms": 85.3,
+     "rect": [
+      23,
+      137,
+      504,
+      22
+     ]
+    },
+    "footer": {
+     "found": true,
+     "ms": 76.3,
+     "rect": [
+      23,
+      220,
+      504,
+      22
+     ]
+    },
+    "custom_header": {
+     "found": true,
+     "ms": 86.2,
+     "rect": [
+      165,
+      169,
+      107,
+      24
+     ]
+    },
+    "custom_footer": {
+     "found": true,
+     "ms": 101.9,
+     "rect": [
+      280,
+      169,
+      104,
+      24
+     ]
+    },
+    "different_first_page": {
+     "found": true,
+     "ms": 90.8,
+     "rect": [
+      23,
+      324,
+      118,
+      16
+     ]
+    },
+    "print_area": {
+     "found": true,
+     "ms": 136.0,
+     "rect": [
+      84,
+      69,
+      443,
+      20
+     ]
+    },
+    "rows_to_repeat": {
+     "found": true,
+     "ms": 121.1,
+     "rect": [
+      172,
+      112,
+      355,
+      20
+     ]
+    },
+    "columns_to_repeat": {
+     "found": true,
+     "ms": 122.0,
+     "rect": [
+      172,
+      135,
+      355,
+      20
+     ]
+    },
+    "gridlines": {
+     "found": true,
+     "ms": 127.9,
+     "rect": [
+      32,
+      183,
+      66,
+      16
+     ]
+    },
+    "black_and_white": {
+     "found": true,
+     "ms": 148.8,
+     "rect": [
+      32,
+      202,
+      101,
+      16
+     ]
+    },
+    "row_column_headings": {
+     "found": true,
+     "ms": 133.0,
+     "rect": [
+      32,
+      240,
+      158,
+      16
+     ]
+    },
+    "page_order_down": {
+     "found": true,
+     "ms": 149.4,
+     "rect": [
+      32,
+      284,
+      106,
+      16
+     ]
+    },
+    "page_order_over": {
+     "found": true,
+     "ms": 145.8,
+     "rect": [
+      32,
+      303,
+      107,
+      16
+     ]
+    }
+   },
+   "class_ok": true,
+   "title_ok": true,
+   "tabs": {
+    "page": true,
+    "margins": true,
+    "header_footer": true,
+    "sheet": true
+   },
+   "closed": true
+  },
+  {
+   "id": "InsertChart",
+   "controls": {
+    "ok": {
+     "found": true,
+     "ms": 72.1,
+     "rect": [
+      475,
+      569,
+      75,
+      23
+     ]
+    },
+    "cancel": {
+     "found": true,
+     "ms": 56.8,
+     "rect": [
+      559,
+      569,
+      75,
+      23
+     ]
+    },
+    "chart_types": {
+     "found": true,
+     "ms": 61.2,
+     "rect": [
+      27,
+      80,
+      115,
+      473
+     ]
+    },
+    "type_column": {
+     "found": true,
+     "ms": 86.3,
+     "rect": [
+      27,
+      128,
+      115,
+      24
+     ]
+    },
+    "type_line": {
+     "found": true,
+     "ms": 93.7,
+     "rect": [
+      27,
+      152,
+      115,
+      24
+     ]
+    },
+    "type_pie": {
+     "found": true,
+     "ms": 98.9,
+     "rect": [
+      27,
+      176,
+      115,
+      24
+     ]
+    },
+    "type_bar": {
+     "found": true,
+     "ms": 98.3,
+     "rect": [
+      27,
+      200,
+      115,
+      24
+     ]
+    },
+    "type_area": {
+     "found": true,
+     "ms": 81.1,
+     "rect": [
+      27,
+      224,
+      115,
+      24
+     ]
+    },
+    "type_scatter": {
+     "found": true,
+     "ms": 93.4,
+     "rect": [
+      27,
+      248,
+      115,
+      24
+     ]
+    },
+    "type_combo": {
+     "found": true,
+     "ms": 52.8,
+     "rect": [
+      27,
+      512,
+      115,
+      24
+     ]
+    },
+    "clustered_column": {
+     "found": true,
+     "ms": 144.4,
+     "rect": [
+      165,
+      80,
+      56,
+      56
+     ]
+    },
+    "stacked_column": {
+     "found": true,
+     "ms": 148.0,
+     "rect": [
+      221,
+      80,
+      56,
+      56
+     ]
+    },
+    "line": {
+     "found": true,
+     "ms": 144.1,
+     "rect": [
+      165,
+      80,
+      56,
+      56
+     ]
+    },
+    "line_with_markers": {
+     "found": true,
+     "ms": 147.5,
+     "rect": [
+      333,
+      80,
+      56,
+      56
+     ]
+    },
+    "pie_3d": {
+     "found": true,
+     "ms": 121.8,
+     "rect": [
+      221,
+      80,
+      56,
+      56
+     ]
+    },
+    "doughnut": {
+     "found": true,
+     "ms": 148.6,
+     "rect": [
+      389,
+      80,
+      56,
+      56
+     ]
+    }
+   },
+   "class_ok": true,
+   "title_ok": true,
+   "tabs": {
+    "recommended": true,
+    "all": true
+   },
+   "closed": true
+  }
+ ]
+}
