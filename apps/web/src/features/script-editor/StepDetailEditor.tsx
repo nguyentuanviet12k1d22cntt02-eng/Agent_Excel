@@ -9,7 +9,7 @@ import { Modal } from "@/components/Modal";
 import { DiagramCard } from "./components/DiagramCard";
 import { CollapseIcon, EditIcon } from "./components/EditorIcons";
 import { NodeConfigPanel } from "./NodeConfigPanel";
-import type { AuthoringIssue } from "./authoring";
+import type { AuthoringIssue, OperationInput } from "./authoring";
 import {
   createDefaultNode,
   duplicateNode,
@@ -67,6 +67,7 @@ const NODE_KIND_ORDER: StepNodeKind[] = [
   "sheet",
   "range",
   "lines",
+  "operation",
   "function",
   "checkpoint",
   "verify",
@@ -86,7 +87,13 @@ export function StepDetailEditor({
   onChangeNodes,
   onDeleteStep,
   diagramHost,
+  operationSequence,
 }: {
+  /** Mọi thao tác cấu trúc của bài (khối đang sửa của bước này) và vị trí của khối `blockId`. */
+  operationSequence?: (
+    nodes: StepContentNode[],
+    blockId: string,
+  ) => { operations: OperationInput[]; index: number };
   /** Ô trong khung của bước đang chọn (trên sơ đồ kịch bản): sơ đồ nội dung được vẽ lồng vào đó. */
   diagramHost?: HTMLElement | null;
   exerciseId?: string;
@@ -462,6 +469,16 @@ export function StepDetailEditor({
         sheets={sheets}
         readOnly={readOnly}
         onChange={handleUpdateNode}
+        sequence={operationSequence ? (blockId) => operationSequence(nodes, blockId) : undefined}
+        onInsertAfter={
+          readOnly
+            ? undefined
+            : (inserted) => {
+                const at = activeNode ? nodes.indexOf(activeNode) + 1 : nodes.length;
+                commitNodes([...nodes.slice(0, at), inserted, ...nodes.slice(at)]);
+                setSelectedNodeId(inserted.id);
+              }
+        }
       />
     </div>
   );
@@ -475,6 +492,7 @@ export function StepDetailEditor({
         <AddNodeKindDialog
           stepIndex={index}
           checkpointsFull={nodes.filter((n) => n.kind === "checkpoint").length >= MAX_CHECKPOINTS}
+          operationTaken={nodes.some((n) => n.kind === "operation")}
           onClose={() => setAddAt(null)}
           onAdd={(kind) => {
             const newNode = createDefaultNode(kind, nodes, step, sheets);
@@ -508,11 +526,14 @@ export function StepDetailEditor({
 function AddNodeKindDialog({
   stepIndex,
   checkpointsFull,
+  operationTaken = false,
   onClose,
   onAdd,
 }: {
   stepIndex: number;
   checkpointsFull: boolean;
+  /** Bước đã có một thao tác cấu trúc (mỗi bước tối đa một). */
+  operationTaken?: boolean;
   onClose: () => void;
   onAdd: (kind: StepNodeKind) => void;
 }) {
@@ -540,7 +561,9 @@ function AddNodeKindDialog({
               {NODE_KIND_ORDER.map((itemKind, idx) => {
                 const meta = NODE_KIND_META[itemKind];
                 const checked = kind === itemKind;
-                const taken = itemKind === "checkpoint" && checkpointsFull;
+                const taken =
+                  (itemKind === "checkpoint" && checkpointsFull) ||
+                  (itemKind === "operation" && operationTaken);
                 return (
                   <label
                     key={itemKind}
@@ -561,7 +584,11 @@ function AddNodeKindDialog({
                         {idx + 1}. {meta.label}
                       </strong>
                       <p className="muted small">
-                        {taken ? `Bước này đã đủ ${String(MAX_CHECKPOINTS)} cờ kiểm tra.` : meta.shortDesc}
+                        {taken
+                          ? itemKind === "operation"
+                            ? "Mỗi bước chỉ có một thao tác cấu trúc."
+                            : `Bước này đã đủ ${String(MAX_CHECKPOINTS)} cờ kiểm tra.`
+                          : meta.shortDesc}
                       </p>
                     </div>
                   </label>

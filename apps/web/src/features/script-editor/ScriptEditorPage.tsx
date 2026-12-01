@@ -33,6 +33,7 @@ import {
   removeStep,
   renameStep,
   scriptView,
+  operationSequence,
   setStepNodes,
   stepGroups,
 } from "./authoring";
@@ -469,6 +470,7 @@ function AuthoringEditor({ exercise, initial }: { exercise: Exercise; initial: A
           nodes={nodesOfStep(steps[activeIndex]?.step ?? { id: "", blocks: [] })}
           focus={focus}
           onChangeNodes={(nodes) => update((current) => setStepNodes(current, activeIndex, nodes))}
+          operationSequence={(nodes, blockId) => operationSequence(doc, activeIndex, nodes, blockId)}
           onDeleteStep={() => setDeletingIndex(activeIndex)}
           onClose={() => setSelectedId(null)}
           diagramHost={detailHost}

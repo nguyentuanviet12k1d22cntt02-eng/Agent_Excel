@@ -16,7 +16,9 @@ import {
 } from "./ribbonCatalog";
 import { type RibbonBrowse, RibbonColumns } from "./RibbonColumns";
 import { CheckpointNodeConfig } from "./CheckpointNodeConfig";
+import type { OperationInput } from "./authoring";
 import { LinesNodeConfig } from "./LinesNodeConfig";
+import { OperationNodeConfig } from "./OperationNodeConfig";
 import { SheetPicker } from "./SheetPicker";
 import type { NodeField } from "./saveReadiness";
 import type {
@@ -46,8 +48,14 @@ export function NodeConfigPanel({
   sheets,
   readOnly,
   onChange,
+  sequence,
+  onInsertAfter,
 }: {
   exerciseId?: string;
+  /** Mọi thao tác cấu trúc của bài và vị trí của khối (để xem trước thao tác cấu trúc). */
+  sequence?: (blockId: string) => { operations: OperationInput[]; index: number };
+  /** Chèn khối mới ngay sau khối đang mở (Red Flag đề xuất từ thao tác cấu trúc). */
+  onInsertAfter?: (node: StepContentNode) => void;
   stepIndex: number;
   node: StepContentNode | undefined;
   fieldErrors?: FieldErrors;
@@ -120,6 +128,18 @@ export function NodeConfigPanel({
       )}
       {node.kind === "lines" && (
         <LinesNodeConfig node={node} errors={fieldErrors} readOnly={readOnly} onChange={onChange} />
+      )}
+      {node.kind === "operation" && (
+        <OperationNodeConfig
+          node={node}
+          nodes={nodes ?? []}
+          errors={fieldErrors}
+          readOnly={readOnly}
+          exerciseId={exerciseId}
+          sequence={sequence}
+          onChange={onChange}
+          onInsertAfter={onInsertAfter}
+        />
       )}
       {node.kind === "locked" && <LockedNodeView node={node} />}
       {node.kind === "range" && (

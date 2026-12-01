@@ -1,0 +1,565 @@
+{
+  "format": "authoring/1",
+  "exercise": {
+    "title": "Bảng kê hàng hóa: thao tác với cột (kiểu bài 06)",
+    "summary": "Làm lần lượt sáu thao tác cấu trúc trên cột theo đề.",
+    "sheet": "Bài tập",
+    "skills": [
+      "sheet_structure"
+    ]
+  },
+  "completion": {
+    "message": "Xong rồi! Bảng đã đúng bố cục như mẫu."
+  },
+  "groups": [
+    {
+      "id": "g_bai_tap",
+      "sheet": "Bài tập",
+      "steps": [
+        {
+          "id": "thao_tac_1",
+          "title": "Hiện cột E",
+          "blocks": [
+            {
+              "id": "b060001",
+              "kind": "task",
+              "text": "Hiện cột E đang bị ẩn."
+            },
+            {
+              "id": "b060010",
+              "kind": "range",
+              "range": "D2:F10",
+              "label": "cột D–F (kẹp cột E đang ẩn)",
+              "in_guide": false
+            },
+            {
+              "id": "b060100",
+              "kind": "lines",
+              "axis": "cols",
+              "lines": [
+                "D",
+                "E",
+                "F"
+              ],
+              "instruction": "Kéo chọn tiêu đề cột D → F (bao cả cột E đang ẩn, không giữ Ctrl)"
+            },
+            {
+              "id": "b060101",
+              "kind": "ribbon",
+              "control": "FormatCellsMenu",
+              "instruction": "Bấm nút Format (thẻ Home, nhóm Cells)",
+              "tab": "TabHome",
+              "label": "Format (chiều cao dòng, độ rộng cột, ẩn/hiện)"
+            },
+            {
+              "id": "b060102",
+              "kind": "ribbon",
+              "control": "HideUnhideMenu",
+              "instruction": "Trỏ vào Hide & Unhide",
+              "in_targets": false
+            },
+            {
+              "id": "b060103",
+              "kind": "ribbon",
+              "control": "ColumnsUnhide",
+              "instruction": "Chọn Unhide Columns",
+              "in_targets": false
+            },
+            {
+              "id": "b060201",
+              "kind": "operation",
+              "action": "unhide",
+              "axis": "cols",
+              "lines": [
+                "E"
+              ]
+            },
+            {
+              "id": "b060301",
+              "kind": "checkpoint",
+              "criteria": [
+                {
+                  "type": "row_col_hidden",
+                  "cols": "E",
+                  "hidden": false,
+                  "description": "Cột E đang hiện.",
+                  "sheet": "Bài tập"
+                }
+              ],
+              "pass_message": "Đúng rồi: hiện cột e xong."
+            }
+          ],
+          "hints": {
+            "1": {
+              "text": "Cột bị ẩn nằm giữa hai cột đang hiện."
+            },
+            "2": {
+              "text": "Chọn cột hai bên rồi dùng Format › Hide & Unhide › Unhide Columns."
+            }
+          }
+        },
+        {
+          "id": "thao_tac_2",
+          "title": "Chèn cột sau G",
+          "blocks": [
+            {
+              "id": "b061001",
+              "kind": "task",
+              "text": "Chèn một cột trống vào sau cột G."
+            },
+            {
+              "id": "b061010",
+              "kind": "range",
+              "range": "H2:H10",
+              "label": "cột H (chèn vào trước cột này)",
+              "in_guide": false
+            },
+            {
+              "id": "b061100",
+              "kind": "lines",
+              "axis": "cols",
+              "lines": [
+                "H"
+              ],
+              "instruction": "Bấm tiêu đề cột H (cột mới sẽ chèn vào trước)"
+            },
+            {
+              "id": "b061101",
+              "kind": "ribbon",
+              "control": "InsertCellstMenu_Dropdown",
+              "instruction": "Bấm mũi tên ▾ của nút Insert (thẻ Home)",
+              "tab": "TabHome",
+              "in_targets": false
+            },
+            {
+              "id": "b061102",
+              "kind": "ribbon",
+              "control": "SheetColumnsInsert",
+              "instruction": "Chọn Insert Sheet Columns",
+              "in_targets": false
+            },
+            {
+              "id": "b061201",
+              "kind": "operation",
+              "action": "insert",
+              "axis": "cols",
+              "lines": [
+                "H"
+              ]
+            },
+            {
+              "id": "b061301",
+              "kind": "checkpoint",
+              "criteria": [
+                {
+                  "type": "value_equals",
+                  "range": "I4",
+                  "expected": {
+                    "from": "literal",
+                    "value": "Số lượng"
+                  },
+                  "description": "“Số lượng” nằm đúng chỗ sau khi chèn (I4).",
+                  "sheet": "Bài tập"
+                },
+                {
+                  "type": "value_equals",
+                  "range": "J4",
+                  "expected": {
+                    "from": "literal",
+                    "value": "Đơn giá"
+                  },
+                  "description": "“Đơn giá” nằm đúng chỗ sau khi chèn (J4).",
+                  "sheet": "Bài tập"
+                },
+                {
+                  "type": "value_equals",
+                  "range": "K4",
+                  "expected": {
+                    "from": "literal",
+                    "value": "Thành tiền"
+                  },
+                  "description": "“Thành tiền” nằm đúng chỗ sau khi chèn (K4).",
+                  "sheet": "Bài tập"
+                }
+              ],
+              "pass_message": "Đúng rồi: chèn cột sau g xong."
+            }
+          ],
+          "hints": {
+            "1": {
+              "text": "Cột mới được chèn vào bên trái cột đang chọn."
+            },
+            "2": {
+              "text": "Chọn cột H rồi dùng Insert › Insert Sheet Columns."
+            }
+          }
+        },
+        {
+          "id": "thao_tac_3",
+          "title": "Ẩn cột H",
+          "blocks": [
+            {
+              "id": "b062001",
+              "kind": "task",
+              "text": "Ẩn cột H vừa chèn."
+            },
+            {
+              "id": "b062010",
+              "kind": "range",
+              "range": "H2:H10",
+              "label": "cột H",
+              "in_guide": false
+            },
+            {
+              "id": "b062100",
+              "kind": "lines",
+              "axis": "cols",
+              "lines": [
+                "H"
+              ],
+              "instruction": "Bấm tiêu đề cột H"
+            },
+            {
+              "id": "b062101",
+              "kind": "ribbon",
+              "control": "FormatCellsMenu",
+              "instruction": "Bấm nút Format (thẻ Home, nhóm Cells)",
+              "tab": "TabHome",
+              "label": "Format (chiều cao dòng, độ rộng cột, ẩn/hiện)"
+            },
+            {
+              "id": "b062102",
+              "kind": "ribbon",
+              "control": "HideUnhideMenu",
+              "instruction": "Trỏ vào Hide & Unhide",
+              "in_targets": false
+            },
+            {
+              "id": "b062103",
+              "kind": "ribbon",
+              "control": "ColumnsHide",
+              "instruction": "Chọn Hide Columns",
+              "in_targets": false
+            },
+            {
+              "id": "b062201",
+              "kind": "operation",
+              "action": "hide",
+              "axis": "cols",
+              "lines": [
+                "H"
+              ]
+            },
+            {
+              "id": "b062301",
+              "kind": "checkpoint",
+              "criteria": [
+                {
+                  "type": "row_col_hidden",
+                  "cols": "H",
+                  "hidden": true,
+                  "description": "Cột H đang ẩn.",
+                  "sheet": "Bài tập"
+                }
+              ],
+              "pass_message": "Đúng rồi: ẩn cột h xong."
+            }
+          ],
+          "hints": {
+            "1": {
+              "text": "Ẩn cột không xóa dữ liệu của cột."
+            },
+            "2": {
+              "text": "Chọn cột H rồi dùng Format › Hide & Unhide › Hide Columns."
+            }
+          }
+        },
+        {
+          "id": "thao_tac_4",
+          "title": "Độ rộng cột I, J",
+          "blocks": [
+            {
+              "id": "b063001",
+              "kind": "task",
+              "text": "Chỉnh độ rộng cột I và J phù hợp nội dung như mẫu."
+            },
+            {
+              "id": "b063010",
+              "kind": "range",
+              "range": "I2:J10",
+              "label": "cột I, J",
+              "in_guide": false
+            },
+            {
+              "id": "b063100",
+              "kind": "lines",
+              "axis": "cols",
+              "lines": [
+                "I",
+                "J"
+              ],
+              "instruction": "Kéo chọn tiêu đề cột I → J"
+            },
+            {
+              "id": "b063101",
+              "kind": "ribbon",
+              "control": "FormatCellsMenu",
+              "instruction": "Bấm nút Format (thẻ Home, nhóm Cells)",
+              "tab": "TabHome",
+              "label": "Format (chiều cao dòng, độ rộng cột, ẩn/hiện)"
+            },
+            {
+              "id": "b063102",
+              "kind": "ribbon",
+              "control": "ColumnWidth",
+              "instruction": "Chọn Column Width…, nhập 14,92 rồi bấm OK",
+              "in_targets": false
+            },
+            {
+              "id": "b063201",
+              "kind": "operation",
+              "action": "resize",
+              "axis": "cols",
+              "lines": [
+                "I",
+                "J"
+              ],
+              "sizes": {
+                "I": 14.92,
+                "J": 14.92
+              }
+            },
+            {
+              "id": "b063301",
+              "kind": "checkpoint",
+              "criteria": [
+                {
+                  "type": "row_col_size",
+                  "cols": "I",
+                  "equals": 14.92,
+                  "description": "Cột I rộng 14,92.",
+                  "sheet": "Bài tập"
+                },
+                {
+                  "type": "row_col_size",
+                  "cols": "J",
+                  "equals": 14.92,
+                  "description": "Cột J rộng 14,92.",
+                  "sheet": "Bài tập"
+                }
+              ],
+              "pass_message": "Đúng rồi: độ rộng cột i, j xong."
+            }
+          ],
+          "hints": {
+            "1": {
+              "text": "Độ rộng cột đo bằng số ký tự."
+            },
+            "2": {
+              "text": "Chọn cột I, J rồi dùng Format › Column Width…"
+            }
+          }
+        },
+        {
+          "id": "thao_tac_5",
+          "title": "Hiện cột H",
+          "blocks": [
+            {
+              "id": "b064001",
+              "kind": "task",
+              "text": "Hiện lại cột H."
+            },
+            {
+              "id": "b064010",
+              "kind": "range",
+              "range": "G2:I10",
+              "label": "cột G–I (kẹp cột H đang ẩn)",
+              "in_guide": false
+            },
+            {
+              "id": "b064100",
+              "kind": "lines",
+              "axis": "cols",
+              "lines": [
+                "G",
+                "H",
+                "I"
+              ],
+              "instruction": "Kéo chọn tiêu đề cột G → I (bao cả cột H đang ẩn, không giữ Ctrl)"
+            },
+            {
+              "id": "b064101",
+              "kind": "ribbon",
+              "control": "FormatCellsMenu",
+              "instruction": "Bấm nút Format (thẻ Home, nhóm Cells)",
+              "tab": "TabHome",
+              "label": "Format (chiều cao dòng, độ rộng cột, ẩn/hiện)"
+            },
+            {
+              "id": "b064102",
+              "kind": "ribbon",
+              "control": "HideUnhideMenu",
+              "instruction": "Trỏ vào Hide & Unhide",
+              "in_targets": false
+            },
+            {
+              "id": "b064103",
+              "kind": "ribbon",
+              "control": "ColumnsUnhide",
+              "instruction": "Chọn Unhide Columns",
+              "in_targets": false
+            },
+            {
+              "id": "b064201",
+              "kind": "operation",
+              "action": "unhide",
+              "axis": "cols",
+              "lines": [
+                "H"
+              ]
+            },
+            {
+              "id": "b064301",
+              "kind": "checkpoint",
+              "criteria": [
+                {
+                  "type": "row_col_hidden",
+                  "cols": "H",
+                  "hidden": false,
+                  "description": "Cột H đang hiện.",
+                  "sheet": "Bài tập"
+                }
+              ],
+              "pass_message": "Đúng rồi: hiện cột h xong."
+            }
+          ],
+          "hints": {
+            "1": {
+              "text": "Cột H đang ẩn giữa cột G và cột I."
+            },
+            "2": {
+              "text": "Chọn cột G → I rồi dùng Format › Hide & Unhide › Unhide Columns."
+            }
+          }
+        },
+        {
+          "id": "thao_tac_6",
+          "title": "Xóa cột D, E, H",
+          "blocks": [
+            {
+              "id": "b065001",
+              "kind": "task",
+              "text": "Xóa các cột D, E và H."
+            },
+            {
+              "id": "b065010",
+              "kind": "range",
+              "range": "D2:E10",
+              "label": "cột D, E, H",
+              "in_guide": false
+            },
+            {
+              "id": "b065011",
+              "kind": "range",
+              "range": "H2:H10",
+              "label": "cột D, E, H",
+              "in_guide": false
+            },
+            {
+              "id": "b065100",
+              "kind": "lines",
+              "axis": "cols",
+              "lines": [
+                "D",
+                "E",
+                "H"
+              ],
+              "instruction": "Chọn tiêu đề cột D → E, giữ Ctrl rồi chọn thêm cột H"
+            },
+            {
+              "id": "b065101",
+              "kind": "ribbon",
+              "control": "TableDeleteRowsAndColumnsMenu_Dropdown",
+              "instruction": "Bấm mũi tên ▾ của nút Delete (thẻ Home)",
+              "tab": "TabHome",
+              "in_targets": false
+            },
+            {
+              "id": "b065102",
+              "kind": "ribbon",
+              "control": "SheetColumnsDelete",
+              "instruction": "Chọn Delete Sheet Columns",
+              "in_targets": false
+            },
+            {
+              "id": "b065201",
+              "kind": "operation",
+              "action": "delete",
+              "axis": "cols",
+              "lines": [
+                "D",
+                "E",
+                "H"
+              ]
+            },
+            {
+              "id": "b065301",
+              "kind": "checkpoint",
+              "criteria": [
+                {
+                  "type": "value_equals",
+                  "range": "D4",
+                  "expected": {
+                    "from": "literal",
+                    "value": "Nhóm"
+                  },
+                  "description": "“Nhóm” nằm đúng chỗ sau khi xóa (D4).",
+                  "sheet": "Bài tập"
+                },
+                {
+                  "type": "value_equals",
+                  "range": "E4",
+                  "expected": {
+                    "from": "literal",
+                    "value": "Đơn vị"
+                  },
+                  "description": "“Đơn vị” nằm đúng chỗ sau khi xóa (E4).",
+                  "sheet": "Bài tập"
+                },
+                {
+                  "type": "value_equals",
+                  "range": "F4",
+                  "expected": {
+                    "from": "literal",
+                    "value": "Số lượng"
+                  },
+                  "description": "“Số lượng” nằm đúng chỗ sau khi xóa (F4).",
+                  "sheet": "Bài tập"
+                },
+                {
+                  "type": "value_equals",
+                  "range": "G4",
+                  "expected": {
+                    "from": "literal",
+                    "value": "Đơn giá"
+                  },
+                  "description": "“Đơn giá” nằm đúng chỗ sau khi xóa (G4).",
+                  "sheet": "Bài tập"
+                }
+              ],
+              "pass_message": "Đúng rồi: xóa cột d, e, h xong."
+            }
+          ],
+          "hints": {
+            "1": {
+              "text": "Có thể chọn nhiều cột không liền nhau bằng phím Ctrl."
+            },
+            "2": {
+              "text": "Chọn D, E, giữ Ctrl chọn H rồi dùng Delete › Delete Sheet Columns."
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

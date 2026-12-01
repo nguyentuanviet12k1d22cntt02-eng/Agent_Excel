@@ -21,6 +21,7 @@ UI_CONTROL = re.compile(r"^[A-Za-z][A-Za-z0-9_]{1,63}$")
 GUIDE_CONTROL = re.compile(r"^[A-Za-z][A-Za-z0-9_]*$")
 LINE_PATTERN = {"cols": re.compile(r"^[A-Z]{1,3}$"), "rows": re.compile(r"^[1-9][0-9]{0,6}$")}
 AXIS_NAME = {"cols": "cột", "rows": "dòng"}
+OPERATION_ACTIONS = ("hide", "unhide", "insert", "delete", "resize")
 MAX_NOTICES = 5
 MAX_GUIDE_ITEMS = 20
 MAX_CHECKPOINTS = 8
@@ -423,10 +424,18 @@ class _StepCompiler:
         if axis not in LINE_PATTERN:
             self.parent.missing(f"{path}/axis", "chọn cột hay dòng")
             return
+        lines = self.lines(block, axis, path, "cần chọn")
+        if lines is None:
+            return
+        text = _text(block.get("instruction")) or f"Chọn {AXIS_NAME[axis]} {', '.join(lines)}."
+        self.add_guide({"action": "select", "axis": axis, "lines": lines, "text": text}, path)
+
+    def lines(self, block: Json, axis: str, path: str, purpose: str) -> list[str] | None:
+        """Danh sách cột (chữ in hoa) hoặc dòng (số) của khối; sai thì báo lỗi và trả None."""
         lines = [_text(line).upper() for line in block.get("lines", []) if _text(line)]
         if not lines:
-            self.parent.missing(f"{path}/lines", f"các {AXIS_NAME[axis]} cần chọn")
-            return
+            self.parent.missing(f"{path}/lines", f"các {AXIS_NAME[axis]} {purpose}")
+            return None
         wrong = [line for line in lines if not LINE_PATTERN[axis].match(line)]
         if wrong or len(set(lines)) != len(lines):
             what = (
@@ -435,9 +444,46 @@ class _StepCompiler:
                 else f"{AXIS_NAME[axis]} bị trùng"
             )
             self.parent.error(Code.RANGE_INVALID, f"{path}/lines", f"Danh sách {what}.")
+            return None
+        return lines
+
+    def block_operation(self, block: Json, path: str) -> None:
+        action, axis = block.get("action"), block.get("axis")
+        if action not in OPERATION_ACTIONS:
+            self.parent.missing(f"{path}/action", "thao tác (ẩn, hiện, chèn, xóa, đổi kích thước)")
             return
-        text = _text(block.get("instruction")) or f"Chọn {AXIS_NAME[axis]} {', '.join(lines)}."
-        self.add_guide({"action": "select", "axis": axis, "lines": lines, "text": text}, path)
+        if axis not in LINE_PATTERN:
+            self.parent.missing(f"{path}/axis", "thao tác trên cột hay dòng")
+            return
+        lines = self.lines(block, axis, path, "của thao tác")
+        if lines is None:
+            return
+        operation: Json = {"action": action, "axis": axis, "lines": lines}
+        if action == "insert":
+            if len(lines) != 1:
+                self.parent.error(
+                    Code.RANGE_INVALID,
+                    f"{path}/lines",
+                    f"Chèn: chỉ ghi một {AXIS_NAME[axis]} (chèn vào trước {AXIS_NAME[axis]} đó).",
+                )
+                return
+            if block.get("count", 1) != 1:
+                operation["count"] = block["count"]
+        if action == "resize":
+            sizes = {_text(key).upper(): value for key, value in (block.get("sizes") or {}).items()}
+            missing = [line for line in lines if not isinstance(sizes.get(line), int | float)]
+            if missing:
+                self.parent.missing(f"{path}/sizes", f"kích thước mong đợi của {', '.join(missing)}")
+                return
+            operation["sizes"] = {line: sizes[line] for line in lines}
+        self.set_operation(operation, path)
+
+    def set_operation(self, operation: Json, path: str) -> None:
+        if self.operation is not None:
+            self.parent.error(Code.OPERATION_DUPLICATE, path, "Mỗi bước chỉ có một thao tác cấu trúc.")
+            return
+        self.operation = operation
+        self.source("/operation", path)
 
     def add_checks(self, checks: Iterable[Json], path: str) -> list[str]:
         ids = []
@@ -515,13 +561,7 @@ class _StepCompiler:
             self.add_guide(item, f"{path}/guide_items/{j}")
         self.add_checks(block.get("checks", []), f"{path}/checks")
         if "operation" in block:
-            if self.operation is not None:
-                self.parent.error(
-                    Code.OPERATION_DUPLICATE, f"{path}/operation", "Mỗi bước chỉ có một thao tác cấu trúc."
-                )
-                return
-            self.operation = block["operation"]
-            self.source("/operation", f"{path}/operation")
+            self.set_operation(block["operation"], f"{path}/operation")
 
     # ------------------------------------------------------------------ gợi ý, phản hồi
 

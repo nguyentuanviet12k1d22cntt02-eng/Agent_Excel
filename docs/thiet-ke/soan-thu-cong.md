@@ -71,7 +71,7 @@ Mọi khối có `id` (`^b[a-z0-9]{6}$`, duy nhất trong **cả tài liệu**, 
 | `raw` | `guide_items[]`, `checks[]`, `operation` (nguyên văn từ v1, chỉ đọc) | GĐ1 |
 | `lines` | ★`axis`, ★`lines[]`, `instruction` (thao tác `select` của v1 không ghi trang tính: chọn trên trang đang hướng dẫn) | GĐ4 |
 | `ribbon` + `observe: true` | như `ribbon`; quan sát nút dùng chung bộ chọn Ribbon nên là tùy chọn của khối `ribbon`, không tách khối riêng | GĐ4 |
-| `operation` | ★`action`, ★`axis`, ★`lines[]`, `count`, `sizes` | GĐ4 |
+| `operation` | ★`action`, ★`axis`, ★`lines[]`, `count` (chèn), ★`sizes` (đổi kích thước) — mỗi bước một khối; Web xem trước qua `POST /exercises/{id}/operation-preview` (mô phỏng trên file đề, đề xuất Red Flag, lấy số đo theo đáp án) | GĐ4 |
 | `formula` | ★`range`, ★`function`, `arguments[]`, `require` (`function`/`result`/`exact`) | GĐ5 |
 | `fill` | ★`source`, ★`range`, `method` (`fill_handle`/`copy_paste`) | GĐ5 |
 | `dialog` | ★`dialog`, `tab`, ★`control`, `instruction` | GĐ6 |

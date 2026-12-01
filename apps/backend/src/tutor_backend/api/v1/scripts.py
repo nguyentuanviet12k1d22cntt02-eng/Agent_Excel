@@ -20,6 +20,8 @@ from tutor_backend.schemas.script import (
     ScriptVersionSummary,
 )
 from tutor_backend.schemas.script_authoring import (
+    OperationPreviewOut,
+    OperationPreviewRequest,
     ScriptTransferPreview,
     ScriptTransferRequest,
     WorkbookSuggestions,
@@ -66,6 +68,16 @@ def script_suggestions(
     return script_authoring_service.workbook_suggestions(
         store, get_exercise(db, exercise_id), sheet=sheet, offset=offset, cell_range=cell_range
     )
+
+
+@router.post(
+    "/exercises/{exercise_id}/operation-preview",
+    summary="Xem trước thao tác cấu trúc: trạng thái sau thao tác và điều kiện đề xuất",
+)
+def operation_preview(
+    exercise_id: uuid.UUID, body: OperationPreviewRequest, db: DbSession, store: Store, _: Staff
+) -> OperationPreviewOut:
+    return script_authoring_service.operation_preview(store, get_exercise(db, exercise_id), body)
 
 
 @router.post("/exercises/{exercise_id}/script-transfer-preview", summary="Kiểm ánh xạ kịch bản vào bài đích")

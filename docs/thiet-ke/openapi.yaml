@@ -511,6 +511,30 @@ paths:
               schema: { $ref: "#/components/schemas/WorkbookSuggestions" }
         "404": { $ref: "#/components/responses/NotFound" }
 
+  /exercises/{exercise_id}/operation-preview:
+    parameters: [{ $ref: "#/components/parameters/ExerciseId" }]
+    post:
+      tags: [scripts]
+      summary: Xem trước thao tác cấu trúc (ẩn, hiện, chèn, xóa, đổi kích thước) khi soạn thủ công
+      description: >-
+        Làm lần lượt các thao tác trên file đề tới thao tác thứ `index`, trả trạng thái trước → sau và điều kiện
+        đề xuất cho Red Flag (đạt sau thao tác, trượt trước thao tác). Thao tác đổi kích thước thiếu số đo thì
+        lấy theo đáp án. Thao tác không làm được trả 422 `operation_invalid`.
+      x-roles: [admin, teacher]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/OperationPreviewRequest" }
+      responses:
+        "200":
+          description: Trạng thái sau thao tác và điều kiện đề xuất
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OperationPreview" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/Invalid" }
+
   /exercises/{exercise_id}/script-transfer-preview:
     parameters: [{ $ref: "#/components/parameters/ExerciseId" }]
     post:
@@ -1149,6 +1173,38 @@ components:
         path: { type: string, description: JSON pointer trong tài liệu soạn }
         message: { type: string }
         block_id: { type: [string, "null"] }
+    OperationPreviewRequest:
+      type: object
+      required: [operations, index]
+      properties:
+        operations:
+          type: array
+          minItems: 1
+          maxItems: 100
+          items:
+            type: object
+            required: [sheet, operation]
+            properties:
+              sheet: { type: string, minLength: 1, maxLength: 31 }
+              operation: { type: object, additionalProperties: true, description: "Như `step.operation` của kịch bản v1" }
+        index: { type: integer, minimum: 0 }
+    OperationPreview:
+      type: object
+      required: [sheet, operation, changes, checks]
+      properties:
+        sheet: { type: string }
+        operation: { type: object, additionalProperties: true, description: Thao tác đã điền kích thước còn thiếu theo đáp án }
+        changes:
+          type: array
+          items:
+            type: object
+            required: [kind, range, before, after]
+            properties:
+              kind: { type: string }
+              range: { type: [string, "null"] }
+              before: { type: string }
+              after: { type: string }
+        checks: { type: array, items: { type: object, additionalProperties: true } }
     WorkbookSuggestions:
       type: object
       required: [total, sheets, next_offset, changes]

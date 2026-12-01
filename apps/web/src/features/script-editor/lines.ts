@@ -6,6 +6,11 @@ import { colIndex, colLetter } from "@/lib/a1";
 
 export type Axis = "cols" | "rows";
 
+export const AXIS_TEXT: Record<Axis, { one: string; example: string }> = {
+  cols: { one: "cột", example: "D, E, H hoặc D:F" },
+  rows: { one: "dòng", example: "3, 4, 8 hoặc 3-5" },
+};
+
 const ONE: Record<Axis, RegExp> = { cols: /^[A-Z]{1,3}$/, rows: /^[1-9][0-9]{0,6}$/ };
 const MAX_COL = 16384; // XFD
 const MAX_ROW = 1048576;

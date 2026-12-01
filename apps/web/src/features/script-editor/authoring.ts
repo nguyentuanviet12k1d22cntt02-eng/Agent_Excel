@@ -16,6 +16,8 @@ import {
   type VerifyNode,
   type FunctionNode,
   type LinesNode,
+  type OperationAction,
+  type OperationNode,
   type LockedBlockKind,
   newBlockId,
   type NoticeNode,
@@ -68,6 +70,15 @@ export type Block =
       observe?: boolean;
     }
   | { id: string; kind: "lines"; axis?: "cols" | "rows"; lines?: string[]; instruction?: string }
+  | {
+      id: string;
+      kind: "operation";
+      action?: OperationAction;
+      axis?: "cols" | "rows";
+      lines?: string[];
+      count?: number;
+      sizes?: Record<string, number>;
+    }
   | {
       id: string;
       kind: "checkpoint";
@@ -298,6 +309,16 @@ export function nodesOfStep(step: AuthoringStep): StepContentNode[] {
           lines: block.lines ?? [],
           instruction: block.instruction ?? "",
         } satisfies LinesNode;
+      case "operation":
+        return {
+          id: block.id,
+          kind: "operation",
+          action: block.action ?? "hide",
+          axis: block.axis ?? "cols",
+          lines: block.lines ?? [],
+          ...(block.count !== undefined ? { count: block.count } : {}),
+          sizes: block.sizes ?? {},
+        } satisfies OperationNode;
       case "checkpoint": {
         const criteria = block.criteria ?? [];
         const first = criteria.find((c) => typeof c.range === "string");
@@ -396,6 +417,21 @@ export function blocksOfNodes(nodes: StepContentNode[]): Block[] {
           lines: node.lines,
           ...opt("instruction", node.instruction),
         };
+      case "operation": {
+        const sizes = Object.fromEntries(
+          Object.entries(node.sizes).filter(([line]) => node.lines.includes(line)),
+        );
+        const count = node.action === "insert" && node.count !== undefined && node.count !== 1;
+        return {
+          id: node.id,
+          kind: "operation",
+          action: node.action,
+          axis: node.axis,
+          lines: node.lines,
+          ...(count ? { count: node.count } : {}),
+          ...(node.action === "resize" && Object.keys(sizes).length > 0 ? { sizes } : {}),
+        };
+      }
       case "checkpoint": {
         const flag = normalizeCheckpoint(node);
         return {
@@ -764,4 +800,45 @@ export function fixHint(issue: AuthoringIssue): string {
     default:
       return "Mở khối được nêu và nhập đủ các ô còn trống.";
   }
+}
+
+// ---------------------------------------------------------------- thao tác cấu trúc (GĐ4 bước 4.2)
+
+export interface OperationInput {
+  sheet: string;
+  operation: {
+    action: string;
+    axis: string;
+    lines: string[];
+    count?: number;
+    sizes?: Record<string, number>;
+  };
+}
+
+/**
+ * Mọi thao tác cấu trúc của bài theo thứ tự trên sơ đồ (bước `stepIndex` lấy các khối đang sửa `nodes`) và vị
+ * trí của khối `blockId` trong đó: Backend làm lần lượt trên file đề để xem trước thao tác này.
+ */
+export function operationSequence(
+  doc: AuthoringDoc,
+  stepIndex: number,
+  nodes: StepContentNode[],
+  blockId: string,
+): { operations: OperationInput[]; index: number } {
+  const operations: OperationInput[] = [];
+  let index = -1;
+  flatSteps(doc).forEach(({ group, step }, i) => {
+    const blocks = i === stepIndex ? blocksOfNodes(nodes) : step.blocks;
+    const sheet = primarySheet({ ...step, blocks }, doc.groups[group]?.sheet ?? doc.exercise.sheet ?? "");
+    for (const block of blocks) {
+      if (block.kind !== "operation" || !block.action || !block.axis) continue;
+      if (block.id === blockId) index = operations.length;
+      const { action, axis, lines = [], count, sizes } = block;
+      operations.push({
+        sheet,
+        operation: { action, axis, lines, ...(count ? { count } : {}), ...(sizes ? { sizes } : {}) },
+      });
+    }
+  });
+  return { operations, index };
 }
