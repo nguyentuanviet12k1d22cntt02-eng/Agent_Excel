@@ -9,7 +9,7 @@ import type { CellTarget, UiTarget } from "@/api/types";
 import { parseRange } from "@/lib/a1";
 
 import type { AuthoringDoc, AuthoringStep, Block } from "./authoring";
-import { formulaText } from "./formulaText";
+import { breakdown, formulaText } from "./formulaText";
 
 export type HintLevel = 1 | 2 | 3 | 4;
 export const HINT_LEVELS: HintLevel[] = [1, 2, 3, 4];
@@ -180,16 +180,31 @@ export function guideTexts(step: AuthoringStep): string[] {
   });
 }
 
+/** Thao tác của gợi ý cấp 4: như câu dẫn, riêng công thức có hàm con thì tách nhỏ (GĐ5 bước 5.8). */
+function actionTexts(step: AuthoringStep): string[] {
+  return step.blocks.flatMap((block): string[] => {
+    if (block.kind === "formula" && !clean(block.instruction) && clean(block.function)) {
+      const range = address(block.range);
+      if (range && formulaText(block.function, block.arguments ?? []) !== null) {
+        const where = clean(block.label) || `ô ${range}`;
+        const steps = breakdown(where, clean(block.function).toUpperCase(), block.arguments ?? []);
+        if (steps.length > 0) return steps;
+      }
+    }
+    return guideTexts({ ...step, blocks: [block] });
+  });
+}
+
 /** Cấp 4 tự sinh: câu dẫn của luồng thao tác; luồng trống thì lấy yêu cầu bước. Tối đa 10 thao tác. */
 export function autoActions(step: AuthoringStep): string[] {
-  const guide = guideTexts(step);
+  const guide = actionTexts(step);
   if (guide.length > 0) return guide.slice(0, MAX_ACTIONS);
   const task = step.blocks.find((block) => block.kind === "task");
   return [clean(task?.text) || HINT_META[4].fallback];
 }
 
 export function guideOverflow(step: AuthoringStep): number {
-  return Math.max(0, guideTexts(step).length - MAX_ACTIONS);
+  return Math.max(0, actionTexts(step).length - MAX_ACTIONS);
 }
 
 /** Mô tả ngắn một vị trí khoanh: "Ô B2:F2 (Bai_1)" hoặc "Nút MergeCenter (TabHome)". */

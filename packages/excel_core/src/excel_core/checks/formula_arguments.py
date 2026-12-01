@@ -8,6 +8,9 @@ không phải `argument_wrong_range`, để phản hồi chỉ đúng lỗi hay 
 
 Mã lỗi theo thứ tự ưu tiên: gõ số thay công thức, sai hàm, thiếu tham số, thiếu `$`, sai vùng, sai giá trị, ô
 trống. Hàm cần kiểm có thể nằm lồng (`=IFERROR(VLOOKUP(...),"")`): lấy lời gọi đầu tiên đúng tên.
+
+Tham số là **hàm con** (`call`, GĐ5 bước 5.8: IF lồng AND/OR) thì kiểm tên hàm con (`wrong_function`) rồi từng
+tham số của nó, đệ quy; **biểu thức** (`expression`, như `B2>=5`) so theo R1C1 nên áp cho cả vùng sao chép.
 """
 
 import re
@@ -25,7 +28,7 @@ from excel_core.checks.base import (
     cell_read,
     check_range,
 )
-from excel_core.formula import FormulaArgument, FunctionCall, all_calls
+from excel_core.formula import FormulaArgument, FormulaError, FunctionCall, all_calls, to_r1c1
 from excel_core.snapshot import PropertyGroup
 
 TYPE = "formula_arguments"
@@ -114,7 +117,22 @@ def _value_matches(expected: Any, argument: FormulaArgument) -> bool:
     return text[1:-1].replace('""', '"').casefold() == str(expected).casefold()
 
 
-def _call_code(call: FunctionCall, expected: list[Mapping[str, Any]], dcol: int, drow: int) -> str | None:
+def _expression_matches(
+    expected: str, argument: FormulaArgument, first: tuple[int, int], here: tuple[int, int]
+) -> bool:
+    """So biểu thức theo R1C1: biểu thức mong đợi tính ở ô đầu, biểu thức học viên tính ở chính ô của nó."""
+    try:
+        want = to_r1c1(f"={expected}", first[1], first[0])
+        got = to_r1c1(f"={argument.text}", here[1], here[0])
+    except FormulaError:
+        return False
+    return want.upper() == got.upper()
+
+
+def _call_code(
+    call: FunctionCall, expected: list[Mapping[str, Any]], first: tuple[int, int], here: tuple[int, int]
+) -> str | None:
+    dcol, drow = here[0] - first[0], here[1] - first[1]
     codes = []
     for item in expected:
         position = int(item["position"])
@@ -124,9 +142,29 @@ def _call_code(call: FunctionCall, expected: list[Mapping[str, Any]], dcol: int,
         elif "range" in item:
             if code := _range_code(item, argument, dcol, drow):
                 codes.append(code)
+        elif "call" in item:
+            nested = item["call"]
+            inner = argument.calls[0] if argument.kind == "call" else None
+            if inner is None or inner.name != str(nested["function"]).upper():
+                codes.append("wrong_function")
+            elif code := _call_code(inner, list(nested["arguments"]), first, here):
+                codes.append(code)
+        elif "expression" in item:
+            if not _expression_matches(str(item["expression"]), argument, first, here):
+                codes.append("argument_wrong_value")
         elif not _value_matches(item.get("value"), argument):
             codes.append("argument_wrong_value")
     return min(codes, key=CODES.index) if codes else None
+
+
+def _ranges(items: list[Mapping[str, Any]]) -> list[str]:
+    found = []
+    for item in items:
+        if "range" in item:
+            found.append(str(item["range"]))
+        elif "call" in item:
+            found += _ranges(list(item["call"].get("arguments", [])))
+    return found
 
 
 def evaluate(check: CheckSpec, ctx: CheckContext) -> CheckResult:
@@ -135,9 +173,8 @@ def evaluate(check: CheckSpec, ctx: CheckContext) -> CheckResult:
     sheet.require(target, PropertyGroup.FORMULAS)
     function = str(check["function"]).upper()
     expected = list(check["arguments"])
-    for item in expected:
-        if "range" in item:
-            _split(str(item["range"]))  # tham số sai cú pháp: báo ngay, không đợi gặp ô có công thức
+    for text in _ranges(expected):
+        _split(text)  # tham số sai cú pháp: báo ngay, không đợi gặp ô có công thức
     first_col, first_row = parse_cell(target.top_left)
     failures = Failures(CODES)
     for address, cell in sheet.iter_cells(target):
@@ -148,7 +185,6 @@ def evaluate(check: CheckSpec, ctx: CheckContext) -> CheckResult:
         if call is None:
             failures.add("wrong_function", address)
             continue
-        col, row = parse_cell(address)
-        if code := _call_code(call, expected, col - first_col, row - first_row):
+        if code := _call_code(call, expected, (first_col, first_row), parse_cell(address)):
             failures.add(code, address)
     return failures.result()

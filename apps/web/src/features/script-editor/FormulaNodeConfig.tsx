@@ -4,9 +4,11 @@ import { Field } from "@/components/Field";
 import { colLetter, parseRange } from "@/lib/a1";
 
 import type { Criterion } from "./criteriaCatalog";
-import { findFunction, type FunctionParameter, searchFunctions } from "./functionCatalog";
-import { type FormulaArgument, formulaText, localFormula } from "./formulaText";
+import { findFunction, searchFunctions } from "./functionCatalog";
+import { formulaText, localFormula } from "./formulaText";
 import type { NodeField } from "./saveReadiness";
+import { ArgumentList } from "./FormulaArguments";
+import { expectedArguments, requiredArguments } from "./formulaArgs";
 import { SheetPicker } from "./SheetPicker";
 import {
   type CheckpointNode,
@@ -17,50 +19,6 @@ import {
 } from "./stepContentNodes";
 
 type Errors = Partial<Record<NodeField, string>>;
-type Mode = "range" | "number" | "text" | "boolean" | "empty";
-
-function modeOf(argument: FormulaArgument | undefined): Mode {
-  if (!argument) return "empty";
-  if (argument.range !== undefined) return "range";
-  if (typeof argument.value === "boolean") return "boolean";
-  if (typeof argument.value === "number") return "number";
-  return argument.value === undefined ? "empty" : "text";
-}
-
-function blank(mode: Mode): FormulaArgument {
-  if (mode === "range") return { range: "" };
-  if (mode === "number") return { value: 0 };
-  if (mode === "text") return { value: "" };
-  if (mode === "boolean") return { value: false };
-  return {};
-}
-
-/** "$H$4:$I$6" ↔ "H4:I6" (giữ tên trang tính). */
-function toggleAbsolute(range: string, absolute: boolean): string {
-  const bang = range.lastIndexOf("!");
-  const sheet = range.slice(0, bang + 1);
-  const address = range.slice(bang + 1).replace(/\$/g, "");
-  return sheet + (absolute ? address.replace(/([A-Za-z]+)(\d+)/g, "$$$1$$$2") : address);
-}
-
-/** Tham số hiện trên biểu mẫu: theo danh mục hàm, tham số lặp lại thêm được; hàm ngoài danh mục thì theo số đã nhập. */
-function parameterRows(name: string, count: number): { label: string; parameter?: FunctionParameter }[] {
-  const info = findFunction(name);
-  if (!info)
-    return Array.from({ length: Math.max(count, 1) }, (_, i) => ({ label: `Tham số ${String(i + 1)}` }));
-  const rows: { label: string; parameter?: FunctionParameter }[] = [];
-  const fixed = info.parameters.filter((p) => !p.repeat);
-  const repeat = info.parameters.filter((p) => p.repeat);
-  for (const parameter of fixed) rows.push({ label: parameter.name, parameter });
-  let n = 2;
-  while (rows.length < count && repeat.length > 0) {
-    for (const parameter of repeat)
-      rows.push({ label: parameter.name.replace(/\d+$/, String(n)), parameter });
-    n += 1;
-  }
-  return rows;
-}
-
 /** Khối Nhập công thức (GĐ5 bước 5.6): ô, hàm trong danh mục, từng tham số; sinh lời dẫn và Red Flag. */
 export function FormulaNodeConfig({
   node,
@@ -85,22 +43,10 @@ export function FormulaNodeConfig({
   const [picking, setPicking] = useState<number | "cell" | null>(null);
   const info = findFunction(node.fn);
   const formula = formulaText(node.fn, node.args, node.raw);
-  const rows = parameterRows(node.fn, node.args.length);
   const matches = query.trim() ? searchFunctions(query).slice(0, 8) : [];
 
-  function setArg(index: number, argument: FormulaArgument) {
-    const args = [...node.args];
-    while (args.length <= index) args.push({});
-    args[index] = argument;
-    onChange({ ...node, args });
-  }
-
   function chooseFunction(name: string) {
-    const chosen = findFunction(name);
-    const required = chosen ? chosen.parameters.filter((p) => !p.optional).length : 1;
-    const args = node.args.slice(0, Math.max(required, node.args.length));
-    while (args.length < required) args.push({ range: "" });
-    onChange({ ...node, fn: name, raw: "", args });
+    onChange({ ...node, fn: name, raw: "", args: requiredArguments(name, node.args) });
     setQuery("");
   }
 
@@ -108,13 +54,7 @@ export function FormulaNodeConfig({
     const scope = { sheet: node.sheet || sheets[0] || "", range: node.range.trim().toUpperCase() };
     const criteria: Criterion[] = [];
     if (node.fn) {
-      const args = node.args.flatMap((argument, i): Record<string, unknown>[] => {
-        if (argument.range !== undefined) {
-          const range = argument.range.trim();
-          return [{ position: i + 1, range, ...(range.includes("$") ? { absolute: true } : {}) }];
-        }
-        return argument.value === undefined ? [] : [{ position: i + 1, value: argument.value }];
-      });
+      const args = expectedArguments(node.args);
       if (args.length > 0) {
         criteria.push({
           type: "formula_arguments",
@@ -245,119 +185,14 @@ export function FormulaNodeConfig({
           {node.fn ? (
             <fieldset className="flag-form__multi" aria-invalid={errors.criteria ? true : undefined}>
               <legend>Tham số của {node.fn.toUpperCase()}</legend>
-              {rows.map((row, index) => {
-                const argument = node.args[index];
-                const mode = modeOf(argument);
-                const n = String(index + 1);
-                return (
-                  <div key={index} className="formula-config__argument">
-                    <span className="small" title={row.parameter?.description}>
-                      {row.label}
-                      {row.parameter?.optional ? " (tùy chọn)" : ""}
-                    </span>
-                    <select
-                      className="input"
-                      aria-label={`Loại tham số ${n}`}
-                      disabled={readOnly}
-                      value={mode}
-                      onChange={(e) => setArg(index, blank(e.target.value as Mode))}
-                    >
-                      <option value="range">Vùng ô</option>
-                      <option value="number">Số</option>
-                      <option value="text">Chữ</option>
-                      <option value="boolean">Đúng/Sai</option>
-                      <option value="empty">Bỏ trống</option>
-                    </select>
-                    {mode === "range" && (
-                      <>
-                        <input
-                          className="input"
-                          aria-label={`Vùng của tham số ${n}`}
-                          disabled={readOnly}
-                          value={argument?.range ?? ""}
-                          onChange={(e) => setArg(index, { range: e.target.value.trim() })}
-                        />
-                        <label className="flag-form__check">
-                          <input
-                            type="checkbox"
-                            disabled={readOnly}
-                            checked={(argument?.range ?? "").includes("$")}
-                            onChange={(e) =>
-                              setArg(index, {
-                                range: toggleAbsolute(argument?.range ?? "", e.target.checked),
-                              })
-                            }
-                          />
-                          Cố định $
-                        </label>
-                        {exerciseId && (
-                          <button
-                            type="button"
-                            className="btn btn--small"
-                            onClick={() => setPicking(picking === index ? null : index)}
-                          >
-                            {picking === index ? "Xong" : "Chọn trên lưới"}
-                          </button>
-                        )}
-                      </>
-                    )}
-                    {mode === "number" && (
-                      <input
-                        type="number"
-                        className="input"
-                        aria-label={`Giá trị của tham số ${n}`}
-                        disabled={readOnly}
-                        value={typeof argument?.value === "number" ? argument.value : 0}
-                        onChange={(e) => setArg(index, { value: Number(e.target.value) })}
-                      />
-                    )}
-                    {mode === "text" && (
-                      <input
-                        className="input"
-                        aria-label={`Giá trị của tham số ${n}`}
-                        disabled={readOnly}
-                        value={typeof argument?.value === "string" ? argument.value : ""}
-                        onChange={(e) => setArg(index, { value: e.target.value })}
-                      />
-                    )}
-                    {mode === "boolean" && (
-                      <select
-                        className="input"
-                        aria-label={`Giá trị của tham số ${n}`}
-                        disabled={readOnly}
-                        value={argument?.value === true ? "true" : "false"}
-                        onChange={(e) => setArg(index, { value: e.target.value === "true" })}
-                      >
-                        <option value="false">FALSE</option>
-                        <option value="true">TRUE</option>
-                      </select>
-                    )}
-                    {picking === index && exerciseId && (
-                      <SheetPicker
-                        exerciseId={exerciseId}
-                        sheet={node.sheet}
-                        range={(argument?.range ?? "").replace(/\$/g, "")}
-                        readOnly={readOnly}
-                        onPick={(range) =>
-                          setArg(index, {
-                            range: toggleAbsolute(range, (argument?.range ?? "").includes("$")),
-                          })
-                        }
-                      />
-                    )}
-                  </div>
-                );
-              })}
-              {info?.parameters.some((p) => p.repeat) && (
-                <button
-                  type="button"
-                  className="btn btn--small"
-                  disabled={readOnly}
-                  onClick={() => onChange({ ...node, args: [...node.args, { range: "" }] })}
-                >
-                  + Thêm tham số
-                </button>
-              )}
+              <ArgumentList
+                fn={node.fn}
+                args={node.args}
+                sheet={node.sheet}
+                readOnly={readOnly}
+                exerciseId={exerciseId}
+                onChange={(args) => onChange({ ...node, args })}
+              />
               {errors.criteria && <p className="field__error">{errors.criteria}</p>}
             </fieldset>
           ) : (

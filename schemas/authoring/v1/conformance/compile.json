@@ -5482,6 +5482,198 @@
     ],
     "values": {}
    }
+  },
+  {
+   "name": "khoi-nhap-cong-thuc-ham-long",
+   "doc": {
+    "format": "authoring/1",
+    "exercise": {
+     "title": "T",
+     "sheet": "S"
+    },
+    "groups": [
+     {
+      "id": "g1",
+      "sheet": "S",
+      "steps": [
+       {
+        "id": "s1",
+        "title": "Bước 1",
+        "blocks": [
+         {
+          "id": "bn00001",
+          "kind": "task",
+          "text": "Nhập công thức."
+         },
+         {
+          "id": "bn00002",
+          "kind": "formula",
+          "range": "F9",
+          "function": "IF",
+          "arguments": [
+           {
+            "call": {
+             "function": "and",
+             "arguments": [
+              {
+               "expression": "B9>=5"
+              },
+              {
+               "expression": "C9>=5"
+              }
+             ]
+            }
+           },
+           {
+            "value": "Đạt"
+           },
+           {
+            "value": "Chưa đạt"
+           }
+          ]
+         },
+         {
+          "id": "bn00099",
+          "kind": "verify",
+          "criteria": [
+           {
+            "type": "is_formula",
+            "range": "F9"
+           }
+          ]
+         }
+        ],
+        "hints": {
+         "1": {
+          "text": "Nhắc mục tiêu."
+         }
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "expect": {
+    "errors": [],
+    "warnings": [],
+    "values": {
+     "/steps/0/guide": [
+      {
+       "action": "enter_formula",
+       "range": "F9",
+       "formula": "=IF(AND(B9>=5,C9>=5),\"Đạt\",\"Chưa đạt\")",
+       "text": "Chọn ô F9, gõ =IF(AND(B9>=5,C9>=5),\"Đạt\",\"Chưa đạt\") rồi Enter."
+      }
+     ],
+     "/steps/0/targets": {
+      "cells": [
+       {
+        "range": "F9",
+        "role": "target"
+       }
+      ]
+     },
+     "/steps/0/hints/1/text": "Dùng hàm IF: Trả một giá trị khi điều kiện đúng, giá trị khác khi sai. Dùng hàm AND: Đúng khi mọi điều kiện đều đúng.",
+     "/steps/0/hints/2/highlight": [
+      {
+       "cells": {
+        "range": "F9",
+        "role": "target"
+       }
+      }
+     ],
+     "/steps/0/hints/3/actions": [
+      "Chọn ô F9 rồi gõ =IF(",
+      "Gõ hàm con AND(B9>=5,C9>=5) rồi gõ dấu ngăn cách tham số.",
+      "Gõ \"Đạt\" rồi gõ dấu ngăn cách tham số.",
+      "Gõ \"Chưa đạt\" rồi gõ ) và Enter."
+     ]
+    }
+   }
+  },
+  {
+   "name": "khoi-nhap-cong-thuc-ham-long-thieu-ten",
+   "doc": {
+    "format": "authoring/1",
+    "exercise": {
+     "title": "T",
+     "sheet": "S"
+    },
+    "groups": [
+     {
+      "id": "g1",
+      "sheet": "S",
+      "steps": [
+       {
+        "id": "s1",
+        "title": "Bước 1",
+        "blocks": [
+         {
+          "id": "bn10001",
+          "kind": "task",
+          "text": "Nhập công thức."
+         },
+         {
+          "id": "bn10002",
+          "kind": "formula",
+          "range": "F9",
+          "function": "IF",
+          "arguments": [
+           {
+            "call": {
+             "function": "",
+             "arguments": [
+              {
+               "expression": "B9>=5"
+              }
+             ]
+            }
+           },
+           {
+            "value": "Đạt"
+           }
+          ]
+         },
+         {
+          "id": "bn10099",
+          "kind": "verify",
+          "criteria": [
+           {
+            "type": "is_formula",
+            "range": "F9"
+           }
+          ]
+         }
+        ],
+        "hints": {
+         "1": {
+          "text": "Nhắc mục tiêu."
+         }
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "expect": {
+    "errors": [
+     [
+      "field_missing",
+      "/groups/0/steps/0/blocks/1/arguments/0"
+     ],
+     [
+      "target_missing",
+      "/groups/0/steps/0/blocks"
+     ]
+    ],
+    "warnings": [
+     [
+      "hint_default_text",
+      "/groups/0/steps/0/hints/2"
+     ]
+    ],
+    "values": {}
+   }
   }
  ]
 }

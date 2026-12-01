@@ -93,7 +93,8 @@ def _block_at(doc: Any, path: str) -> str | None:
 
 
 def argument_text(argument: Any) -> str | None:
-    """Một tham số của khối Nhập công thức thành chữ trong công thức; {} là tham số để trống."""
+    """Một tham số của khối Nhập công thức thành chữ trong công thức; {} là bỏ trống; None là chưa nhập
+    (vùng, biểu thức trống, hàm con thiếu tên hay tham số)."""
     if not isinstance(argument, dict):
         return None
     if "range" in argument:
@@ -102,6 +103,11 @@ def argument_text(argument: Any) -> str | None:
             return None
         sheet, bang, address = text.rpartition("!")
         return f"{sheet}{bang}{address.upper()}"  # giữ nguyên tên trang tính, in hoa địa chỉ
+    if "expression" in argument:
+        text = _text(argument["expression"]).removeprefix("=")
+        return text or None
+    if "call" in argument:
+        return call_text(argument["call"])
     if "value" not in argument:
         return ""
     value = argument["value"]
@@ -110,6 +116,58 @@ def argument_text(argument: Any) -> str | None:
     if isinstance(value, int | float):
         return str(int(value)) if float(value).is_integer() else repr(float(value))
     return '"' + str(value).replace('"', '""') + '"'
+
+
+def breakdown(where: str, name: str, arguments: Any) -> list[str]:
+    """Gợi ý cấp 4 tách nhỏ công thức có hàm con (IF lồng AND/OR, GĐ5 bước 5.8): mở hàm ngoài, gõ lần lượt
+    từng tham số (hàm con, điều kiện, giá trị), đóng ngoặc. Không có hàm con thì rỗng (một thao tác là đủ)."""
+    items = arguments if isinstance(arguments, list) else []
+    if not any(isinstance(a, dict) and "call" in a for a in items):
+        return []
+    steps = [f"Chọn {where} rồi gõ ={name}("]
+    for i, argument in enumerate(items):
+        text = argument_text(argument)
+        if text is None:
+            return []
+        if "call" in argument:
+            what = f"hàm con {text}"
+        elif "expression" in argument:
+            what = f"điều kiện {text}"
+        elif text == "":
+            what = "(bỏ trống)"
+        else:
+            what = text
+        end = " rồi gõ ) và Enter." if i == len(items) - 1 else " rồi gõ dấu ngăn cách tham số."
+        steps.append(f"Gõ {what}{end}")
+    return steps
+
+
+def _nested_functions(arguments: Any) -> list[str]:
+    """Tên các hàm con (theo thứ tự gặp) để gợi ý cấp 2 nêu cả hàm lồng bên trong."""
+    found: list[str] = []
+    for argument in arguments if isinstance(arguments, list) else []:
+        if isinstance(argument, dict) and isinstance(argument.get("call"), dict):
+            found.append(_text(argument["call"].get("function")).upper())
+            found += _nested_functions(argument["call"].get("arguments"))
+    return found
+
+
+def call_text(call: Any) -> str | None:
+    """Lời gọi hàm (không có dấu =): "AND(B2>=5,C2>=5)"; None khi thiếu tên hàm hoặc tham số."""
+    if not isinstance(call, dict):
+        return None
+    name = _text(call.get("function")).upper()
+    if not FUNCTION_NAME.match(name):
+        return None
+    parts = []
+    for argument in call.get("arguments", []):
+        text = argument_text(argument)
+        if text is None:
+            return None
+        parts.append(text)
+    while parts and parts[-1] == "":
+        parts.pop()
+    return f"{name}({','.join(parts)})"
 
 
 def _text(value: Any) -> str:
@@ -253,6 +311,7 @@ class _StepCompiler:
         self.checks: list[Json] = []
         self.checkpoints: list[Json] = []
         self.operation: Json | None = None
+        self.breakdowns: dict[int, list[str]] = {}  # vị trí guide → các thao tác nhỏ của công thức có hàm con
         self.functions: list[str] = []  # hàm của các khối Nhập công thức, để sinh gợi ý cấp 2
 
     def source(self, v1_suffix: str, path: str) -> None:
@@ -513,6 +572,12 @@ class _StepCompiler:
         if block.get("in_targets", True):
             self.add_cell(block, address, label, path)
         text = _text(block.get("instruction")) or f"Chọn {label or f'ô {address}'}, gõ {formula} rồi Enter."
+        if not _text(block.get("instruction")) and _text(block.get("function")):
+            steps = breakdown(
+                label or f"ô {address}", _text(block["function"]).upper(), block.get("arguments", [])
+            )
+            if steps:
+                self.breakdowns[len(self.guide)] = steps
         self.add_guide({"action": "enter_formula", "range": address, "formula": formula, "text": text}, path)
 
     def formula_text(self, block: Json, path: str) -> str | None:
@@ -533,17 +598,13 @@ class _StepCompiler:
                 f"{path}/function",
                 f"Hàm {name} chưa có trong danh mục hàm của môn học.",
             )
-        parts = []
         for i, argument in enumerate(block.get("arguments", [])):
-            text = argument_text(argument)
-            if text is None:
+            if argument_text(argument) is None:
                 self.parent.missing(f"{path}/arguments/{i}", f"tham số thứ {i + 1}")
                 return None
-            parts.append(text)
-        while parts and parts[-1] == "":
-            parts.pop()  # tham số tùy chọn để trống ở cuối
         self.functions.append(name)
-        return f"={name}({','.join(parts)})"
+        self.functions += _nested_functions(block.get("arguments", []))
+        return f"={call_text({'function': name, 'arguments': block.get('arguments', [])})}"
 
     def block_fill(self, block: Json, path: str) -> None:
         source = self.address(block.get("from"), f"{path}/from", "ô nguồn")
@@ -705,7 +766,11 @@ class _StepCompiler:
                 self.parent.missing(f"{path}/highlight", "vị trí cần khoanh của gợi ý cấp 3")
         if level == 4:
             if auto:
-                actions = [item["text"] for item in self.guide] or [self.task or DEFAULT_HINTS[4]]
+                actions = [
+                    action
+                    for i, item in enumerate(self.guide)
+                    for action in self.breakdowns.get(i, [item["text"]])
+                ] or [self.task or DEFAULT_HINTS[4]]
                 if len(actions) > MAX_ACTIONS:
                     self.parent.warn(
                         Code.HINT_ACTIONS_TRUNCATED,

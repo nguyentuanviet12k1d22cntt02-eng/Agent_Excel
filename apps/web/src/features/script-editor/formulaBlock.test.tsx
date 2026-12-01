@@ -4,7 +4,9 @@ import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 
 import { type AuthoringStep, blocksOfNodes, nodesOfStep } from "./authoring";
+import { criterionIssues, summarizeCriterion } from "./criteriaCatalog";
 import { formulaText, localFormula } from "./formulaText";
+import { autoActions } from "./hints";
 import { FillNodeConfig, FormulaNodeConfig } from "./FormulaNodeConfig";
 import { nodeProblems } from "./saveReadiness";
 import { type FillNode, type FormulaNode, type StepContentNode, summarizeNode } from "./stepContentNodes";
@@ -164,4 +166,64 @@ test("sao chép công thức: Red Flag kiểm sao chép đồng nhất trên c�
       { type: "value_equals", range: "F9:F19" },
     ],
   });
+});
+
+test("IF lồng AND: chọn hàm con, nhập biểu thức, gợi ý cấp 4 tách nhỏ và Red Flag kiểm hàm con", async () => {
+  // GĐ5 bước 5.8
+  const user = userEvent.setup();
+  const start: FormulaNode = {
+    id: "b000030",
+    kind: "formula",
+    sheet: "Ket_qua",
+    range: "D2",
+    label: "",
+    fn: "IF",
+    args: [{ range: "" }, { range: "" }],
+    raw: "",
+    instruction: "",
+  };
+  const { inserted, latest } = setupFormula(start);
+  await user.selectOptions(screen.getByLabelText("Loại tham số 1"), "call");
+  await user.type(screen.getByLabelText("Hàm con của tham số 1"), "and");
+  await user.selectOptions(screen.getByLabelText("Loại tham số 1.1"), "expression");
+  await user.type(screen.getByLabelText("Biểu thức của tham số 1.1"), "B2>=5");
+  await user.click(screen.getByRole("button", { name: "+ Thêm tham số cho hàm con AND" }));
+  await user.selectOptions(screen.getByLabelText("Loại tham số 1.2"), "expression");
+  await user.type(screen.getByLabelText("Biểu thức của tham số 1.2"), "C2>=5");
+  await user.selectOptions(screen.getByLabelText("Loại tham số 2"), "text");
+  await user.type(screen.getByLabelText("Giá trị của tham số 2"), "Đạt");
+  await user.selectOptions(screen.getByLabelText("Loại tham số 3"), "text");
+  await user.type(screen.getByLabelText("Giá trị của tham số 3"), "Chưa đạt");
+  expect(formulaText(latest().fn, latest().args)).toBe('=IF(AND(B2>=5,C2>=5),"Đạt","Chưa đạt")');
+
+  const step: AuthoringStep = { id: "s", blocks: blocksOfNodes([latest()]) };
+  expect(autoActions(step)).toEqual([
+    "Chọn ô D2 rồi gõ =IF(",
+    "Gõ hàm con AND(B2>=5,C2>=5) rồi gõ dấu ngăn cách tham số.",
+    'Gõ "Đạt" rồi gõ dấu ngăn cách tham số.',
+    'Gõ "Chưa đạt" rồi gõ ) và Enter.',
+  ]);
+
+  await user.click(screen.getByRole("button", { name: "Thêm Red Flag kiểm công thức" }));
+  const criteria = (inserted[0] as { criteria: Record<string, unknown>[] }).criteria;
+  expect(criteria[0]).toMatchObject({
+    type: "formula_arguments",
+    function: "IF",
+    arguments: [
+      {
+        position: 1,
+        call: {
+          function: "AND",
+          arguments: [
+            { position: 1, expression: "B2>=5" },
+            { position: 2, expression: "C2>=5" },
+          ],
+        },
+      },
+      { position: 2, value: "Đạt" },
+      { position: 3, value: "Chưa đạt" },
+    ],
+  });
+  expect(criterionIssues(criteria[0] as never)).toEqual([]); // hợp lệ theo lược đồ v1 ngay trên Web
+  expect(summarizeCriterion(criteria[0] as never)).toContain('IF(AND(B2>=5, C2>=5), "Đạt", "Chưa đạt")');
 });
