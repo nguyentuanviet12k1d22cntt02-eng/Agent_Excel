@@ -44,3 +44,83 @@ def test_suggests_verified_format_and_leaves_structural_order_to_the_author(tmp_
     assert suggest_checks(unchanged, starter, solution) == []
     moved = Change("Bảng", ChangeKind.COL_INSERTED, "A:A", "", "chèn")
     assert suggest_checks(moved, starter, solution) == []
+
+
+# ---------------------------------------------------------------- ô công thức: ba mức chặt (GĐ5 bước 5.5)
+
+FIXTURES = Path(__file__).resolve().parents[1] / "fixtures"
+
+
+def formula_suggestions(folder: Path) -> dict[str, list[dict]]:
+    request = pair_request(folder / "de.xlsx", folder / "dap-an.xlsx")
+    starter = read_workbook(folder / "de.xlsx", request)
+    solution = read_workbook(folder / "dap-an.xlsx", request)
+    return {
+        change.range or "": suggest_checks(change, starter, solution)
+        for change in diff_workbooks(starter, solution).changes
+        if change.kind == ChangeKind.FORMULA
+    }
+
+
+def test_b22_formula_suggestions_match_the_hand_written_script():
+    import json
+
+    from excel_core.script import find_schema_file
+
+    script = json.loads(
+        (find_schema_file().parent / "examples" / "b22-ham-tinh-tong.json").read_text(encoding="utf-8")
+    )
+    found = formula_suggestions(FIXTURES / "b22")
+    assert set(found) == {"F9:F19", "C20:F20"}
+
+    def shapes(checks):
+        return {(c["type"], tuple(c.get("functions", ()))) for c in checks}
+
+    suggested = set().union(*(shapes(checks) for checks in found.values()))
+    for step in script["steps"]:
+        wanted = shapes(c for c in step["checks"] if c["type"].startswith(("formula_", "is_formula")))
+        assert wanted <= suggested, step["id"]
+    levels = [c["description"] for c in found["F9:F19"] if "description" in c]
+    assert levels == [
+        "Mức 1: dùng hàm SUM.",
+        "Mức 2: sao chép công thức đồng nhất.",
+        "Mức 3: đúng từng tham số như =SUM(C9:E9).",
+    ]
+
+
+def test_lookup_suggestion_keeps_absolute_table_and_literal_arguments():
+    found = formula_suggestions(FIXTURES / "authoring" / "cong-thuc")
+    (arguments,) = [c for c in found["E4:E9"] if c["type"] == "formula_arguments"]
+    assert arguments["arguments"] == [
+        {"position": 1, "range": "C4"},
+        {"position": 2, "range": "$H$4:$I$6", "absolute": True},
+        {"position": 3, "value": 2},
+        {"position": 4, "value": False},
+    ]
+    # IF: điều kiện là biểu thức (chưa diễn đạt được, 5.8) nên chỉ kiểm hai giá trị trả về
+    (condition,) = [c for c in found["G4:G9"] if c["type"] == "formula_arguments"]
+    assert condition["arguments"] == [{"position": 2, "value": "Cao"}, {"position": 3, "value": "Thường"}]
+
+
+def test_operator_only_formula_gets_no_function_level_and_single_cell_no_copy_level(tmp_path: Path):
+    paths = {}
+    for name, cells in (("de", {}), ("dap-an", {"C1": "=SUM(A1:B1)", "D1": "=A1+B1", "D2": "=A2+B2"})):
+        workbook = openpyxl.Workbook()
+        sheet = workbook.active
+        for row in (1, 2):
+            sheet[f"A{row}"], sheet[f"B{row}"] = row, row * 2
+        for address, value in cells.items():
+            sheet[address] = value
+        paths[name] = tmp_path / f"{name}.xlsx"
+        workbook.save(paths[name])
+    request = pair_request(paths["de"], paths["dap-an"])
+    starter, solution = (read_workbook(paths[n], request) for n in ("de", "dap-an"))
+    found = {
+        change.range: {c["type"] for c in suggest_checks(change, starter, solution)}
+        for change in diff_workbooks(starter, solution).changes
+        if change.kind == ChangeKind.FORMULA
+    }
+    # file do openpyxl ghi chưa có giá trị đã tính nên không có value_equals: chỉ so các mức về hàm
+    levels = {"formula_uses_function", "formula_consistent", "formula_arguments"}
+    assert found["D1:D2"] & levels == set()
+    assert found["C1"] & levels == {"formula_uses_function", "formula_arguments"}

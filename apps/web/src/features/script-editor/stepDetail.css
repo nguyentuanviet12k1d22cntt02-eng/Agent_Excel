@@ -1636,3 +1636,9 @@ details.node-config__gate-rules[open] > summary {
 .flag-form__argument input[type="number"] {
   width: 5rem;
 }
+
+/* Mức chặt của đề xuất ô công thức (GĐ5 bước 5.5) */
+.flag-tag--level {
+  background: var(--color-info-soft);
+  color: var(--color-info);
+}
