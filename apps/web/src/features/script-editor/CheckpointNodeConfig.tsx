@@ -18,6 +18,7 @@ import {
   summarizeCriterion,
   text,
 } from "./criteriaCatalog";
+import { ArgumentsField } from "./ArgumentsField";
 import type { NodeField } from "./saveReadiness";
 import { useWorkbookSuggestions } from "./scriptApi";
 import {
@@ -600,7 +601,7 @@ function CriterionField({
                 className="input"
                 placeholder={field.placeholder}
                 value={typeof value === "string" ? value : ""}
-                onChange={(e) => set(field.key, e.target.value)}
+                onChange={(e) => set(field.key, field.upper ? e.target.value.toUpperCase() : e.target.value)}
               />
             )
           }
@@ -754,6 +755,15 @@ function CriterionField({
         </div>
       );
     }
+    case "arguments":
+      return (
+        <ArgumentsField
+          label={field.label}
+          value={value}
+          error={error}
+          onChange={(next) => set(field.key, next)}
+        />
+      );
     case "margins": {
       const margins = (value ?? {}) as Record<string, number | undefined>;
       const sides = [

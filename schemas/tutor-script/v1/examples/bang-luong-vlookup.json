@@ -1,0 +1,105 @@
+{
+  "schema_version": "1",
+  "exercise": {
+    "id": "bang-luong-vlookup",
+    "title": "Bảng lương: tra phụ cấp bằng VLOOKUP",
+    "sheet": "Bang_luong",
+    "summary": "Tra phụ cấp theo chức vụ, tính tổng lương và xếp loại (số liệu giả, bộ file mẫu authoring/cong-thuc).",
+    "skills": ["function_lookup", "function_math_stat", "function_logical"]
+  },
+  "revision": 1,
+  "meta": { "origin": "teacher", "notes": "Ví dụ điều kiện formula_arguments (GĐ5 bước 5.3)." },
+  "steps": [
+    {
+      "id": "s1_phu_cap",
+      "title": "Tra phụ cấp theo chức vụ",
+      "task": "Dùng hàm VLOOKUP tra Phụ cấp của từng nhân viên theo Chức vụ trong bảng H4:I6, rồi sao chép xuống hết bảng.",
+      "targets": {
+        "cells": [
+          { "range": "E4:E9", "role": "target", "label": "cột Phụ cấp" },
+          { "range": "H4:I6", "role": "source", "label": "bảng phụ cấp" }
+        ]
+      },
+      "checks": [
+        { "type": "is_formula", "range": "E4:E9" },
+        {
+          "type": "formula_arguments",
+          "range": "E4:E9",
+          "function": "VLOOKUP",
+          "arguments": [
+            { "position": 1, "range": "C4" },
+            { "position": 2, "range": "$H$4:$I$6", "absolute": true },
+            { "position": 3, "value": 2 },
+            { "position": 4, "value": false }
+          ]
+        },
+        { "type": "value_equals", "range": "E4:E9", "expected": { "from": "solution" } }
+      ],
+      "feedback": [
+        { "code": "wrong_function", "message": "Bài này luyện hàm VLOOKUP: hãy tra phụ cấp bằng VLOOKUP." },
+        { "code": "argument_missing", "message": "VLOOKUP cần đủ 4 tham số; tham số cuối FALSE để tra chính xác." },
+        { "code": "argument_not_absolute", "message": "Bảng tra cần cố định bằng dấu $ ($H$4:$I$6), nếu không sao chép xuống bảng tra bị trượt." },
+        { "code": "argument_wrong_range", "message": "Kiểm tra lại vùng: tra theo Chức vụ ở cột C, trong bảng H4:I6." },
+        { "code": "argument_wrong_value", "message": "Phụ cấp nằm ở cột thứ 2 của bảng tra, và tham số cuối là FALSE." },
+        { "code": "hardcoded_value", "message": "Ô Phụ cấp cần công thức, không gõ số." }
+      ],
+      "hints": [
+        { "level": 1, "text": "Phụ cấp phụ thuộc chức vụ; bảng bên phải cho biết mỗi chức vụ được bao nhiêu." },
+        { "level": 2, "text": "Dùng hàm VLOOKUP: giá trị cần tra, bảng tra (cố định bằng $), số thứ tự cột kết quả, FALSE." },
+        {
+          "level": 3,
+          "text": "Làm tại ô Phụ cấp đầu tiên, tra trong bảng được khoanh.",
+          "highlight": [
+            { "cells": { "range": "E4:E9", "role": "target" } },
+            { "cells": { "range": "H4:I6", "role": "source" } }
+          ]
+        },
+        {
+          "level": 4,
+          "text": "Làm theo các bước:",
+          "actions": [
+            "Chọn ô E4, gõ =VLOOKUP(C4,$H$4:$I$6,2,FALSE) rồi Enter.",
+            "Kéo Fill Handle của E4 xuống E9."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "s2_tong",
+      "title": "Tổng lương",
+      "task": "Tính Tổng = Lương CB + Phụ cấp bằng hàm SUM cho từng nhân viên.",
+      "targets": { "cells": [{ "range": "F4:F9", "role": "target", "label": "cột Tổng" }] },
+      "checks": [
+        { "type": "formula_arguments", "range": "F4:F9", "function": "SUM", "arguments": [{ "position": 1, "range": "D4:E4" }] },
+        { "type": "value_equals", "range": "F4:F9", "expected": { "from": "solution" } }
+      ],
+      "feedback": [
+        { "code": "wrong_function", "message": "Hãy dùng hàm SUM cho vùng Lương CB và Phụ cấp." },
+        { "code": "hardcoded_value", "message": "Ô Tổng cần công thức để tự tính lại." }
+      ],
+      "hints": [
+        { "level": 1, "text": "Tổng lương gồm hai khoản trên cùng dòng." },
+        { "level": 2, "text": "Dùng hàm SUM với vùng hai ô Lương CB và Phụ cấp." },
+        { "level": 3, "text": "Làm tại cột được khoanh.", "highlight": [{ "cells": { "range": "F4:F9", "role": "target" } }] },
+        { "level": 4, "text": "Làm theo các bước:", "actions": ["Chọn F4, gõ =SUM(D4:E4) rồi Enter.", "Kéo Fill Handle của F4 xuống F9."] }
+      ]
+    },
+    {
+      "id": "s3_xep_loai",
+      "title": "Xếp loại",
+      "task": "Xếp loại “Cao” khi Tổng từ 10.000.000 trở lên, còn lại “Thường”, bằng hàm IF.",
+      "targets": { "cells": [{ "range": "G4:G9", "role": "target", "label": "cột Xếp loại" }] },
+      "checks": [
+        { "type": "formula_uses_function", "range": "G4:G9", "functions": ["IF"] },
+        { "type": "value_equals", "range": "G4:G9", "expected": { "from": "solution" } }
+      ],
+      "hints": [
+        { "level": 1, "text": "Xếp loại tùy Tổng lớn hay nhỏ hơn một mức." },
+        { "level": 2, "text": "Dùng hàm IF: điều kiện, giá trị khi đúng, giá trị khi sai." },
+        { "level": 3, "text": "Làm tại cột được khoanh.", "highlight": [{ "cells": { "range": "G4:G9", "role": "target" } }] },
+        { "level": 4, "text": "Làm theo các bước:", "actions": ["Chọn G4, gõ =IF(F4>=10000000,\"Cao\",\"Thường\") rồi Enter.", "Kéo Fill Handle của G4 xuống G9."] }
+      ]
+    }
+  ],
+  "completion": { "message": "Xong bảng lương!" }
+}

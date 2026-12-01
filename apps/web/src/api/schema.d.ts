@@ -2737,6 +2737,26 @@ export interface components {
             range: components["schemas"]["range"];
             r1c1: string;
         };
+        /** @description Công thức gọi đúng hàm với đúng tham số theo vị trí (hàm có thể nằm lồng, lấy lời gọi đầu tiên đúng tên). Vùng tham số ghi theo ô đầu của range và dời theo từng ô như khi sao chép (trừ phần có $), nên áp được cho cả vùng đã sao chép. absolute: bắt buộc ghi đúng các dấu $ như vùng mong đợi. Mã lỗi: hardcoded_value, wrong_function, argument_missing, argument_not_absolute, argument_wrong_range, argument_wrong_value, empty. */
+        check_formula_arguments: {
+            /** @constant */
+            type: "formula_arguments";
+            id?: unknown;
+            sheet?: unknown;
+            description?: unknown;
+            range: components["schemas"]["range"];
+            function: string;
+            arguments: ({
+                /** @description Vị trí tham số, từ 1. */
+                position: number;
+                /** @description Vùng mong đợi khi tính ở ô đầu của range, kiểu A1, có thể kèm trang tính và $. */
+                range?: string;
+                /** @description Bắt buộc ghi đúng các dấu $ như range (vùng tra cứu cố định khi sao chép). */
+                absolute?: boolean;
+                /** @description Giá trị hằng mong đợi (số, chuỗi không phân biệt hoa thường, đúng/sai; FALSE ≡ 0). */
+                value?: number | string | boolean;
+            } & (unknown | unknown))[];
+        };
         /** @description Định dạng số so theo ý nghĩa, không so chuỗi mã. Mã lỗi: wrong_category, missing_separator, unexpected_separator, wrong_decimals, wrong_date_pattern. */
         check_number_format: {
             /** @constant */
@@ -3010,7 +3030,7 @@ export interface components {
             /** @description Vùng ô phải được chọn đúng toàn bộ trong bước hiện tại. */
             range: components["schemas"]["range"];
         };
-        check: components["schemas"]["check_common"] & (components["schemas"]["check_value_equals"] | components["schemas"]["check_value_type"] | components["schemas"]["check_data_unchanged"] | components["schemas"]["check_is_formula"] | components["schemas"]["check_formula_uses_function"] | components["schemas"]["check_formula_consistent"] | components["schemas"]["check_formula_matches_r1c1"] | components["schemas"]["check_number_format"] | components["schemas"]["check_alignment"] | components["schemas"]["check_font"] | components["schemas"]["check_fill"] | components["schemas"]["check_border"] | components["schemas"]["check_merged"] | components["schemas"]["check_row_col_hidden"] | components["schemas"]["check_row_col_size"] | components["schemas"]["check_layout_matches"] | components["schemas"]["check_sheet_exists"] | components["schemas"]["check_autofilter"] | components["schemas"]["check_visible_rows"] | components["schemas"]["check_sorted_by"] | components["schemas"]["check_page_setup"] | components["schemas"]["check_header_footer"] | components["schemas"]["check_chart"] | components["schemas"]["check_printed_to_pdf"] | components["schemas"]["check_observation_only"] | components["schemas"]["check_learner_answer"] | components["schemas"]["check_range_selected"]);
+        check: components["schemas"]["check_common"] & (components["schemas"]["check_value_equals"] | components["schemas"]["check_value_type"] | components["schemas"]["check_data_unchanged"] | components["schemas"]["check_is_formula"] | components["schemas"]["check_formula_uses_function"] | components["schemas"]["check_formula_consistent"] | components["schemas"]["check_formula_matches_r1c1"] | components["schemas"]["check_formula_arguments"] | components["schemas"]["check_number_format"] | components["schemas"]["check_alignment"] | components["schemas"]["check_font"] | components["schemas"]["check_fill"] | components["schemas"]["check_border"] | components["schemas"]["check_merged"] | components["schemas"]["check_row_col_hidden"] | components["schemas"]["check_row_col_size"] | components["schemas"]["check_layout_matches"] | components["schemas"]["check_sheet_exists"] | components["schemas"]["check_autofilter"] | components["schemas"]["check_visible_rows"] | components["schemas"]["check_sorted_by"] | components["schemas"]["check_page_setup"] | components["schemas"]["check_header_footer"] | components["schemas"]["check_chart"] | components["schemas"]["check_printed_to_pdf"] | components["schemas"]["check_observation_only"] | components["schemas"]["check_learner_answer"] | components["schemas"]["check_range_selected"]);
         /** @description Mã lỗi do điều kiện kiểm chứng trả về (danh sách: docs/thiet-ke/danh-muc-dieu-kien.md). */
         error_code: string;
         /** @description Tham số tín hiệu riêng của bước. Bỏ trống thì dùng mặc định trong docs/thiet-ke/luat-goi-y.md. */
@@ -3501,7 +3521,7 @@ export interface components {
                 };
                 /** @description Điều kiện toàn bài: chỉ các loại bảo vệ dữ liệu. */
                 global_check: components["schemas"]["check_common"] & (components["schemas"]["check_data_unchanged"] | components["schemas"]["check_is_formula"]);
-                check: components["schemas"]["check_common"] & (components["schemas"]["check_value_equals"] | components["schemas"]["check_value_type"] | components["schemas"]["check_data_unchanged"] | components["schemas"]["check_is_formula"] | components["schemas"]["check_formula_uses_function"] | components["schemas"]["check_formula_consistent"] | components["schemas"]["check_formula_matches_r1c1"] | components["schemas"]["check_number_format"] | components["schemas"]["check_alignment"] | components["schemas"]["check_font"] | components["schemas"]["check_fill"] | components["schemas"]["check_border"] | components["schemas"]["check_merged"] | components["schemas"]["check_row_col_hidden"] | components["schemas"]["check_row_col_size"] | components["schemas"]["check_layout_matches"] | components["schemas"]["check_sheet_exists"] | components["schemas"]["check_autofilter"] | components["schemas"]["check_visible_rows"] | components["schemas"]["check_sorted_by"] | components["schemas"]["check_page_setup"] | components["schemas"]["check_header_footer"] | components["schemas"]["check_chart"] | components["schemas"]["check_printed_to_pdf"] | components["schemas"]["check_observation_only"] | components["schemas"]["check_learner_answer"] | components["schemas"]["check_range_selected"]);
+                check: components["schemas"]["check_common"] & (components["schemas"]["check_value_equals"] | components["schemas"]["check_value_type"] | components["schemas"]["check_data_unchanged"] | components["schemas"]["check_is_formula"] | components["schemas"]["check_formula_uses_function"] | components["schemas"]["check_formula_consistent"] | components["schemas"]["check_formula_matches_r1c1"] | components["schemas"]["check_formula_arguments"] | components["schemas"]["check_number_format"] | components["schemas"]["check_alignment"] | components["schemas"]["check_font"] | components["schemas"]["check_fill"] | components["schemas"]["check_border"] | components["schemas"]["check_merged"] | components["schemas"]["check_row_col_hidden"] | components["schemas"]["check_row_col_size"] | components["schemas"]["check_layout_matches"] | components["schemas"]["check_sheet_exists"] | components["schemas"]["check_autofilter"] | components["schemas"]["check_visible_rows"] | components["schemas"]["check_sorted_by"] | components["schemas"]["check_page_setup"] | components["schemas"]["check_header_footer"] | components["schemas"]["check_chart"] | components["schemas"]["check_printed_to_pdf"] | components["schemas"]["check_observation_only"] | components["schemas"]["check_learner_answer"] | components["schemas"]["check_range_selected"]);
                 /** @description Giá trị vùng bằng giá trị kỳ vọng. Chữ so nguyên văn (khoảng trắng, hoa thường đều tính). Mã lỗi: stored_as_text, wrong_value, empty. */
                 check_value_equals: {
                     /** @constant */
@@ -3545,6 +3565,26 @@ export interface components {
                     sheet?: unknown;
                     description?: unknown;
                     range: components["schemas"]["range"];
+                };
+                /** @description Công thức gọi đúng hàm với đúng tham số theo vị trí (hàm có thể nằm lồng, lấy lời gọi đầu tiên đúng tên). Vùng tham số ghi theo ô đầu của range và dời theo từng ô như khi sao chép (trừ phần có $), nên áp được cho cả vùng đã sao chép. absolute: bắt buộc ghi đúng các dấu $ như vùng mong đợi. Mã lỗi: hardcoded_value, wrong_function, argument_missing, argument_not_absolute, argument_wrong_range, argument_wrong_value, empty. */
+                check_formula_arguments: {
+                    /** @constant */
+                    type: "formula_arguments";
+                    id?: unknown;
+                    sheet?: unknown;
+                    description?: unknown;
+                    range: components["schemas"]["range"];
+                    function: string;
+                    arguments: ({
+                        /** @description Vị trí tham số, từ 1. */
+                        position: number;
+                        /** @description Vùng mong đợi khi tính ở ô đầu của range, kiểu A1, có thể kèm trang tính và $. */
+                        range?: string;
+                        /** @description Bắt buộc ghi đúng các dấu $ như range (vùng tra cứu cố định khi sao chép). */
+                        absolute?: boolean;
+                        /** @description Giá trị hằng mong đợi (số, chuỗi không phân biệt hoa thường, đúng/sai; FALSE ≡ 0). */
+                        value?: number | string | boolean;
+                    } & (unknown | unknown))[];
                 };
                 /** @description Công thức dùng (ít nhất một trong) các hàm yêu cầu. Mã lỗi: used_operator_instead, missing_function, empty. */
                 check_formula_uses_function: {

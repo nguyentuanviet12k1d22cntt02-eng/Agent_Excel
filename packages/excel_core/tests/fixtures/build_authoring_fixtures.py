@@ -125,10 +125,17 @@ def cong_thuc(variant: str) -> openpyxl.Workbook:
         ws.cell(row, 9, amount)
     if variant == "de":
         return wb
-    table = "H4:I6" if variant == "sai-thieu-tuyet-doi" else "$H$4:$I$6"
+    table = {"sai-thieu-tuyet-doi": "H4:I6", "sai-vung-tra": "$H$4:$I$5"}.get(variant, "$H$4:$I$6")
     allowance = dict(ALLOWANCE)
     for row, (_, _, role, base) in enumerate(STAFF, start=4):
-        ws.cell(row, 5, f"=VLOOKUP(C{row},{_shift(table, row - 4)},2,FALSE)")
+        lookup = f"=VLOOKUP(C{row},{_shift(table, row - 4)},2,FALSE)"
+        if variant == "sai-ham-tra-cuu":  # đúng giá trị nhưng không dùng VLOOKUP
+            lookup = f"=INDEX($I$4:$I$6,MATCH(C{row},$H$4:$H$6,0))"
+        elif variant == "sai-thieu-tham-so":  # thiếu tham số thứ 4 (tra gần đúng)
+            lookup = f"=VLOOKUP(C{row},$H$4:$I$6,2)"
+        elif variant == "sai-cot-tra":  # trả cột 1 (Chức vụ) thay vì cột 2 (Phụ cấp)
+            lookup = f"=VLOOKUP(C{row},$H$4:$I$6,1,FALSE)"
+        ws.cell(row, 5, lookup)
         if variant == "sai-go-cung":
             ws.cell(row, 6, base + allowance[role])
         elif variant == "sai-cong-tung-o":

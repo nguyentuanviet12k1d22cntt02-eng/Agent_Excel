@@ -1624,3 +1624,15 @@ details.node-config__gate-rules[open] > summary {
 .operation-config__size {
   width: 7rem;
 }
+
+/* Tham số của tiêu chí Đúng hàm và tham số (GĐ5 bước 5.3) */
+.flag-form__argument {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.flag-form__argument input[type="number"] {
+  width: 5rem;
+}
