@@ -184,3 +184,175 @@ def is_r1c1_absolute_along(r1c1: str, axis: str) -> bool:
             if not (match.group(1) or "").isdigit():
                 return False
     return found
+
+
+# ---------------------------------------------------------------- lời gọi hàm và tham số (GĐ5 bước 5.2)
+#
+# Bộ tách tự viết, không qua Tokenizer của openpyxl, vì phải đọc cả công thức **đang gõ dở** (thanh công thức
+# lúc học viên chưa Enter, spike S1) và cú pháp theo máy (dấu phân cách ";" khi dấu thập phân là ",").
+# Tách theo ký tự: bỏ qua nội dung chuỗi "...", tên trang tính '...', mảng {...}; mỗi `TÊN(` là một lời gọi.
+
+ArgumentKind = str  # reference | number | string | boolean | error | call | expression | empty
+
+_NAME_START = re.compile(r"(?:_xlfn\.|_xlws\.)*[A-Za-z][A-Za-z0-9._]*\(")
+_REFERENCE = re.compile(
+    r"^(?:(?:'(?:[^']|'')+'|[A-Za-z0-9_.À-ỹ]+)!)?"  # trang tính (có thể trong nháy đơn)
+    r"(?:\$?[A-Za-z]{1,3}\$?[0-9]{1,7}(?::\$?[A-Za-z]{1,3}\$?[0-9]{1,7})?"  # ô hoặc vùng
+    r"|\$?[A-Za-z]{1,3}:\$?[A-Za-z]{1,3}"  # cả cột
+    r"|\$?[0-9]{1,7}:\$?[0-9]{1,7})$"  # cả dòng
+)
+_REFERENCE_INSIDE = re.compile(
+    r"(?<![A-Za-z0-9_.$])(?:(?:'(?:[^']|'')+'|[A-Za-z0-9_.À-ỹ]+)!)?"
+    r"\$?[A-Za-z]{1,3}\$?[0-9]{1,7}(?::\$?[A-Za-z]{1,3}\$?[0-9]{1,7})?(?![A-Za-z0-9_(])"
+)
+_ERROR = re.compile(r"^#(?:NULL!|DIV/0!|VALUE!|REF!|NAME\?|NUM!|N/A|GETTING_DATA)$", re.IGNORECASE)
+
+
+@dataclass(frozen=True)
+class FormulaArgument:
+    """Một tham số của lời gọi hàm, giữ nguyên văn như đã gõ."""
+
+    text: str
+    kind: ArgumentKind
+    calls: tuple[FunctionCall, ...] = ()  # lời gọi hàm nằm trong tham số (hàm lồng)
+    references: tuple[str, ...] = ()  # tham chiếu ô/vùng xuất hiện trong tham số (ngoài chuỗi)
+
+
+@dataclass(frozen=True)
+class FunctionCall:
+    """Một lời gọi hàm: tên (chữ hoa, bỏ tiền tố _xlfn.), các tham số theo thứ tự."""
+
+    name: str
+    arguments: tuple[FormulaArgument, ...]
+    text: str  # nguyên văn từ tên hàm tới ngoặc đóng (hoặc tới cuối nếu đang gõ dở)
+    complete: bool  # đã đóng ngoặc
+
+
+def function_calls(formula: str, separator: str = ",") -> tuple[FunctionCall, ...]:
+    """Các lời gọi hàm ở mức ngoài cùng của công thức, theo thứ tự; hàm lồng nằm trong `arguments[i].calls`.
+
+    `separator`: dấu phân cách tham số ("," cho công thức lưu trong file/kịch bản; ";" cho chuỗi đọc từ thanh
+    công thức trên máy dùng dấu thập phân ","). Công thức gõ dở (thiếu ngoặc đóng, đang gõ tham số) vẫn tách
+    được, lời gọi chưa đóng có `complete=False`.
+    """
+    body = formula[1:] if formula.startswith("=") else formula
+    calls, _ = _scan(body, 0, separator, stop=None)
+    return tuple(calls)
+
+
+def all_calls(formula: str, separator: str = ",") -> tuple[FunctionCall, ...]:
+    """Mọi lời gọi hàm kể cả lồng nhau, theo thứ tự gặp (ngoài trước, trong sau)."""
+
+    def walk(calls: tuple[FunctionCall, ...]) -> list[FunctionCall]:
+        out: list[FunctionCall] = []
+        for call in calls:
+            out.append(call)
+            for argument in call.arguments:
+                out += walk(argument.calls)
+        return out
+
+    return tuple(walk(function_calls(formula, separator)))
+
+
+def _skip_quoted(text: str, i: int, quote: str) -> int:
+    """Vị trí ngay sau chuỗi bắt đầu tại `i` (dấu nháy gấp đôi là ký tự nháy); chưa đóng thì tới cuối."""
+    i += 1
+    while i < len(text):
+        if text[i] == quote:
+            if i + 1 < len(text) and text[i + 1] == quote:
+                i += 2
+                continue
+            return i + 1
+        i += 1
+    return i
+
+
+def _scan(text: str, i: int, separator: str, stop: str | None) -> tuple[list[FunctionCall], int]:
+    """Đọc từ `i` tới ký tự dừng `stop` (ngoài chuỗi, ngoặc), trả lời gọi hàm gặp ở mức này và vị trí dừng."""
+    calls: list[FunctionCall] = []
+    while i < len(text):
+        ch = text[i]
+        if stop is not None and ch in stop:
+            return calls, i
+        if ch in "\"'":
+            i = _skip_quoted(text, i, ch)
+        elif ch == "{":
+            end = text.find("}", i)
+            i = len(text) if end < 0 else end + 1
+        elif ch == "(":
+            inner, j = _scan(text, i + 1, separator, stop=")")
+            calls += inner
+            i = j + 1
+        elif (match := _NAME_START.match(text, i)) and (
+            i == 0 or not (text[i - 1].isalnum() or text[i - 1] in "_.$")
+        ):
+            call, i = _call(text, i, match, separator)
+            calls.append(call)
+        else:
+            i += 1
+    return calls, i
+
+
+def _call(text: str, start: int, match: re.Match[str], separator: str) -> tuple[FunctionCall, int]:
+    name = function_name(match.group(0))
+    i = match.end()
+    arguments: list[FormulaArgument] = []
+    closed = False
+    while True:
+        arg_start = i
+        calls, i = _scan(text, i, separator, stop=separator + ")")
+        arguments.append(_argument(text[arg_start:i], calls, separator))
+        if i >= len(text):
+            break
+        if text[i] == ")":
+            closed = True
+            i += 1
+            break
+        i += 1  # dấu phân cách
+    if len(arguments) == 1 and arguments[0].kind == "empty":
+        arguments = []  # TODAY(), NOW()
+    return FunctionCall(name, tuple(arguments), text[start:i], closed), i
+
+
+def _argument(raw: str, calls: list[FunctionCall], separator: str) -> FormulaArgument:
+    text = raw.strip()
+    references = tuple(_references_outside_strings(text))
+    if not text:
+        kind = "empty"
+    elif len(calls) == 1 and calls[0].text == text:
+        kind = "call"
+    elif _REFERENCE.match(text):
+        kind = "reference"
+    elif text.upper() in {"TRUE", "FALSE"}:
+        kind = "boolean"
+    elif text.startswith('"') and _skip_quoted(text, 0, '"') == len(text):
+        kind = "string"
+    elif _ERROR.match(text):
+        kind = "error"
+    elif _is_number(text, separator):
+        kind = "number"
+    else:
+        kind = "expression"
+    return FormulaArgument(text, kind, tuple(calls), references)
+
+
+def _is_number(text: str, separator: str) -> bool:
+    candidate = text.replace(",", ".") if separator == ";" else text
+    try:
+        float(candidate.rstrip("%"))
+    except ValueError:
+        return False
+    return True
+
+
+def _references_outside_strings(text: str) -> list[str]:
+    plain, i = [], 0
+    while i < len(text):
+        if text[i] == '"':
+            j = _skip_quoted(text, i, '"')
+            plain.append(" " * (j - i))
+            i = j
+        else:
+            plain.append(text[i])
+            i += 1
+    return [m.group(0) for m in _REFERENCE_INSIDE.finditer("".join(plain))]
