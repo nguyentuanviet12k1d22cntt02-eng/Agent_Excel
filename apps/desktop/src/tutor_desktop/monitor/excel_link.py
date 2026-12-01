@@ -16,6 +16,9 @@ Kết quả spike GĐ2 dùng ở đây:
 - Ô chọn Number Format (`NumberFormatGallery`, ComboBox) khi mở có các dòng General…Text là ListItem (không có
   AutomationId) nằm dưới ô; dòng bị khuất trong danh sách có IsOffscreen = True, phải cuộn mới thấy.
 - Đọc vùng chọn (ActiveWindow.RangeSelection.Address) không làm đổi vùng chọn, đọc được cả khi menu đang mở.
+- Hộp thoại (Format Cells, Sort, Page Setup, Insert Chart) là cửa sổ riêng của tiến trình Excel, lớp
+  `bosa_sdm_XL9` hoặc `NUIDialog`; Page Setup thuộc một cửa sổ `XLMAIN` khác của cùng tiến trình nên tìm theo
+  tiến trình, không theo cửa sổ chủ (spike S2). Điều khiển bên trong tìm theo danh mục `dialogs.json`.
 """
 
 import _ctypes
@@ -24,6 +27,7 @@ import logging
 import time
 from collections.abc import Callable, Sequence
 from contextlib import suppress
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
@@ -36,9 +40,11 @@ import win32con
 import win32gui
 import win32process
 
+from excel_core.dialog_catalog import dialog_catalog
 from excel_core.readers.com_reader import read_workbook_com
 from excel_core.ribbon_catalog import MENU_ITEMS, RibbonLocator, ribbon_locator
 from excel_core.snapshot import ReadRequest, WorkbookSnapshot
+from tutor_desktop.monitor.dialog_locator import SELECTABLE, TOGGLE, is_done, locate
 
 logger = logging.getLogger(__name__)
 
@@ -70,22 +76,72 @@ def menu_name(text: str) -> str:
 
 
 def dialog_hwnd(owner: int, locator: RibbonLocator) -> int | None:
-    """Tìm hộp thoại đang hiện có tên và lớp khớp, thuộc đúng cửa sổ workbook."""
-    names = {menu_name(name) for name in locator.names}
+    """Tìm hộp thoại đang hiện có tên và lớp khớp, thuộc tiến trình Excel của cửa sổ workbook."""
+    return find_dialog(owner, locator.class_name or "", locator.names)
+
+
+def find_dialog(owner: int, class_name: str, names: Sequence[str]) -> int | None:
+    """Cửa sổ hộp thoại đang hiện, đúng lớp và tiêu đề, cùng tiến trình với cửa sổ `owner`. Không lọc theo
+    cửa sổ chủ: Page Setup thuộc một cửa sổ XLMAIN khác của cùng tiến trình (spike S2)."""
+    wanted = {menu_name(name) for name in names}
+    pid = win32process.GetWindowThreadProcessId(owner)[1]
     matches: list[int] = []
 
     def visit(hwnd: int, _: object) -> bool:
         if (
             win32gui.IsWindowVisible(hwnd)
-            and win32gui.GetClassName(hwnd) == locator.class_name
-            and menu_name(win32gui.GetWindowText(hwnd)) in names
-            and win32gui.GetAncestor(hwnd, win32con.GA_ROOTOWNER) == owner
+            and win32gui.GetClassName(hwnd) == class_name
+            and menu_name(win32gui.GetWindowText(hwnd)) in wanted
+            and win32process.GetWindowThreadProcessId(hwnd)[1] == pid
         ):
             matches.append(hwnd)
         return True
 
     win32gui.EnumWindows(visit, None)
     return matches[0] if matches else None
+
+
+@dataclass(frozen=True)
+class DialogState:
+    """Chỗ dẫn trong hộp thoại đang mở: khung cần khoanh, loại ("control" | "tab": mở tab trước | "parent":
+    chọn mục khác trước) và thao tác đã làm xong chưa. `by_focus`: điều khiển (ô nhập, ô chọn, nút) chỉ biết
+    đã làm khi học viên bấm vào, luồng giám sát tự nhớ qua `focused`."""
+
+    rect: Rect
+    kind: str
+    done: bool
+    focused: bool = False
+    by_focus: bool = False
+
+
+def _selected(node: auto.Control) -> bool:
+    """Mục (tab, nút chọn, dòng danh sách) đang được chọn. Dòng danh sách của hộp thoại kiểu cũ
+    (`bosa_sdm_XL9`) luôn báo IsSelected = False: đọc mục đang chọn từ danh sách cha (T2.4)."""
+    pattern = node.GetPattern(auto.PatternId.SelectionItemPattern)
+    if pattern is not None and pattern.IsSelected:
+        return True
+    if node.ControlTypeName != "ListItemControl":
+        return False
+    parent = node.GetParentControl()
+    selection = parent.GetPattern(auto.PatternId.SelectionPattern) if parent is not None else None
+    if selection is None:
+        return False
+    return any(item.Name == node.Name for item in selection.GetSelection())
+
+
+def _toggled(node: auto.Control) -> bool:
+    pattern = node.GetPattern(auto.PatternId.TogglePattern)
+    return pattern is not None and pattern.ToggleState == auto.ToggleState.On
+
+
+def _contains_focus(node: auto.Control) -> bool:
+    """Tiêu điểm bàn phím nằm trong điều khiển (ô số của Spinner là ô con nhận tiêu điểm)."""
+    focused = auto.GetFocusedControl()
+    if focused is None:
+        return False
+    box, inner = node.BoundingRectangle, focused.BoundingRectangle
+    x, y = (inner.left + inner.right) // 2, (inner.top + inner.bottom) // 2
+    return box.left <= x < box.right and box.top <= y < box.bottom and inner.width() > 0
 
 
 class ExcelBusyError(RuntimeError):
@@ -437,6 +493,33 @@ class ExcelLink:
         except UIA_ERRORS:
             self._ribbon.clear()  # Ribbon vẽ lại (đổi thẻ, đổi cỡ cửa sổ): tìm lại lần sau
             return None
+
+    def dialog_state(self, dialog: str, tab: str | None, control: str | None) -> DialogState | None:
+        """Chỗ dẫn trong hộp thoại `dialog` (mã danh mục); None khi hộp thoại không mở hoặc không tìm thấy
+        điều khiển (bản Excel, ngôn ngữ giao diện khác danh mục)."""
+        info = dialog_catalog().get(dialog)
+        if info is None:
+            return None
+        hwnd = find_dialog(self.hwnd, info.class_name, info.uia_names)
+        if hwnd is None:
+            return None
+        try:
+            hit = locate(auto.ControlFromHandle(hwnd), info, tab, control, _selected)
+            if hit is None:
+                return None
+            r = hit.node.BoundingRectangle
+            if r.width() <= 0 or r.height() <= 0:
+                return None
+            focused = hit.kind == "control" and _contains_focus(hit.node)
+            done = is_done(hit, _selected(hit.node), _toggled(hit.node), focused)
+        except UIA_ERRORS:
+            return None  # hộp thoại vừa đóng hoặc vừa đổi tab giữa chừng: tính lại nhịp sau
+        by_focus = hit.kind == "control" and hit.node.ControlTypeName not in SELECTABLE | TOGGLE
+        return DialogState((r.left, r.top, r.right, r.bottom), hit.kind, done, focused, by_focus)
+
+    def dialog_open(self, dialog: str) -> bool:
+        info = dialog_catalog().get(dialog)
+        return info is not None and find_dialog(self.hwnd, info.class_name, info.uia_names) is not None
 
     def _uia_window(self) -> auto.Control:
         if self._window is None:

@@ -3116,6 +3116,19 @@ export interface components {
             method?: "fill_handle" | "copy_paste";
             text: components["schemas"]["message"];
         } | {
+            /**
+             * @description Thao tác trong hộp thoại đang mở (GĐ6): chọn tab hoặc điều khiển. Desktop khoanh điều khiển trong hộp thoại; hộp thoại chưa mở hoặc đã đóng thì chỉ về nút mở trên Ribbon.
+             * @constant
+             */
+            action: "dialog";
+            /** @description Mã hộp thoại trong danh mục excel_core/data/dialogs.json (FormatCells, Sort, PageSetup, InsertChart). */
+            dialog: string;
+            /** @description Mã tab trong hộp thoại (number, alignment…). Bỏ trống thì lấy tab của điều khiển trong danh mục. */
+            tab?: string;
+            /** @description Mã điều khiển trong hộp thoại theo danh mục (category_currency, decimal_places, ok…). Bỏ trống: chỉ cần mở tab (phải có tab hoặc điều khiển, kiểm ở tầng 2). */
+            control?: string;
+            text: components["schemas"]["message"];
+        } | {
             /** @enum {unknown} */
             action: "click" | "observe";
             /** @description idMso của nút Ribbon, mã mục menu thả xuống hoặc NameBox để chỉ Hộp Tên của Excel. */
@@ -3430,6 +3443,19 @@ export interface components {
                      * @enum {unknown}
                      */
                     method?: "fill_handle" | "copy_paste";
+                    text: components["schemas"]["message"];
+                } | {
+                    /**
+                     * @description Thao tác trong hộp thoại đang mở (GĐ6): chọn tab hoặc điều khiển. Desktop khoanh điều khiển trong hộp thoại; hộp thoại chưa mở hoặc đã đóng thì chỉ về nút mở trên Ribbon.
+                     * @constant
+                     */
+                    action: "dialog";
+                    /** @description Mã hộp thoại trong danh mục excel_core/data/dialogs.json (FormatCells, Sort, PageSetup, InsertChart). */
+                    dialog: string;
+                    /** @description Mã tab trong hộp thoại (number, alignment…). Bỏ trống thì lấy tab của điều khiển trong danh mục. */
+                    tab?: string;
+                    /** @description Mã điều khiển trong hộp thoại theo danh mục (category_currency, decimal_places, ok…). Bỏ trống: chỉ cần mở tab (phải có tab hoặc điều khiển, kiểm ở tầng 2). */
+                    control?: string;
                     text: components["schemas"]["message"];
                 } | {
                     /** @enum {unknown} */

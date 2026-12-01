@@ -161,3 +161,11 @@ def test_formula_arguments_example_passes_on_solution_and_fails_on_starter():
     arguments = [c for c in report.checks if c.type == "formula_arguments"]
     assert len(arguments) == 2
     assert all(c.passes_on_solution and c.fails_on_starter for c in arguments)
+
+
+def test_dialog_example_passes_self_check():
+    """Ví dụ thao tác trong hộp thoại (GĐ6 bước 6.2): Format Cells → Number → Currency trên bộ file b09."""
+    report = self_check_files(load_script(EXAMPLES / "b09-dinh-dang-hop-thoai.json"), *files("b09"))
+    assert report.ok, report.errors
+    assert all(c.passes_on_solution for c in report.checks)
+    assert report.hint_text_issues == ()

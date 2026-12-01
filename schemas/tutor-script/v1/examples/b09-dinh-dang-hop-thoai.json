@@ -1,0 +1,141 @@
+{
+  "schema_version": "1",
+  "exercise": {
+    "id": "b09-dinh-dang-hop-thoai",
+    "title": "Định dạng tiền tệ qua hộp thoại",
+    "summary": "Định dạng cột Thành tiền kiểu tiền tệ bằng hộp thoại Format Cells (ví dụ guide: dialog, GĐ6 bước 6.2).",
+    "sheet": "2. Bang_Ke_Ban_Hang",
+    "skills": [
+      "number_formatting"
+    ]
+  },
+  "revision": 1,
+  "meta": {
+    "origin": "teacher",
+    "notes": "Ví dụ thao tác trong hộp thoại (guide: dialog), dùng bộ file b09."
+  },
+  "steps": [
+    {
+      "id": "s1_amount_currency",
+      "title": "Định dạng Thành tiền qua hộp thoại Format Cells",
+      "task": "Cột Thành tiền hiển thị kiểu tiền tệ, đúng 2 chữ số thập phân. Dùng hộp thoại Format Cells, không sửa công thức có sẵn.",
+      "targets": {
+        "cells": [
+          {
+            "range": "H10:H14",
+            "role": "target",
+            "label": "cột Thành tiền"
+          }
+        ],
+        "ui": [
+          {
+            "control": "FormatCellsNumberDialog",
+            "tab": "TabHome",
+            "label": "nút mở hộp thoại Format Cells"
+          }
+        ]
+      },
+      "guide": [
+        {
+          "action": "select_cells",
+          "range": "H10:H14",
+          "text": "Chọn 5 ô Thành tiền được khoanh."
+        },
+        {
+          "action": "click",
+          "control": "FormatCellsNumberDialog",
+          "tab": "TabHome",
+          "text": "Thẻ Home, bấm nút mở rộng ở góc nhóm Number để mở hộp thoại Format Cells."
+        },
+        {
+          "action": "dialog",
+          "dialog": "FormatCells",
+          "control": "category_currency",
+          "text": "Ở tab Number, chọn Currency trong danh sách Category."
+        },
+        {
+          "action": "dialog",
+          "dialog": "FormatCells",
+          "control": "decimal_places",
+          "text": "Đặt Decimal places là 2."
+        },
+        {
+          "action": "dialog",
+          "dialog": "FormatCells",
+          "control": "ok",
+          "text": "Bấm OK để áp dụng."
+        }
+      ],
+      "checks": [
+        {
+          "type": "formula_matches_r1c1",
+          "range": "H10:H14",
+          "r1c1": "=RC[-2]*RC[-1]"
+        },
+        {
+          "type": "number_format",
+          "range": "H10:H14",
+          "categories": [
+            "number",
+            "accounting",
+            "currency"
+          ],
+          "decimals": 2
+        }
+      ],
+      "signals": {
+        "immediate_codes": [
+          "wrong_formula",
+          "hardcoded_value"
+        ]
+      },
+      "feedback": [
+        {
+          "code": "wrong_formula",
+          "message": "Ô Thành tiền cần giữ công thức có sẵn. Hãy bấm Ctrl+Z để khôi phục."
+        },
+        {
+          "code": "hardcoded_value",
+          "message": "Ô Thành tiền cần giữ công thức có sẵn. Hãy bấm Ctrl+Z để khôi phục."
+        }
+      ],
+      "hints": [
+        {
+          "level": 1,
+          "text": "Thành tiền là số tiền, nên hiển thị kiểu tiền tệ với 2 chữ số thập phân."
+        },
+        {
+          "level": 2,
+          "text": "Mở hộp thoại Format Cells (nút mở rộng ở góc nhóm Number), tab Number, chọn Currency."
+        },
+        {
+          "level": 3,
+          "text": "Chọn vùng được khoanh rồi mở Format Cells.",
+          "highlight": [
+            {
+              "cells": {
+                "range": "H10:H14",
+                "role": "target"
+              }
+            },
+            {
+              "ui": {
+                "control": "FormatCellsNumberDialog",
+                "tab": "TabHome"
+              }
+            }
+          ]
+        },
+        {
+          "level": 4,
+          "text": "Làm theo các bước:",
+          "actions": [
+            "Chọn 5 ô Thành tiền được khoanh.",
+            "Thẻ Home → nút mở rộng ở góc nhóm Number → hộp thoại Format Cells.",
+            "Tab Number → Category: Currency → Decimal places: 2 → OK."
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -88,6 +88,17 @@ chuỗi sau một `click` là "quay lại vùng nhập" và cần điều kiện
 Desktop khoanh tab trang tính ở đáy cửa sổ Excel tới khi học viên mở đúng trang, rồi dẫn tiếp; không có
 `select_sheet` mà học viên đang ở trang khác thì Desktop vẫn khoanh tab trang tính cần mở.
 
+`dialog {dialog, tab?, control?, text}` (GĐ6): thao tác trong hộp thoại Excel đang mở. `dialog`, `tab`, `control`
+là mã trong danh mục [`excel_core/data/dialogs.json`](../../packages/excel_core/src/excel_core/data/dialogs.json)
+(ví dụ `FormatCells` / `number` / `category_currency`); bỏ `tab` thì lấy tab của điều khiển trong danh mục, bỏ
+`control` thì chỉ cần mở tab. Tầng 2 báo mã không có trong danh mục hoặc điều khiển nằm ở tab khác. Desktop:
+hộp thoại chưa mở (hoặc đã đóng) thì chỉ về nút mở (thao tác `click` đứng trước, không có thì nút đầu trong
+`openers` của danh mục); đang mở thì khoanh tab cần mở, mục phải chọn trước (`after`) hoặc chính điều khiển, rồi
+sang thao tác kế khi đã xong: mục, nút chọn, tab đã được chọn; ô đánh dấu đã đánh dấu; ô nhập, ô chọn, nút đã
+được bấm vào. Tìm không thấy điều khiển (bản Excel, ngôn ngữ giao diện khác danh mục) thì không khoanh, lời dẫn
+vẫn hiện. `select_cells` cuối chuỗi sau `click` hoặc `dialog` là "quay lại vùng nhập". Ví dụ:
+`examples/b09-dinh-dang-hop-thoai.json` (Format Cells → Number → Currency).
+
 Vị trí thông báo (`task_anchor`, `notices[].anchor`) gồm `range` và `sheet` tùy chọn, phải nằm trên trang
 tính có trong `targets.cells` của bước. Desktop vẽ khung nét đứt màu tím ở vị trí đó: Thẻ yêu cầu không có
 nhãn và gia sư đứng cạnh khung; thông báo thường có nhãn là câu thông báo rút gọn, câu đầy đủ hiện trong

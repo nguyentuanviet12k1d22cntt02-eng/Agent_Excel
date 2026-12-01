@@ -1,5 +1,5 @@
 {
-  "description": "Danh mục hộp thoại Excel trong phạm vi môn học (GĐ6 bước 6.1, spike S2): nút mở trên Ribbon (idMso trong ribbon_catalog.json), lớp cửa sổ, tên tab và điều khiển để Desktop tìm qua UI Automation, nhãn tiếng Việt cho trình soạn. Điều khiển trong hộp thoại không có AutomationId: tìm theo loại UIA (`type`) và tên hiển thị (`uia_names`, đổi theo ngôn ngữ giao diện Office); `match: prefix` khi tên có thêm trạng thái (`Color Automatic`); `within` là mã điều khiển chứa nó (tìm trong điều khiển đó) khi tên trùng; `nth` là lần xuất hiện thứ mấy (từ 1) khi tên vẫn trùng; `after` là điều khiển phải chọn hoặc bấm trước thì điều khiển này mới hiện. `uia_names` chỉ ghi tên đã kiểm trên Excel thật (xem `verified`).",
+  "description": "Danh mục hộp thoại Excel trong phạm vi môn học (GĐ6 bước 6.1, spike S2): nút mở trên Ribbon (`openers`: idMso trong ribbon_catalog.json và thẻ chứa nút), lớp cửa sổ, tên tab và điều khiển để Desktop tìm qua UI Automation, nhãn tiếng Việt cho trình soạn. Điều khiển trong hộp thoại không có AutomationId: tìm theo loại UIA (`type`) và tên hiển thị (`uia_names`, đổi theo ngôn ngữ giao diện Office); `match: prefix` khi tên có thêm trạng thái (`Color Automatic`); `within` là mã điều khiển chứa nó (tìm trong điều khiển đó) khi tên trùng; `nth` là lần xuất hiện thứ mấy (từ 1) khi tên vẫn trùng; `after` là điều khiển phải chọn hoặc bấm trước thì điều khiển này mới hiện. `uia_names` chỉ ghi tên đã kiểm trên Excel thật (xem `verified`).",
   "verified": [
     {"version": "16.0", "build": "20326", "language": "en-US", "date": "2026-12-01", "dialogs": ["FormatCells", "Sort", "PageSetup", "InsertChart"]}
   ],
@@ -9,7 +9,7 @@
       "label": "Định dạng ô",
       "class_name": "bosa_sdm_XL9",
       "uia_names": ["Format Cells"],
-      "openers": ["FormatCellsNumberDialog"],
+      "openers": [{"control": "FormatCellsNumberDialog", "tab": "TabHome"}],
       "tabs": [
         {"id": "number", "label": "Số", "uia_names": ["Number"]},
         {"id": "alignment", "label": "Căn lề", "uia_names": ["Alignment"]},
@@ -99,7 +99,7 @@
       "label": "Sắp xếp",
       "class_name": "NUIDialog",
       "uia_names": ["Sort"],
-      "openers": ["SortDialog"],
+      "openers": [{"control": "SortDialog", "tab": "TabData"}],
       "tabs": [],
       "controls": [
         {"id": "add_level", "type": "ButtonControl", "label": "Thêm mức sắp xếp", "uia_names": ["Add Level"]},
@@ -122,7 +122,7 @@
       "label": "Thiết lập trang in",
       "class_name": "bosa_sdm_XL9",
       "uia_names": ["Page Setup"],
-      "openers": ["PageSetupPageDialog"],
+      "openers": [{"control": "PageSetupPageDialog", "tab": "TabPageLayoutExcel"}],
       "tabs": [
         {"id": "page", "label": "Trang", "uia_names": ["Page"]},
         {"id": "margins", "label": "Lề", "uia_names": ["Margins"]},
@@ -171,7 +171,7 @@
       "label": "Chèn biểu đồ",
       "class_name": "NUIDialog",
       "uia_names": ["Insert Chart"],
-      "openers": ["ChartInsertGalleryNew"],
+      "openers": [{"control": "ChartInsertGalleryNew", "tab": "TabInsert"}],
       "tabs": [
         {"id": "recommended", "label": "Biểu đồ đề xuất", "uia_names": ["Recommended Charts"]},
         {"id": "all", "label": "Tất cả biểu đồ", "uia_names": ["All Charts"]}
