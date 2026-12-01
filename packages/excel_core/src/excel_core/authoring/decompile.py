@@ -13,7 +13,7 @@ thứ tự `checks` — nhờ vậy thứ tự điều kiện và vùng mục ti
 from collections.abc import Iterator, Mapping
 from typing import Any
 
-from excel_core.authoring.compile import argument_text
+from excel_core.authoring.compile import call_text
 from excel_core.authoring.schema import FORMAT
 from excel_core.formula import FormulaError, function_calls
 from excel_core.script.self_check import step_sheet
@@ -244,8 +244,8 @@ def _flow(step: Mapping[str, Any], ids: _BlockIds) -> list[Json]:
 
 
 def _formula_block(block_id: str, item: Mapping[str, Any]) -> Json:
-    """Khối Nhập công thức: tách thành hàm + tham số khi công thức đúng là một lời gọi hàm với tham số đơn
-    (vùng, số, chữ, đúng/sai) và dựng lại ra đúng nguyên văn; còn lại giữ nguyên văn `formula`."""
+    """Khối Nhập công thức: tách thành hàm + tham số (vùng, giá trị, biểu thức, hàm con) khi công thức đúng là
+    một lời gọi hàm và dựng lại ra đúng nguyên văn; còn lại giữ nguyên văn `formula`."""
     block: Json = {"id": block_id, "kind": "formula", "range": item["range"]}
     formula = item["formula"]
     try:
@@ -254,27 +254,31 @@ def _formula_block(block_id: str, item: Mapping[str, Any]) -> Json:
         calls = ()
     split = None
     if len(calls) == 1 and calls[0].complete and formula == f"={calls[0].text}":
-        arguments: list[Json] = []
-        for argument in calls[0].arguments:
-            if argument.kind == "reference":
-                arguments.append(
-                    {"range": argument.text, **({"absolute": True} if "$" in argument.text else {})}
-                )
-            elif argument.kind in {"number", "string", "boolean"}:
-                arguments.append({"value": _literal(argument.text, argument.kind)})
-            elif argument.kind == "empty":
-                arguments.append({})
-            else:
-                arguments = []
-                break
-        candidate = {"function": calls[0].name, "arguments": arguments}
-        if arguments or not calls[0].arguments:
-            parts = [argument_text(a) for a in arguments]
-            if f"={calls[0].name}({','.join(p or '' for p in parts)})" == formula:
+        arguments = [_argument_block(argument) for argument in calls[0].arguments]
+        if all(argument is not None for argument in arguments):
+            candidate = {"function": calls[0].name, "arguments": arguments}
+            if f"={call_text(candidate)}" == formula:
                 split = candidate
     block.update(split or {"formula": formula})
     block["instruction"] = item["text"]
     return block
+
+
+def _argument_block(argument: Any) -> Json | None:
+    if argument.kind == "reference":
+        return {"range": argument.text, **({"absolute": True} if "$" in argument.text else {})}
+    if argument.kind in {"number", "string", "boolean"}:
+        return {"value": _literal(argument.text, argument.kind)}
+    if argument.kind == "empty":
+        return {}
+    if argument.kind == "call" and argument.calls[0].complete:
+        inner = [_argument_block(a) for a in argument.calls[0].arguments]
+        if any(a is None for a in inner):
+            return None
+        return {"call": {"function": argument.calls[0].name, "arguments": inner}}
+    if argument.kind == "expression":
+        return {"expression": argument.text}
+    return None
 
 
 def _literal(text: str, kind: str) -> Any:

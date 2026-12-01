@@ -92,3 +92,15 @@ def test_preview_session_shows_formulas_with_the_learners_separator():
     actions = session.hint(4)["actions"]
     assert any("=SUM(C9:C19)" in action for action in actions)
     assert any(i.action == "fill" for i in session.guide())
+
+
+def test_nested_breakdown_hint_shows_the_inner_call_with_the_local_separator():
+    # GĐ5 bước 5.8: gợi ý cấp 4 tách nhỏ IF lồng AND; hàm con cũng đổi sang dấu ";" của máy
+    doc_path = find_authoring_schema_file().parent / "examples" / "ket-qua-if-and.json"
+    script = compile_authoring(json.loads(doc_path.read_text(encoding="utf-8")), "if-and").script
+    session = PreviewSession(script, {})
+    session.list_separator = ";"
+    actions = session.hint(4)["actions"]
+    assert actions[1] == "Gõ hàm con AND(B2>=5;C2>=5) rồi gõ dấu ngăn cách tham số."
+    (item,) = session.guide()
+    assert item.formula == '=IF(AND(B2>=5;C2>=5);"Đạt";"Chưa đạt")'

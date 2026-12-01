@@ -1,0 +1,196 @@
+{
+  "format": "authoring/1",
+  "exercise": {
+    "title": "Kết quả học phần: IF lồng AND",
+    "summary": "Học viên Đạt khi cả điểm Lý thuyết và Thực hành từ 5 trở lên (bộ file mẫu ham-long, số liệu giả).",
+    "sheet": "Ket_qua",
+    "skills": [
+      "function_logical"
+    ]
+  },
+  "groups": [
+    {
+      "id": "g_ket_qua",
+      "sheet": "Ket_qua",
+      "steps": [
+        {
+          "id": "s1_ket_qua",
+          "title": "Kết quả học viên đầu tiên",
+          "blocks": [
+            {
+              "id": "bif0001",
+              "kind": "task",
+              "text": "Dùng IF lồng AND: “Đạt” khi cả hai điểm từ 5 trở lên, còn lại “Chưa đạt”."
+            },
+            {
+              "id": "bif0002",
+              "kind": "formula",
+              "sheet": "Ket_qua",
+              "range": "D2",
+              "label": "ô Kết quả đầu tiên",
+              "function": "IF",
+              "arguments": [
+                {
+                  "call": {
+                    "function": "AND",
+                    "arguments": [
+                      {
+                        "expression": "B2>=5"
+                      },
+                      {
+                        "expression": "C2>=5"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "value": "Đạt"
+                },
+                {
+                  "value": "Chưa đạt"
+                }
+              ]
+            },
+            {
+              "id": "bif0003",
+              "kind": "checkpoint",
+              "criteria": [
+                {
+                  "type": "formula_arguments",
+                  "sheet": "Ket_qua",
+                  "range": "D2",
+                  "function": "IF",
+                  "arguments": [
+                    {
+                      "position": 1,
+                      "call": {
+                        "function": "AND",
+                        "arguments": [
+                          {
+                            "position": 1,
+                            "expression": "B2>=5"
+                          },
+                          {
+                            "position": 2,
+                            "expression": "C2>=5"
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "position": 2,
+                      "value": "Đạt"
+                    },
+                    {
+                      "position": 3,
+                      "value": "Chưa đạt"
+                    }
+                  ]
+                },
+                {
+                  "type": "value_equals",
+                  "sheet": "Ket_qua",
+                  "range": "D2",
+                  "expected": {
+                    "from": "solution"
+                  }
+                }
+              ],
+              "pass_message": "Đúng rồi, điều kiện AND đã gộp cả hai điểm.",
+              "fail_message": "Kiểm tra lại điều kiện: cả Lý thuyết và Thực hành đều phải từ 5 trở lên."
+            }
+          ],
+          "hints": {
+            "1": {
+              "text": "Một học viên chỉ đạt khi thỏa đồng thời hai điều kiện."
+            }
+          },
+          "feedback": [
+            {
+              "code": "wrong_function",
+              "message": "Điều kiện cần cả hai điểm cùng đạt: dùng AND (không phải OR) bên trong IF."
+            },
+            {
+              "code": "argument_wrong_value",
+              "message": "Xem lại ngưỡng điểm và các chữ “Đạt”, “Chưa đạt”."
+            }
+          ]
+        },
+        {
+          "id": "s2_sao_chep",
+          "title": "Kết quả các học viên còn lại",
+          "blocks": [
+            {
+              "id": "bif1001",
+              "kind": "task",
+              "text": "Sao chép công thức Kết quả xuống các học viên còn lại."
+            },
+            {
+              "id": "bif1002",
+              "kind": "fill",
+              "sheet": "Ket_qua",
+              "from": "D2",
+              "range": "D3:D7",
+              "label": "cột Kết quả"
+            },
+            {
+              "id": "bif1003",
+              "kind": "checkpoint",
+              "criteria": [
+                {
+                  "type": "formula_arguments",
+                  "sheet": "Ket_qua",
+                  "range": "D2:D7",
+                  "function": "IF",
+                  "arguments": [
+                    {
+                      "position": 1,
+                      "call": {
+                        "function": "AND",
+                        "arguments": [
+                          {
+                            "position": 1,
+                            "expression": "B2>=5"
+                          },
+                          {
+                            "position": 2,
+                            "expression": "C2>=5"
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "position": 2,
+                      "value": "Đạt"
+                    },
+                    {
+                      "position": 3,
+                      "value": "Chưa đạt"
+                    }
+                  ]
+                },
+                {
+                  "type": "value_equals",
+                  "sheet": "Ket_qua",
+                  "range": "D2:D7",
+                  "expected": {
+                    "from": "solution"
+                  }
+                }
+              ],
+              "pass_message": "Đã xếp kết quả cho mọi học viên."
+            }
+          ],
+          "hints": {
+            "1": {
+              "text": "Không cần gõ lại công thức cho từng học viên."
+            },
+            "2": {
+              "text": "Dùng nút điền ở góc ô D2."
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

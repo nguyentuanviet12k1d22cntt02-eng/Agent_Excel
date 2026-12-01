@@ -18,6 +18,7 @@ sửa xong thì đi tiếp tới bước chưa xong. Chỉ canh điều kiện c
 Chỉ là logic, không gọi COM hay giao diện: luồng giám sát đưa snapshot vào, cửa sổ gia sư đọc trạng thái ra.
 """
 
+import contextlib
 import time
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
@@ -37,6 +38,7 @@ from excel_core.checks import (
     read_requests,
     run_check,
 )
+from excel_core.formula import FormulaError, all_calls
 from excel_core.procedure import ProcedureError, deviation, structure_changes
 from excel_core.script.self_check import is_procedure, procedure_sheets, step_sheet, step_states
 from excel_core.snapshot import (
@@ -288,8 +290,18 @@ class PreviewSession:
         return parse_guide(self.current_step, self.list_separator)[self.guide_start :]
 
     def _formulas(self) -> list[str]:
+        """Mẫu công thức của bước và các hàm con bên trong (gợi ý cấp 4 tách nhỏ IF lồng AND, GĐ5 bước 5.8),
+        dài trước để thay cả công thức trước khi thay phần hàm con."""
         step = self.current_step or {}
-        return [item["formula"] for item in step.get("guide", []) if isinstance(item.get("formula"), str)]
+        found: list[str] = []
+        for item in step.get("guide", []):
+            formula = item.get("formula")
+            if not isinstance(formula, str):
+                continue
+            found.append(formula)
+            with contextlib.suppress(FormulaError):
+                found += [call.text for call in all_calls(formula)[1:] if call.complete]
+        return sorted(dict.fromkeys(found), key=len, reverse=True)
 
     def guiding(self, show_targets: bool = False) -> bool:
         """Theo dõi chuỗi thao tác khi cần hiện khung hoặc mở câu hỏi sau vùng chọn."""

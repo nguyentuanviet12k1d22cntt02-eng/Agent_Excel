@@ -759,20 +759,7 @@
           "type": "array",
           "maxItems": 30,
           "items": {
-            "type": "object",
-            "additionalProperties": false,
-            "properties": {
-              "range": {
-                "type": "string",
-                "maxLength": 80
-              },
-              "absolute": {
-                "type": "boolean"
-              },
-              "value": {
-                "type": ["number", "string", "boolean"]
-              }
-            }
+            "$ref": "#/$defs/formula_argument"
           }
         },
         "formula": {
@@ -784,6 +771,44 @@
         },
         "in_targets": {
           "type": "boolean"
+        }
+      }
+    },
+    "formula_argument": {
+      "description": "Một tham số của khối Nhập công thức: vùng, giá trị hằng, biểu thức (như B2>=5) hoặc hàm con (hàm lồng nhau, GĐ5 bước 5.8); {} là bỏ trống.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "range": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "absolute": {
+          "type": "boolean"
+        },
+        "value": {
+          "type": ["number", "string", "boolean"]
+        },
+        "expression": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "call": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "function": {
+              "type": "string",
+              "maxLength": 32
+            },
+            "arguments": {
+              "type": "array",
+              "maxItems": 30,
+              "items": {
+                "$ref": "#/$defs/formula_argument"
+              }
+            }
+          }
         }
       }
     },

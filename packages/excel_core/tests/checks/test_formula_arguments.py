@@ -79,3 +79,58 @@ def test_string_value_is_case_insensitive(kit):
 def test_malformed_expected_range_is_not_evaluable(kit):
     check = {**LOOKUP, "arguments": [{"position": 2, "range": "H4:"}]}
     assert result(kit, {"E4": formula("=VLOOKUP(C4,H4:I6,2)")}, check).status == CheckStatus.NOT_EVALUABLE
+
+
+# ---------------------------------------------------------------- hàm lồng nhau (GĐ5 bước 5.8)
+
+NESTED = {
+    "type": "formula_arguments",
+    "range": "E4:E5",
+    "function": "IF",
+    "arguments": [
+        {
+            "position": 1,
+            "call": {
+                "function": "AND",
+                "arguments": [{"position": 1, "expression": "B4>=5"}, {"position": 2, "expression": "C4>=5"}],
+            },
+        },
+        {"position": 2, "value": "Đạt"},
+        {"position": 3, "value": "Chưa đạt"},
+    ],
+}
+
+
+def if_and(row: int, inner: str = "AND", left: str = "B", limit: str = "5") -> CellSnapshot:
+    return formula(f'=IF({inner}({left}{row}>={limit},C{row}>=5),"Đạt","Chưa đạt")')
+
+
+def test_nested_and_with_expressions_copied_down_passes(kit):
+    cells = {"E4": if_and(4), "E5": formula('=IF(AND(B5 >= 5, C5>=5),"đạt","Chưa đạt")')}
+    assert result(kit, cells, NESTED).status == CheckStatus.PASSED
+
+
+@pytest.mark.parametrize(
+    ("e5", "code"),
+    [
+        (if_and(5, inner="OR"), "wrong_function"),  # hàm con sai
+        (if_and(5, left="D"), "argument_wrong_value"),  # biểu thức xét sai cột
+        (if_and(5, limit="6"), "argument_wrong_value"),  # sai ngưỡng
+        (if_and(4), "argument_wrong_value"),  # chép tay không dời dòng: vẫn xét dòng 4
+        ('=IF(AND(B5>=5),"Đạt","Chưa đạt")', "argument_missing"),
+        ('=IF(B5>=5,"Đạt","Chưa đạt")', "wrong_function"),  # thiếu hàm con
+    ],
+)
+def test_nested_codes(kit, e5, code):
+    cells = {"E4": if_and(4), "E5": e5 if isinstance(e5, CellSnapshot) else formula(e5)}
+    got = result(kit, cells, NESTED)
+    assert (got.status, got.code, got.cells) == (CheckStatus.FAILED, code, ("E5",))
+
+
+def test_schema_accepts_nested_calls_and_expressions():
+    from excel_core.script.schema import valid_step_check
+
+    assert valid_step_check(NESTED)
+    assert not valid_step_check(
+        {**NESTED, "arguments": [{"position": 1, "call": {"function": "and", "arguments": []}}]}
+    )

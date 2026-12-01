@@ -1663,3 +1663,13 @@ details.node-config__gate-rules[open] > summary {
   min-width: 8rem;
   font-family: var(--font-mono);
 }
+
+/* Hàm con lồng nhau (GĐ5 bước 5.8) */
+.formula-config__nested {
+  display: grid;
+  gap: 6px;
+  width: 100%;
+  margin-left: 1.5rem;
+  padding-left: 8px;
+  border-left: 2px solid var(--color-border);
+}

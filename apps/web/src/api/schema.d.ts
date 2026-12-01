@@ -2737,6 +2737,24 @@ export interface components {
             range: components["schemas"]["range"];
             r1c1: string;
         };
+        /** @description Một tham số mong đợi của formula_arguments: vùng, giá trị hằng, biểu thức (so theo R1C1 nên áp được cho vùng đã sao chép) hoặc hàm con (kiểm đệ quy, hàm lồng nhau). */
+        formula_argument: {
+            /** @description Vị trí tham số, từ 1. */
+            position: number;
+            /** @description Vùng mong đợi khi tính ở ô đầu của range, kiểu A1, có thể kèm trang tính và $. */
+            range?: string;
+            /** @description Bắt buộc ghi đúng các dấu $ như range (vùng tra cứu cố định khi sao chép). */
+            absolute?: boolean;
+            /** @description Giá trị hằng mong đợi (số, chuỗi không phân biệt hoa thường, đúng/sai; FALSE ≡ 0). */
+            value?: number | string | boolean;
+            /** @description Biểu thức mong đợi khi tính ở ô đầu của range, ví dụ B2>=5 (cú pháp tiếng Anh, không có dấu =). */
+            expression?: string;
+            /** @description Hàm con: tham số là một lời gọi hàm, kiểm tên hàm và từng tham số của nó. */
+            call?: {
+                function: string;
+                arguments: components["schemas"]["formula_argument"][];
+            };
+        } & (unknown | unknown | unknown | unknown);
         /** @description Công thức gọi đúng hàm với đúng tham số theo vị trí (hàm có thể nằm lồng, lấy lời gọi đầu tiên đúng tên). Vùng tham số ghi theo ô đầu của range và dời theo từng ô như khi sao chép (trừ phần có $), nên áp được cho cả vùng đã sao chép. absolute: bắt buộc ghi đúng các dấu $ như vùng mong đợi. Mã lỗi: hardcoded_value, wrong_function, argument_missing, argument_not_absolute, argument_wrong_range, argument_wrong_value, empty. */
         check_formula_arguments: {
             /** @constant */
@@ -2746,16 +2764,7 @@ export interface components {
             description?: unknown;
             range: components["schemas"]["range"];
             function: string;
-            arguments: ({
-                /** @description Vị trí tham số, từ 1. */
-                position: number;
-                /** @description Vùng mong đợi khi tính ở ô đầu của range, kiểu A1, có thể kèm trang tính và $. */
-                range?: string;
-                /** @description Bắt buộc ghi đúng các dấu $ như range (vùng tra cứu cố định khi sao chép). */
-                absolute?: boolean;
-                /** @description Giá trị hằng mong đợi (số, chuỗi không phân biệt hoa thường, đúng/sai; FALSE ≡ 0). */
-                value?: number | string | boolean;
-            } & (unknown | unknown))[];
+            arguments: components["schemas"]["formula_argument"][];
         };
         /** @description Định dạng số so theo ý nghĩa, không so chuỗi mã. Mã lỗi: wrong_category, missing_separator, unexpected_separator, wrong_decimals, wrong_date_pattern. */
         check_number_format: {
@@ -3629,17 +3638,26 @@ export interface components {
                     description?: unknown;
                     range: components["schemas"]["range"];
                     function: string;
-                    arguments: ({
-                        /** @description Vị trí tham số, từ 1. */
-                        position: number;
-                        /** @description Vùng mong đợi khi tính ở ô đầu của range, kiểu A1, có thể kèm trang tính và $. */
-                        range?: string;
-                        /** @description Bắt buộc ghi đúng các dấu $ như range (vùng tra cứu cố định khi sao chép). */
-                        absolute?: boolean;
-                        /** @description Giá trị hằng mong đợi (số, chuỗi không phân biệt hoa thường, đúng/sai; FALSE ≡ 0). */
-                        value?: number | string | boolean;
-                    } & (unknown | unknown))[];
+                    arguments: components["schemas"]["formula_argument"][];
                 };
+                /** @description Một tham số mong đợi của formula_arguments: vùng, giá trị hằng, biểu thức (so theo R1C1 nên áp được cho vùng đã sao chép) hoặc hàm con (kiểm đệ quy, hàm lồng nhau). */
+                formula_argument: {
+                    /** @description Vị trí tham số, từ 1. */
+                    position: number;
+                    /** @description Vùng mong đợi khi tính ở ô đầu của range, kiểu A1, có thể kèm trang tính và $. */
+                    range?: string;
+                    /** @description Bắt buộc ghi đúng các dấu $ như range (vùng tra cứu cố định khi sao chép). */
+                    absolute?: boolean;
+                    /** @description Giá trị hằng mong đợi (số, chuỗi không phân biệt hoa thường, đúng/sai; FALSE ≡ 0). */
+                    value?: number | string | boolean;
+                    /** @description Biểu thức mong đợi khi tính ở ô đầu của range, ví dụ B2>=5 (cú pháp tiếng Anh, không có dấu =). */
+                    expression?: string;
+                    /** @description Hàm con: tham số là một lời gọi hàm, kiểm tên hàm và từng tham số của nó. */
+                    call?: {
+                        function: string;
+                        arguments: components["schemas"]["formula_argument"][];
+                    };
+                } & (unknown | unknown | unknown | unknown);
                 /** @description Công thức dùng (ít nhất một trong) các hàm yêu cầu. Mã lỗi: used_operator_instead, missing_function, empty. */
                 check_formula_uses_function: {
                     /** @constant */

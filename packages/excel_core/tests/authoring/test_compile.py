@@ -190,3 +190,24 @@ def test_formula_blocks_examples_pass_self_check(name: str, folder: str):
     report = self_check_files(result.script, fixtures / "de.xlsx", fixtures / "dap-an.xlsx")
     assert report.ok, report.errors
     assert report.diff_coverage == 1.0
+
+
+def test_nested_if_and_example_passes_self_check():
+    # GĐ5 bước 5.8: bài IF lồng AND soạn bằng khối Nhập công thức có hàm con, Red Flag kiểm hàm con
+    from pathlib import Path
+
+    from excel_core.script import self_check_files
+
+    doc = json.loads((V1 / "examples" / "ket-qua-if-and.json").read_text(encoding="utf-8"))
+    result = compile_authoring(doc, "ket-qua-if-and")
+    assert result.errors == ()
+    first = result.script["steps"][0]
+    assert first["guide"][0]["formula"] == '=IF(AND(B2>=5,C2>=5),"Đạt","Chưa đạt")'
+    assert first["hints"][3]["actions"][1] == "Gõ hàm con AND(B2>=5,C2>=5) rồi gõ dấu ngăn cách tham số."
+    assert "Dùng hàm AND" in first["hints"][1]["text"]
+    fixtures = Path(__file__).resolve().parents[1] / "fixtures" / "ham-long"
+    report = self_check_files(result.script, fixtures / "de.xlsx", fixtures / "dap-an.xlsx")
+    assert report.ok, report.errors
+    assert report.diff_coverage == 1.0
+    nested = [c for c in report.checks if c.type == "formula_arguments"]
+    assert nested and all(c.passes_on_solution and c.fails_on_starter for c in nested)

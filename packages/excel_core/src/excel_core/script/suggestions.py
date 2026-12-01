@@ -119,8 +119,8 @@ def _formula_candidates(sheet: SheetSnapshot, address: str) -> list[Check]:
 
     1. `formula_uses_function`: dùng đúng hàm chính (hàm ngoài cùng của ô đầu, mọi ô cùng hàm);
     2. `formula_consistent`: vùng nhiều ô có cùng công thức R1C1 (được sao chép);
-    3. `formula_arguments`: đúng từng tham số như ô đầu (vùng giữ nguyên dấu $ của đáp án); tham số là biểu
-       thức hay hàm lồng chưa diễn đạt được (5.8) thì bỏ qua tham số đó.
+    3. `formula_arguments`: đúng từng tham số như ô đầu (vùng giữ nguyên dấu $ của đáp án, biểu thức, hàm
+       con lồng nhau).
     """
     cells = list(sheet.iter_cells(parse_range(address)))
     formulas = [(where, cell.formula, cell.formula_r1c1) for where, cell in cells if cell.formula]
@@ -151,15 +151,7 @@ def _formula_candidates(sheet: SheetSnapshot, address: str) -> list[Check]:
                 "description": "Mức 2: sao chép công thức đồng nhất.",
             }
         )
-    arguments = []
-    for position, argument in enumerate(mains[0][0].arguments, start=1):
-        if argument.kind == "reference":
-            item: dict[str, Any] = {"position": position, "range": argument.text.upper()}
-            if "$" in argument.text:
-                item["absolute"] = True
-            arguments.append(item)
-        elif argument.kind in {"number", "string", "boolean"}:
-            arguments.append({"position": position, "value": _literal(argument.text, argument.kind)})
+    arguments = _expected_arguments(mains[0][0].arguments)
     if arguments:
         first = formulas[0][0]
         out.append(
@@ -171,6 +163,30 @@ def _formula_candidates(sheet: SheetSnapshot, address: str) -> list[Check]:
                 "description": f"Mức 3: đúng từng tham số như {formulas[0][1]}.",
             }
         )
+    return out
+
+
+def _expected_arguments(arguments: Any) -> list[Check]:
+    """Tham số mong đợi theo ô đầu: vùng (giữ $), hằng, biểu thức, hàm con (đệ quy, GĐ5 bước 5.8)."""
+    out: list[Check] = []
+    for position, argument in enumerate(arguments, start=1):
+        if argument.kind == "reference":
+            item: Check = {"position": position, "range": argument.text.upper()}
+            if "$" in argument.text:
+                item["absolute"] = True
+            out.append(item)
+        elif argument.kind in {"number", "string", "boolean"}:
+            out.append({"position": position, "value": _literal(argument.text, argument.kind)})
+        elif argument.kind == "expression":
+            out.append({"position": position, "expression": argument.text})
+        elif argument.kind == "call" and argument.calls[0].complete:
+            inner = argument.calls[0]
+            out.append(
+                {
+                    "position": position,
+                    "call": {"function": inner.name, "arguments": _expected_arguments(inner.arguments)},
+                }
+            )
     return out
 
 

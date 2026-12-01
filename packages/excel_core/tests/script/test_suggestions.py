@@ -97,9 +97,13 @@ def test_lookup_suggestion_keeps_absolute_table_and_literal_arguments():
         {"position": 3, "value": 2},
         {"position": 4, "value": False},
     ]
-    # IF: điều kiện là biểu thức (chưa diễn đạt được, 5.8) nên chỉ kiểm hai giá trị trả về
+    # IF: điều kiện là biểu thức, so theo R1C1 (GĐ5 bước 5.8)
     (condition,) = [c for c in found["G4:G9"] if c["type"] == "formula_arguments"]
-    assert condition["arguments"] == [{"position": 2, "value": "Cao"}, {"position": 3, "value": "Thường"}]
+    assert condition["arguments"] == [
+        {"position": 1, "expression": "F4>=10000000"},
+        {"position": 2, "value": "Cao"},
+        {"position": 3, "value": "Thường"},
+    ]
 
 
 def test_operator_only_formula_gets_no_function_level_and_single_cell_no_copy_level(tmp_path: Path):
