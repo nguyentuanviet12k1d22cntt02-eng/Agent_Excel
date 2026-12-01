@@ -100,3 +100,37 @@ def test_correct_work_goes_through_every_step_and_the_name_box_question(tmp_path
     preview.confirm()  # học viên bấm Tiếp tục sau khi trả lời đúng
     preview.evaluate(read_like_desktop(preview, solution))
     assert preview.finished
+
+
+def test_preview_shows_the_hints_written_in_the_hints_editor(tmp_path):
+    # GĐ3 bước 3.2: chữ giảng viên viết ở cả 4 cấp, cấp 3 tự chọn chỉ khoanh nút, cấp 4 tự soạn thao tác
+    doc = json.loads(EXAMPLE.read_text(encoding="utf-8"))
+    hints = doc["groups"][0]["steps"][0]["hints"]
+    hints["3"] = {
+        "text": "Nhìn nút được khoanh trên thẻ Home.",
+        "auto": False,
+        "highlight": [{"ui": {"tab": "TabHome", "control": "MergeCenter"}}],
+    }
+    hints["4"] = {
+        "text": "Làm theo hai thao tác.",
+        "auto": False,
+        "actions": ["Kéo chọn B2:F2.", "Bấm Merge & Center."],
+        "alternative": "Format Cells › Alignment › Merge cells.",
+    }
+    result = compile_authoring(doc, "bai-07-thu")
+    assert result.errors == ()
+    starter, _ = workbooks(tmp_path)
+    reference = snapshot_to_dict(read_workbook(starter, full_request(starter)))
+    preview = PreviewSession(result.script, {"starter": reference, "solution": reference})
+
+    shown = [preview.next_hint() for _ in range(4)]
+    assert [hint["text"] for hint in shown] == [
+        "Tiêu đề nên nằm trên một ô lớn giữa bảng.",
+        "Dùng nút Merge & Center ở thẻ Home.",
+        "Nhìn nút được khoanh trên thẻ Home.",
+        "Làm theo hai thao tác.",
+    ]
+    assert shown[3]["actions"] == ["Kéo chọn B2:F2.", "Bấm Merge & Center."]
+    assert shown[3]["alternative"] == "Format Cells › Alignment › Merge cells."
+    marked = [(h.control, h.range, h.role) for h in preview.highlights() if h.role == "hint"]
+    assert marked == [("MergeCenter", None, "hint")]
