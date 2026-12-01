@@ -49,6 +49,8 @@ import {
 } from "./scriptApi";
 import { StepDetailEditor } from "./StepDetailEditor";
 import { HintsEditor } from "./HintsEditor";
+import { FeedbackEditor } from "./FeedbackEditor";
+import { feedbackCodes, stepFeedback, withFeedback } from "./feedback";
 import { changeStep, withHint } from "./hints";
 import { useDraftSync } from "./useDraftSync";
 
@@ -465,6 +467,18 @@ function AuthoringEditor({ exercise, initial }: { exercise: Exercise; initial: A
           issues={issues.filter((issue) => issueStepIndex(doc, issue.path) === activeIndex)}
           onChange={(level, hint) =>
             update((current) => changeStep(current, activeIndex, (step) => withHint(step, level, hint)))
+          }
+        />
+      )}
+      {activeStep && steps[activeIndex] && (
+        <FeedbackEditor
+          stepIndex={activeIndex}
+          items={stepFeedback(steps[activeIndex].step)}
+          codes={feedbackCodes(doc, steps[activeIndex].step)}
+          readOnly={busy}
+          issues={issues.filter((issue) => issueStepIndex(doc, issue.path) === activeIndex)}
+          onChange={(items) =>
+            update((current) => changeStep(current, activeIndex, (step) => withFeedback(step, items)))
           }
         />
       )}

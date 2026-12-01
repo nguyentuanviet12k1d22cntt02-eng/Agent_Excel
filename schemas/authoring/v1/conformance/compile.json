@@ -2954,6 +2954,315 @@
      "/steps/0/hints/3/alternative": "Dùng Format Cells › Alignment."
     }
    }
+  },
+  {
+   "name": "phan-hoi-theo-ma",
+   "doc": {
+    "format": "authoring/1",
+    "exercise": {
+     "title": "T",
+     "sheet": "S"
+    },
+    "groups": [
+     {
+      "id": "g1",
+      "sheet": "S",
+      "steps": [
+       {
+        "id": "s1",
+        "title": "Bước 1",
+        "blocks": [
+         {
+          "id": "bf00001",
+          "kind": "task",
+          "text": "Gộp tiêu đề."
+         },
+         {
+          "id": "bf00002",
+          "kind": "range",
+          "range": "B2:F2"
+         },
+         {
+          "id": "bf00003",
+          "kind": "verify",
+          "criteria": [
+           {
+            "type": "merged",
+            "range": "B2:F2",
+            "merged": true
+           }
+          ]
+         }
+        ],
+        "hints": {
+         "1": {
+          "text": "Nhắc mục tiêu."
+         },
+         "2": {
+          "text": "Nêu công cụ."
+         }
+        },
+        "feedback": [
+         {
+          "code": "not_merged",
+          "message": "Vùng tiêu đề chưa gộp thành một ô."
+         },
+         {
+          "code": "source_modified",
+          "message": "Đừng sửa dữ liệu gốc.",
+          "severity": "info"
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "global_checks": [
+     {
+      "type": "data_unchanged",
+      "range": "A3:F9"
+     }
+    ]
+   },
+   "expect": {
+    "errors": [],
+    "warnings": [],
+    "values": {
+     "/steps/0/feedback": [
+      {
+       "code": "not_merged",
+       "message": "Vùng tiêu đề chưa gộp thành một ô."
+      },
+      {
+       "code": "source_modified",
+       "message": "Đừng sửa dữ liệu gốc.",
+       "severity": "info"
+      }
+     ],
+     "/steps/0/hints/2/highlight": [
+      {
+       "cells": {
+        "range": "B2:F2",
+        "role": "target"
+       }
+      }
+     ],
+     "/steps/0/hints/3/actions": [
+      "Chọn vùng B2:F2."
+     ]
+    }
+   }
+  },
+  {
+   "name": "phan-hoi-ma-khong-thuoc-buoc",
+   "doc": {
+    "format": "authoring/1",
+    "exercise": {
+     "title": "T",
+     "sheet": "S"
+    },
+    "groups": [
+     {
+      "id": "g1",
+      "sheet": "S",
+      "steps": [
+       {
+        "id": "s1",
+        "title": "Bước 1",
+        "blocks": [
+         {
+          "id": "bf10001",
+          "kind": "task",
+          "text": "Gộp tiêu đề."
+         },
+         {
+          "id": "bf10002",
+          "kind": "range",
+          "range": "B2:F2"
+         },
+         {
+          "id": "bf10003",
+          "kind": "verify",
+          "criteria": [
+           {
+            "type": "merged",
+            "range": "B2:F2",
+            "merged": true
+           }
+          ]
+         }
+        ],
+        "hints": {
+         "1": {
+          "text": "Nhắc mục tiêu."
+         },
+         "2": {
+          "text": "Nêu công cụ."
+         }
+        },
+        "feedback": [
+         {
+          "code": "wrong_value",
+          "message": "Sai giá trị."
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   "expect": {
+    "errors": [
+     [
+      "script_cross_reference",
+      "/groups/0/steps/0/feedback/0/code"
+     ]
+    ],
+    "warnings": [],
+    "values": {}
+   }
+  },
+  {
+   "name": "phan-hoi-trung-ma",
+   "doc": {
+    "format": "authoring/1",
+    "exercise": {
+     "title": "T",
+     "sheet": "S"
+    },
+    "groups": [
+     {
+      "id": "g1",
+      "sheet": "S",
+      "steps": [
+       {
+        "id": "s1",
+        "title": "Bước 1",
+        "blocks": [
+         {
+          "id": "bf20001",
+          "kind": "task",
+          "text": "Gộp tiêu đề."
+         },
+         {
+          "id": "bf20002",
+          "kind": "range",
+          "range": "B2:F2"
+         },
+         {
+          "id": "bf20003",
+          "kind": "verify",
+          "criteria": [
+           {
+            "type": "merged",
+            "range": "B2:F2",
+            "merged": true
+           }
+          ]
+         }
+        ],
+        "hints": {
+         "1": {
+          "text": "Nhắc mục tiêu."
+         },
+         "2": {
+          "text": "Nêu công cụ."
+         }
+        },
+        "feedback": [
+         {
+          "code": "not_merged",
+          "message": "Chưa gộp."
+         },
+         {
+          "code": "not_merged",
+          "message": "Lại chưa gộp."
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   "expect": {
+    "errors": [
+     [
+      "script_cross_reference",
+      "/groups/0/steps/0/feedback"
+     ]
+    ],
+    "warnings": [],
+    "values": {}
+   }
+  },
+  {
+   "name": "phan-hoi-thieu-loi",
+   "doc": {
+    "format": "authoring/1",
+    "exercise": {
+     "title": "T",
+     "sheet": "S"
+    },
+    "groups": [
+     {
+      "id": "g1",
+      "sheet": "S",
+      "steps": [
+       {
+        "id": "s1",
+        "title": "Bước 1",
+        "blocks": [
+         {
+          "id": "bf30001",
+          "kind": "task",
+          "text": "Gộp tiêu đề."
+         },
+         {
+          "id": "bf30002",
+          "kind": "range",
+          "range": "B2:F2"
+         },
+         {
+          "id": "bf30003",
+          "kind": "verify",
+          "criteria": [
+           {
+            "type": "merged",
+            "range": "B2:F2",
+            "merged": true
+           }
+          ]
+         }
+        ],
+        "hints": {
+         "1": {
+          "text": "Nhắc mục tiêu."
+         },
+         "2": {
+          "text": "Nêu công cụ."
+         }
+        },
+        "feedback": [
+         {
+          "code": "not_merged",
+          "message": " "
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   "expect": {
+    "errors": [
+     [
+      "field_missing",
+      "/groups/0/steps/0/feedback/0"
+     ]
+    ],
+    "warnings": [],
+    "values": {}
+   }
   }
  ]
 }
