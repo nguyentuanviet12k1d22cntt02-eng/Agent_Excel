@@ -1642,3 +1642,24 @@ details.node-config__gate-rules[open] > summary {
   background: var(--color-info-soft);
   color: var(--color-info);
 }
+
+/* Khối Nhập công thức (GĐ5 bước 5.6) */
+.formula-config__matches {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.formula-config__argument {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.formula-config__argument > .small {
+  min-width: 8rem;
+  font-family: var(--font-mono);
+}

@@ -12,6 +12,7 @@ from typing import Any
 from excel_core.address import AddressError, parse_range
 from excel_core.authoring.issues import AuthoringIssue, Code, Level
 from excel_core.authoring.schema import authoring_schema_issues
+from excel_core.function_catalog import function_catalog
 from excel_core.script import validate_script
 
 type Json = dict[str, Any]
@@ -22,6 +23,8 @@ GUIDE_CONTROL = re.compile(r"^[A-Za-z][A-Za-z0-9_]*$")
 LINE_PATTERN = {"cols": re.compile(r"^[A-Z]{1,3}$"), "rows": re.compile(r"^[1-9][0-9]{0,6}$")}
 AXIS_NAME = {"cols": "cột", "rows": "dòng"}
 OPERATION_ACTIONS = ("hide", "unhide", "insert", "delete", "resize")
+FUNCTION_NAME = re.compile(r"^[A-Z][A-Z0-9.]{0,30}$")
+FILL_METHODS = ("fill_handle", "copy_paste")
 MAX_NOTICES = 5
 MAX_GUIDE_ITEMS = 20
 MAX_CHECKPOINTS = 8
@@ -87,6 +90,26 @@ def _block_at(doc: Any, path: str) -> str | None:
     except KeyError, IndexError, TypeError:
         return None
     return block.get("id") if isinstance(block, Mapping) else None
+
+
+def argument_text(argument: Any) -> str | None:
+    """Một tham số của khối Nhập công thức thành chữ trong công thức; {} là tham số để trống."""
+    if not isinstance(argument, dict):
+        return None
+    if "range" in argument:
+        text = _text(argument["range"])
+        if not text:
+            return None
+        sheet, bang, address = text.rpartition("!")
+        return f"{sheet}{bang}{address.upper()}"  # giữ nguyên tên trang tính, in hoa địa chỉ
+    if "value" not in argument:
+        return ""
+    value = argument["value"]
+    if isinstance(value, bool):
+        return "TRUE" if value else "FALSE"
+    if isinstance(value, int | float):
+        return str(int(value)) if float(value).is_integer() else repr(float(value))
+    return '"' + str(value).replace('"', '""') + '"'
 
 
 def _text(value: Any) -> str:
@@ -230,6 +253,7 @@ class _StepCompiler:
         self.checks: list[Json] = []
         self.checkpoints: list[Json] = []
         self.operation: Json | None = None
+        self.functions: list[str] = []  # hàm của các khối Nhập công thức, để sinh gợi ý cấp 2
 
     def source(self, v1_suffix: str, path: str) -> None:
         self.parent.sources[f"{self.v1}{v1_suffix}"] = path
@@ -478,6 +502,82 @@ class _StepCompiler:
             operation["sizes"] = {line: sizes[line] for line in lines}
         self.set_operation(operation, path)
 
+    def block_formula(self, block: Json, path: str) -> None:
+        address = self.address(block.get("range"), f"{path}/range", "ô nhập công thức")
+        if address is None:
+            return
+        formula = self.formula_text(block, path)
+        if formula is None:
+            return
+        label = _text(block.get("label"))
+        if block.get("in_targets", True):
+            self.add_cell(block, address, label, path)
+        text = _text(block.get("instruction")) or f"Chọn {label or f'ô {address}'}, gõ {formula} rồi Enter."
+        self.add_guide({"action": "enter_formula", "range": address, "formula": formula, "text": text}, path)
+
+    def formula_text(self, block: Json, path: str) -> str | None:
+        """Công thức cú pháp tiếng Anh từ hàm và tham số; không có hàm thì lấy nguyên văn `formula`."""
+        name = _text(block.get("function")).upper()
+        if not name:
+            raw = _text(block.get("formula"))
+            if not raw:
+                self.parent.missing(f"{path}/function", "hàm cần nhập")
+                return None
+            return raw if raw.startswith("=") else f"={raw}"
+        if not FUNCTION_NAME.match(name):
+            self.parent.error(Code.FIELD_MISSING, f"{path}/function", f"Tên hàm {name!r} không hợp lệ.")
+            return None
+        if name not in function_catalog():
+            self.parent.warn(
+                Code.FUNCTION_UNKNOWN,
+                f"{path}/function",
+                f"Hàm {name} chưa có trong danh mục hàm của môn học.",
+            )
+        parts = []
+        for i, argument in enumerate(block.get("arguments", [])):
+            text = argument_text(argument)
+            if text is None:
+                self.parent.missing(f"{path}/arguments/{i}", f"tham số thứ {i + 1}")
+                return None
+            parts.append(text)
+        while parts and parts[-1] == "":
+            parts.pop()  # tham số tùy chọn để trống ở cuối
+        self.functions.append(name)
+        return f"={name}({','.join(parts)})"
+
+    def block_fill(self, block: Json, path: str) -> None:
+        source = self.address(block.get("from"), f"{path}/from", "ô nguồn")
+        target = self.address(block.get("range"), f"{path}/range", "vùng đích")
+        if source is None or target is None:
+            return
+        method = block.get("method", "fill_handle")
+        if method not in FILL_METHODS:
+            self.parent.missing(f"{path}/method", "cách sao chép")
+            return
+        label = _text(block.get("label"))
+        if block.get("in_targets", True):
+            self.add_cell(block, target, label, path)
+        where = label or target
+        default = (
+            f"Kéo nút điền ở góc dưới phải ô {source} tới hết {where}."
+            if method == "fill_handle"
+            else f"Sao chép ô {source} (Ctrl+C), chọn {where} rồi dán (Ctrl+V)."
+        )
+        text = _text(block.get("instruction")) or default
+        item: Json = {"action": "fill", "from": source, "range": target}
+        if method != "fill_handle":
+            item["method"] = method
+        self.add_guide({**item, "text": text}, path)
+
+    def add_cell(self, block: Json, address: str, label: str, path: str) -> None:
+        cell: Json = {"range": address, "role": "target"}
+        if block.get("sheet"):
+            cell = {"sheet": block["sheet"], **cell}
+        if label:
+            cell["label"] = label
+        self.source(f"/targets/cells/{len(self.cells)}", path)
+        self.cells.append(cell)
+
     def set_operation(self, operation: Json, path: str) -> None:
         if self.operation is not None:
             self.parent.error(Code.OPERATION_DUPLICATE, path, "Mỗi bước chỉ có một thao tác cấu trúc.")
@@ -582,6 +682,13 @@ class _StepCompiler:
         self.source(f"/hints/{level - 1}", path)
         auto = hint.get("auto", True)
         text = _text(hint.get("text"))
+        if not text and level == 2 and self.functions:
+            # Gợi ý công cụ sinh từ danh mục hàm khi bước có khối Nhập công thức
+            catalog = function_catalog()
+            names = list(dict.fromkeys(self.functions))
+            text = " ".join(
+                f"Dùng hàm {n}: {catalog[n].description}" if n in catalog else f"Dùng hàm {n}." for n in names
+            )
         if not text:
             # Cấp 3, 4 tự sinh thì câu dẫn chung là đủ; cấp 1, 2 là lời sư phạm giảng viên phải viết
             if level <= 2 or not auto:

@@ -167,3 +167,26 @@ def test_bai_06_built_only_from_blocks_passes_self_check_on_the_procedure_workbo
     folder = Path(__file__).resolve().parents[1] / "fixtures" / "quy-trinh" / "b01"
     report = self_check_files(script, folder / "de.xlsx", folder / "dap-an.xlsx")
     assert report.ok, report.errors
+
+
+@pytest.mark.parametrize(
+    ("name", "folder"),
+    [("b22-cong-thuc", "b22"), ("bang-luong-cong-thuc", "authoring/cong-thuc")],
+)
+def test_formula_blocks_examples_pass_self_check(name: str, folder: str):
+    # GĐ5 bước 5.6: b22 và bài VLOOKUP/IF soạn chỉ bằng khối Nhập công thức, Sao chép công thức, Red Flag
+    from pathlib import Path
+
+    from excel_core.script import self_check_files
+
+    doc = json.loads((V1 / "examples" / f"{name}.json").read_text(encoding="utf-8"))
+    kinds = {block["kind"] for group in doc["groups"] for step in group["steps"] for block in step["blocks"]}
+    assert kinds == {"task", "formula", "fill", "checkpoint"}
+    result = compile_authoring(doc, name)
+    assert result.errors == ()
+    actions = [item["action"] for step in result.script["steps"] for item in step["guide"]]
+    assert set(actions) == {"enter_formula", "fill"}
+    fixtures = Path(__file__).resolve().parents[1] / "fixtures" / folder
+    report = self_check_files(result.script, fixtures / "de.xlsx", fixtures / "dap-an.xlsx")
+    assert report.ok, report.errors
+    assert report.diff_coverage == 1.0

@@ -330,7 +330,7 @@
       }
     },
     "block": {
-      "description": "Một khối trên sơ đồ của bước. Loại khối sẽ được thêm dần theo kế hoạch (formula, fill, dialog...). Chọn định nghĩa theo kind (if/then) để báo lỗi đúng loại khối.",
+      "description": "Một khối trên sơ đồ của bước. Loại khối sẽ được thêm dần theo kế hoạch (dialog...). Chọn định nghĩa theo kind (if/then) để báo lỗi đúng loại khối.",
       "type": "object",
       "required": ["id", "kind"],
       "properties": {
@@ -343,6 +343,8 @@
             "ribbon",
             "lines",
             "operation",
+            "formula",
+            "fill",
             "checkpoint",
             "verify",
             "confirm",
@@ -434,6 +436,30 @@
           },
           "then": {
             "$ref": "#/$defs/block_operation"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "formula"
+              }
+            }
+          },
+          "then": {
+            "$ref": "#/$defs/block_formula"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "fill"
+              }
+            }
+          },
+          "then": {
+            "$ref": "#/$defs/block_fill"
           }
         },
         {
@@ -699,6 +725,103 @@
             "minimum": 0,
             "maximum": 1000
           }
+        }
+      }
+    },
+    "block_formula": {
+      "description": "Nhập công thức (guide enter_formula): hàm và tham số theo thứ tự, hoặc nguyên văn `formula` (công thức không tách được thành một lời gọi hàm). in_targets (mặc định true): ô nhận công thức vào vùng mục tiêu.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "kind"],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/block_id"
+        },
+        "kind": {
+          "const": "formula"
+        },
+        "sheet": {
+          "$ref": "#/$defs/sheet_name"
+        },
+        "range": {
+          "type": "string",
+          "maxLength": 30
+        },
+        "label": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "function": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "arguments": {
+          "type": "array",
+          "maxItems": 30,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "range": {
+                "type": "string",
+                "maxLength": 80
+              },
+              "absolute": {
+                "type": "boolean"
+              },
+              "value": {
+                "type": ["number", "string", "boolean"]
+              }
+            }
+          }
+        },
+        "formula": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "instruction": {
+          "$ref": "#/$defs/text"
+        },
+        "in_targets": {
+          "type": "boolean"
+        }
+      }
+    },
+    "block_fill": {
+      "description": "Sao chép công thức từ ô nguồn sang vùng đích (guide fill). in_targets (mặc định true): vùng đích vào vùng mục tiêu.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "kind"],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/block_id"
+        },
+        "kind": {
+          "const": "fill"
+        },
+        "sheet": {
+          "$ref": "#/$defs/sheet_name"
+        },
+        "from": {
+          "type": "string",
+          "maxLength": 30
+        },
+        "range": {
+          "type": "string",
+          "maxLength": 30
+        },
+        "label": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "method": {
+          "enum": ["fill_handle", "copy_paste"]
+        },
+        "instruction": {
+          "$ref": "#/$defs/text"
+        },
+        "in_targets": {
+          "type": "boolean"
         }
       }
     },

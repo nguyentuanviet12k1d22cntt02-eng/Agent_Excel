@@ -9,12 +9,15 @@ import type { components } from "@/api/schema";
 import type { CellTarget, Check, Script, Step, UiTarget } from "@/api/types";
 
 import type { Criterion } from "./criteriaCatalog";
+import type { FormulaArgument } from "./formulaText";
 import {
   type CheckpointNode,
   type ConfirmNode,
   type QuestionNode,
   type VerifyNode,
   type FunctionNode,
+  type FillNode,
+  type FormulaNode,
   type LinesNode,
   type OperationAction,
   type OperationNode,
@@ -70,6 +73,29 @@ export type Block =
       observe?: boolean;
     }
   | { id: string; kind: "lines"; axis?: "cols" | "rows"; lines?: string[]; instruction?: string }
+  | {
+      id: string;
+      kind: "formula";
+      sheet?: string;
+      range?: string;
+      label?: string;
+      function?: string;
+      arguments?: FormulaArgument[];
+      formula?: string;
+      instruction?: string;
+      in_targets?: boolean;
+    }
+  | {
+      id: string;
+      kind: "fill";
+      sheet?: string;
+      from?: string;
+      range?: string;
+      label?: string;
+      method?: "fill_handle" | "copy_paste";
+      instruction?: string;
+      in_targets?: boolean;
+    }
   | {
       id: string;
       kind: "operation";
@@ -309,6 +335,31 @@ export function nodesOfStep(step: AuthoringStep): StepContentNode[] {
           lines: block.lines ?? [],
           instruction: block.instruction ?? "",
         } satisfies LinesNode;
+      case "formula":
+        return {
+          id: block.id,
+          kind: "formula",
+          sheet: block.sheet ?? "",
+          range: block.range ?? "",
+          label: block.label ?? "",
+          fn: block.function ?? "",
+          args: block.arguments ?? [],
+          raw: block.formula ?? "",
+          instruction: block.instruction ?? "",
+          ...(block.in_targets !== undefined ? { inTargets: block.in_targets } : {}),
+        } satisfies FormulaNode;
+      case "fill":
+        return {
+          id: block.id,
+          kind: "fill",
+          sheet: block.sheet ?? "",
+          from: block.from ?? "",
+          range: block.range ?? "",
+          label: block.label ?? "",
+          method: block.method ?? "fill_handle",
+          instruction: block.instruction ?? "",
+          ...(block.in_targets !== undefined ? { inTargets: block.in_targets } : {}),
+        } satisfies FillNode;
       case "operation":
         return {
           id: block.id,
@@ -416,6 +467,29 @@ export function blocksOfNodes(nodes: StepContentNode[]): Block[] {
           axis: node.axis,
           lines: node.lines,
           ...opt("instruction", node.instruction),
+        };
+      case "formula":
+        return {
+          id: node.id,
+          kind: "formula",
+          ...opt("sheet", node.sheet),
+          range: node.range,
+          ...opt("label", node.label),
+          ...(node.fn ? { function: node.fn, arguments: node.args } : { formula: node.raw }),
+          ...opt("instruction", node.instruction),
+          ...opt("in_targets", node.inTargets),
+        };
+      case "fill":
+        return {
+          id: node.id,
+          kind: "fill",
+          ...opt("sheet", node.sheet),
+          from: node.from,
+          range: node.range,
+          ...opt("label", node.label),
+          ...(node.method === "copy_paste" ? { method: node.method } : {}),
+          ...opt("instruction", node.instruction),
+          ...opt("in_targets", node.inTargets),
         };
       case "operation": {
         const sizes = Object.fromEntries(

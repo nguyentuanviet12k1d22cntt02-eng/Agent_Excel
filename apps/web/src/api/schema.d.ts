@@ -3080,6 +3080,33 @@ export interface components {
             range: components["schemas"]["range"];
             text: components["schemas"]["message"];
         } | {
+            /**
+             * @description Nhập công thức vào ô (gõ hoặc dùng hộp thoại hàm) rồi Enter. Desktop khoanh ô và hiện mẫu công thức theo dấu phân cách của máy học viên.
+             * @constant
+             */
+            action: "enter_formula";
+            /** @description Ô (hoặc vùng, nhập bằng Ctrl+Enter) nhận công thức. */
+            range: components["schemas"]["range"];
+            /** @description Mẫu công thức cú pháp tiếng Anh (dấu phân cách ','), như Range.Formula của Excel. */
+            formula: string;
+            text: components["schemas"]["message"];
+        } | {
+            /**
+             * @description Sao chép công thức từ ô nguồn sang vùng đích.
+             * @constant
+             */
+            action: "fill";
+            /** @description Ô nguồn đã có công thức. */
+            from: components["schemas"]["range"];
+            /** @description Vùng đích nhận công thức sao chép. */
+            range: components["schemas"]["range"];
+            /**
+             * @description fill_handle (mặc định): kéo nút điền ở góc ô nguồn; copy_paste: Ctrl+C rồi dán vào vùng đích.
+             * @enum {unknown}
+             */
+            method?: "fill_handle" | "copy_paste";
+            text: components["schemas"]["message"];
+        } | {
             /** @enum {unknown} */
             action: "click" | "observe";
             /** @description idMso của nút Ribbon, mã mục menu thả xuống hoặc NameBox để chỉ Hộp Tên của Excel. */
@@ -3367,6 +3394,33 @@ export interface components {
                     action: "select_cells";
                     /** @description Vùng ô cần chọn đúng trên trang tính đang được hướng dẫn. */
                     range: components["schemas"]["range"];
+                    text: components["schemas"]["message"];
+                } | {
+                    /**
+                     * @description Nhập công thức vào ô (gõ hoặc dùng hộp thoại hàm) rồi Enter. Desktop khoanh ô và hiện mẫu công thức theo dấu phân cách của máy học viên.
+                     * @constant
+                     */
+                    action: "enter_formula";
+                    /** @description Ô (hoặc vùng, nhập bằng Ctrl+Enter) nhận công thức. */
+                    range: components["schemas"]["range"];
+                    /** @description Mẫu công thức cú pháp tiếng Anh (dấu phân cách ','), như Range.Formula của Excel. */
+                    formula: string;
+                    text: components["schemas"]["message"];
+                } | {
+                    /**
+                     * @description Sao chép công thức từ ô nguồn sang vùng đích.
+                     * @constant
+                     */
+                    action: "fill";
+                    /** @description Ô nguồn đã có công thức. */
+                    from: components["schemas"]["range"];
+                    /** @description Vùng đích nhận công thức sao chép. */
+                    range: components["schemas"]["range"];
+                    /**
+                     * @description fill_handle (mặc định): kéo nút điền ở góc ô nguồn; copy_paste: Ctrl+C rồi dán vào vùng đích.
+                     * @enum {unknown}
+                     */
+                    method?: "fill_handle" | "copy_paste";
                     text: components["schemas"]["message"];
                 } | {
                     /** @enum {unknown} */

@@ -9,6 +9,7 @@ import type { CellTarget, UiTarget } from "@/api/types";
 import { parseRange } from "@/lib/a1";
 
 import type { AuthoringDoc, AuthoringStep, Block } from "./authoring";
+import { formulaText } from "./formulaText";
 
 export type HintLevel = 1 | 2 | 3 | 4;
 export const HINT_LEVELS: HintLevel[] = [1, 2, 3, 4];
@@ -73,18 +74,29 @@ export function isAuto(hint: AuthoringHint): boolean {
   return hint.auto !== false;
 }
 
-type RangeBlock = Extract<Block, { kind: "range" }>;
 type RibbonBlock = Extract<Block, { kind: "ribbon" }>;
 
 /** Vùng mục tiêu của bước theo thứ tự khối (như `targets.cells` khi biên dịch). */
 function targetCells(step: AuthoringStep): (CellTarget & { label?: string })[] {
-  return step.blocks
-    .filter((block): block is RangeBlock => block.kind === "range" && block.in_targets !== false)
-    .flatMap((block) => {
+  return step.blocks.flatMap((block): CellTarget[] => {
+    const sheet =
+      "sheet" in block && typeof block.sheet === "string" && block.sheet ? { sheet: block.sheet } : {};
+    if (block.kind === "range" && block.in_targets !== false) {
       const range = address(block.range);
-      if (!range) return [];
-      return [{ ...(block.sheet ? { sheet: block.sheet } : {}), range, role: block.role ?? "target" }];
-    });
+      return range ? [{ ...sheet, range, role: block.role ?? "target" }] : [];
+    }
+    // Nhập/Sao chép công thức: ô (vùng đích) vào vùng mục tiêu khi khối biên dịch được
+    if (block.kind === "formula" && block.in_targets !== false) {
+      const range = address(block.range);
+      const ok = formulaText(block.function, block.arguments ?? [], block.formula) !== null;
+      return range && ok ? [{ ...sheet, range, role: "target" }] : [];
+    }
+    if (block.kind === "fill" && block.in_targets !== false) {
+      const range = address(block.range);
+      return range && address(block.from) ? [{ ...sheet, range, role: "target" }] : [];
+    }
+    return [];
+  });
 }
 
 function targetUi(step: AuthoringStep): UiTarget[] {
@@ -139,6 +151,24 @@ export function guideTexts(step: AuthoringStep): string[] {
         if (!block.axis || lines.length === 0) return [];
         const what = block.axis === "cols" ? "cột" : "dòng";
         return [clean(block.instruction) || `Chọn ${what} ${lines.join(", ")}.`];
+      }
+      case "formula": {
+        const range = address(block.range);
+        const formula = formulaText(block.function, block.arguments ?? [], block.formula);
+        if (!range || formula === null) return [];
+        const label = clean(block.label);
+        return [clean(block.instruction) || `Chọn ${label || `ô ${range}`}, gõ ${formula} rồi Enter.`];
+      }
+      case "fill": {
+        const source = address(block.from);
+        const target = address(block.range);
+        if (!source || !target) return [];
+        const where = clean(block.label) || target;
+        const fallback =
+          block.method === "copy_paste"
+            ? `Sao chép ô ${source} (Ctrl+C), chọn ${where} rồi dán (Ctrl+V).`
+            : `Kéo nút điền ở góc dưới phải ô ${source} tới hết ${where}.`;
+        return [clean(block.instruction) || fallback];
       }
       case "raw": {
         const items = (block as { guide_items?: { text?: unknown }[] }).guide_items ?? [];
