@@ -131,6 +131,7 @@ Code: `packages/excel_core/src/excel_core/checks/`, mỗi loại một file. Mã
 | `formula_uses_function` | `used_operator_instead`, `missing_function`, `empty` |
 | `formula_consistent` | `absolute_reference`, `inconsistent_formula`, `empty` |
 | `formula_matches_r1c1` | `hardcoded_value`, `wrong_formula`, `empty` |
+| `formula_arguments` | `hardcoded_value`, `wrong_function`, `argument_missing`, `argument_not_absolute`, `argument_wrong_range`, `argument_wrong_value`, `empty` |
 | `number_format` | `wrong_category`, `missing_separator`, `unexpected_separator`, `wrong_decimals`, `wrong_date_pattern` |
 | `alignment` | `wrong_alignment`, `not_wrapped` |
 | `font` | `wrong_font` |
@@ -176,3 +177,4 @@ Kết quả chấm gồm `passed`, `failed` và `not_evaluable`. Chấm trên fi
 | `sorted_by` | Thứ tự như Excel (số < chữ < đúng/sai < lỗi, ô trống cuối); chữ so theo chữ cái gốc bỏ dấu | Không lệch với thứ tự tiếng Việt của Excel |
 | `chart` | `data_range` đạt nếu bằng vùng bao của: giá trị; giá trị + tên chuỗi; giá trị + nhãn trục; hoặc tất cả | Chọn vùng có/không tiêu đề đều ra cùng biểu đồ |
 | `data_unchanged` | Ô công thức của đề: so công thức; ô hằng số: so giá trị | Giá trị công thức được phép đổi theo ô học viên nhập |
+| `formula_arguments` | Tham số vùng ghi theo ô đầu của `range`, dời theo từng ô như khi sao chép (trừ phần có `$`); `absolute` bắt buộc đúng các dấu `$`; thiếu `$` làm vùng tra trượt khi sao chép thì trả `argument_not_absolute`; hàm lồng lấy lời gọi đầu tiên đúng tên; `FALSE` ≡ `0`, chữ không phân biệt hoa thường. Desktop bản cũ chưa biết loại này thì chấm `not_evaluable`, không tính bước sai | Một điều kiện áp cho cả cột đã sao chép; chỉ đúng lỗi hay gặp (thiếu `$` ở VLOOKUP) |

@@ -5,6 +5,7 @@
  */
 import { colLetter, parseRange } from "@/lib/a1";
 
+import { describeArguments } from "./argumentsText";
 import { formIssues } from "./scriptSchema";
 
 /** Một tiêu chí = một điều kiện chấm của lược đồ, chưa có `id` (id sinh khi lưu sơ đồ). */
@@ -33,12 +34,13 @@ export type FieldSpec =
   | { kind: "tri"; key: string; label: string }
   | { kind: "flag"; key: string; label: string }
   | { kind: "number"; key: string; label: string; min?: number; max?: number; step?: number }
-  | { kind: "text"; key: string; label: string; placeholder?: string; multiline?: boolean }
+  | { kind: "text"; key: string; label: string; placeholder?: string; multiline?: boolean; upper?: boolean }
   | { kind: "list"; key: string; label: string; placeholder?: string; upper?: boolean }
   | { kind: "color"; key: string; label: string; allowAny?: boolean }
   | { kind: "expected"; key: "expected"; label: string }
   | { kind: "axis"; key: "axis"; label: string }
-  | { kind: "margins"; key: "margins_cm"; label: string };
+  | { kind: "margins"; key: "margins_cm"; label: string }
+  | { kind: "arguments"; key: "arguments"; label: string };
 
 export interface CriterionType {
   type: string;
@@ -213,6 +215,19 @@ export const CRITERION_TYPES: readonly CriterionType[] = [
       { kind: "tri", key: "forbid_operator_only", label: "Cấm tính bằng phép cộng từng ô" },
     ],
     detail: (c) => (Array.isArray(c.functions) ? c.functions.join(", ") : ""),
+  },
+  {
+    type: "formula_arguments",
+    label: "Đúng hàm và tham số",
+    group: "formula",
+    desc: "Công thức gọi đúng hàm với đúng từng tham số; vùng ghi theo ô đầu, tự dời theo ô đã sao chép (trừ phần có $).",
+    fields: [
+      RANGE,
+      { kind: "text", key: "function", label: "Hàm", placeholder: "VLOOKUP", upper: true },
+      { kind: "arguments", key: "arguments", label: "Tham số" },
+    ],
+    defaults: { function: "", arguments: [{ position: 1, range: "" }] },
+    detail: (c) => describeArguments(c.function, c.arguments),
   },
   {
     type: "formula_consistent",

@@ -149,3 +149,15 @@ def test_hand_written_scripts_on_center_samples(name: str):
         load_script(EXAMPLES / f"{CASES[name]}.json"), folder / "de.xlsx", folder / "dap-an.xlsx"
     )
     assert report.ok, report.errors
+
+
+def test_formula_arguments_example_passes_on_solution_and_fails_on_starter():
+    # GĐ5 bước 5.3: điều kiện formula_arguments đạt trên đáp án, trượt trên đề
+    folder = FIXTURES / "authoring" / "cong-thuc"
+    report = self_check_files(
+        load_script(EXAMPLES / "bang-luong-vlookup.json"), folder / "de.xlsx", folder / "dap-an.xlsx"
+    )
+    assert report.ok, report.errors
+    arguments = [c for c in report.checks if c.type == "formula_arguments"]
+    assert len(arguments) == 2
+    assert all(c.passes_on_solution and c.fails_on_starter for c in arguments)

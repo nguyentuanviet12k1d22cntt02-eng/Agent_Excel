@@ -1,0 +1,154 @@
+"""formula_arguments — công thức gọi đúng hàm với đúng tham số (GĐ5 bước 5.3).
+
+Kiểm từng tham số theo vị trí: vùng tham chiếu (`range`) hoặc giá trị (`value`). Vùng ghi theo **ô đầu** của
+vùng kiểm (`range` của điều kiện) và dời theo từng ô như khi sao chép công thức, trừ phần có `$`; nhờ vậy một
+điều kiện áp cho cả vùng đã sao chép (như so theo R1C1). `absolute: true` bắt buộc học viên ghi đúng các
+dấu `$` như vùng mong đợi: thiếu `$` mà sao chép xuống làm vùng tra trượt thì trả `argument_not_absolute`,
+không phải `argument_wrong_range`, để phản hồi chỉ đúng lỗi hay gặp.
+
+Mã lỗi theo thứ tự ưu tiên: gõ số thay công thức, sai hàm, thiếu tham số, thiếu `$`, sai vùng, sai giá trị, ô
+trống. Hàm cần kiểm có thể nằm lồng (`=IFERROR(VLOOKUP(...),"")`): lấy lời gọi đầu tiên đúng tên.
+"""
+
+import re
+from collections.abc import Mapping
+from typing import Any
+
+from excel_core.address import column_index, column_letter, parse_cell
+from excel_core.checks.base import (
+    CheckContext,
+    CheckResult,
+    CheckSpec,
+    CheckSpecError,
+    Failures,
+    Read,
+    cell_read,
+    check_range,
+)
+from excel_core.formula import FormulaArgument, FunctionCall, all_calls
+from excel_core.snapshot import PropertyGroup
+
+TYPE = "formula_arguments"
+CODES = (
+    "hardcoded_value",
+    "wrong_function",
+    "argument_missing",
+    "argument_not_absolute",
+    "argument_wrong_range",
+    "argument_wrong_value",
+    "empty",
+)
+
+_ENDPOINT = re.compile(r"^(\$?)([A-Za-z]{1,3})(\$?)([0-9]{1,7})$")
+
+
+def reads(check: CheckSpec, sheet: str) -> list[Read]:
+    return [cell_read("current", sheet, check["range"], PropertyGroup.VALUES, PropertyGroup.FORMULAS)]
+
+
+def _split(reference: str) -> tuple[str, list[tuple[bool, int, bool, int]]]:
+    """ "'Bảng giá'!$A$2:C10" → ("bảng giá", [(cột $, cột, dòng $, dòng), ...]); sai thì CheckSpecError."""
+    sheet = ""
+    if "!" in reference:
+        sheet, reference = reference.rsplit("!", 1)
+        sheet = sheet.strip("'").replace("''", "'").casefold()
+    points = []
+    for endpoint in reference.split(":"):
+        match = _ENDPOINT.match(endpoint)
+        if not match:
+            raise CheckSpecError(f"vùng tham số không phải ô hoặc vùng A1: {reference!r}")
+        col_abs, letters, row_abs, digits = match.groups()
+        points.append((bool(col_abs), column_index(letters.upper()), bool(row_abs), int(digits)))
+    return sheet, points
+
+
+def _target(points: list[tuple[bool, int, bool, int]], dcol: int, drow: int, relative: bool = False) -> str:
+    """Địa chỉ (không $) của vùng sau khi sao chép lệch (dcol, drow); `relative`: coi như không có $."""
+    parts = []
+    for col_abs, col, row_abs, row in points:
+        new_col = col if col_abs and not relative else col + dcol
+        new_row = row if row_abs and not relative else row + drow
+        parts.append(f"{column_letter(new_col)}{new_row}" if new_col >= 1 and new_row >= 1 else "?")
+    return ":".join(parts)
+
+
+def _anchors(points: list[tuple[bool, int, bool, int]]) -> list[tuple[bool, bool]]:
+    return [(col_abs, row_abs) for col_abs, _, row_abs, _ in points]
+
+
+def _range_code(expected: Mapping[str, Any], argument: FormulaArgument, dcol: int, drow: int) -> str | None:
+    if argument.kind != "reference":
+        return "argument_wrong_range"
+    want_sheet, want = _split(str(expected["range"]))
+    try:
+        got_sheet, got = _split(argument.text)
+    except CheckSpecError:
+        return "argument_wrong_range"
+    if want_sheet != got_sheet or len(want) != len(got):
+        return "argument_wrong_range"
+    absolute = bool(expected.get("absolute"))
+    target = _target(want, dcol, drow)
+    actual = _target(got, 0, 0)
+    marks_ok = not absolute or all(
+        (not wc or gc) and (not wr or gr)
+        for (wc, wr), (gc, gr) in zip(_anchors(want), _anchors(got), strict=True)
+    )
+    if actual == target:
+        return None if marks_ok else "argument_not_absolute"
+    # Thiếu $ nên sao chép làm vùng tra trượt theo: đúng vùng nếu ghi vùng mong đợi không có $
+    if absolute and not marks_ok and actual == _target(want, dcol, drow, relative=True):
+        return "argument_not_absolute"
+    return "argument_wrong_range"
+
+
+def _value_matches(expected: Any, argument: FormulaArgument) -> bool:
+    text = argument.text
+    if isinstance(expected, bool):
+        if argument.kind == "boolean":
+            return (text.upper() == "TRUE") == expected
+        return argument.kind == "number" and float(text) == float(expected)  # FALSE ≡ 0 như Excel
+    if isinstance(expected, int | float):
+        return argument.kind == "number" and float(text.rstrip("%")) == float(expected)
+    if argument.kind != "string":
+        return False
+    return text[1:-1].replace('""', '"').casefold() == str(expected).casefold()
+
+
+def _call_code(call: FunctionCall, expected: list[Mapping[str, Any]], dcol: int, drow: int) -> str | None:
+    codes = []
+    for item in expected:
+        position = int(item["position"])
+        argument = call.arguments[position - 1] if position <= len(call.arguments) else None
+        if argument is None or argument.kind == "empty":
+            codes.append("argument_missing")
+        elif "range" in item:
+            if code := _range_code(item, argument, dcol, drow):
+                codes.append(code)
+        elif not _value_matches(item.get("value"), argument):
+            codes.append("argument_wrong_value")
+    return min(codes, key=CODES.index) if codes else None
+
+
+def evaluate(check: CheckSpec, ctx: CheckContext) -> CheckResult:
+    target = check_range(check)
+    sheet = ctx.sheet(check)
+    sheet.require(target, PropertyGroup.FORMULAS)
+    function = str(check["function"]).upper()
+    expected = list(check["arguments"])
+    for item in expected:
+        if "range" in item:
+            _split(str(item["range"]))  # tham số sai cú pháp: báo ngay, không đợi gặp ô có công thức
+    first_col, first_row = parse_cell(target.top_left)
+    failures = Failures(CODES)
+    for address, cell in sheet.iter_cells(target):
+        if cell.formula is None:
+            failures.add("empty" if cell.value_kind == "empty" else "hardcoded_value", address)
+            continue
+        call = next((c for c in all_calls(cell.formula) if c.name == function), None)
+        if call is None:
+            failures.add("wrong_function", address)
+            continue
+        col, row = parse_cell(address)
+        if code := _call_code(call, expected, col - first_col, row - first_row):
+            failures.add(code, address)
+    return failures.result()

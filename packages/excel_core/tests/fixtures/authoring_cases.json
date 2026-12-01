@@ -55,13 +55,29 @@
         { "type": "formula_uses_function", "range": "F4:F9", "functions": ["SUM"], "forbid_operator_only": true },
         { "type": "formula_consistent", "range": "E4:E9" },
         { "type": "formula_consistent", "range": "F4:F9" },
-        { "type": "value_equals", "range": "E4:G9", "expected": { "from": "solution" } }
+        { "type": "value_equals", "range": "E4:G9", "expected": { "from": "solution" } },
+        {
+          "type": "formula_arguments",
+          "range": "E4:E9",
+          "function": "VLOOKUP",
+          "arguments": [
+            { "position": 1, "range": "C4" },
+            { "position": 2, "range": "$H$4:$I$6", "absolute": true },
+            { "position": 3, "value": 2 },
+            { "position": 4, "value": false }
+          ]
+        },
+        { "type": "formula_arguments", "range": "F4:F9", "function": "SUM", "arguments": [{ "position": 1, "range": "D4:E4" }] }
       ],
       "attempts": {
         "dung": [],
-        "sai-go-cung": [{ "check": 0, "code": "hardcoded_value" }],
-        "sai-cong-tung-o": [{ "check": 2, "code": "used_operator_instead" }],
-        "sai-thieu-tuyet-doi": [{ "check": 5, "code": "wrong_value" }]
+        "sai-go-cung": [{ "check": 0, "code": "hardcoded_value" }, { "check": 7, "code": "hardcoded_value" }],
+        "sai-cong-tung-o": [{ "check": 2, "code": "used_operator_instead" }, { "check": 7, "code": "wrong_function" }],
+        "sai-thieu-tuyet-doi": [{ "check": 5, "code": "wrong_value" }, { "check": 6, "code": "argument_not_absolute" }],
+        "sai-ham-tra-cuu": [{ "check": 6, "code": "wrong_function" }],
+        "sai-thieu-tham-so": [{ "check": 6, "code": "argument_missing" }],
+        "sai-vung-tra": [{ "check": 6, "code": "argument_wrong_range" }],
+        "sai-cot-tra": [{ "check": 6, "code": "argument_wrong_value" }]
       }
     },
     {

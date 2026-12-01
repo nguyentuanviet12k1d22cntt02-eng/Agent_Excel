@@ -3,6 +3,10 @@
   "codes": {
     "absolute_reference": "Công thức cố định tham chiếu ($) theo chiều sao chép nên các ô cho cùng kết quả",
     "answer_required": "Học viên chưa trả lời câu hỏi",
+    "argument_missing": "Hàm thiếu tham số",
+    "argument_not_absolute": "Tham số vùng thiếu dấu $ nên sao chép công thức bị lệch vùng",
+    "argument_wrong_range": "Tham số chọn sai vùng ô",
+    "argument_wrong_value": "Tham số nhập sai giá trị",
     "empty": "Ô còn trống, học viên chưa làm",
     "formula_overwritten": "Ô công thức có sẵn của đề bị ghi đè",
     "hardcoded_value": "Ô chứa số gõ tay thay vì công thức",
@@ -45,6 +49,7 @@
     "wrong_fit": "Thiết lập co giãn trang in chưa đúng",
     "wrong_font": "Phông chữ (tên, cỡ, đậm, nghiêng, màu) chưa đúng",
     "wrong_formula": "Công thức chưa đúng",
+    "wrong_function": "Công thức không dùng đúng hàm yêu cầu",
     "wrong_layout": "Bố cục bảng chưa đúng",
     "wrong_margins": "Lề trang in chưa đúng",
     "wrong_order": "Sắp xếp sai thứ tự",
