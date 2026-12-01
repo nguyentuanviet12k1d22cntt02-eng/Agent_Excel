@@ -2,8 +2,9 @@
 
 Giảng viên làm bài như học viên; phiên giữ bước hiện tại, chấm bằng `excel_core.checks` trên snapshot đọc từ
 Excel đang mở (cùng điều kiện, cùng snapshot tham chiếu như Desktop của học viên), tự chuyển bước khi đạt.
-Gợi ý do giảng viên bấm xin từng cấp (chưa tự đưa gợi ý theo tín hiệu: phần đó là Teaching Agent, T7.5),
-để xem trước lời và vị trí khoanh của từng cấp.
+Gợi ý do giảng viên bấm xin từng cấp, hoặc tự lên cấp theo tín hiệu của bước (`signals`: dừng quá
+`idle_seconds`, tối đa `max_auto_level`, mã trong `immediate_codes` phản hồi ngay; agent/hint_policy.py).
+Phần còn lại của luật gợi ý (đếm lần sai, fading theo kỹ năng) là Teaching Agent, T7.5.
 
 Kịch bản theo quy trình (bước có `operation`): phiên biết trạng thái mong đợi trước/sau từng bước (làm lần
 lượt các thao tác trên file đề). Bài làm khác cả hai (bấm nhầm lệnh: ẩn nhầm cột, chèn nhầm chỗ) thì báo
@@ -17,7 +18,8 @@ sửa xong thì đi tiếp tới bước chưa xong. Chỉ canh điều kiện c
 Chỉ là logic, không gọi COM hay giao diện: luồng giám sát đưa snapshot vào, cửa sổ gia sư đọc trạng thái ra.
 """
 
-from collections.abc import Mapping, Sequence
+import time
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from enum import StrEnum
 from typing import Any
@@ -27,6 +29,7 @@ from excel_core.checks import (
     CheckContext,
     CheckResult,
     CheckStatus,
+    code_descriptions,
     learner_answer,
     observation_only,
     printed_to_pdf,
@@ -45,6 +48,7 @@ from excel_core.snapshot import (
     snapshot_from_dict,
 )
 from tutor_desktop.agent.guide import GuideItem, parse_guide
+from tutor_desktop.agent.hint_policy import IdleClock, StepSignals, immediate_code
 
 MAX_HINT_LEVEL = 4
 LOCATION_LEVEL = 3  # cấp "chỉ vị trí": khoanh vùng ô, nút trên Excel
@@ -107,7 +111,8 @@ class Evaluation:
     checks: tuple[CheckState, ...]
     status: CheckStatus
     global_violations: tuple[CheckState, ...]  # điều kiện toàn bài không đạt: gia sư nhắc ngay
-    feedback: Mapping[str, Any] | None  # phản hồi theo mã lỗi của điều kiện chưa đạt đầu tiên
+    # Phản hồi theo mã lỗi của điều kiện chưa đạt đầu tiên; `immediate: True` khi mã thuộc immediate_codes
+    feedback: Mapping[str, Any] | None
     advanced: bool  # bước vừa đạt và đã chuyển sang bước sau
     finished: bool
     deviation: tuple[str, ...] = ()  # quy trình: chỗ bài làm khác cả trước lẫn sau bước (bấm nhầm lệnh)
@@ -139,9 +144,12 @@ class PreviewSession:
         script: Script,
         references: Mapping[str, Mapping[str, Any]],
         layout_starter: WorkbookSnapshot | None = None,
+        clock: Callable[[], float] = time.monotonic,
     ) -> None:
         """`layout_starter`: snapshot cả vùng đang dùng của file đề (giá trị + cấu trúc, từ A1), để dựng trạng
-        thái mong đợi của kịch bản theo quy trình; không có thì không báo lệch, không quay lui."""
+        thái mong đợi của kịch bản theo quy trình; không có thì không báo lệch, không quay lui.
+        `clock`: đồng hồ tính giây cho tín hiệu dừng (test truyền đồng hồ giả)."""
+        self.clock = clock
         self.script = script
         self.sheet: str = script["exercise"]["sheet"]
         self.starter = snapshot_from_dict(references["starter"]) if "starter" in references else None
@@ -182,6 +190,7 @@ class PreviewSession:
         self._segment: tuple[int, dict[str, Any]] | None = None
         self.selection_epoch = 0
         self.selected_ranges: set[tuple[str, str]] = set()
+        self.idle = IdleClock(StepSignals.of(self.current_step), clock())
 
     # ------------------------------------------------------------ bước
     @property
@@ -230,6 +239,7 @@ class PreviewSession:
         self.guide_start = 0
         self._baseline = None
         self._segment = None
+        self.idle = IdleClock(StepSignals.of(self.current_step), self.clock())
 
     def skip(self) -> None:
         self.go_to(self.index + 1)
@@ -325,6 +335,7 @@ class PreviewSession:
     def note_change(self) -> None:
         """Người làm vừa sửa trang tính: từ đây mới hiện phản hồi theo lỗi (đầu bước mọi ô còn trống)."""
         self.changes_in_step += 1
+        self.idle.activity(self.clock())
 
     def note_printed(self) -> None:
         self.printed_to_pdf = True
@@ -355,6 +366,7 @@ class PreviewSession:
         if selection in self.selected_ranges:
             return False
         self.selected_ranges.add(selection)
+        self.idle.activity(self.clock())
         return True
 
     def confirm(self) -> None:
@@ -618,6 +630,13 @@ class PreviewSession:
         if self.changes_in_step == 0:
             return None
         by_code = {f["code"]: f for f in step.get("feedback", [])}
+        failed = [state.result.code for state in states if state.status == CheckStatus.FAILED]
+        urgent = immediate_code(StepSignals.of(step), failed)
+        if urgent is not None:
+            # R1: lỗi phá dữ liệu (ví dụ gõ đè công thức) báo ngay, kể cả khi giảng viên chưa viết phản hồi
+            description = code_descriptions().get(urgent, urgent)
+            fallback = {"code": urgent, "message": f"{description}. Bấm Ctrl+Z để hoàn tác nếu vừa làm nhầm."}
+            return {**by_code.get(urgent, fallback), "immediate": True}
         for state in states:
             code = state.result.code
             if state.status == CheckStatus.FAILED and code in by_code:
@@ -630,7 +649,20 @@ class PreviewSession:
         if self.finished:
             return None
         self.hint_level = min(MAX_HINT_LEVEL, self.hint_level + 1)
+        self.idle.shown(self.clock())
         return self.hint(self.hint_level)
+
+    def tick(self) -> Mapping[str, Any] | None:
+        """Gọi định kỳ: dừng đủ lâu thì tự lên một cấp gợi ý (R8) và trả về gợi ý đó, không thì None."""
+        if self.finished:
+            return None
+        now = self.clock()
+        level = self.idle.due_level(self.hint_level, now)
+        if level is None:
+            return None
+        self.hint_level = level
+        self.idle.shown(now)
+        return self.hint(level)
 
     def hint(self, level: int) -> Mapping[str, Any] | None:
         step = self.current_step

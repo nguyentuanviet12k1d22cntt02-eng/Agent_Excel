@@ -134,3 +134,75 @@ def test_preview_shows_the_hints_written_in_the_hints_editor(tmp_path):
     assert shown[3]["alternative"] == "Format Cells › Alignment › Merge cells."
     marked = [(h.control, h.range, h.role) for h in preview.highlights() if h.role == "hint"]
     assert marked == [("MergeCenter", None, "hint")]
+
+
+class FakeClock:
+    def __init__(self) -> None:
+        self.now = 0.0
+
+    def __call__(self) -> float:
+        return self.now
+
+
+def signal_session(tmp_path: Path, signals: dict, feedback: list | None = None):
+    """Phiên chạy thử bài 07 với tín hiệu đặt ở bước 1 (gộp B2:F2), đồng hồ giả."""
+    doc = json.loads(EXAMPLE.read_text(encoding="utf-8"))
+    step = doc["groups"][0]["steps"][0]
+    step["signals"] = signals
+    if feedback is not None:
+        step["feedback"] = feedback
+    result = compile_authoring(doc, "bai-07-thu")
+    assert result.errors == ()
+    starter, solution = workbooks(tmp_path)
+    references = {
+        name: snapshot_to_dict(read_workbook(path, full_request(path)))
+        for name, path in (("starter", starter), ("solution", solution))
+    }
+    clock = FakeClock()
+    return PreviewSession(result.script, references, clock=clock), clock, starter
+
+
+def test_preview_raises_hints_on_idle_up_to_max_auto_level(tmp_path):
+    # GĐ3 bước 3.4: dừng quá idle_seconds thì tự lên cấp, không vượt max_auto_level
+    preview, clock, _ = signal_session(tmp_path, {"idle_seconds": 20, "max_auto_level": 2})
+    clock.now = 19
+    assert preview.tick() is None
+    clock.now = 20
+    assert preview.tick()["text"] == "Tiêu đề nên nằm trên một ô lớn giữa bảng."
+    clock.now = 50  # thao tác tiếp: đồng hồ đếm lại
+    preview.note_change()
+    clock.now = 94
+    assert preview.tick() is None
+    clock.now = 95
+    assert preview.tick()["level"] == 2
+    clock.now = 10_000
+    assert preview.tick() is None
+    assert preview.hint_level == 2
+    assert preview.next_hint()["level"] == 3  # cấp cao hơn vẫn xin được bằng nút trợ giúp
+
+
+def test_preview_resets_the_idle_clock_on_a_new_step(tmp_path):
+    preview, clock, _ = signal_session(tmp_path, {"idle_seconds": 20})
+    clock.now = 100
+    preview.go_to(1)  # bước 2 không ghi signals: dùng mặc định 60 giây
+    clock.now = 159
+    assert preview.tick() is None
+    clock.now = 160
+    assert preview.tick()["level"] == 1
+
+
+def test_preview_reports_immediate_codes_at_once(tmp_path):
+    # Mã trong immediate_codes: phản hồi ngay, có lời giảng viên thì dùng, không thì mô tả của danh mục mã lỗi
+    preview, _, starter = signal_session(tmp_path, {"immediate_codes": ["not_merged"]})
+    preview.note_change()
+    feedback = preview.evaluate(read_like_desktop(preview, starter)).feedback
+    assert feedback == {
+        "code": "not_merged",
+        "message": "Vùng chưa được gộp ô. Bấm Ctrl+Z để hoàn tác nếu vừa làm nhầm.",
+        "immediate": True,
+    }
+    written = [{"code": "not_merged", "message": "Tiêu đề phải là một ô gộp."}]
+    preview, _, starter = signal_session(tmp_path, {"immediate_codes": ["not_merged"]}, written)
+    preview.note_change()
+    feedback = preview.evaluate(read_like_desktop(preview, starter)).feedback
+    assert feedback == {**written[0], "immediate": True}

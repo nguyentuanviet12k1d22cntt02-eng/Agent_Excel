@@ -7,7 +7,7 @@ from collections.abc import Mapping, Sequence
 from html import escape
 from typing import Any
 
-from PyQt6.QtCore import QSettings, Qt
+from PyQt6.QtCore import QSettings, Qt, QTimer
 from PyQt6.QtGui import QCloseEvent, QHideEvent, QShowEvent
 from PyQt6.QtWidgets import (
     QApplication,
@@ -39,6 +39,8 @@ from tutor_desktop.ui.answer_form import AnswerForm
 from tutor_desktop.ui.mascot import CHARACTERS
 from tutor_desktop.ui.mascot_window import MascotWindow
 from tutor_desktop.ui.overlay import OverlayManager
+
+IDLE_TICK_MS = 1000
 
 WINDOW_WIDTH = 400
 MARGIN = 12
@@ -97,6 +99,11 @@ class PreviewWindow(QWidget):
             lambda: self._fatal("File chạy thử đã bị đóng trong Excel. Mở lại để chạy tiếp.")
         )
         watcher.failed.connect(self._fatal)
+        # Tín hiệu dừng của bước (signals.idle_seconds, max_auto_level): mỗi giây hỏi phiên có cần tự lên cấp
+        self._idle_timer = QTimer(self)
+        self._idle_timer.setInterval(IDLE_TICK_MS)
+        self._idle_timer.timeout.connect(self._on_idle_tick)
+        self._idle_timer.start()
         self._sync()
 
     # ------------------------------------------------------------ dựng giao diện
@@ -193,7 +200,7 @@ class PreviewWindow(QWidget):
     def _build_guide_widgets(self) -> None:
         """Nút xin gợi ý, khối hướng dẫn thao tác và các nút khoanh vùng trên Excel."""
         self.hint_button = QPushButton("Xin gợi ý")
-        self.hint_button.clicked.connect(self._next_hint)
+        self.hint_button.clicked.connect(lambda: self._next_hint())
         self.hints = _label()
         self.guide = _label()
         self.guide_previous = QPushButton("Thao tác trước")
@@ -350,11 +357,19 @@ class PreviewWindow(QWidget):
             return
         self._navigate(lambda: self.session.go_to(index))
 
-    def _next_hint(self) -> None:
+    def _on_idle_tick(self) -> None:
+        # R2: Excel và cửa sổ gia sư đều không ở trước (giảng viên làm việc khác) thì không tự lên tiếng
+        if self._excel_or_tutor_active:
+            self._next_hint(self.session.tick)
+
+    def _next_hint(self, ask: Any = None) -> None:
+        """Xin thêm một cấp (bấm nút) hoặc `ask` = `session.tick` để tự lên cấp khi dừng đủ lâu."""
         show = self.show_targets.isChecked()
         previous_guide = self.session.guide() if self.session.guiding(show) else ()
         previous_level = self.session.hint_level
-        self.session.next_hint()
+        (ask or self.session.next_hint)()
+        if ask is not None and self.session.hint_level == previous_level:
+            return
         if self.session.hint_level > previous_level:
             self.mascot_window.mascot.react("wink")
         self._render_hints()

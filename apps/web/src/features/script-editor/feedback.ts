@@ -79,3 +79,33 @@ export function withFeedback(step: AuthoringStep, items: FeedbackItem[]): Author
   }));
   return { ...rest, feedback };
 }
+
+// ---------------------------------------------------------------- tín hiệu (GĐ3 bước 3.4)
+
+/** Mặc định và giới hạn theo luat-goi-y.md mục 3 và lược đồ v1 (`step_signals`). */
+export const SIGNAL_DEFAULTS = { idle_seconds: 60, max_auto_level: 3 } as const;
+export const IDLE_LIMITS = { min: 15, max: 600 } as const;
+
+export interface StepSignals {
+  idle_seconds?: number;
+  max_auto_level?: number;
+  immediate_codes?: string[];
+}
+
+export function stepSignals(step: AuthoringStep): StepSignals {
+  return step.signals ?? {};
+}
+
+/** Ghi tín hiệu vào bước; trường bỏ trống dùng mặc định nên không ghi, hết trường thì bỏ khỏi bước. */
+export function withSignals(step: AuthoringStep, signals: StepSignals): AuthoringStep {
+  const rest = Object.fromEntries(Object.entries(step).filter(([key]) => key !== "signals")) as Omit<
+    AuthoringStep,
+    "signals"
+  > as AuthoringStep;
+  const kept = Object.fromEntries(
+    Object.entries(signals).filter(
+      ([, value]) => value !== undefined && !(Array.isArray(value) && value.length === 0),
+    ),
+  );
+  return Object.keys(kept).length > 0 ? { ...rest, signals: kept } : rest;
+}

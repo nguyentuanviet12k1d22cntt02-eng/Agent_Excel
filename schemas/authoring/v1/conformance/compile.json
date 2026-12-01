@@ -3263,6 +3263,235 @@
     "warnings": [],
     "values": {}
    }
+  },
+  {
+   "name": "tin-hieu-cua-buoc",
+   "doc": {
+    "format": "authoring/1",
+    "exercise": {
+     "title": "T",
+     "sheet": "S"
+    },
+    "groups": [
+     {
+      "id": "g1",
+      "sheet": "S",
+      "steps": [
+       {
+        "id": "s1",
+        "title": "Bước 1",
+        "blocks": [
+         {
+          "id": "bs00001",
+          "kind": "task",
+          "text": "Gộp tiêu đề."
+         },
+         {
+          "id": "bs00002",
+          "kind": "range",
+          "range": "B2:F2"
+         },
+         {
+          "id": "bs00003",
+          "kind": "verify",
+          "criteria": [
+           {
+            "type": "merged",
+            "range": "B2:F2",
+            "merged": true
+           }
+          ]
+         }
+        ],
+        "hints": {
+         "1": {
+          "text": "Nhắc mục tiêu."
+         },
+         "2": {
+          "text": "Nêu công cụ."
+         }
+        },
+        "signals": {
+         "idle_seconds": 30,
+         "max_auto_level": 2,
+         "immediate_codes": [
+          "formula_overwritten"
+         ]
+        }
+       }
+      ]
+     }
+    ],
+    "global_checks": [
+     {
+      "type": "data_unchanged",
+      "range": "A3:F9"
+     }
+    ]
+   },
+   "expect": {
+    "errors": [],
+    "warnings": [],
+    "values": {
+     "/steps/0/signals": {
+      "idle_seconds": 30,
+      "max_auto_level": 2,
+      "immediate_codes": [
+       "formula_overwritten"
+      ]
+     },
+     "/steps/0/hints/2/highlight": [
+      {
+       "cells": {
+        "range": "B2:F2",
+        "role": "target"
+       }
+      }
+     ],
+     "/steps/0/hints/3/actions": [
+      "Chọn vùng B2:F2."
+     ]
+    }
+   }
+  },
+  {
+   "name": "tin-hieu-ma-bao-ngay-khong-thuoc-buoc",
+   "doc": {
+    "format": "authoring/1",
+    "exercise": {
+     "title": "T",
+     "sheet": "S"
+    },
+    "groups": [
+     {
+      "id": "g1",
+      "sheet": "S",
+      "steps": [
+       {
+        "id": "s1",
+        "title": "Bước 1",
+        "blocks": [
+         {
+          "id": "bs10001",
+          "kind": "task",
+          "text": "Gộp tiêu đề."
+         },
+         {
+          "id": "bs10002",
+          "kind": "range",
+          "range": "B2:F2"
+         },
+         {
+          "id": "bs10003",
+          "kind": "verify",
+          "criteria": [
+           {
+            "type": "merged",
+            "range": "B2:F2",
+            "merged": true
+           }
+          ]
+         }
+        ],
+        "hints": {
+         "1": {
+          "text": "Nhắc mục tiêu."
+         },
+         "2": {
+          "text": "Nêu công cụ."
+         }
+        },
+        "signals": {
+         "immediate_codes": [
+          "wrong_value"
+         ]
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "expect": {
+    "errors": [
+     [
+      "script_cross_reference",
+      "/groups/0/steps/0/signals/immediate_codes"
+     ]
+    ],
+    "warnings": [],
+    "values": {}
+   }
+  },
+  {
+   "name": "tin-hieu-ngoai-gioi-han",
+   "doc": {
+    "format": "authoring/1",
+    "exercise": {
+     "title": "T",
+     "sheet": "S"
+    },
+    "groups": [
+     {
+      "id": "g1",
+      "sheet": "S",
+      "steps": [
+       {
+        "id": "s1",
+        "title": "Bước 1",
+        "blocks": [
+         {
+          "id": "bs20001",
+          "kind": "task",
+          "text": "Gộp tiêu đề."
+         },
+         {
+          "id": "bs20002",
+          "kind": "range",
+          "range": "B2:F2"
+         },
+         {
+          "id": "bs20003",
+          "kind": "verify",
+          "criteria": [
+           {
+            "type": "merged",
+            "range": "B2:F2",
+            "merged": true
+           }
+          ]
+         }
+        ],
+        "hints": {
+         "1": {
+          "text": "Nhắc mục tiêu."
+         },
+         "2": {
+          "text": "Nêu công cụ."
+         }
+        },
+        "signals": {
+         "idle_seconds": 5,
+         "max_auto_level": 5
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "expect": {
+    "errors": [
+     [
+      "script_schema",
+      "/groups/0/steps/0/signals/idle_seconds"
+     ],
+     [
+      "script_schema",
+      "/groups/0/steps/0/signals/max_auto_level"
+     ]
+    ],
+    "warnings": [],
+    "values": {}
+   }
   }
  ]
 }
