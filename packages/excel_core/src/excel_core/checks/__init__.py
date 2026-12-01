@@ -4,8 +4,11 @@ Danh mục: docs/thiet-ke/danh-muc-dieu-kien.md. Cùng một bộ điều kiện
 Desktop (trên Excel đang chạy, COM), vì cả hai cùng đưa vào snapshot đã chuẩn hóa.
 """
 
-from collections.abc import Callable, Iterable
+import json
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
+from functools import cache
+from importlib.resources import files
 from types import ModuleType
 
 from excel_core.checks import (
@@ -103,6 +106,13 @@ def codes_for(check_type: str) -> tuple[str, ...]:
     return definition.codes if definition else ()
 
 
+@cache
+def code_descriptions() -> Mapping[str, str]:
+    """Mô tả tiếng Việt của từng mã lỗi (data/error_codes.json, dùng chung với Web)."""
+    path = files("excel_core").joinpath("data", "error_codes.json")
+    return json.loads(path.read_text(encoding="utf-8"))["codes"]
+
+
 def check_reads(check: CheckSpec, default_sheet: str) -> list[Read]:
     definition = DEFINITIONS.get(check["type"])
     if definition is None:
@@ -152,6 +162,7 @@ __all__ = [
     "Read",
     "Source",
     "check_reads",
+    "code_descriptions",
     "codes_for",
     "read_requests",
     "reference_requests",

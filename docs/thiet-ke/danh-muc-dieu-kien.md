@@ -120,7 +120,7 @@ Kết quả làm thử kỹ thuật ([t2-7-bao-cao-spike.md](../task/t2-7-bao-ca
 
 ## 6. Mã lỗi đã chốt khi cài đặt (T4.4)
 
-Code: `packages/excel_core/src/excel_core/checks/`, mỗi loại một file. Mã lỗi xếp theo **thứ tự ưu tiên**: khi các ô trong vùng sai theo nhiều kiểu, điều kiện trả mã đứng trước (lỗi cụ thể trước, `empty` = "chưa làm" sau cùng); mã còn lại ghi trong `detail`. Test `test_registry.py` bắt buộc mô tả trong lược đồ liệt kê đúng các mã này.
+Code: `packages/excel_core/src/excel_core/checks/`, mỗi loại một file. Mã lỗi xếp theo **thứ tự ưu tiên**: khi các ô trong vùng sai theo nhiều kiểu, điều kiện trả mã đứng trước (lỗi cụ thể trước, `empty` = "chưa làm" sau cùng); mã còn lại ghi trong `detail`. Test `test_registry.py` bắt buộc mô tả trong lược đồ liệt kê đúng các mã này. Mô tả tiếng Việt của từng mã cho giảng viên nằm trong `packages/excel_core/src/excel_core/data/error_codes.json` (dùng chung với Web); test bắt buộc mã nào cũng có mô tả và mã mà điều kiện trả ra trên bộ dữ liệu thử luôn thuộc danh sách dưới đây.
 
 | `type` | Mã lỗi (theo thứ tự ưu tiên) |
 |---|---|

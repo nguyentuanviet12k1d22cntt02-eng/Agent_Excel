@@ -12,7 +12,7 @@ from typing import Any
 
 import pytest
 
-from excel_core.checks import CheckContext, CheckStatus, read_requests, run_check
+from excel_core.checks import CheckContext, CheckStatus, codes_for, read_requests, run_check
 from excel_core.diff import diff_files, pair_request
 from excel_core.readers import read_workbook
 from excel_core.script import schema_issues
@@ -125,3 +125,13 @@ def test_attempt_fails_exactly_where_the_cases_say(group_id: str, attempt: str):
     for item in expected:
         result = got[item["check"]]
         assert (result.status, result.code) == (CheckStatus.FAILED, item["code"]), result
+
+
+@pytest.mark.parametrize("group_id", GROUPS)
+def test_failed_results_only_return_codes_the_check_type_publishes(group_id: str):
+    # Phản hồi theo mã (bước 3.3) chỉ cho chọn mã trong CODES: evaluate không được trả mã ngoài danh mục
+    group = GROUPS[group_id]
+    for variant in ["de", "dap-an", *group["attempts"]]:
+        for check, result in zip(group["checks"], results(group_id, variant), strict=True):
+            if result.status == CheckStatus.FAILED:
+                assert result.code in codes_for(check["type"]), (variant, check["type"], result.code)
