@@ -80,9 +80,17 @@ def _is_permutation(
     return bool(loose_before & loose_after)
 
 
-def _pick(gap: list[int], count: int, signatures: Sequence[Signature]) -> list[int]:
-    """Chọn `count` vị trí trong khoảng giữa hai mốc là chỗ bị xóa/chèn: ưu tiên cột/dòng trống."""
-    ordered = sorted(gap, key=lambda i: (not _empty(signatures[i]), i))
+def _pick(
+    gap: list[int], count: int, signatures: Sequence[Signature], other: Sequence[Signature]
+) -> list[int]:
+    """Chọn `count` vị trí trong khoảng giữa hai mốc là chỗ bị xóa/chèn.
+
+    Ưu tiên: nội dung không còn ở khoảng bên kia (xóa nhầm cột có dữ liệu thì cột đó mất), rồi cột/dòng
+    trống, rồi vị trí sát mốc sau nhất. Trong dải cột trống giống hệt nhau, chèn vào trước cột có nội dung bị
+    dời thì nhận chỗ chèn là cột trống liền trước cột đó (như Excel), không phải cột trống đầu dải.
+    """
+    kept = set(other)
+    ordered = sorted(gap, key=lambda i: (signatures[i] in kept, not _empty(signatures[i]), -i))
     return sorted(ordered[:count])
 
 
@@ -106,8 +114,10 @@ def align_axis(before: Sequence[Signature], after: Sequence[Signature]) -> AxisM
     for i, j in anchors:
         gap_before = list(range(previous[0] + 1, i))
         gap_after = list(range(previous[1] + 1, j))
-        removed = _pick(gap_before, max(0, len(gap_before) - len(gap_after)), before)
-        added = _pick(gap_after, max(0, len(gap_after) - len(gap_before)), after)
+        other_before = [before[x] for x in gap_before]
+        other_after = [after[y] for y in gap_after]
+        removed = _pick(gap_before, max(0, len(gap_before) - len(gap_after)), before, other_after)
+        added = _pick(gap_after, max(0, len(gap_after) - len(gap_before)), after, other_before)
         deleted += removed
         inserted += added
         kept_before = [x for x in gap_before if x not in removed]

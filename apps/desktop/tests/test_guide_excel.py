@@ -619,3 +619,33 @@ def test_menu_toggle_race_keeps_computing_marks(open_sample, case, selection, ax
     assert not thread.is_alive()
     assert toggles and calls
     logger.info("%s: %s lần mở/đóng, %s lần tính khung", controls[-1], len(toggles), calls)
+
+
+def test_authored_bai_06_runs_on_excel_and_names_the_wrong_column(open_sample):
+    # GĐ4 bước 4.3: kịch bản biên dịch từ tài liệu soạn bằng khối (Red Flag đề xuất), làm thật trên Excel
+    from excel_core.authoring import compile_authoring, find_authoring_schema_file
+
+    doc_path = find_authoring_schema_file().parent / "examples" / "bai-06-quy-trinh.json"
+    script = compile_authoring(json.loads(doc_path.read_text(encoding="utf-8")), "bai-06-thu").script
+    assert script is not None
+    link = open_sample("b01")
+    session = PreviewSession(script, {}, layout_starter(link.path, script))
+
+    def evaluate():
+        return session.evaluate(link.snapshot(session.read_request()))
+
+    sheet = link.workbook.Worksheets(SHEET)
+    _apply_b01(link, script["steps"][0])
+    assert evaluate().advanced
+    sheet.Columns("F").Insert()  # PH-20: chèn trước "Nhóm" thay vì trước "Số lượng"
+    wrong = evaluate()
+    assert not wrong.advanced and "chèn cột F khác hướng dẫn" in wrong.deviation, wrong
+    sheet.Columns("F").Delete()
+    for step in script["steps"][1:5]:
+        _apply_b01(link, step)
+        assert evaluate().advanced, step["operation"]
+    deleted = link.excel.Union(sheet.Columns("D"), sheet.Columns("E"), sheet.Columns("I"))
+    deleted.Delete()  # PH-21: xóa nhầm cột "Số lượng" (I) thay vì cột trống H
+    wrong = evaluate()
+    assert not wrong.advanced and "xóa cột I khác hướng dẫn" in wrong.deviation, wrong
+    assert session.index == 5

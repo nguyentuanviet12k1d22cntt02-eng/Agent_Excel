@@ -418,8 +418,15 @@ class PreviewSession:
         if self.confirmation is not None and not self.ready_to_confirm:
             self.confirmed = False
         status = _status(states)
-        feedback = self._feedback(step, states) if status == CheckStatus.FAILED else None
         index = self.index
+        if status == CheckStatus.PASSED and self._procedural(step):
+            # Điều kiện của bước đạt nhưng bố cục lệch cả trước lẫn sau bước (hiện thừa cột, chèn thêm chỗ
+            # khác): chưa tính đạt, báo đúng chỗ lệch để học viên hoàn tác (PH-22)
+            before, after = self.states[step["id"]]
+            off = tuple(deviation(before, after, current, self.current_sheet))
+            if off:
+                return Evaluation(index, states, CheckStatus.FAILED, violations, None, False, False, off)
+        feedback = self._feedback(step, states) if status == CheckStatus.FAILED else None
         evidence = self._evidence(current)
         if self._baseline is None:
             self._baseline = evidence
