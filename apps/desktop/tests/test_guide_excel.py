@@ -649,3 +649,96 @@ def test_authored_bai_06_runs_on_excel_and_names_the_wrong_column(open_sample):
     wrong = evaluate()
     assert not wrong.advanced and "xóa cột I khác hướng dẫn" in wrong.deviation, wrong
     assert session.index == 5
+
+
+def test_authored_b22_guides_formulas_reads_typing_and_grades_on_excel(isolated_excel, tmp_path):
+    """GĐ5 bước 5.7: kịch bản b22 soạn bằng khối Nhập/Sao chép công thức chạy trên Excel thật."""
+    import win32api
+    import win32con
+    import win32gui
+
+    from excel_core.authoring import compile_authoring, find_authoring_schema_file
+    from excel_core.readers import full_request, read_workbook
+    from excel_core.snapshot import snapshot_to_dict
+    from tutor_desktop.agent.formula_typing import typing_problem
+
+    fixtures = Path(__file__).resolve().parents[3] / "packages/excel_core/tests/fixtures/b22"
+    doc = json.loads(
+        (find_authoring_schema_file().parent / "examples" / "b22-cong-thuc.json").read_text(encoding="utf-8")
+    )
+    script = compile_authoring(doc, "b22-thu").script
+    references = {
+        name: snapshot_to_dict(
+            read_workbook(fixtures / f"{file}.xlsx", full_request(fixtures / f"{file}.xlsx"))
+        )
+        for name, file in (("starter", "de"), ("solution", "dap-an"))
+    }
+    copy = tmp_path / "b22.xlsx"
+    shutil.copyfile(fixtures / "de.xlsx", copy)
+    link = ExcelLink(copy, excel_factory=lambda: isolated_excel)
+    link.open()
+    try:
+        sheet = link.workbook.Worksheets("Bài 01")
+        sheet.Activate()
+        _move(isolated_excel)
+        separator = link.list_separator()
+        session = PreviewSession(script, references)
+        session.list_separator = separator
+        watcher = ExcelWatcher(link.path)
+        watcher._separator = separator
+
+        def evaluate():
+            session.note_change()
+            return session.evaluate(link.snapshot(session.read_request()))
+
+        # Khoanh ô nhập công thức; mẫu công thức trong lời dẫn theo dấu phân cách của máy
+        sheet.Range("F9").Select()
+        guide = Guide(session.guide(), "Bài 01")
+        (item,) = guide.items
+        assert item.action == "enter_formula" and item.formula == "=SUM(C9:E9)"
+        marks = watcher._guide_marks(link, guide, False)
+        assert len(marks) == 1 and marks[0].rect == link.cell_rect("F9", "Bài 01")
+
+        # Đang gõ dở (chưa Enter) sai vùng: đọc thanh công thức, nhắc ngay
+        grid = win32gui.FindWindowEx(win32gui.FindWindowEx(link.hwnd, 0, "XLDESK", None), 0, "EXCEL7", None)
+        # Ca trước chọn thẻ Ribbon qua UIA làm tiêu điểm bàn phím nằm ở Ribbon: ký tự gửi vào lưới bị bỏ qua.
+        # Học viên gõ thật thì luôn vào ô; ở đây trả tiêu điểm về lưới trước khi giả lập gõ.
+        import uiautomation as auto
+
+        auto.ControlFromHandle(grid).SetFocus()
+        for ch in f"=SUM(C9:D9{separator}":
+            win32api.PostMessage(grid, win32con.WM_CHAR, ord(ch), 0)
+        deadline = time.monotonic() + 5
+        typed = ""
+        while time.monotonic() < deadline and not typed.endswith(separator):
+            typed = link.formula_bar_text() or ""
+            time.sleep(0.05)
+        assert typing_problem(typed, item.formula or "", separator) == "Tham số thứ 1 nên là vùng C9:E9."
+        win32api.PostMessage(grid, win32con.WM_KEYDOWN, win32con.VK_ESCAPE, 0)
+        time.sleep(0.5)
+
+        # Sau Enter: sai vùng thì không qua bước, mã lỗi đúng; sửa lại thì qua
+        sheet.Range("F9").Formula = "=SUM(C9:D9)"
+        wrong = evaluate()
+        assert not wrong.advanced
+        assert any(s.result.code == "argument_wrong_range" for s in wrong.checks), wrong
+        sheet.Range("F9").Formula = "=SUM(C9:E9)"
+        assert evaluate().advanced
+
+        # Sao chép: khoanh nút điền ở góc ô nguồn và vùng đích
+        guide = Guide(session.guide(), "Bài 01")
+        assert [i.action for i in guide.items] == ["fill"]
+        marks = watcher._guide_marks(link, guide, False)
+        source = link.cell_rect("F9", "Bài 01")
+        assert source is not None and len(marks) == 2
+        assert marks[0].rect[2] - marks[0].rect[0] == 2 * 6 and marks[0].rect[0] == source[2] - 6
+        sheet.Range("F10:F19").Formula = "=SUM(C10:E10)"  # Excel dời địa chỉ tương đối như khi kéo nút điền
+        assert evaluate().advanced
+
+        # Dòng TỔNG CỘNG: nhập ô đầu, qua Red Flag giữa bước, rồi sao chép ngang
+        sheet.Range("C20").Formula = "=SUM(C9:C19)"
+        assert not evaluate().advanced and session.index == 2
+        sheet.Range("D20:F20").Formula = "=SUM(D9:D19)"
+        assert evaluate().advanced and session.finished
+    finally:
+        link.workbook.Close(SaveChanges=False)

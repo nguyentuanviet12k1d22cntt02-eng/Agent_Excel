@@ -170,6 +170,7 @@ class ExcelLink:
         self._hwnd = 0
         self._grid: auto.Control | None = None
         self._ribbon: dict[str, auto.Control] = {}  # nút Ribbon đã tìm thấy (tìm lại cả cây mất ~100 ms)
+        self._formula_bar: auto.Control | None = None
 
     # ------------------------------------------------------------ mở, kiểm còn mở
     def open(self, *, show_window: bool = False) -> None:
@@ -249,6 +250,44 @@ class ExcelLink:
         if self._active_sheet(sheet) is None:
             return None
         return str(self.excel.ActiveWindow.RangeSelection.Address)
+
+    def has_formula(self, address: str, sheet: str | None) -> bool:
+        """Mọi ô trong vùng đã có công thức (Range.HasFormula trả True; lẫn ô không công thức là None)."""
+        book_sheet = self.workbook.Worksheets(sheet) if sheet else self.workbook.ActiveSheet
+        return book_sheet.Range(address).HasFormula is True
+
+    def active_cell(self, sheet: str | None) -> str | None:
+        """Ô đang chọn ("F9") của trang tính chạy thử; None nếu đang ở file/trang khác."""
+        if self._active_sheet(sheet) is None:
+            return None
+        return str(self.excel.ActiveCell.Address).replace("$", "")
+
+    def list_separator(self) -> str:
+        """Dấu phân cách tham số khi gõ công thức (International(xlListSeparator)): ";" trên máy dùng dấu
+        thập phân "," (spike S1). Đọc lỗi thì coi là ","."""
+        try:
+            international = self.excel.International
+            value = (
+                international[4] if isinstance(international, tuple | list) else self.excel.International(5)
+            )
+        except pywintypes.com_error, TypeError, IndexError, AttributeError:
+            return ","
+        return value if value in {",", ";"} else ","
+
+    def formula_bar_text(self) -> str | None:
+        """Nội dung thanh công thức kể cả khi học viên đang gõ dở (UIA TextPattern, spike S1); None khi chưa
+        tìm được thanh công thức (tìm theo AutomationId ~180 ms, giữ lại để lần sau đọc ~15–60 ms)."""
+        try:
+            if self._formula_bar is None or not self._formula_bar.Exists(0, 0):
+                bar = self._uia_window().Control(searchDepth=4, AutomationId="FormulaBar")
+                if not bar.Exists(0, 0):
+                    return None
+                self._formula_bar = bar
+            pattern = self._formula_bar.GetPattern(auto.PatternId.TextPattern)
+            return None if pattern is None else str(pattern.DocumentRange.GetText(-1))
+        except UIA_ERRORS:
+            self._formula_bar = None
+            return None
 
     def active_sheet_name(self) -> str | None:
         """Tên trang tính đang mở của file chạy thử; None nếu đang ở file khác (hoặc chưa có cửa sổ)."""

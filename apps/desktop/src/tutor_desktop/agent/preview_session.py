@@ -47,7 +47,7 @@ from excel_core.snapshot import (
     merge_requests,
     snapshot_from_dict,
 )
-from tutor_desktop.agent.guide import GuideItem, parse_guide
+from tutor_desktop.agent.guide import GuideItem, localize_text, parse_guide
 from tutor_desktop.agent.hint_policy import IdleClock, StepSignals, immediate_code
 
 MAX_HINT_LEVEL = 4
@@ -150,6 +150,9 @@ class PreviewSession:
         thái mong đợi của kịch bản theo quy trình; không có thì không báo lệch, không quay lui.
         `clock`: đồng hồ tính giây cho tín hiệu dừng (test truyền đồng hồ giả)."""
         self.clock = clock
+        # Dấu phân cách tham số của Excel đang chạy (dấu thập phân "," thì là ";"): mẫu công thức trong
+        # lời dẫn, gợi ý hiện theo dấu này để học viên gõ theo được (spike S1). Cửa sổ chạy thử đặt khi mở.
+        self.list_separator = ","
         self.script = script
         self.sheet: str = script["exercise"]["sheet"]
         self.starter = snapshot_from_dict(references["starter"]) if "starter" in references else None
@@ -279,10 +282,14 @@ class PreviewSession:
     def guide(self) -> tuple[GuideItem, ...]:
         """Dùng cùng chuỗi thao tác ở cấp chỉ vị trí và cấp hướng dẫn chi tiết."""
         if self.hint_level >= LOCATION_LEVEL:
-            detailed = parse_guide(self.hint(MAX_HINT_LEVEL))
+            detailed = parse_guide(self._raw_hint(MAX_HINT_LEVEL), self.list_separator)
             if detailed:
                 return detailed
-        return parse_guide(self.current_step)[self.guide_start :]
+        return parse_guide(self.current_step, self.list_separator)[self.guide_start :]
+
+    def _formulas(self) -> list[str]:
+        step = self.current_step or {}
+        return [item["formula"] for item in step.get("guide", []) if isinstance(item.get("formula"), str)]
 
     def guiding(self, show_targets: bool = False) -> bool:
         """Theo dõi chuỗi thao tác khi cần hiện khung hoặc mở câu hỏi sau vùng chọn."""
@@ -671,11 +678,23 @@ class PreviewSession:
         self.idle.shown(now)
         return self.hint(level)
 
-    def hint(self, level: int) -> Mapping[str, Any] | None:
+    def _raw_hint(self, level: int) -> Mapping[str, Any] | None:
         step = self.current_step
         if step is None or not 1 <= level <= MAX_HINT_LEVEL:
             return None
         return step["hints"][level - 1]
+
+    def hint(self, level: int) -> Mapping[str, Any] | None:
+        """Gợi ý một cấp; mẫu công thức trong lời gợi ý và thao tác hiện theo dấu phân cách của máy."""
+        hint = self._raw_hint(level)
+        formulas = self._formulas()
+        if hint is None or self.list_separator == "," or not formulas:
+            return hint
+        out = dict(hint)
+        out["text"] = localize_text(hint["text"], formulas, self.list_separator)
+        if "actions" in hint:
+            out["actions"] = [localize_text(a, formulas, self.list_separator) for a in hint["actions"]]
+        return out
 
     @property
     def notices(self) -> list[str]:

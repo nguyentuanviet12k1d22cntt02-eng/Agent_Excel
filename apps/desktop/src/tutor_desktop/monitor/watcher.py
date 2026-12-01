@@ -24,7 +24,15 @@ from PyQt6.QtCore import QThread, pyqtSignal
 
 from excel_core.ribbon_catalog import ribbon_locator
 from excel_core.snapshot import ReadRequest
-from tutor_desktop.agent.guide import UNSUPPORTED, Guide, line_blocks, position, selection_matches
+from tutor_desktop.agent.formula_typing import typing_problem
+from tutor_desktop.agent.guide import (
+    UNSUPPORTED,
+    Guide,
+    GuideItem,
+    line_blocks,
+    position,
+    selection_matches,
+)
 from tutor_desktop.agent.preview_session import Highlight
 from tutor_desktop.monitor.excel_link import (
     UIA_ERRORS,
@@ -42,6 +50,7 @@ logger = logging.getLogger(__name__)
 POLL_SECONDS = 1.5  # đọc lại định kỳ: đổi định dạng không phát sự kiện
 RECT_SECONDS = 0.3  # khung chỉ dẫn bám theo cuộn, phóng to, di chuyển cửa sổ (NFR-02 ≤ 300 ms)
 LOOP_SECONDS = 0.05
+FILL_HANDLE = 6  # nửa cạnh khung khoanh nút điền ở góc dưới phải ô nguồn (pixel)
 MAX_READ_FAILURES = 5  # lỗi COM lạ liên tiếp chừng này lượt đọc mới dừng giám sát (một lượt hỏng thì đọc lại)
 
 
@@ -86,6 +95,8 @@ class ExcelWatcher(QThread):
     foreground_changed = pyqtSignal(bool)
     guide_moved = pyqtSignal(int)  # chỗ đang dẫn trong chuỗi thao tác của bước
     selection_observed = pyqtSignal(int, str, str)  # lượt vào bước, trang tính, địa chỉ đã chọn
+    list_separator_ready = pyqtSignal(str)  # dấu phân cách tham số của Excel đang chạy ("," hoặc ";")
+    formula_typing = pyqtSignal(str)  # câu nhắc khi công thức đang gõ lệch mẫu; "" là hết lệch
     closed = pyqtSignal()
     failed = pyqtSignal(str)
 
@@ -117,6 +128,8 @@ class ExcelWatcher(QThread):
         self._sheets: tuple[str, ...] = ()  # trang tính được đứng khi làm bước (đầu: trang cần quay về)
         self._waiting_sheet = ""
         self._selection_watch: tuple[int, tuple[str, ...]] = (0, ())
+        self._separator = ","
+        self._typing_message = ""
 
     # ------------------------------------------------------------ gọi từ luồng giao diện
     def set_request(self, request: ReadRequest) -> None:
@@ -192,6 +205,8 @@ class ExcelWatcher(QThread):
         events.watcher, events.full_name = self, str(call_with_retry(lambda: link.workbook.FullName))
         self._events = events  # giữ tham chiếu: mất thì không nhận sự kiện nữa
         self.opened.emit(str(call_with_retry(lambda: link.workbook.Name)))
+        self._separator = link.list_separator()
+        self.list_separator_ready.emit(self._separator)
         return link
 
     def _take(
@@ -309,19 +324,32 @@ class ExcelWatcher(QThread):
             # Dòng khuất trong danh sách đang mở vẫn tính là đã tới bước đó (chỉ cần cuộn)
             return target is not None and target[1] in {"control", "scroll"}
 
+        def done(index: int) -> bool:
+            # Nhập/sao chép công thức xong khi ô (vùng đích) đã có công thức
+            item = items[index]
+            with contextlib.suppress(pywintypes.com_error, AttributeError):
+                return link.has_formula(item.range or "", sheet)
+            return False
+
         index = (
             guide.active_index
             if guide.active_index is not None
-            else lead + position(rest, selected, lambda i: shown(lead + i))
+            else lead + position(rest, selected, lambda i: shown(lead + i), lambda i: done(lead + i))
         )
         if index != self._guide_index:
             self._guide_index = index
             self.guide_moved.emit(index)
         item = items[index]
         label = f"{index + 1}/{total}. {item.text}"
+        self._check_typing(link, item, sheet)
         if item.action == UNSUPPORTED:
             # Mục guide hỏng hoặc chưa hỗ trợ: không khoanh, lời dẫn vẫn hiện ở cửa sổ gia sư
             return []
+        if item.action == "enter_formula" and item.range:
+            rect = link.cell_rect(item.range, sheet)
+            return [MarkRect(rect, f"{label}", "location")] if rect else []
+        if item.action == "fill" and item.range and item.source:
+            return self._fill_marks(link, item, sheet, index, total)
         if item.action == "select_cells" and item.range:
             # Ô cần chọn nằm trên trang đang được dẫn (trang của thao tác "mở trang tính" đầu chuỗi nếu có)
             rect = link.cell_rect(item.range, sheet)
@@ -355,6 +383,43 @@ class ExcelWatcher(QThread):
         locator = ribbon_locator(item.control or "", item.tab)
         role = "menu" if locator and locator.kind in {"menu_item", "dialog"} else "location"
         return [MarkRect(rect, label, role)]
+
+    def _fill_marks(
+        self, link: ExcelLink, item: GuideItem, sheet: str, index: int, total: int
+    ) -> list[MarkRect]:
+        """Sao chép công thức: kéo nút điền thì khoanh góc dưới phải ô nguồn (nút điền) và vùng đích;
+        Copy/Paste thì khoanh ô nguồn (Ctrl+C) rồi vùng đích (dán)."""
+        marks = []
+        source = link.cell_rect(item.source or "", sheet)
+        target = link.cell_rect(item.range or "", sheet)
+        if source is not None:
+            if item.method == "copy_paste":
+                marks.append(MarkRect(source, f"{index + 1}/{total}. Ctrl+C ô này", "location"))
+            else:
+                right, bottom = source[2], source[3]
+                handle = (
+                    right - FILL_HANDLE,
+                    bottom - FILL_HANDLE,
+                    right + FILL_HANDLE,
+                    bottom + FILL_HANDLE,
+                )
+                marks.append(MarkRect(handle, f"{index + 1}/{total}. {item.text}", "location"))
+        if target is not None:
+            caption = "chọn vùng này rồi Ctrl+V" if item.method == "copy_paste" else "kéo tới hết vùng này"
+            marks.append(MarkRect(target, caption, "location"))
+        return marks
+
+    def _check_typing(self, link: ExcelLink, item: GuideItem, sheet: str) -> None:
+        """Đang dẫn nhập công thức và học viên đang gõ ở đúng ô: đọc thanh công thức, nhắc lỗi chắc chắn."""
+        message = ""
+        if item.action == "enter_formula" and item.formula and item.range:
+            with contextlib.suppress(pywintypes.com_error, AttributeError):
+                if link.active_cell(sheet) == item.range.split(":")[0]:
+                    typed = link.formula_bar_text()
+                    message = (typing_problem(typed, item.formula, self._separator) or "") if typed else ""
+        if message != self._typing_message:
+            self._typing_message = message
+            self.formula_typing.emit(message)
 
     def _wrong_sheet_marks(self, link: ExcelLink, sheets: tuple[str, ...]) -> list[MarkRect] | None:
         """Học viên đang ở trang tính khác trang của bước (của file chạy thử): chỉ vào tab trang cần quay về

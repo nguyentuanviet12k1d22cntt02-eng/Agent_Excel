@@ -82,6 +82,7 @@ class PreviewWindow(QWidget):
         self._visual_revision = 0
         self._waiting_sheet = ""
         self.message = ""
+        self.typing_message = ""  # nhắc khi công thức đang gõ lệch mẫu (đọc thanh công thức, GĐ5 bước 5.7)
         self.guide_index = 0
         self.setWindowTitle("Gia sư Excel — chạy thử")
         self.setWindowFlags(Qt.WindowType.Window | Qt.WindowType.WindowStaysOnTopHint)
@@ -91,6 +92,8 @@ class PreviewWindow(QWidget):
         watcher.opened.connect(self._on_opened)
         watcher.snapshot_ready.connect(self._on_snapshot)
         watcher.selection_observed.connect(self._on_selection)
+        watcher.list_separator_ready.connect(self._on_list_separator)
+        watcher.formula_typing.connect(self._on_formula_typing)
         watcher.changed.connect(self.session.note_change)
         watcher.printed.connect(self._on_printed)
         watcher.marks_ready.connect(self._on_marks)
@@ -311,6 +314,18 @@ class PreviewWindow(QWidget):
         self.session.note_printed()
         self.watcher.request_read()
 
+    def _on_list_separator(self, separator: str) -> None:
+        """Excel dùng ";" giữa tham số (máy dùng dấu thập phân ","): mẫu công thức trong lời dẫn đổi theo."""
+        if separator != self.session.list_separator:
+            self.session.list_separator = separator
+            self._sync()
+
+    def _on_formula_typing(self, message: str) -> None:
+        self.typing_message = message
+        self._render_status()
+        if message:
+            self.mascot_window.mascot.react("surprised")
+
     def _on_selection(self, epoch: int, sheet: str, address: str) -> None:
         if self.session.note_selection(epoch, sheet, address):
             self.watcher.request_read()
@@ -473,6 +488,8 @@ class PreviewWindow(QWidget):
         if violation is not None:
             self.violation.setText(violation)
         feedback = pt.feedback_html(evaluation)
+        if self.typing_message:
+            feedback = f"✍ Gia sư: “{escape(self.typing_message)}”"
         self.feedback.setVisible(feedback is not None)
         if feedback is not None:
             self.feedback.setText(feedback)

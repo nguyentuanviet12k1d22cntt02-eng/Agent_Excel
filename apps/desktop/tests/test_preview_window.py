@@ -40,6 +40,8 @@ class FakeWatcher(QObject):
     foreground_changed = pyqtSignal(bool)
     guide_moved = pyqtSignal(int)
     selection_observed = pyqtSignal(int, str, str)
+    list_separator_ready = pyqtSignal(str)
+    formula_typing = pyqtSignal(str)
     closed = pyqtSignal()
     failed = pyqtSignal(str)
 
@@ -462,4 +464,16 @@ def test_broken_finished_step_brings_the_tutor_back_to_it(app: QApplication):
 
     watcher.snapshot_ready.emit(solution)
     assert view.session.finished and view.message.startswith("✓ Đạt bước 2")
+    view.close()
+
+
+def test_typing_hint_and_list_separator_from_the_watcher(app: QApplication):
+    # GĐ5 bước 5.7: luồng giám sát báo dấu phân cách và câu nhắc lúc đang gõ công thức
+    view, watcher = window()
+    watcher.list_separator_ready.emit(";")
+    assert view.session.list_separator == ";"
+    watcher.formula_typing.emit("Tham số thứ 2 cần cố định bằng dấu $: $H$4:$I$6.")
+    assert view.feedback.isVisibleTo(view) and "cố định bằng dấu $" in view.feedback.text()
+    watcher.formula_typing.emit("")
+    assert "cố định" not in view.feedback.text() or not view.feedback.isVisibleTo(view)
     view.close()
