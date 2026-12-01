@@ -1,0 +1,302 @@
+{
+  "excel": {
+    "version": "16.0",
+    "build": 20326.0,
+    "ui_lcid": 1033
+  },
+  "typed": "=SUM(A1:A3,B",
+  "windows_before": [
+    [
+      "EXCEL2",
+      ""
+    ],
+    [
+      "EXCEL2",
+      ""
+    ],
+    [
+      "EXCEL;",
+      ""
+    ],
+    [
+      "EXCEL<",
+      ""
+    ],
+    [
+      "EXCELG",
+      ""
+    ],
+    [
+      "EXCELG",
+      ""
+    ],
+    [
+      "EXCELG",
+      ""
+    ],
+    [
+      "EXCELG",
+      ""
+    ],
+    [
+      "EXCEL2",
+      ""
+    ],
+    [
+      "EXCEL2",
+      ""
+    ],
+    [
+      "XLDESK",
+      ""
+    ],
+    [
+      "EXCEL7",
+      "Book1"
+    ],
+    [
+      "XLCTL",
+      ""
+    ],
+    [
+      "XLCTL",
+      ""
+    ],
+    [
+      "XLCTL",
+      ""
+    ],
+    [
+      "EXCEL6",
+      ""
+    ]
+  ],
+  "ready_before": [
+    true,
+    1.6
+  ],
+  "windows_typing": [
+    [
+      1049650,
+      "EXCEL2",
+      ""
+    ],
+    [
+      853412,
+      "EXCEL2",
+      ""
+    ],
+    [
+      1181086,
+      "EXCEL;",
+      ""
+    ],
+    [
+      787936,
+      "EXCEL<",
+      ""
+    ],
+    [
+      1312578,
+      "EXCELG",
+      ""
+    ],
+    [
+      919098,
+      "EXCELG",
+      ""
+    ],
+    [
+      1312566,
+      "EXCELG",
+      ""
+    ],
+    [
+      722728,
+      "EXCELG",
+      ""
+    ],
+    [
+      1114140,
+      "EXCEL2",
+      ""
+    ],
+    [
+      1245856,
+      "EXCEL2",
+      ""
+    ],
+    [
+      984452,
+      "XLDESK",
+      ""
+    ],
+    [
+      984454,
+      "EXCEL6",
+      ""
+    ],
+    [
+      788418,
+      "EXCEL7",
+      "Book1"
+    ],
+    [
+      788518,
+      "XLCTL",
+      ""
+    ],
+    [
+      657450,
+      "XLCTL",
+      ""
+    ],
+    [
+      854072,
+      "XLCTL",
+      ""
+    ]
+  ],
+  "uia_walk_ms": 6782.1,
+  "uia_candidates": [
+    {
+      "depth": 8,
+      "type": "EditControl",
+      "name": "Microsoft search",
+      "automation_id": "TellMeTextBoxAutomationId",
+      "class": "NetUISearchBoxTextbox",
+      "handle": 985624
+    },
+    {
+      "depth": 8,
+      "type": "TabItemControl",
+      "name": "Formulas",
+      "automation_id": "TabFormulas",
+      "class": "NetUIRibbonTab",
+      "handle": 0
+    },
+    {
+      "depth": 1,
+      "type": "EditControl",
+      "name": "",
+      "automation_id": "",
+      "class": "",
+      "handle": 787936
+    },
+    {
+      "depth": 2,
+      "type": "EditControl",
+      "name": "Formula Bar",
+      "automation_id": "FormulaBar",
+      "class": "XLFormulaBarEditor",
+      "handle": 0
+    },
+    {
+      "depth": 2,
+      "type": "PaneControl",
+      "name": "",
+      "automation_id": "",
+      "class": "EXCEL6",
+      "handle": 984454
+    },
+    {
+      "depth": 7,
+      "type": "EditControl",
+      "name": "Edit Cell",
+      "automation_id": "CellEdit",
+      "class": "",
+      "handle": 0
+    }
+  ],
+  "uia_reads": [
+    {
+      "depth": 8,
+      "type": "EditControl",
+      "name": "Microsoft search",
+      "automation_id": "TellMeTextBoxAutomationId",
+      "class": "NetUISearchBoxTextbox",
+      "handle": 985624,
+      "value": "Value='Search'",
+      "ms": 1.7
+    },
+    {
+      "depth": 8,
+      "type": "TabItemControl",
+      "name": "Formulas",
+      "automation_id": "TabFormulas",
+      "class": "NetUIRibbonTab",
+      "handle": 0,
+      "value": "Legacy=''",
+      "ms": 3.7
+    },
+    {
+      "depth": 1,
+      "type": "EditControl",
+      "name": "",
+      "automation_id": "",
+      "class": "",
+      "handle": 787936,
+      "value": "Legacy=''",
+      "ms": 3.8
+    },
+    {
+      "depth": 2,
+      "type": "EditControl",
+      "name": "Formula Bar",
+      "automation_id": "FormulaBar",
+      "class": "XLFormulaBarEditor",
+      "handle": 0,
+      "value": "Text='=SUM(A1:A3,B'",
+      "ms": 3.6
+    },
+    {
+      "depth": 2,
+      "type": "PaneControl",
+      "name": "",
+      "automation_id": "",
+      "class": "EXCEL6",
+      "handle": 984454,
+      "value": "Legacy=''",
+      "ms": 2.0
+    },
+    {
+      "depth": 7,
+      "type": "EditControl",
+      "name": "Edit Cell",
+      "automation_id": "CellEdit",
+      "class": "",
+      "handle": 0,
+      "value": "Text='=SUM(A1:A3,B'",
+      "ms": 4.3
+    }
+  ],
+  "win32_reads": [
+    {
+      "class": "EXCEL<",
+      "value": "",
+      "ms": 0.0
+    },
+    {
+      "class": "EXCEL6",
+      "value": "",
+      "ms": 0.0
+    }
+  ],
+  "com_ready_typing": [
+    true,
+    0.7
+  ],
+  "com_read_typing": [
+    1.0,
+    3.8
+  ],
+  "latency_after_more_typing_ms": null,
+  "ready_after_escape": [
+    true,
+    1.1
+  ],
+  "c1_after_escape": [
+    "",
+    4.5
+  ]
+}

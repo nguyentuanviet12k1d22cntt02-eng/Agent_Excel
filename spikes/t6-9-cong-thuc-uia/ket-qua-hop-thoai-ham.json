@@ -1,0 +1,427 @@
+{
+  "excel_ui_lcid": 1033,
+  "find_formula_bar": {
+    "exists": true,
+    "ms": 200.2
+  },
+  "typing": {
+    "typed": "=VLOOKUP(A1,$A$1:$B$3,2,FALSE)",
+    "final_read": "=VLOOKUP(A1,$A$1:$B$3,2,FALSE)",
+    "latency_ms_max": 1010.3,
+    "latency_ms_median": 54.2,
+    "missed": 0,
+    "single_read_ms_median": 54.2
+  },
+  "cell_edit_while_typing": "=VLOOKUP(A1,$A$1:$B$3,2,FALSE)",
+  "caret": [
+    ""
+  ],
+  "insert_function_button": {
+    "exists": true,
+    "name": "Insert Function...",
+    "ms": 629.5
+  },
+  "insert_function_dialog": {
+    "hwnd": 1181732,
+    "class": "bosa_sdm_XL9"
+  },
+  "insert_function_controls": [
+    {
+      "depth": 1,
+      "type": "PaneControl",
+      "name": "Type a brief description of what you want to do and then click Go",
+      "automation_id": "17",
+      "class": "EDTBX"
+    },
+    {
+      "depth": 1,
+      "type": "ScrollBarControl",
+      "name": "",
+      "automation_id": "22",
+      "class": "ScrollBar"
+    },
+    {
+      "depth": 2,
+      "type": "ButtonControl",
+      "name": "Line up",
+      "automation_id": "UpButton",
+      "class": ""
+    },
+    {
+      "depth": 2,
+      "type": "ThumbControl",
+      "name": "Position",
+      "automation_id": "ScrollbarThumb",
+      "class": ""
+    },
+    {
+      "depth": 2,
+      "type": "ButtonControl",
+      "name": "Page down",
+      "automation_id": "DownPageButton",
+      "class": ""
+    },
+    {
+      "depth": 2,
+      "type": "ButtonControl",
+      "name": "Line down",
+      "automation_id": "DownButton",
+      "class": ""
+    },
+    {
+      "depth": 1,
+      "type": "TitleBarControl",
+      "name": "",
+      "automation_id": "",
+      "class": ""
+    },
+    {
+      "depth": 2,
+      "type": "ButtonControl",
+      "name": "Context help",
+      "automation_id": "",
+      "class": ""
+    },
+    {
+      "depth": 2,
+      "type": "ButtonControl",
+      "name": "Close",
+      "automation_id": "",
+      "class": ""
+    },
+    {
+      "depth": 1,
+      "type": "TextControl",
+      "name": "Search for a function:",
+      "automation_id": "",
+      "class": ""
+    },
+    {
+      "depth": 1,
+      "type": "EditControl",
+      "name": "Search for a function:",
+      "automation_id": "",
+      "class": "",
+      "value": "Type a brief description of what you want to do and then click Go"
+    },
+    {
+      "depth": 1,
+      "type": "ButtonControl",
+      "name": "Go",
+      "automation_id": "",
+      "class": ""
+    },
+    {
+      "depth": 1,
+      "type": "TextControl",
+      "name": "Or select a category:",
+      "automation_id": "",
+      "class": ""
+    },
+    {
+      "depth": 1,
+      "type": "ComboBoxControl",
+      "name": "Or select a category:",
+      "automation_id": "",
+      "class": ""
+    },
+    {
+      "depth": 1,
+      "type": "TextControl",
+      "name": "Select a function:",
+      "automation_id": "",
+      "class": ""
+    },
+    {
+      "depth": 1,
+      "type": "ListControl",
+      "name": "Select a function:",
+      "automation_id": "",
+      "class": ""
+    },
+    {
+      "depth": 2,
+      "type": "ListItemControl",
+      "name": "SUM, Adds all the numbers in a range of cells.",
+      "automation_id": "",
+      "class": ""
+    },
+    {
+      "depth": 2,
+      "type": "ListItemControl",
+      "name": "AVERAGE, Returns the average (arithmetic mean) of its arguments, which can be numbers or names, arrays, or references that contain numbers.",
+      "automation_id": "",
+      "class": ""
+    },
+    {
+      "depth": 2,
+      "type": "ListItemControl",
+      "name": "IF, Checks whether a condition is met, and returns one value if TRUE, and another value if FALSE.",
+      "automation_id": "",
+      "class": ""
+    },
+    {
+      "depth": 2,
+      "type": "ListItemControl",
+      "name": "HYPERLINK, Creates a shortcut or jump that opens a document stored on your hard drive, a network server, or on the Internet.",
+      "automation_id": "",
+      "class": ""
+    },
+    {
+      "depth": 2,
+      "type": "ListItemControl",
+      "name": "COUNT, Counts the number of cells in a range that contain numbers.",
+      "automation_id": "",
+      "class": ""
+    },
+    {
+      "depth": 2,
+      "type": "ListItemControl",
+      "name": "MAX, Returns the largest value in a set of values. Ignores logical values and text.",
+      "automation_id": "",
+      "class": ""
+    },
+    {
+      "depth": 2,
+      "type": "ListItemControl",
+      "name": "SIN, Returns the sine of an angle.",
+      "automation_id": "",
+      "class": ""
+    },
+    {
+      "depth": 2,
+      "type": "ListItemControl",
+      "name": "SUMIF, Adds the cells specified by a given condition or criteria.",
+      "automation_id": "",
+      "class": ""
+    },
+    {
+      "depth": 2,
+      "type": "ListItemControl",
+      "name": "PMT, Calculates the payment for a loan based on constant payments and a constant interest rate.",
+      "automation_id": "",
+      "class": ""
+    },
+    {
+      "depth": 2,
+      "type": "ListItemControl",
+      "name": "STDEV, This function is available for compatibility with Excel 2007 and earlier.\r\nEstimates standard deviation based on a sample (ignores logical values and text in the sample).",
+      "automation_id": "",
+      "class": ""
+    },
+    {
+      "depth": 1,
+      "type": "TextControl",
+      "name": "SUM(number1;number2;...)",
+      "automation_id": "",
+      "class": ""
+    },
+    {
+      "depth": 1,
+      "type": "TextControl",
+      "name": "Adds all the numbers in a range of cells.",
+      "automation_id": "",
+      "class": ""
+    },
+    {
+      "depth": 1,
+      "type": "TextControl",
+      "name": "",
+      "automation_id": "",
+      "class": ""
+    },
+    {
+      "depth": 1,
+      "type": "HyperlinkControl",
+      "name": "Help on this function",
+      "automation_id": "",
+      "class": ""
+    },
+    {
+      "depth": 1,
+      "type": "ButtonControl",
+      "name": "OK",
+      "automation_id": "",
+      "class": ""
+    },
+    {
+      "depth": 1,
+      "type": "ButtonControl",
+      "name": "Cancel",
+      "automation_id": "",
+      "class": ""
+    }
+  ],
+  "selected_function": null,
+  "function_arguments_dialog": {
+    "hwnd": 1247268,
+    "class": "bosa_sdm_XL9"
+  },
+  "function_arguments_controls": [
+    {
+      "depth": 1,
+      "type": "TitleBarControl",
+      "name": "",
+      "automation_id": "",
+      "class": ""
+    },
+    {
+      "depth": 2,
+      "type": "ButtonControl",
+      "name": "Context help",
+      "automation_id": "",
+      "class": ""
+    },
+    {
+      "depth": 2,
+      "type": "ButtonControl",
+      "name": "Close",
+      "automation_id": "",
+      "class": ""
+    },
+    {
+      "depth": 1,
+      "type": "HyperlinkControl",
+      "name": "Help on this function",
+      "automation_id": "",
+      "class": ""
+    },
+    {
+      "depth": 1,
+      "type": "ButtonControl",
+      "name": "OK",
+      "automation_id": "",
+      "class": ""
+    },
+    {
+      "depth": 1,
+      "type": "GroupControl",
+      "name": "SUM",
+      "automation_id": "",
+      "class": ""
+    },
+    {
+      "depth": 1,
+      "type": "ButtonControl",
+      "name": "Cancel",
+      "automation_id": "",
+      "class": ""
+    },
+    {
+      "depth": 1,
+      "type": "TextControl",
+      "name": "Adds all the numbers in a range of cells.",
+      "automation_id": "",
+      "class": ""
+    },
+    {
+      "depth": 1,
+      "type": "TextControl",
+      "name": "Number1:",
+      "automation_id": "",
+      "class": ""
+    },
+    {
+      "depth": 1,
+      "type": "TextControl",
+      "name": "",
+      "automation_id": "",
+      "class": ""
+    },
+    {
+      "depth": 1,
+      "type": "TextControl",
+      "name": "Formula result =",
+      "automation_id": "",
+      "class": ""
+    },
+    {
+      "depth": 1,
+      "type": "TextControl",
+      "name": "=",
+      "automation_id": "",
+      "class": ""
+    },
+    {
+      "depth": 1,
+      "type": "TextControl",
+      "name": "number1;number2;... are 1 to 255 numbers to sum. Logical values and text are ignored in cells, included if typed as arguments.",
+      "automation_id": "",
+      "class": ""
+    },
+    {
+      "depth": 1,
+      "type": "TextControl",
+      "name": "Number1",
+      "automation_id": "",
+      "class": ""
+    },
+    {
+      "depth": 1,
+      "type": "EditControl",
+      "name": "Number1",
+      "automation_id": "",
+      "class": "",
+      "value": "A1:B1"
+    },
+    {
+      "depth": 1,
+      "type": "TextControl",
+      "name": "Number2",
+      "automation_id": "",
+      "class": ""
+    },
+    {
+      "depth": 1,
+      "type": "EditControl",
+      "name": "Number2",
+      "automation_id": "",
+      "class": "",
+      "value": ""
+    },
+    {
+      "depth": 1,
+      "type": "TextControl",
+      "name": "5",
+      "automation_id": "",
+      "class": ""
+    },
+    {
+      "depth": 1,
+      "type": "TextControl",
+      "name": "5",
+      "automation_id": "",
+      "class": ""
+    },
+    {
+      "depth": 1,
+      "type": "TextControl",
+      "name": "{1\\4}",
+      "automation_id": "",
+      "class": ""
+    },
+    {
+      "depth": 1,
+      "type": "TextControl",
+      "name": "number",
+      "automation_id": "",
+      "class": ""
+    },
+    {
+      "depth": 1,
+      "type": "TextControl",
+      "name": "=",
+      "automation_id": "",
+      "class": ""
+    },
+    {
+      "depth": 1,
+      "type": "TextControl",
+      "name": "=",
+      "automation_id": "",
+      "class": ""
+    }
+  ],
+  "formula_bar_with_dialog": "=SUM(A1:B1)",
+  "terminated": true
+}
