@@ -14,4 +14,4 @@ dependencies = [
 ]
 
 [tool.setuptools.package-data]
-excel_core = ["data/ribbon_catalog.json", "data/error_codes.json", "data/LICENSE-microsoft-ribbon.txt"]
+excel_core = ["data/ribbon_catalog.json", "data/error_codes.json", "data/functions.json", "data/LICENSE-microsoft-ribbon.txt"]

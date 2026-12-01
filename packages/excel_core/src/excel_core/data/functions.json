@@ -1,0 +1,1420 @@
+{
+  "description": "Danh mục hàm Excel trong phạm vi môn học (GĐ5 bước 5.4): nhóm theo kỹ năng của lược đồ kịch bản v1, mô tả và tham số tiếng Việt cho trình soạn khối Nhập công thức. Kiểu tham số: number, range, text, logical, criteria (điều kiện như \">=5\"), any. Tên tham số theo Excel tiếng Anh.",
+  "groups": [
+    {
+      "id": "function_math_stat",
+      "label": "Toán học và thống kê"
+    },
+    {
+      "id": "function_logical",
+      "label": "Logic"
+    },
+    {
+      "id": "function_text",
+      "label": "Văn bản"
+    },
+    {
+      "id": "function_datetime",
+      "label": "Ngày và giờ"
+    },
+    {
+      "id": "function_lookup",
+      "label": "Tìm kiếm và tham chiếu"
+    }
+  ],
+  "functions": [
+    {
+      "name": "SUM",
+      "group": "function_math_stat",
+      "description": "Tính tổng các số.",
+      "syntax": "SUM(number1, [number2, ...])",
+      "parameters": [
+        {
+          "name": "number1",
+          "type": "number",
+          "description": "Số, ô hoặc vùng cần cộng."
+        },
+        {
+          "name": "number2",
+          "type": "number",
+          "description": "Số, ô hoặc vùng cộng thêm.",
+          "optional": true,
+          "repeat": true
+        }
+      ]
+    },
+    {
+      "name": "AVERAGE",
+      "group": "function_math_stat",
+      "description": "Tính trung bình cộng các số.",
+      "syntax": "AVERAGE(number1, [number2, ...])",
+      "parameters": [
+        {
+          "name": "number1",
+          "type": "number",
+          "description": "Số, ô hoặc vùng cần tính trung bình."
+        },
+        {
+          "name": "number2",
+          "type": "number",
+          "description": "Số, ô hoặc vùng thêm.",
+          "optional": true,
+          "repeat": true
+        }
+      ]
+    },
+    {
+      "name": "MIN",
+      "group": "function_math_stat",
+      "description": "Tìm số nhỏ nhất.",
+      "syntax": "MIN(number1, [number2, ...])",
+      "parameters": [
+        {
+          "name": "number1",
+          "type": "number",
+          "description": "Số, ô hoặc vùng."
+        },
+        {
+          "name": "number2",
+          "type": "number",
+          "description": "Số, ô hoặc vùng thêm.",
+          "optional": true,
+          "repeat": true
+        }
+      ]
+    },
+    {
+      "name": "MAX",
+      "group": "function_math_stat",
+      "description": "Tìm số lớn nhất.",
+      "syntax": "MAX(number1, [number2, ...])",
+      "parameters": [
+        {
+          "name": "number1",
+          "type": "number",
+          "description": "Số, ô hoặc vùng."
+        },
+        {
+          "name": "number2",
+          "type": "number",
+          "description": "Số, ô hoặc vùng thêm.",
+          "optional": true,
+          "repeat": true
+        }
+      ]
+    },
+    {
+      "name": "COUNT",
+      "group": "function_math_stat",
+      "description": "Đếm số ô chứa số.",
+      "syntax": "COUNT(value1, [value2, ...])",
+      "parameters": [
+        {
+          "name": "value1",
+          "type": "any",
+          "description": "Ô hoặc vùng cần đếm."
+        },
+        {
+          "name": "value2",
+          "type": "any",
+          "description": "Ô hoặc vùng thêm.",
+          "optional": true,
+          "repeat": true
+        }
+      ]
+    },
+    {
+      "name": "COUNTA",
+      "group": "function_math_stat",
+      "description": "Đếm số ô không trống.",
+      "syntax": "COUNTA(value1, [value2, ...])",
+      "parameters": [
+        {
+          "name": "value1",
+          "type": "any",
+          "description": "Ô hoặc vùng cần đếm."
+        },
+        {
+          "name": "value2",
+          "type": "any",
+          "description": "Ô hoặc vùng thêm.",
+          "optional": true,
+          "repeat": true
+        }
+      ]
+    },
+    {
+      "name": "COUNTBLANK",
+      "group": "function_math_stat",
+      "description": "Đếm số ô trống trong vùng.",
+      "syntax": "COUNTBLANK(range)",
+      "parameters": [
+        {
+          "name": "range",
+          "type": "range",
+          "description": "Vùng cần đếm ô trống."
+        }
+      ]
+    },
+    {
+      "name": "COUNTIF",
+      "group": "function_math_stat",
+      "description": "Đếm số ô trong vùng thỏa một điều kiện.",
+      "syntax": "COUNTIF(range, criteria)",
+      "parameters": [
+        {
+          "name": "range",
+          "type": "range",
+          "description": "Vùng cần đếm."
+        },
+        {
+          "name": "criteria",
+          "type": "criteria",
+          "description": "Điều kiện, ví dụ \">=5\" hoặc \"Nam\"."
+        }
+      ]
+    },
+    {
+      "name": "COUNTIFS",
+      "group": "function_math_stat",
+      "description": "Đếm số dòng thỏa đồng thời nhiều điều kiện.",
+      "syntax": "COUNTIFS(criteria_range1, criteria1, [criteria_range2, ...], [criteria2, ...])",
+      "parameters": [
+        {
+          "name": "criteria_range1",
+          "type": "range",
+          "description": "Vùng xét điều kiện thứ nhất."
+        },
+        {
+          "name": "criteria1",
+          "type": "criteria",
+          "description": "Điều kiện thứ nhất."
+        },
+        {
+          "name": "criteria_range2",
+          "type": "range",
+          "description": "Vùng xét điều kiện tiếp theo.",
+          "optional": true,
+          "repeat": true
+        },
+        {
+          "name": "criteria2",
+          "type": "criteria",
+          "description": "Điều kiện tiếp theo.",
+          "optional": true,
+          "repeat": true
+        }
+      ]
+    },
+    {
+      "name": "SUMIF",
+      "group": "function_math_stat",
+      "description": "Tính tổng các ô thỏa một điều kiện.",
+      "syntax": "SUMIF(range, criteria, [sum_range])",
+      "parameters": [
+        {
+          "name": "range",
+          "type": "range",
+          "description": "Vùng xét điều kiện."
+        },
+        {
+          "name": "criteria",
+          "type": "criteria",
+          "description": "Điều kiện."
+        },
+        {
+          "name": "sum_range",
+          "type": "range",
+          "description": "Vùng cần cộng; bỏ trống thì cộng chính vùng xét.",
+          "optional": true
+        }
+      ]
+    },
+    {
+      "name": "SUMIFS",
+      "group": "function_math_stat",
+      "description": "Tính tổng các ô thỏa đồng thời nhiều điều kiện.",
+      "syntax": "SUMIFS(sum_range, criteria_range1, criteria1, [criteria_range2, ...], [criteria2, ...])",
+      "parameters": [
+        {
+          "name": "sum_range",
+          "type": "range",
+          "description": "Vùng cần cộng."
+        },
+        {
+          "name": "criteria_range1",
+          "type": "range",
+          "description": "Vùng xét điều kiện thứ nhất."
+        },
+        {
+          "name": "criteria1",
+          "type": "criteria",
+          "description": "Điều kiện thứ nhất."
+        },
+        {
+          "name": "criteria_range2",
+          "type": "range",
+          "description": "Vùng xét điều kiện tiếp theo.",
+          "optional": true,
+          "repeat": true
+        },
+        {
+          "name": "criteria2",
+          "type": "criteria",
+          "description": "Điều kiện tiếp theo.",
+          "optional": true,
+          "repeat": true
+        }
+      ]
+    },
+    {
+      "name": "AVERAGEIF",
+      "group": "function_math_stat",
+      "description": "Tính trung bình các ô thỏa một điều kiện.",
+      "syntax": "AVERAGEIF(range, criteria, [average_range])",
+      "parameters": [
+        {
+          "name": "range",
+          "type": "range",
+          "description": "Vùng xét điều kiện."
+        },
+        {
+          "name": "criteria",
+          "type": "criteria",
+          "description": "Điều kiện."
+        },
+        {
+          "name": "average_range",
+          "type": "range",
+          "description": "Vùng cần tính trung bình.",
+          "optional": true
+        }
+      ]
+    },
+    {
+      "name": "AVERAGEIFS",
+      "group": "function_math_stat",
+      "description": "Tính trung bình các ô thỏa đồng thời nhiều điều kiện.",
+      "syntax": "AVERAGEIFS(average_range, criteria_range1, criteria1, [criteria_range2, ...], [criteria2, ...])",
+      "parameters": [
+        {
+          "name": "average_range",
+          "type": "range",
+          "description": "Vùng cần tính trung bình."
+        },
+        {
+          "name": "criteria_range1",
+          "type": "range",
+          "description": "Vùng xét điều kiện thứ nhất."
+        },
+        {
+          "name": "criteria1",
+          "type": "criteria",
+          "description": "Điều kiện thứ nhất."
+        },
+        {
+          "name": "criteria_range2",
+          "type": "range",
+          "description": "Vùng xét điều kiện tiếp theo.",
+          "optional": true,
+          "repeat": true
+        },
+        {
+          "name": "criteria2",
+          "type": "criteria",
+          "description": "Điều kiện tiếp theo.",
+          "optional": true,
+          "repeat": true
+        }
+      ]
+    },
+    {
+      "name": "ROUND",
+      "group": "function_math_stat",
+      "description": "Làm tròn số tới số chữ số thập phân cho trước.",
+      "syntax": "ROUND(number, num_digits)",
+      "parameters": [
+        {
+          "name": "number",
+          "type": "number",
+          "description": "Số cần làm tròn."
+        },
+        {
+          "name": "num_digits",
+          "type": "number",
+          "description": "Số chữ số thập phân; số âm là làm tròn hàng chục, hàng trăm."
+        }
+      ]
+    },
+    {
+      "name": "ROUNDUP",
+      "group": "function_math_stat",
+      "description": "Làm tròn lên (xa số 0).",
+      "syntax": "ROUNDUP(number, num_digits)",
+      "parameters": [
+        {
+          "name": "number",
+          "type": "number",
+          "description": "Số cần làm tròn."
+        },
+        {
+          "name": "num_digits",
+          "type": "number",
+          "description": "Số chữ số thập phân."
+        }
+      ]
+    },
+    {
+      "name": "ROUNDDOWN",
+      "group": "function_math_stat",
+      "description": "Làm tròn xuống (về phía số 0).",
+      "syntax": "ROUNDDOWN(number, num_digits)",
+      "parameters": [
+        {
+          "name": "number",
+          "type": "number",
+          "description": "Số cần làm tròn."
+        },
+        {
+          "name": "num_digits",
+          "type": "number",
+          "description": "Số chữ số thập phân."
+        }
+      ]
+    },
+    {
+      "name": "INT",
+      "group": "function_math_stat",
+      "description": "Lấy phần nguyên (làm tròn xuống số nguyên gần nhất).",
+      "syntax": "INT(number)",
+      "parameters": [
+        {
+          "name": "number",
+          "type": "number",
+          "description": "Số cần lấy phần nguyên."
+        }
+      ]
+    },
+    {
+      "name": "MOD",
+      "group": "function_math_stat",
+      "description": "Lấy phần dư của phép chia.",
+      "syntax": "MOD(number, divisor)",
+      "parameters": [
+        {
+          "name": "number",
+          "type": "number",
+          "description": "Số bị chia."
+        },
+        {
+          "name": "divisor",
+          "type": "number",
+          "description": "Số chia."
+        }
+      ]
+    },
+    {
+      "name": "ABS",
+      "group": "function_math_stat",
+      "description": "Lấy giá trị tuyệt đối.",
+      "syntax": "ABS(number)",
+      "parameters": [
+        {
+          "name": "number",
+          "type": "number",
+          "description": "Số cần lấy giá trị tuyệt đối."
+        }
+      ]
+    },
+    {
+      "name": "SQRT",
+      "group": "function_math_stat",
+      "description": "Tính căn bậc hai.",
+      "syntax": "SQRT(number)",
+      "parameters": [
+        {
+          "name": "number",
+          "type": "number",
+          "description": "Số không âm."
+        }
+      ]
+    },
+    {
+      "name": "POWER",
+      "group": "function_math_stat",
+      "description": "Tính lũy thừa.",
+      "syntax": "POWER(number, power)",
+      "parameters": [
+        {
+          "name": "number",
+          "type": "number",
+          "description": "Cơ số."
+        },
+        {
+          "name": "power",
+          "type": "number",
+          "description": "Số mũ."
+        }
+      ]
+    },
+    {
+      "name": "PRODUCT",
+      "group": "function_math_stat",
+      "description": "Tính tích các số.",
+      "syntax": "PRODUCT(number1, [number2, ...])",
+      "parameters": [
+        {
+          "name": "number1",
+          "type": "number",
+          "description": "Số, ô hoặc vùng cần nhân."
+        },
+        {
+          "name": "number2",
+          "type": "number",
+          "description": "Số, ô hoặc vùng nhân thêm.",
+          "optional": true,
+          "repeat": true
+        }
+      ]
+    },
+    {
+      "name": "SUMPRODUCT",
+      "group": "function_math_stat",
+      "description": "Tính tổng các tích của các vùng tương ứng.",
+      "syntax": "SUMPRODUCT(array1, [array2, ...])",
+      "parameters": [
+        {
+          "name": "array1",
+          "type": "range",
+          "description": "Vùng thứ nhất."
+        },
+        {
+          "name": "array2",
+          "type": "range",
+          "description": "Vùng tiếp theo, cùng kích thước.",
+          "optional": true,
+          "repeat": true
+        }
+      ]
+    },
+    {
+      "name": "RANK",
+      "group": "function_math_stat",
+      "description": "Xếp hạng một số trong danh sách (hàm cũ, tương đương RANK.EQ).",
+      "syntax": "RANK(number, ref, [order])",
+      "parameters": [
+        {
+          "name": "number",
+          "type": "number",
+          "description": "Số cần xếp hạng."
+        },
+        {
+          "name": "ref",
+          "type": "range",
+          "description": "Danh sách số (thường cố định bằng $)."
+        },
+        {
+          "name": "order",
+          "type": "number",
+          "description": "0 hoặc bỏ trống: giảm dần; 1: tăng dần.",
+          "optional": true
+        }
+      ]
+    },
+    {
+      "name": "RANK.EQ",
+      "group": "function_math_stat",
+      "description": "Xếp hạng một số trong danh sách; số bằng nhau cùng hạng.",
+      "syntax": "RANK.EQ(number, ref, [order])",
+      "parameters": [
+        {
+          "name": "number",
+          "type": "number",
+          "description": "Số cần xếp hạng."
+        },
+        {
+          "name": "ref",
+          "type": "range",
+          "description": "Danh sách số (thường cố định bằng $)."
+        },
+        {
+          "name": "order",
+          "type": "number",
+          "description": "0 hoặc bỏ trống: giảm dần; 1: tăng dần.",
+          "optional": true
+        }
+      ]
+    },
+    {
+      "name": "LARGE",
+      "group": "function_math_stat",
+      "description": "Lấy số lớn thứ k.",
+      "syntax": "LARGE(array, k)",
+      "parameters": [
+        {
+          "name": "array",
+          "type": "range",
+          "description": "Vùng số."
+        },
+        {
+          "name": "k",
+          "type": "number",
+          "description": "Thứ hạng cần lấy (1 là lớn nhất)."
+        }
+      ]
+    },
+    {
+      "name": "SMALL",
+      "group": "function_math_stat",
+      "description": "Lấy số nhỏ thứ k.",
+      "syntax": "SMALL(array, k)",
+      "parameters": [
+        {
+          "name": "array",
+          "type": "range",
+          "description": "Vùng số."
+        },
+        {
+          "name": "k",
+          "type": "number",
+          "description": "Thứ hạng cần lấy (1 là nhỏ nhất)."
+        }
+      ]
+    },
+    {
+      "name": "IF",
+      "group": "function_logical",
+      "description": "Trả một giá trị khi điều kiện đúng, giá trị khác khi sai.",
+      "syntax": "IF(logical_test, value_if_true, [value_if_false])",
+      "parameters": [
+        {
+          "name": "logical_test",
+          "type": "logical",
+          "description": "Điều kiện, ví dụ B2>=5."
+        },
+        {
+          "name": "value_if_true",
+          "type": "any",
+          "description": "Giá trị khi đúng."
+        },
+        {
+          "name": "value_if_false",
+          "type": "any",
+          "description": "Giá trị khi sai; bỏ trống thì trả FALSE.",
+          "optional": true
+        }
+      ]
+    },
+    {
+      "name": "IFS",
+      "group": "function_logical",
+      "description": "Kiểm lần lượt nhiều điều kiện, trả giá trị của điều kiện đúng đầu tiên.",
+      "syntax": "IFS(logical_test1, value_if_true1, [logical_test2, ...], [value_if_true2, ...])",
+      "parameters": [
+        {
+          "name": "logical_test1",
+          "type": "logical",
+          "description": "Điều kiện thứ nhất."
+        },
+        {
+          "name": "value_if_true1",
+          "type": "any",
+          "description": "Giá trị khi điều kiện thứ nhất đúng."
+        },
+        {
+          "name": "logical_test2",
+          "type": "logical",
+          "description": "Điều kiện tiếp theo.",
+          "optional": true,
+          "repeat": true
+        },
+        {
+          "name": "value_if_true2",
+          "type": "any",
+          "description": "Giá trị khi điều kiện tiếp theo đúng.",
+          "optional": true,
+          "repeat": true
+        }
+      ]
+    },
+    {
+      "name": "AND",
+      "group": "function_logical",
+      "description": "Đúng khi mọi điều kiện đều đúng.",
+      "syntax": "AND(logical1, [logical2, ...])",
+      "parameters": [
+        {
+          "name": "logical1",
+          "type": "logical",
+          "description": "Điều kiện thứ nhất."
+        },
+        {
+          "name": "logical2",
+          "type": "logical",
+          "description": "Điều kiện tiếp theo.",
+          "optional": true,
+          "repeat": true
+        }
+      ]
+    },
+    {
+      "name": "OR",
+      "group": "function_logical",
+      "description": "Đúng khi có ít nhất một điều kiện đúng.",
+      "syntax": "OR(logical1, [logical2, ...])",
+      "parameters": [
+        {
+          "name": "logical1",
+          "type": "logical",
+          "description": "Điều kiện thứ nhất."
+        },
+        {
+          "name": "logical2",
+          "type": "logical",
+          "description": "Điều kiện tiếp theo.",
+          "optional": true,
+          "repeat": true
+        }
+      ]
+    },
+    {
+      "name": "NOT",
+      "group": "function_logical",
+      "description": "Đảo giá trị đúng/sai.",
+      "syntax": "NOT(logical)",
+      "parameters": [
+        {
+          "name": "logical",
+          "type": "logical",
+          "description": "Điều kiện cần đảo."
+        }
+      ]
+    },
+    {
+      "name": "IFERROR",
+      "group": "function_logical",
+      "description": "Trả giá trị thay thế khi công thức bị lỗi (#N/A, #DIV/0!...).",
+      "syntax": "IFERROR(value, value_if_error)",
+      "parameters": [
+        {
+          "name": "value",
+          "type": "any",
+          "description": "Công thức có thể lỗi."
+        },
+        {
+          "name": "value_if_error",
+          "type": "any",
+          "description": "Giá trị khi lỗi."
+        }
+      ]
+    },
+    {
+      "name": "LEFT",
+      "group": "function_text",
+      "description": "Lấy các ký tự bên trái chuỗi.",
+      "syntax": "LEFT(text, [num_chars])",
+      "parameters": [
+        {
+          "name": "text",
+          "type": "text",
+          "description": "Chuỗi hoặc ô chứa chuỗi."
+        },
+        {
+          "name": "num_chars",
+          "type": "number",
+          "description": "Số ký tự cần lấy; bỏ trống là 1.",
+          "optional": true
+        }
+      ]
+    },
+    {
+      "name": "RIGHT",
+      "group": "function_text",
+      "description": "Lấy các ký tự bên phải chuỗi.",
+      "syntax": "RIGHT(text, [num_chars])",
+      "parameters": [
+        {
+          "name": "text",
+          "type": "text",
+          "description": "Chuỗi hoặc ô chứa chuỗi."
+        },
+        {
+          "name": "num_chars",
+          "type": "number",
+          "description": "Số ký tự cần lấy; bỏ trống là 1.",
+          "optional": true
+        }
+      ]
+    },
+    {
+      "name": "MID",
+      "group": "function_text",
+      "description": "Lấy các ký tự ở giữa chuỗi.",
+      "syntax": "MID(text, start_num, num_chars)",
+      "parameters": [
+        {
+          "name": "text",
+          "type": "text",
+          "description": "Chuỗi hoặc ô chứa chuỗi."
+        },
+        {
+          "name": "start_num",
+          "type": "number",
+          "description": "Vị trí ký tự bắt đầu (từ 1)."
+        },
+        {
+          "name": "num_chars",
+          "type": "number",
+          "description": "Số ký tự cần lấy."
+        }
+      ]
+    },
+    {
+      "name": "LEN",
+      "group": "function_text",
+      "description": "Đếm số ký tự của chuỗi.",
+      "syntax": "LEN(text)",
+      "parameters": [
+        {
+          "name": "text",
+          "type": "text",
+          "description": "Chuỗi hoặc ô chứa chuỗi."
+        }
+      ]
+    },
+    {
+      "name": "UPPER",
+      "group": "function_text",
+      "description": "Đổi chuỗi thành chữ in hoa.",
+      "syntax": "UPPER(text)",
+      "parameters": [
+        {
+          "name": "text",
+          "type": "text",
+          "description": "Chuỗi cần đổi."
+        }
+      ]
+    },
+    {
+      "name": "LOWER",
+      "group": "function_text",
+      "description": "Đổi chuỗi thành chữ thường.",
+      "syntax": "LOWER(text)",
+      "parameters": [
+        {
+          "name": "text",
+          "type": "text",
+          "description": "Chuỗi cần đổi."
+        }
+      ]
+    },
+    {
+      "name": "PROPER",
+      "group": "function_text",
+      "description": "Viết hoa chữ cái đầu mỗi từ.",
+      "syntax": "PROPER(text)",
+      "parameters": [
+        {
+          "name": "text",
+          "type": "text",
+          "description": "Chuỗi cần đổi."
+        }
+      ]
+    },
+    {
+      "name": "TRIM",
+      "group": "function_text",
+      "description": "Bỏ khoảng trắng thừa (đầu, cuối và giữa các từ).",
+      "syntax": "TRIM(text)",
+      "parameters": [
+        {
+          "name": "text",
+          "type": "text",
+          "description": "Chuỗi cần bỏ khoảng trắng."
+        }
+      ]
+    },
+    {
+      "name": "CONCATENATE",
+      "group": "function_text",
+      "description": "Nối các chuỗi (hàm cũ, tương đương CONCAT hoặc phép &).",
+      "syntax": "CONCATENATE(text1, [text2, ...])",
+      "parameters": [
+        {
+          "name": "text1",
+          "type": "text",
+          "description": "Chuỗi thứ nhất."
+        },
+        {
+          "name": "text2",
+          "type": "text",
+          "description": "Chuỗi tiếp theo.",
+          "optional": true,
+          "repeat": true
+        }
+      ]
+    },
+    {
+      "name": "CONCAT",
+      "group": "function_text",
+      "description": "Nối các chuỗi hoặc vùng.",
+      "syntax": "CONCAT(text1, [text2, ...])",
+      "parameters": [
+        {
+          "name": "text1",
+          "type": "text",
+          "description": "Chuỗi hoặc vùng thứ nhất."
+        },
+        {
+          "name": "text2",
+          "type": "text",
+          "description": "Chuỗi hoặc vùng tiếp theo.",
+          "optional": true,
+          "repeat": true
+        }
+      ]
+    },
+    {
+      "name": "TEXT",
+      "group": "function_text",
+      "description": "Đổi số thành chuỗi theo định dạng.",
+      "syntax": "TEXT(value, format_text)",
+      "parameters": [
+        {
+          "name": "value",
+          "type": "number",
+          "description": "Số hoặc ngày cần đổi."
+        },
+        {
+          "name": "format_text",
+          "type": "text",
+          "description": "Mẫu định dạng, ví dụ \"dd/mm/yyyy\"."
+        }
+      ]
+    },
+    {
+      "name": "VALUE",
+      "group": "function_text",
+      "description": "Đổi chuỗi dạng số thành số.",
+      "syntax": "VALUE(text)",
+      "parameters": [
+        {
+          "name": "text",
+          "type": "text",
+          "description": "Chuỗi cần đổi."
+        }
+      ]
+    },
+    {
+      "name": "FIND",
+      "group": "function_text",
+      "description": "Tìm vị trí chuỗi con (phân biệt hoa thường).",
+      "syntax": "FIND(find_text, within_text, [start_num])",
+      "parameters": [
+        {
+          "name": "find_text",
+          "type": "text",
+          "description": "Chuỗi cần tìm."
+        },
+        {
+          "name": "within_text",
+          "type": "text",
+          "description": "Chuỗi để tìm trong đó."
+        },
+        {
+          "name": "start_num",
+          "type": "number",
+          "description": "Vị trí bắt đầu tìm.",
+          "optional": true
+        }
+      ]
+    },
+    {
+      "name": "SEARCH",
+      "group": "function_text",
+      "description": "Tìm vị trí chuỗi con (không phân biệt hoa thường).",
+      "syntax": "SEARCH(find_text, within_text, [start_num])",
+      "parameters": [
+        {
+          "name": "find_text",
+          "type": "text",
+          "description": "Chuỗi cần tìm."
+        },
+        {
+          "name": "within_text",
+          "type": "text",
+          "description": "Chuỗi để tìm trong đó."
+        },
+        {
+          "name": "start_num",
+          "type": "number",
+          "description": "Vị trí bắt đầu tìm.",
+          "optional": true
+        }
+      ]
+    },
+    {
+      "name": "SUBSTITUTE",
+      "group": "function_text",
+      "description": "Thay chuỗi con này bằng chuỗi con khác.",
+      "syntax": "SUBSTITUTE(text, old_text, new_text, [instance_num])",
+      "parameters": [
+        {
+          "name": "text",
+          "type": "text",
+          "description": "Chuỗi gốc."
+        },
+        {
+          "name": "old_text",
+          "type": "text",
+          "description": "Chuỗi con cần thay."
+        },
+        {
+          "name": "new_text",
+          "type": "text",
+          "description": "Chuỗi con mới."
+        },
+        {
+          "name": "instance_num",
+          "type": "number",
+          "description": "Chỉ thay lần xuất hiện thứ mấy.",
+          "optional": true
+        }
+      ]
+    },
+    {
+      "name": "REPLACE",
+      "group": "function_text",
+      "description": "Thay một số ký tự tại vị trí cho trước.",
+      "syntax": "REPLACE(old_text, start_num, num_chars, new_text)",
+      "parameters": [
+        {
+          "name": "old_text",
+          "type": "text",
+          "description": "Chuỗi gốc."
+        },
+        {
+          "name": "start_num",
+          "type": "number",
+          "description": "Vị trí bắt đầu thay."
+        },
+        {
+          "name": "num_chars",
+          "type": "number",
+          "description": "Số ký tự bị thay."
+        },
+        {
+          "name": "new_text",
+          "type": "text",
+          "description": "Chuỗi mới."
+        }
+      ]
+    },
+    {
+      "name": "TODAY",
+      "group": "function_datetime",
+      "description": "Ngày hôm nay (cập nhật mỗi lần tính lại).",
+      "syntax": "TODAY()",
+      "parameters": []
+    },
+    {
+      "name": "NOW",
+      "group": "function_datetime",
+      "description": "Ngày và giờ hiện tại.",
+      "syntax": "NOW()",
+      "parameters": []
+    },
+    {
+      "name": "DATE",
+      "group": "function_datetime",
+      "description": "Tạo ngày từ năm, tháng, ngày.",
+      "syntax": "DATE(year, month, day)",
+      "parameters": [
+        {
+          "name": "year",
+          "type": "number",
+          "description": "Năm."
+        },
+        {
+          "name": "month",
+          "type": "number",
+          "description": "Tháng."
+        },
+        {
+          "name": "day",
+          "type": "number",
+          "description": "Ngày."
+        }
+      ]
+    },
+    {
+      "name": "DAY",
+      "group": "function_datetime",
+      "description": "Lấy ngày (1–31) của một ngày.",
+      "syntax": "DAY(serial_number)",
+      "parameters": [
+        {
+          "name": "serial_number",
+          "type": "number",
+          "description": "Ngày cần lấy."
+        }
+      ]
+    },
+    {
+      "name": "MONTH",
+      "group": "function_datetime",
+      "description": "Lấy tháng (1–12) của một ngày.",
+      "syntax": "MONTH(serial_number)",
+      "parameters": [
+        {
+          "name": "serial_number",
+          "type": "number",
+          "description": "Ngày cần lấy."
+        }
+      ]
+    },
+    {
+      "name": "YEAR",
+      "group": "function_datetime",
+      "description": "Lấy năm của một ngày.",
+      "syntax": "YEAR(serial_number)",
+      "parameters": [
+        {
+          "name": "serial_number",
+          "type": "number",
+          "description": "Ngày cần lấy."
+        }
+      ]
+    },
+    {
+      "name": "HOUR",
+      "group": "function_datetime",
+      "description": "Lấy giờ (0–23) của một thời điểm.",
+      "syntax": "HOUR(serial_number)",
+      "parameters": [
+        {
+          "name": "serial_number",
+          "type": "number",
+          "description": "Thời điểm cần lấy."
+        }
+      ]
+    },
+    {
+      "name": "MINUTE",
+      "group": "function_datetime",
+      "description": "Lấy phút (0–59) của một thời điểm.",
+      "syntax": "MINUTE(serial_number)",
+      "parameters": [
+        {
+          "name": "serial_number",
+          "type": "number",
+          "description": "Thời điểm cần lấy."
+        }
+      ]
+    },
+    {
+      "name": "WEEKDAY",
+      "group": "function_datetime",
+      "description": "Lấy thứ trong tuần của một ngày.",
+      "syntax": "WEEKDAY(serial_number, [return_type])",
+      "parameters": [
+        {
+          "name": "serial_number",
+          "type": "number",
+          "description": "Ngày cần lấy."
+        },
+        {
+          "name": "return_type",
+          "type": "number",
+          "description": "Cách đánh số; 1 hoặc bỏ trống: Chủ nhật = 1.",
+          "optional": true
+        }
+      ]
+    },
+    {
+      "name": "DAYS",
+      "group": "function_datetime",
+      "description": "Số ngày giữa hai ngày.",
+      "syntax": "DAYS(end_date, start_date)",
+      "parameters": [
+        {
+          "name": "end_date",
+          "type": "number",
+          "description": "Ngày kết thúc."
+        },
+        {
+          "name": "start_date",
+          "type": "number",
+          "description": "Ngày bắt đầu."
+        }
+      ]
+    },
+    {
+      "name": "DATEDIF",
+      "group": "function_datetime",
+      "description": "Khoảng cách giữa hai ngày theo năm, tháng hoặc ngày.",
+      "syntax": "DATEDIF(start_date, end_date, unit)",
+      "parameters": [
+        {
+          "name": "start_date",
+          "type": "number",
+          "description": "Ngày bắt đầu."
+        },
+        {
+          "name": "end_date",
+          "type": "number",
+          "description": "Ngày kết thúc."
+        },
+        {
+          "name": "unit",
+          "type": "text",
+          "description": "\"Y\", \"M\" hoặc \"D\"."
+        }
+      ]
+    },
+    {
+      "name": "EDATE",
+      "group": "function_datetime",
+      "description": "Ngày cách một ngày cho trước một số tháng.",
+      "syntax": "EDATE(start_date, months)",
+      "parameters": [
+        {
+          "name": "start_date",
+          "type": "number",
+          "description": "Ngày bắt đầu."
+        },
+        {
+          "name": "months",
+          "type": "number",
+          "description": "Số tháng (âm là lùi lại)."
+        }
+      ]
+    },
+    {
+      "name": "EOMONTH",
+      "group": "function_datetime",
+      "description": "Ngày cuối tháng, cách một ngày cho trước một số tháng.",
+      "syntax": "EOMONTH(start_date, months)",
+      "parameters": [
+        {
+          "name": "start_date",
+          "type": "number",
+          "description": "Ngày bắt đầu."
+        },
+        {
+          "name": "months",
+          "type": "number",
+          "description": "Số tháng."
+        }
+      ]
+    },
+    {
+      "name": "NETWORKDAYS",
+      "group": "function_datetime",
+      "description": "Số ngày làm việc (trừ thứ Bảy, Chủ nhật) giữa hai ngày.",
+      "syntax": "NETWORKDAYS(start_date, end_date, [holidays])",
+      "parameters": [
+        {
+          "name": "start_date",
+          "type": "number",
+          "description": "Ngày bắt đầu."
+        },
+        {
+          "name": "end_date",
+          "type": "number",
+          "description": "Ngày kết thúc."
+        },
+        {
+          "name": "holidays",
+          "type": "range",
+          "description": "Vùng ngày nghỉ lễ.",
+          "optional": true
+        }
+      ]
+    },
+    {
+      "name": "VLOOKUP",
+      "group": "function_lookup",
+      "description": "Tìm theo cột đầu của bảng, trả giá trị ở cột cho trước trên cùng dòng.",
+      "syntax": "VLOOKUP(lookup_value, table_array, col_index_num, [range_lookup])",
+      "parameters": [
+        {
+          "name": "lookup_value",
+          "type": "any",
+          "description": "Giá trị cần tìm."
+        },
+        {
+          "name": "table_array",
+          "type": "range",
+          "description": "Bảng tra (thường cố định bằng $)."
+        },
+        {
+          "name": "col_index_num",
+          "type": "number",
+          "description": "Số thứ tự cột kết quả trong bảng tra (từ 1)."
+        },
+        {
+          "name": "range_lookup",
+          "type": "logical",
+          "description": "FALSE (hoặc 0): tìm chính xác; TRUE hoặc bỏ trống: tìm gần đúng.",
+          "optional": true
+        }
+      ]
+    },
+    {
+      "name": "HLOOKUP",
+      "group": "function_lookup",
+      "description": "Tìm theo dòng đầu của bảng, trả giá trị ở dòng cho trước trên cùng cột.",
+      "syntax": "HLOOKUP(lookup_value, table_array, row_index_num, [range_lookup])",
+      "parameters": [
+        {
+          "name": "lookup_value",
+          "type": "any",
+          "description": "Giá trị cần tìm."
+        },
+        {
+          "name": "table_array",
+          "type": "range",
+          "description": "Bảng tra (thường cố định bằng $)."
+        },
+        {
+          "name": "row_index_num",
+          "type": "number",
+          "description": "Số thứ tự dòng kết quả trong bảng tra (từ 1)."
+        },
+        {
+          "name": "range_lookup",
+          "type": "logical",
+          "description": "FALSE (hoặc 0): tìm chính xác; TRUE hoặc bỏ trống: tìm gần đúng.",
+          "optional": true
+        }
+      ]
+    },
+    {
+      "name": "INDEX",
+      "group": "function_lookup",
+      "description": "Lấy giá trị tại dòng, cột cho trước trong vùng.",
+      "syntax": "INDEX(array, row_num, [column_num])",
+      "parameters": [
+        {
+          "name": "array",
+          "type": "range",
+          "description": "Vùng lấy giá trị."
+        },
+        {
+          "name": "row_num",
+          "type": "number",
+          "description": "Số thứ tự dòng."
+        },
+        {
+          "name": "column_num",
+          "type": "number",
+          "description": "Số thứ tự cột.",
+          "optional": true
+        }
+      ]
+    },
+    {
+      "name": "MATCH",
+      "group": "function_lookup",
+      "description": "Tìm vị trí của giá trị trong một dòng hoặc cột.",
+      "syntax": "MATCH(lookup_value, lookup_array, [match_type])",
+      "parameters": [
+        {
+          "name": "lookup_value",
+          "type": "any",
+          "description": "Giá trị cần tìm."
+        },
+        {
+          "name": "lookup_array",
+          "type": "range",
+          "description": "Dòng hoặc cột để tìm."
+        },
+        {
+          "name": "match_type",
+          "type": "number",
+          "description": "0: chính xác; 1 hoặc bỏ trống: nhỏ hơn gần nhất; -1: lớn hơn gần nhất.",
+          "optional": true
+        }
+      ]
+    },
+    {
+      "name": "XLOOKUP",
+      "group": "function_lookup",
+      "description": "Tìm giá trị trong một vùng, trả giá trị tương ứng ở vùng khác.",
+      "syntax": "XLOOKUP(lookup_value, lookup_array, return_array, [if_not_found])",
+      "parameters": [
+        {
+          "name": "lookup_value",
+          "type": "any",
+          "description": "Giá trị cần tìm."
+        },
+        {
+          "name": "lookup_array",
+          "type": "range",
+          "description": "Vùng để tìm."
+        },
+        {
+          "name": "return_array",
+          "type": "range",
+          "description": "Vùng kết quả."
+        },
+        {
+          "name": "if_not_found",
+          "type": "any",
+          "description": "Giá trị khi không tìm thấy.",
+          "optional": true
+        }
+      ]
+    },
+    {
+      "name": "CHOOSE",
+      "group": "function_lookup",
+      "description": "Chọn một giá trị trong danh sách theo số thứ tự.",
+      "syntax": "CHOOSE(index_num, value1, [value2, ...])",
+      "parameters": [
+        {
+          "name": "index_num",
+          "type": "number",
+          "description": "Số thứ tự (từ 1)."
+        },
+        {
+          "name": "value1",
+          "type": "any",
+          "description": "Giá trị thứ nhất."
+        },
+        {
+          "name": "value2",
+          "type": "any",
+          "description": "Giá trị tiếp theo.",
+          "optional": true,
+          "repeat": true
+        }
+      ]
+    },
+    {
+      "name": "LOOKUP",
+      "group": "function_lookup",
+      "description": "Tìm trong một dòng hoặc cột đã sắp xếp, trả giá trị tương ứng.",
+      "syntax": "LOOKUP(lookup_value, lookup_vector, [result_vector])",
+      "parameters": [
+        {
+          "name": "lookup_value",
+          "type": "any",
+          "description": "Giá trị cần tìm."
+        },
+        {
+          "name": "lookup_vector",
+          "type": "range",
+          "description": "Dòng hoặc cột đã sắp xếp tăng dần."
+        },
+        {
+          "name": "result_vector",
+          "type": "range",
+          "description": "Dòng hoặc cột kết quả.",
+          "optional": true
+        }
+      ]
+    }
+  ]
+}
