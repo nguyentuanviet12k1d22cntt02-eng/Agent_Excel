@@ -321,6 +321,64 @@ test("thêm Red Flag và cấu hình tiêu chí; cờ lưu thành khối checkpo
   ]);
 });
 
+test("lấy từ đáp án cho ô công thức: ba mức chặt có nhãn, chọn mức đúng từng tham số", async () => {
+  // GĐ5 bước 5.5: Backend đề xuất dùng hàm, sao chép đồng nhất, đúng từng tham số (description "Mức n")
+  const { api, server } = setup();
+  const scope = { sheet: "Bài 01", range: "F9:F19" };
+  api.on("GET", "/exercises/:id/script-suggestions", {
+    total: 1,
+    sheets: ["Bài 01"],
+    next_offset: null,
+    changes: [
+      {
+        index: 0,
+        sheet: "Bài 01",
+        kind: "formula",
+        range: "F9:F19",
+        target_range: "F9:F19",
+        before: "trống",
+        after: "=SUM(C9:E9)",
+        checks: [
+          {
+            ...scope,
+            type: "formula_uses_function",
+            functions: ["SUM"],
+            description: "Mức 1: dùng hàm SUM.",
+          },
+          { ...scope, type: "formula_consistent", description: "Mức 2: sao chép công thức đồng nhất." },
+          {
+            ...scope,
+            type: "formula_arguments",
+            function: "SUM",
+            arguments: [{ position: 1, range: "C9:E9" }],
+            description: "Mức 3: đúng từng tham số như =SUM(C9:E9).",
+          },
+        ],
+      },
+    ],
+  });
+  renderApp(COMPOSE);
+  const diagram = await canvas();
+  const user = userEvent.setup();
+  const detail = await openStep(diagram, /^1\. Tổng tiền/, 1);
+  await user.click(detail.getByRole("button", { name: "Thêm" }));
+  const dialog = within(screen.getByRole("dialog", { name: "Thêm khối mới vào Bước 1" }));
+  await user.click(dialog.getByRole("radio", { name: /Red Flag · Điểm kiểm tra/ }));
+  await user.click(dialog.getByRole("button", { name: "Thêm khối" }));
+  const config = within(screen.getByRole("region", { name: "Cấu hình node bước 1" }));
+  await user.click(config.getByRole("tab", { name: "Lấy từ đáp án" }));
+  await user.click(config.getByRole("button", { name: "Tìm thay đổi trong vùng" }));
+  expect(await config.findByText("Mức 1: dùng hàm SUM")).toBeInTheDocument();
+  expect(config.getByText("Mức 2: sao chép công thức đồng nhất")).toBeInTheDocument();
+  await user.click(config.getByRole("checkbox", { name: /Đúng hàm và tham số · F9:F19 · SUM\(C9:E9\)/ }));
+  await user.click(config.getByRole("button", { name: "Thêm 1 tiêu chí đã chọn" }));
+
+  await saveNow(server, user);
+  const flag = flatSteps(server.doc as AuthoringDoc)[0]?.step.blocks.find((b) => b.kind === "checkpoint");
+  const criteria = (flag as { criteria: { type: string; function?: string }[] }).criteria;
+  expect(criteria.at(-1)).toMatchObject({ type: "formula_arguments", function: "SUM" });
+});
+
 test("nút + chèn khối mới vào giữa hai khối", async () => {
   setup();
   renderApp(COMPOSE);

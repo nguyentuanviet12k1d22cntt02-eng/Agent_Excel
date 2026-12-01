@@ -802,6 +802,12 @@ function CriterionField({
   }
 }
 
+/** Mức chặt của đề xuất cho ô công thức ("Mức 1: dùng hàm SUM."), do Backend ghi trong `description`. */
+function strictness(check: Record<string, unknown>): string {
+  const text = typeof check.description === "string" ? check.description : "";
+  return /^Mức \d/.test(text) ? text.replace(/\.$/, "") : "";
+}
+
 /** Ô nhập danh sách cách nhau dấu phẩy: giữ chữ đang gõ, lưu thành mảng. */
 function ListField({
   field,
@@ -965,6 +971,7 @@ function SolutionSuggestions({
                     }}
                   />
                   {summarizeCriterion(check)}
+                  {strictness(check) && <span className="flag-tag flag-tag--level">{strictness(check)}</span>}
                   {added && <span className="flag-tag">Đã thêm</span>}
                 </label>
               );

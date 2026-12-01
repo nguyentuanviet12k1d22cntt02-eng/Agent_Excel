@@ -7,8 +7,9 @@ from typing import Any
 from excel_core.address import parse_range
 from excel_core.checks import CheckContext, CheckStatus, run_check
 from excel_core.diff import Change, ChangeKind
+from excel_core.formula import FormulaError, function_calls
 from excel_core.script.schema import valid_step_check
-from excel_core.snapshot import SnapshotMissingError, WorkbookSnapshot
+from excel_core.snapshot import SheetSnapshot, SnapshotMissingError, WorkbookSnapshot
 
 type Check = dict[str, Any]
 
@@ -79,6 +80,7 @@ def _candidates(change: Change, solution: WorkbookSnapshot) -> list[Check]:
         return [
             {**base, "type": "is_formula"},
             {**base, "type": "value_equals", "expected": {"from": "solution"}},
+            *_formula_candidates(sheet, address),
         ]
     if kind not in {ChangeKind.FONT, ChangeKind.FILL, ChangeKind.NUMBER_FORMAT, ChangeKind.ALIGNMENT}:
         return []
@@ -110,6 +112,75 @@ def _candidates(change: Change, solution: WorkbookSnapshot) -> list[Check]:
             **({"vertical": [value.vertical]} if value.vertical != "distributed" else {}),
         }
     ]
+
+
+def _formula_candidates(sheet: SheetSnapshot, address: str) -> list[Check]:
+    """Ba mức chặt cho ô công thức của đáp án (GĐ5 bước 5.5), giảng viên chọn mức muốn kiểm:
+
+    1. `formula_uses_function`: dùng đúng hàm chính (hàm ngoài cùng của ô đầu, mọi ô cùng hàm);
+    2. `formula_consistent`: vùng nhiều ô có cùng công thức R1C1 (được sao chép);
+    3. `formula_arguments`: đúng từng tham số như ô đầu (vùng giữ nguyên dấu $ của đáp án); tham số là biểu
+       thức hay hàm lồng chưa diễn đạt được (5.8) thì bỏ qua tham số đó.
+    """
+    cells = list(sheet.iter_cells(parse_range(address)))
+    formulas = [(where, cell.formula, cell.formula_r1c1) for where, cell in cells if cell.formula]
+    if not formulas or len(formulas) != len(cells):
+        return []
+    try:
+        mains = [function_calls(formula)[:1] for _, formula, _ in formulas]
+    except FormulaError:
+        return []
+    names = {calls[0].name for calls in mains if calls}
+    if len(names) != 1 or any(not calls for calls in mains):
+        return []
+    (name,) = names
+    copied = len(formulas) > 1 and len({r1c1 for _, _, r1c1 in formulas}) == 1
+    out: list[Check] = [
+        {
+            "range": address,
+            "type": "formula_uses_function",
+            "functions": [name],
+            "description": f"Mức 1: dùng hàm {name}.",
+        }
+    ]
+    if copied:
+        out.append(
+            {
+                "range": address,
+                "type": "formula_consistent",
+                "description": "Mức 2: sao chép công thức đồng nhất.",
+            }
+        )
+    arguments = []
+    for position, argument in enumerate(mains[0][0].arguments, start=1):
+        if argument.kind == "reference":
+            item: dict[str, Any] = {"position": position, "range": argument.text.upper()}
+            if "$" in argument.text:
+                item["absolute"] = True
+            arguments.append(item)
+        elif argument.kind in {"number", "string", "boolean"}:
+            arguments.append({"position": position, "value": _literal(argument.text, argument.kind)})
+    if arguments:
+        first = formulas[0][0]
+        out.append(
+            {
+                "range": address if copied or len(formulas) == 1 else first,
+                "type": "formula_arguments",
+                "function": name,
+                "arguments": arguments,
+                "description": f"Mức 3: đúng từng tham số như {formulas[0][1]}.",
+            }
+        )
+    return out
+
+
+def _literal(text: str, kind: str) -> Any:
+    if kind == "boolean":
+        return text.upper() == "TRUE"
+    if kind == "string":
+        return text[1:-1].replace('""', '"')
+    number = float(text.rstrip("%"))
+    return int(number) if number.is_integer() and "." not in text else number
 
 
 def suggest_checks(change: Change, starter: WorkbookSnapshot, solution: WorkbookSnapshot) -> list[Check]:
