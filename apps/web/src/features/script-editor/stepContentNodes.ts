@@ -2,6 +2,7 @@ import type { Step } from "@/api/types";
 import { parseRange } from "@/lib/a1";
 
 import { type Criterion, newCriterion } from "./criteriaCatalog";
+import { type FormulaArgument, formulaText } from "./formulaText";
 
 export type StepNodeKind =
   | "notice"
@@ -10,6 +11,8 @@ export type StepNodeKind =
   | "range"
   | "lines"
   | "operation"
+  | "formula"
+  | "fill"
   | "checkpoint"
   | "verify"
   | "confirm"
@@ -75,6 +78,34 @@ export interface OperationNode {
   count?: number;
   /** Đổi kích thước: số đo sau thao tác theo từng dòng/cột. */
   sizes: Record<string, number>;
+}
+
+/** Nhập công thức vào ô (thao tác `enter_formula`): hàm + tham số, hoặc nguyên văn `raw`. */
+export interface FormulaNode {
+  id: string;
+  kind: "formula";
+  sheet: string;
+  range: string;
+  label: string;
+  fn: string;
+  args: FormulaArgument[];
+  /** Công thức nguyên văn (không tách được thành một lời gọi hàm); chỉ dùng khi `fn` trống. */
+  raw: string;
+  instruction: string;
+  inTargets?: boolean;
+}
+
+/** Sao chép công thức từ ô nguồn sang vùng đích (thao tác `fill`). */
+export interface FillNode {
+  id: string;
+  kind: "fill";
+  sheet: string;
+  from: string;
+  range: string;
+  label: string;
+  method: "fill_handle" | "copy_paste";
+  instruction: string;
+  inTargets?: boolean;
 }
 
 export interface RangeNode {
@@ -179,6 +210,8 @@ export type StepContentNode =
   | RangeNode
   | LinesNode
   | OperationNode
+  | FormulaNode
+  | FillNode
   | CheckpointNode
   | VerifyNode
   | ConfirmNode
@@ -205,6 +238,15 @@ export const NODE_KIND_META: Record<StepNodeKind, { label: string; shortDesc: st
   range: {
     label: "Chọn vùng",
     shortDesc: "Chỉ định trang tính và vùng ô mục tiêu hoặc dữ liệu tham chiếu.",
+  },
+  formula: {
+    label: "Nhập công thức",
+    shortDesc:
+      "Chọn ô, chọn hàm trong danh mục và từng tham số (vùng hoặc giá trị, có $); sinh lời dẫn và Red Flag.",
+  },
+  fill: {
+    label: "Sao chép công thức",
+    shortDesc: "Sao chép công thức từ ô nguồn sang vùng đích bằng nút điền (Fill Handle) hoặc Copy/Paste.",
   },
   operation: {
     label: "Thao tác cấu trúc",
@@ -316,6 +358,34 @@ export function createDefaultNode(
   }
   if (kind === "lines") {
     return { id, kind: "lines", axis: "cols", lines: [], instruction: "" };
+  }
+  if (kind === "formula") {
+    const target = step.targets.cells.find((c) => c.role === "target") ?? step.targets.cells[0];
+    const first = target?.range.split(":")[0] ?? "";
+    return {
+      id,
+      kind: "formula",
+      sheet: target?.sheet ?? "",
+      range: first,
+      label: "",
+      fn: "",
+      args: [],
+      raw: "",
+      instruction: "",
+    };
+  }
+  if (kind === "fill") {
+    const source = nodes.findLast((n) => n.kind === "formula");
+    return {
+      id,
+      kind: "fill",
+      sheet: source?.kind === "formula" ? source.sheet : "",
+      from: source?.kind === "formula" ? source.range : "",
+      range: "",
+      label: "",
+      method: "fill_handle",
+      instruction: "",
+    };
   }
   if (kind === "operation") {
     // Thường đi ngay sau khối Chọn cột/dòng của cùng thao tác: lấy sẵn trục và danh sách
@@ -436,6 +506,22 @@ export function summarizeNode(node: StepContentNode): { tag: string; title: stri
       tag: "Chọn trang tính",
       title: node.sheet.trim() || "(Chưa chọn trang tính)",
       meta: "Bấm tab ở đáy cửa sổ Excel",
+    };
+  }
+  if (node.kind === "formula") {
+    return {
+      tag: "Nhập công thức",
+      title:
+        formulaText(node.fn, node.args, node.raw) ??
+        (node.fn ? `=${node.fn.toUpperCase()}(…)` : "(Chưa chọn hàm)"),
+      meta: node.range.trim() ? `Ô ${node.range.trim().toUpperCase()}` : "Chưa chọn ô",
+    };
+  }
+  if (node.kind === "fill") {
+    return {
+      tag: "Sao chép công thức",
+      title: `${node.from.trim().toUpperCase() || "…"} → ${node.range.trim().toUpperCase() || "…"}`,
+      meta: node.method === "copy_paste" ? "Copy/Paste" : "Kéo nút điền (Fill Handle)",
     };
   }
   if (node.kind === "operation") {

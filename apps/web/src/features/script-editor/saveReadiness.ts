@@ -6,6 +6,7 @@ import { parseRange } from "@/lib/a1";
 
 import { type AuthoringIssue, fixHint } from "./authoring";
 import { criterionIssues } from "./criteriaCatalog";
+import { formulaText } from "./formulaText";
 import { linesProblem } from "./lines";
 import { normalizeCheckpoint, type StepContentNode, summarizeNode } from "./stepContentNodes";
 
@@ -54,6 +55,24 @@ export function nodeProblems(node: StepContentNode): NodeProblem[] {
   if (node.kind === "lines") {
     const problem = linesProblem(node.lines, node.axis);
     return problem ? [{ field: "lines", message: problem }] : [];
+  }
+  if (node.kind === "formula") {
+    if (!parseRange(node.range.trim().toUpperCase())) {
+      return [{ field: "range", message: "Chưa nhập ô nhận công thức (ví dụ F9)." }];
+    }
+    if (!node.fn.trim() && !node.raw.trim()) return [{ field: "control", message: "Chưa chọn hàm." }];
+    if (formulaText(node.fn, node.args, node.raw) === null) {
+      return [{ field: "criteria", message: "Còn tham số vùng chưa nhập." }];
+    }
+    return [];
+  }
+  if (node.kind === "fill") {
+    const problems: NodeProblem[] = [];
+    if (!parseRange(node.from.trim().toUpperCase()))
+      problems.push({ field: "anchor", message: "Chưa nhập ô nguồn." });
+    if (!parseRange(node.range.trim().toUpperCase()))
+      problems.push({ field: "range", message: "Chưa nhập vùng đích." });
+    return problems;
   }
   if (node.kind === "operation") {
     const problem = linesProblem(node.lines, node.axis);

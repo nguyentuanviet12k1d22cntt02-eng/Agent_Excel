@@ -13,7 +13,9 @@ thứ tự `checks` — nhờ vậy thứ tự điều kiện và vùng mục ti
 from collections.abc import Iterator, Mapping
 from typing import Any
 
+from excel_core.authoring.compile import argument_text
 from excel_core.authoring.schema import FORMAT
+from excel_core.formula import FormulaError, function_calls
 from excel_core.script.self_check import step_sheet
 
 type Json = dict[str, Any]
@@ -181,6 +183,25 @@ def _flow(step: Mapping[str, Any], ids: _BlockIds) -> list[Json]:
             blocks += [_range_block(ids(), cell, in_guide=False) for cell in cells[ci:match]]
             blocks.append(_range_block(ids(), cells[match], in_guide=True, text=item["text"]))
             ci = match + 1
+        elif action in ("enter_formula", "fill"):
+            block = _formula_block(ids(), item) if action == "enter_formula" else _fill_block(ids(), item)
+            match = next(
+                (
+                    j
+                    for j in range(ci, len(cells))
+                    if cells[j]["range"] == item["range"] and cells[j]["role"] == "target"
+                ),
+                None,
+            )
+            if match is None:
+                block["in_targets"] = False
+            else:
+                blocks += [_range_block(ids(), cell, in_guide=False) for cell in cells[ci:match]]
+                for key in ("sheet", "label"):
+                    if key in cells[match]:
+                        block[key] = cells[match][key]
+                ci = match + 1
+            blocks.append(block)
         elif action == "select":
             blocks.append(
                 {
@@ -220,6 +241,57 @@ def _flow(step: Mapping[str, Any], ids: _BlockIds) -> list[Json]:
     blocks += [_range_block(ids(), cell, in_guide=False) for cell in cells[ci:]]
     blocks += [_ribbon_block(ids(), target, in_guide=False) for target in ui[ui_index:]]
     return blocks
+
+
+def _formula_block(block_id: str, item: Mapping[str, Any]) -> Json:
+    """Khối Nhập công thức: tách thành hàm + tham số khi công thức đúng là một lời gọi hàm với tham số đơn
+    (vùng, số, chữ, đúng/sai) và dựng lại ra đúng nguyên văn; còn lại giữ nguyên văn `formula`."""
+    block: Json = {"id": block_id, "kind": "formula", "range": item["range"]}
+    formula = item["formula"]
+    try:
+        calls = function_calls(formula)
+    except FormulaError:
+        calls = ()
+    split = None
+    if len(calls) == 1 and calls[0].complete and formula == f"={calls[0].text}":
+        arguments: list[Json] = []
+        for argument in calls[0].arguments:
+            if argument.kind == "reference":
+                arguments.append(
+                    {"range": argument.text, **({"absolute": True} if "$" in argument.text else {})}
+                )
+            elif argument.kind in {"number", "string", "boolean"}:
+                arguments.append({"value": _literal(argument.text, argument.kind)})
+            elif argument.kind == "empty":
+                arguments.append({})
+            else:
+                arguments = []
+                break
+        candidate = {"function": calls[0].name, "arguments": arguments}
+        if arguments or not calls[0].arguments:
+            parts = [argument_text(a) for a in arguments]
+            if f"={calls[0].name}({','.join(p or '' for p in parts)})" == formula:
+                split = candidate
+    block.update(split or {"formula": formula})
+    block["instruction"] = item["text"]
+    return block
+
+
+def _literal(text: str, kind: str) -> Any:
+    if kind == "boolean":
+        return text.upper() == "TRUE"
+    if kind == "string":
+        return text[1:-1].replace('""', '"')
+    number = float(text)
+    return int(number) if number.is_integer() and "." not in text else number
+
+
+def _fill_block(block_id: str, item: Mapping[str, Any]) -> Json:
+    block: Json = {"id": block_id, "kind": "fill", "from": item["from"], "range": item["range"]}
+    if "method" in item:
+        block["method"] = item["method"]
+    block["instruction"] = item["text"]
+    return block
 
 
 def _check_blocks(checks: list[Json], ids: _BlockIds) -> list[Json]:

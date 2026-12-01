@@ -1,0 +1,290 @@
+{
+  "format": "authoring/1",
+  "exercise": {
+    "title": "Bảng lương: VLOOKUP, SUM, IF (soạn bằng khối Nhập công thức)",
+    "summary": "Tra phụ cấp theo chức vụ, tính tổng lương, xếp loại (bộ file mẫu authoring/cong-thuc).",
+    "sheet": "Bang_luong",
+    "skills": [
+      "function_lookup",
+      "function_math_stat",
+      "function_logical"
+    ]
+  },
+  "groups": [
+    {
+      "id": "g_bang_luong",
+      "sheet": "Bang_luong",
+      "steps": [
+        {
+          "id": "s1_phu_cap",
+          "title": "Tra phụ cấp",
+          "blocks": [
+            {
+              "id": "bbl1a00",
+              "kind": "task",
+              "text": "Dùng VLOOKUP tra Phụ cấp theo Chức vụ trong bảng H4:I6, rồi sao chép xuống."
+            },
+            {
+              "id": "bbl1a01",
+              "kind": "formula",
+              "sheet": "Bang_luong",
+              "range": "E4",
+              "function": "VLOOKUP",
+              "arguments": [
+                {
+                  "range": "C4"
+                },
+                {
+                  "range": "$H$4:$I$6"
+                },
+                {
+                  "value": 2
+                },
+                {
+                  "value": false
+                }
+              ]
+            },
+            {
+              "id": "bbl1a02",
+              "kind": "checkpoint",
+              "criteria": [
+                {
+                  "type": "formula_arguments",
+                  "sheet": "Bang_luong",
+                  "range": "E4",
+                  "function": "VLOOKUP",
+                  "arguments": [
+                    {
+                      "position": 1,
+                      "range": "C4"
+                    },
+                    {
+                      "position": 2,
+                      "range": "$H$4:$I$6",
+                      "absolute": true
+                    },
+                    {
+                      "position": 3,
+                      "value": 2
+                    },
+                    {
+                      "position": 4,
+                      "value": false
+                    }
+                  ]
+                },
+                {
+                  "type": "value_equals",
+                  "sheet": "Bang_luong",
+                  "range": "E4",
+                  "expected": {
+                    "from": "solution"
+                  }
+                }
+              ],
+              "pass_message": "Đúng phụ cấp của nhân viên đầu tiên."
+            },
+            {
+              "id": "bbl1a03",
+              "kind": "fill",
+              "sheet": "Bang_luong",
+              "from": "E4",
+              "range": "E5:E9",
+              "label": "cột Phụ cấp"
+            },
+            {
+              "id": "bbl1a04",
+              "kind": "checkpoint",
+              "criteria": [
+                {
+                  "type": "formula_consistent",
+                  "sheet": "Bang_luong",
+                  "range": "E4:E9"
+                },
+                {
+                  "type": "value_equals",
+                  "sheet": "Bang_luong",
+                  "range": "E4:E9",
+                  "expected": {
+                    "from": "solution"
+                  }
+                }
+              ],
+              "pass_message": "Đã tra phụ cấp cho mọi nhân viên."
+            }
+          ],
+          "hints": {
+            "1": {
+              "text": "Phụ cấp phụ thuộc chức vụ; bảng bên phải cho biết mỗi chức vụ được bao nhiêu."
+            }
+          }
+        },
+        {
+          "id": "s2_tong",
+          "title": "Tổng lương",
+          "blocks": [
+            {
+              "id": "bbl2a00",
+              "kind": "task",
+              "text": "Tính Tổng = Lương CB + Phụ cấp bằng SUM, rồi sao chép xuống."
+            },
+            {
+              "id": "bbl2a01",
+              "kind": "formula",
+              "sheet": "Bang_luong",
+              "range": "F4",
+              "function": "SUM",
+              "arguments": [
+                {
+                  "range": "D4:E4"
+                }
+              ]
+            },
+            {
+              "id": "bbl2a02",
+              "kind": "checkpoint",
+              "criteria": [
+                {
+                  "type": "formula_arguments",
+                  "sheet": "Bang_luong",
+                  "range": "F4",
+                  "function": "SUM",
+                  "arguments": [
+                    {
+                      "position": 1,
+                      "range": "D4:E4"
+                    }
+                  ]
+                },
+                {
+                  "type": "value_equals",
+                  "sheet": "Bang_luong",
+                  "range": "F4",
+                  "expected": {
+                    "from": "solution"
+                  }
+                }
+              ],
+              "pass_message": "Đúng tổng lương."
+            },
+            {
+              "id": "bbl2a03",
+              "kind": "fill",
+              "sheet": "Bang_luong",
+              "from": "F4",
+              "range": "F5:F9",
+              "method": "copy_paste"
+            },
+            {
+              "id": "bbl2a04",
+              "kind": "checkpoint",
+              "criteria": [
+                {
+                  "type": "formula_consistent",
+                  "sheet": "Bang_luong",
+                  "range": "F4:F9"
+                },
+                {
+                  "type": "value_equals",
+                  "sheet": "Bang_luong",
+                  "range": "F4:F9",
+                  "expected": {
+                    "from": "solution"
+                  }
+                }
+              ],
+              "pass_message": "Đã tính tổng cho mọi nhân viên."
+            }
+          ],
+          "hints": {
+            "1": {
+              "text": "Tổng lương gồm hai khoản trên cùng dòng."
+            }
+          }
+        },
+        {
+          "id": "s3_xep_loai",
+          "title": "Xếp loại",
+          "blocks": [
+            {
+              "id": "bbl3a00",
+              "kind": "task",
+              "text": "Xếp loại “Cao” khi Tổng từ 10.000.000 trở lên, còn lại “Thường”, bằng IF."
+            },
+            {
+              "id": "bbl3a01",
+              "kind": "formula",
+              "sheet": "Bang_luong",
+              "range": "G4",
+              "formula": "=IF(F4>=10000000,\"Cao\",\"Thường\")"
+            },
+            {
+              "id": "bbl3a02",
+              "kind": "checkpoint",
+              "criteria": [
+                {
+                  "type": "formula_arguments",
+                  "sheet": "Bang_luong",
+                  "range": "G4",
+                  "function": "IF",
+                  "arguments": [
+                    {
+                      "position": 2,
+                      "value": "Cao"
+                    },
+                    {
+                      "position": 3,
+                      "value": "Thường"
+                    }
+                  ]
+                },
+                {
+                  "type": "value_equals",
+                  "sheet": "Bang_luong",
+                  "range": "G4",
+                  "expected": {
+                    "from": "solution"
+                  }
+                }
+              ],
+              "pass_message": "Đúng xếp loại."
+            },
+            {
+              "id": "bbl3a03",
+              "kind": "fill",
+              "sheet": "Bang_luong",
+              "from": "G4",
+              "range": "G5:G9"
+            },
+            {
+              "id": "bbl3a04",
+              "kind": "checkpoint",
+              "criteria": [
+                {
+                  "type": "formula_consistent",
+                  "sheet": "Bang_luong",
+                  "range": "G4:G9"
+                },
+                {
+                  "type": "value_equals",
+                  "sheet": "Bang_luong",
+                  "range": "G4:G9",
+                  "expected": {
+                    "from": "solution"
+                  }
+                }
+              ],
+              "pass_message": "Đã xếp loại mọi nhân viên."
+            }
+          ],
+          "hints": {
+            "1": {
+              "text": "Xếp loại tùy Tổng lớn hay nhỏ hơn một mức."
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

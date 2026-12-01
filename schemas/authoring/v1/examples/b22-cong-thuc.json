@@ -1,0 +1,203 @@
+{
+  "format": "authoring/1",
+  "exercise": {
+    "title": "Hàm tính tổng SUM (b22, soạn bằng khối Nhập công thức)",
+    "summary": "Tính Tổng tiền từng ngày bằng SUM, sao chép xuống, rồi tính dòng TỔNG CỘNG.",
+    "sheet": "Bài 01",
+    "skills": [
+      "function_math_stat"
+    ]
+  },
+  "groups": [
+    {
+      "id": "g_bai_01",
+      "sheet": "Bài 01",
+      "steps": [
+        {
+          "id": "s1_first_total",
+          "title": "Tổng tiền ngày đầu tiên",
+          "blocks": [
+            {
+              "id": "b022a00",
+              "kind": "task",
+              "text": "Tính Tổng tiền của ngày đầu tiên bằng hàm SUM."
+            },
+            {
+              "id": "b022a01",
+              "kind": "formula",
+              "sheet": "Bài 01",
+              "range": "F9",
+              "label": "ô Tổng tiền ngày đầu",
+              "function": "SUM",
+              "arguments": [
+                {
+                  "range": "C9:E9"
+                }
+              ]
+            },
+            {
+              "id": "b022a02",
+              "kind": "checkpoint",
+              "criteria": [
+                {
+                  "type": "formula_arguments",
+                  "sheet": "Bài 01",
+                  "range": "F9",
+                  "function": "SUM",
+                  "arguments": [
+                    {
+                      "position": 1,
+                      "range": "C9:E9"
+                    }
+                  ]
+                },
+                {
+                  "type": "value_equals",
+                  "sheet": "Bài 01",
+                  "range": "F9",
+                  "expected": {
+                    "from": "solution"
+                  }
+                }
+              ],
+              "pass_message": "Đúng rồi, Tổng tiền ngày đầu đã tính bằng SUM."
+            }
+          ],
+          "hints": {
+            "1": {
+              "text": "Tổng tiền một ngày bằng cộng 3 khoản tiền trên cùng dòng."
+            }
+          }
+        },
+        {
+          "id": "s2_copy_down",
+          "title": "Sao chép cho các ngày còn lại",
+          "blocks": [
+            {
+              "id": "b022b00",
+              "kind": "task",
+              "text": "Sao chép công thức Tổng tiền xuống các ngày còn lại."
+            },
+            {
+              "id": "b022b01",
+              "kind": "fill",
+              "sheet": "Bài 01",
+              "from": "F9",
+              "range": "F10:F19",
+              "label": "cột Tổng tiền"
+            },
+            {
+              "id": "b022b02",
+              "kind": "checkpoint",
+              "criteria": [
+                {
+                  "type": "formula_consistent",
+                  "sheet": "Bài 01",
+                  "range": "F9:F19"
+                },
+                {
+                  "type": "value_equals",
+                  "sheet": "Bài 01",
+                  "range": "F9:F19",
+                  "expected": {
+                    "from": "solution"
+                  }
+                }
+              ],
+              "pass_message": "Đã sao chép công thức cho mọi ngày."
+            }
+          ],
+          "hints": {
+            "1": {
+              "text": "Không cần gõ lại công thức cho từng dòng."
+            }
+          }
+        },
+        {
+          "id": "s3_grand_total",
+          "title": "Dòng TỔNG CỘNG",
+          "blocks": [
+            {
+              "id": "b022c00",
+              "kind": "task",
+              "text": "Tính dòng TỔNG CỘNG cho từng cột tiền và cột Tổng tiền bằng SUM."
+            },
+            {
+              "id": "b022c01",
+              "kind": "formula",
+              "sheet": "Bài 01",
+              "range": "C20",
+              "label": "ô TỔNG CỘNG Tiền Bún",
+              "function": "SUM",
+              "arguments": [
+                {
+                  "range": "C9:C19"
+                }
+              ]
+            },
+            {
+              "id": "b022c02",
+              "kind": "checkpoint",
+              "criteria": [
+                {
+                  "type": "formula_arguments",
+                  "sheet": "Bài 01",
+                  "range": "C20",
+                  "function": "SUM",
+                  "arguments": [
+                    {
+                      "position": 1,
+                      "range": "C9:C19"
+                    }
+                  ]
+                },
+                {
+                  "type": "value_equals",
+                  "sheet": "Bài 01",
+                  "range": "C20",
+                  "expected": {
+                    "from": "solution"
+                  }
+                }
+              ],
+              "pass_message": "Đúng tổng cột Tiền Bún."
+            },
+            {
+              "id": "b022c03",
+              "kind": "fill",
+              "sheet": "Bài 01",
+              "from": "C20",
+              "range": "D20:F20",
+              "label": "dòng TỔNG CỘNG"
+            },
+            {
+              "id": "b022c04",
+              "kind": "checkpoint",
+              "criteria": [
+                {
+                  "type": "formula_consistent",
+                  "sheet": "Bài 01",
+                  "range": "C20:F20"
+                },
+                {
+                  "type": "value_equals",
+                  "sheet": "Bài 01",
+                  "range": "C20:F20",
+                  "expected": {
+                    "from": "solution"
+                  }
+                }
+              ],
+              "pass_message": "Đã tính xong dòng TỔNG CỘNG."
+            }
+          ],
+          "hints": {
+            "1": {
+              "text": "Dòng cuối cộng dồn từng cột từ ngày đầu tới ngày cuối."
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

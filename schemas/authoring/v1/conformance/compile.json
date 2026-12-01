@@ -4580,6 +4580,908 @@
     "warnings": [],
     "values": {}
    }
+  },
+  {
+   "name": "khoi-nhap-cong-thuc",
+   "doc": {
+    "format": "authoring/1",
+    "exercise": {
+     "title": "T",
+     "sheet": "S"
+    },
+    "groups": [
+     {
+      "id": "g1",
+      "sheet": "S",
+      "steps": [
+       {
+        "id": "s1",
+        "title": "Bước 1",
+        "blocks": [
+         {
+          "id": "bc00001",
+          "kind": "task",
+          "text": "Nhập công thức."
+         },
+         {
+          "id": "bc00002",
+          "kind": "formula",
+          "range": "f9",
+          "label": "ô Tổng",
+          "function": "sum",
+          "arguments": [
+           {
+            "range": "C9:E9"
+           }
+          ]
+         },
+         {
+          "id": "bc00099",
+          "kind": "verify",
+          "criteria": [
+           {
+            "type": "is_formula",
+            "range": "F9"
+           }
+          ]
+         }
+        ],
+        "hints": {
+         "1": {
+          "text": "Nhắc mục tiêu."
+         }
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "expect": {
+    "errors": [],
+    "warnings": [],
+    "values": {
+     "/steps/0/guide": [
+      {
+       "action": "enter_formula",
+       "range": "F9",
+       "formula": "=SUM(C9:E9)",
+       "text": "Chọn ô Tổng, gõ =SUM(C9:E9) rồi Enter."
+      }
+     ],
+     "/steps/0/targets": {
+      "cells": [
+       {
+        "range": "F9",
+        "role": "target",
+        "label": "ô Tổng"
+       }
+      ]
+     },
+     "/steps/0/hints/1/text": "Dùng hàm SUM: Tính tổng các số.",
+     "/steps/0/hints/2/highlight": [
+      {
+       "cells": {
+        "range": "F9",
+        "role": "target"
+       }
+      }
+     ],
+     "/steps/0/hints/3/actions": [
+      "Chọn ô Tổng, gõ =SUM(C9:E9) rồi Enter."
+     ]
+    }
+   }
+  },
+  {
+   "name": "khoi-nhap-cong-thuc-tham-so-gia-tri",
+   "doc": {
+    "format": "authoring/1",
+    "exercise": {
+     "title": "T",
+     "sheet": "S"
+    },
+    "groups": [
+     {
+      "id": "g1",
+      "sheet": "S",
+      "steps": [
+       {
+        "id": "s1",
+        "title": "Bước 1",
+        "blocks": [
+         {
+          "id": "bc10001",
+          "kind": "task",
+          "text": "Nhập công thức."
+         },
+         {
+          "id": "bc10002",
+          "kind": "formula",
+          "range": "F9",
+          "function": "VLOOKUP",
+          "arguments": [
+           {
+            "range": "C9"
+           },
+           {
+            "range": "'Bảng giá'!$H$4:$I$6",
+            "absolute": true
+           },
+           {
+            "value": 2
+           },
+           {
+            "value": false
+           }
+          ]
+         },
+         {
+          "id": "bc10099",
+          "kind": "verify",
+          "criteria": [
+           {
+            "type": "is_formula",
+            "range": "F9"
+           }
+          ]
+         }
+        ],
+        "hints": {
+         "1": {
+          "text": "Nhắc mục tiêu."
+         }
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "expect": {
+    "errors": [],
+    "warnings": [],
+    "values": {
+     "/steps/0/guide": [
+      {
+       "action": "enter_formula",
+       "range": "F9",
+       "formula": "=VLOOKUP(C9,'Bảng giá'!$H$4:$I$6,2,FALSE)",
+       "text": "Chọn ô F9, gõ =VLOOKUP(C9,'Bảng giá'!$H$4:$I$6,2,FALSE) rồi Enter."
+      }
+     ],
+     "/steps/0/targets": {
+      "cells": [
+       {
+        "range": "F9",
+        "role": "target"
+       }
+      ]
+     },
+     "/steps/0/hints/1/text": "Dùng hàm VLOOKUP: Tìm theo cột đầu của bảng, trả giá trị ở cột cho trước trên cùng dòng.",
+     "/steps/0/hints/2/highlight": [
+      {
+       "cells": {
+        "range": "F9",
+        "role": "target"
+       }
+      }
+     ],
+     "/steps/0/hints/3/actions": [
+      "Chọn ô F9, gõ =VLOOKUP(C9,'Bảng giá'!$H$4:$I$6,2,FALSE) rồi Enter."
+     ]
+    }
+   }
+  },
+  {
+   "name": "khoi-nhap-cong-thuc-nguyen-van",
+   "doc": {
+    "format": "authoring/1",
+    "exercise": {
+     "title": "T",
+     "sheet": "S"
+    },
+    "groups": [
+     {
+      "id": "g1",
+      "sheet": "S",
+      "steps": [
+       {
+        "id": "s1",
+        "title": "Bước 1",
+        "blocks": [
+         {
+          "id": "bc20001",
+          "kind": "task",
+          "text": "Nhập công thức."
+         },
+         {
+          "id": "bc20002",
+          "kind": "formula",
+          "range": "F9",
+          "formula": "=C9*D9+E9"
+         },
+         {
+          "id": "bc20099",
+          "kind": "verify",
+          "criteria": [
+           {
+            "type": "is_formula",
+            "range": "F9"
+           }
+          ]
+         }
+        ],
+        "hints": {
+         "1": {
+          "text": "h1"
+         },
+         "2": {
+          "text": "Nhân rồi cộng."
+         }
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "expect": {
+    "errors": [],
+    "warnings": [],
+    "values": {
+     "/steps/0/guide": [
+      {
+       "action": "enter_formula",
+       "range": "F9",
+       "formula": "=C9*D9+E9",
+       "text": "Chọn ô F9, gõ =C9*D9+E9 rồi Enter."
+      }
+     ],
+     "/steps/0/targets": {
+      "cells": [
+       {
+        "range": "F9",
+        "role": "target"
+       }
+      ]
+     },
+     "/steps/0/hints/1/text": "Nhân rồi cộng.",
+     "/steps/0/hints/2/highlight": [
+      {
+       "cells": {
+        "range": "F9",
+        "role": "target"
+       }
+      }
+     ],
+     "/steps/0/hints/3/actions": [
+      "Chọn ô F9, gõ =C9*D9+E9 rồi Enter."
+     ]
+    }
+   }
+  },
+  {
+   "name": "khoi-nhap-cong-thuc-chuoi-va-bo-trong",
+   "doc": {
+    "format": "authoring/1",
+    "exercise": {
+     "title": "T",
+     "sheet": "S"
+    },
+    "groups": [
+     {
+      "id": "g1",
+      "sheet": "S",
+      "steps": [
+       {
+        "id": "s1",
+        "title": "Bước 1",
+        "blocks": [
+         {
+          "id": "bc30001",
+          "kind": "task",
+          "text": "Nhập công thức."
+         },
+         {
+          "id": "bc30002",
+          "kind": "formula",
+          "range": "F9",
+          "function": "IF",
+          "arguments": [
+           {
+            "range": "C9"
+           },
+           {
+            "value": "Đạt \"tốt\""
+           },
+           {}
+          ]
+         },
+         {
+          "id": "bc30099",
+          "kind": "verify",
+          "criteria": [
+           {
+            "type": "is_formula",
+            "range": "F9"
+           }
+          ]
+         }
+        ],
+        "hints": {
+         "1": {
+          "text": "Nhắc mục tiêu."
+         }
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "expect": {
+    "errors": [],
+    "warnings": [],
+    "values": {
+     "/steps/0/guide": [
+      {
+       "action": "enter_formula",
+       "range": "F9",
+       "formula": "=IF(C9,\"Đạt \"\"tốt\"\"\")",
+       "text": "Chọn ô F9, gõ =IF(C9,\"Đạt \"\"tốt\"\"\") rồi Enter."
+      }
+     ],
+     "/steps/0/targets": {
+      "cells": [
+       {
+        "range": "F9",
+        "role": "target"
+       }
+      ]
+     },
+     "/steps/0/hints/1/text": "Dùng hàm IF: Trả một giá trị khi điều kiện đúng, giá trị khác khi sai.",
+     "/steps/0/hints/2/highlight": [
+      {
+       "cells": {
+        "range": "F9",
+        "role": "target"
+       }
+      }
+     ],
+     "/steps/0/hints/3/actions": [
+      "Chọn ô F9, gõ =IF(C9,\"Đạt \"\"tốt\"\"\") rồi Enter."
+     ]
+    }
+   }
+  },
+  {
+   "name": "khoi-nhap-cong-thuc-ham-ngoai-danh-muc",
+   "doc": {
+    "format": "authoring/1",
+    "exercise": {
+     "title": "T",
+     "sheet": "S"
+    },
+    "groups": [
+     {
+      "id": "g1",
+      "sheet": "S",
+      "steps": [
+       {
+        "id": "s1",
+        "title": "Bước 1",
+        "blocks": [
+         {
+          "id": "bc40001",
+          "kind": "task",
+          "text": "Nhập công thức."
+         },
+         {
+          "id": "bc40002",
+          "kind": "formula",
+          "range": "F9",
+          "function": "LAMBDA",
+          "arguments": [
+           {
+            "value": 1
+           }
+          ]
+         },
+         {
+          "id": "bc40099",
+          "kind": "verify",
+          "criteria": [
+           {
+            "type": "is_formula",
+            "range": "F9"
+           }
+          ]
+         }
+        ],
+        "hints": {
+         "1": {
+          "text": "Nhắc mục tiêu."
+         }
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "expect": {
+    "errors": [],
+    "warnings": [
+     [
+      "function_unknown",
+      "/groups/0/steps/0/blocks/1/function"
+     ]
+    ],
+    "values": {
+     "/steps/0/guide": [
+      {
+       "action": "enter_formula",
+       "range": "F9",
+       "formula": "=LAMBDA(1)",
+       "text": "Chọn ô F9, gõ =LAMBDA(1) rồi Enter."
+      }
+     ],
+     "/steps/0/targets": {
+      "cells": [
+       {
+        "range": "F9",
+        "role": "target"
+       }
+      ]
+     },
+     "/steps/0/hints/1/text": "Dùng hàm LAMBDA.",
+     "/steps/0/hints/2/highlight": [
+      {
+       "cells": {
+        "range": "F9",
+        "role": "target"
+       }
+      }
+     ],
+     "/steps/0/hints/3/actions": [
+      "Chọn ô F9, gõ =LAMBDA(1) rồi Enter."
+     ]
+    }
+   }
+  },
+  {
+   "name": "khoi-nhap-cong-thuc-thieu-ham",
+   "doc": {
+    "format": "authoring/1",
+    "exercise": {
+     "title": "T",
+     "sheet": "S"
+    },
+    "groups": [
+     {
+      "id": "g1",
+      "sheet": "S",
+      "steps": [
+       {
+        "id": "s1",
+        "title": "Bước 1",
+        "blocks": [
+         {
+          "id": "bc50001",
+          "kind": "task",
+          "text": "Nhập công thức."
+         },
+         {
+          "id": "bc50002",
+          "kind": "formula",
+          "range": "F9"
+         },
+         {
+          "id": "bc50099",
+          "kind": "verify",
+          "criteria": [
+           {
+            "type": "is_formula",
+            "range": "F9"
+           }
+          ]
+         }
+        ],
+        "hints": {
+         "1": {
+          "text": "Nhắc mục tiêu."
+         }
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "expect": {
+    "errors": [
+     [
+      "field_missing",
+      "/groups/0/steps/0/blocks/1/function"
+     ],
+     [
+      "target_missing",
+      "/groups/0/steps/0/blocks"
+     ]
+    ],
+    "warnings": [
+     [
+      "hint_default_text",
+      "/groups/0/steps/0/hints/2"
+     ]
+    ],
+    "values": {}
+   }
+  },
+  {
+   "name": "khoi-nhap-cong-thuc-tham-so-hong",
+   "doc": {
+    "format": "authoring/1",
+    "exercise": {
+     "title": "T",
+     "sheet": "S"
+    },
+    "groups": [
+     {
+      "id": "g1",
+      "sheet": "S",
+      "steps": [
+       {
+        "id": "s1",
+        "title": "Bước 1",
+        "blocks": [
+         {
+          "id": "bc60001",
+          "kind": "task",
+          "text": "Nhập công thức."
+         },
+         {
+          "id": "bc60002",
+          "kind": "formula",
+          "range": "F9",
+          "function": "SUM",
+          "arguments": [
+           {
+            "range": ""
+           }
+          ]
+         },
+         {
+          "id": "bc60099",
+          "kind": "verify",
+          "criteria": [
+           {
+            "type": "is_formula",
+            "range": "F9"
+           }
+          ]
+         }
+        ],
+        "hints": {
+         "1": {
+          "text": "Nhắc mục tiêu."
+         }
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "expect": {
+    "errors": [
+     [
+      "field_missing",
+      "/groups/0/steps/0/blocks/1/arguments/0"
+     ],
+     [
+      "target_missing",
+      "/groups/0/steps/0/blocks"
+     ]
+    ],
+    "warnings": [
+     [
+      "hint_default_text",
+      "/groups/0/steps/0/hints/2"
+     ]
+    ],
+    "values": {}
+   }
+  },
+  {
+   "name": "khoi-sao-chep-cong-thuc",
+   "doc": {
+    "format": "authoring/1",
+    "exercise": {
+     "title": "T",
+     "sheet": "S"
+    },
+    "groups": [
+     {
+      "id": "g1",
+      "sheet": "S",
+      "steps": [
+       {
+        "id": "s1",
+        "title": "Bước 1",
+        "blocks": [
+         {
+          "id": "bc70001",
+          "kind": "task",
+          "text": "Nhập công thức."
+         },
+         {
+          "id": "bc70002",
+          "kind": "formula",
+          "range": "F9",
+          "function": "SUM",
+          "arguments": [
+           {
+            "range": "C9:E9"
+           }
+          ]
+         },
+         {
+          "id": "bc70003",
+          "kind": "fill",
+          "from": "F9",
+          "range": "F10:F19",
+          "label": "cột Tổng"
+         },
+         {
+          "id": "bc70099",
+          "kind": "verify",
+          "criteria": [
+           {
+            "type": "is_formula",
+            "range": "F9"
+           }
+          ]
+         }
+        ],
+        "hints": {
+         "1": {
+          "text": "Nhắc mục tiêu."
+         }
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "expect": {
+    "errors": [],
+    "warnings": [],
+    "values": {
+     "/steps/0/guide": [
+      {
+       "action": "enter_formula",
+       "range": "F9",
+       "formula": "=SUM(C9:E9)",
+       "text": "Chọn ô F9, gõ =SUM(C9:E9) rồi Enter."
+      },
+      {
+       "action": "fill",
+       "from": "F9",
+       "range": "F10:F19",
+       "text": "Kéo nút điền ở góc dưới phải ô F9 tới hết cột Tổng."
+      }
+     ],
+     "/steps/0/targets": {
+      "cells": [
+       {
+        "range": "F9",
+        "role": "target"
+       },
+       {
+        "range": "F10:F19",
+        "role": "target",
+        "label": "cột Tổng"
+       }
+      ]
+     },
+     "/steps/0/hints/1/text": "Dùng hàm SUM: Tính tổng các số.",
+     "/steps/0/hints/2/highlight": [
+      {
+       "cells": {
+        "range": "F9",
+        "role": "target"
+       }
+      },
+      {
+       "cells": {
+        "range": "F10:F19",
+        "role": "target"
+       }
+      }
+     ],
+     "/steps/0/hints/3/actions": [
+      "Chọn ô F9, gõ =SUM(C9:E9) rồi Enter.",
+      "Kéo nút điền ở góc dưới phải ô F9 tới hết cột Tổng."
+     ]
+    }
+   }
+  },
+  {
+   "name": "khoi-sao-chep-bang-dan",
+   "doc": {
+    "format": "authoring/1",
+    "exercise": {
+     "title": "T",
+     "sheet": "S"
+    },
+    "groups": [
+     {
+      "id": "g1",
+      "sheet": "S",
+      "steps": [
+       {
+        "id": "s1",
+        "title": "Bước 1",
+        "blocks": [
+         {
+          "id": "bc80001",
+          "kind": "task",
+          "text": "Nhập công thức."
+         },
+         {
+          "id": "bc80002",
+          "kind": "formula",
+          "range": "F9",
+          "function": "SUM",
+          "arguments": [
+           {
+            "range": "C9:E9"
+           }
+          ]
+         },
+         {
+          "id": "bc80003",
+          "kind": "fill",
+          "from": "F9",
+          "range": "F10:F19",
+          "method": "copy_paste"
+         },
+         {
+          "id": "bc80099",
+          "kind": "verify",
+          "criteria": [
+           {
+            "type": "is_formula",
+            "range": "F9"
+           }
+          ]
+         }
+        ],
+        "hints": {
+         "1": {
+          "text": "Nhắc mục tiêu."
+         }
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "expect": {
+    "errors": [],
+    "warnings": [],
+    "values": {
+     "/steps/0/guide": [
+      {
+       "action": "enter_formula",
+       "range": "F9",
+       "formula": "=SUM(C9:E9)",
+       "text": "Chọn ô F9, gõ =SUM(C9:E9) rồi Enter."
+      },
+      {
+       "action": "fill",
+       "from": "F9",
+       "range": "F10:F19",
+       "method": "copy_paste",
+       "text": "Sao chép ô F9 (Ctrl+C), chọn F10:F19 rồi dán (Ctrl+V)."
+      }
+     ],
+     "/steps/0/targets": {
+      "cells": [
+       {
+        "range": "F9",
+        "role": "target"
+       },
+       {
+        "range": "F10:F19",
+        "role": "target"
+       }
+      ]
+     },
+     "/steps/0/hints/1/text": "Dùng hàm SUM: Tính tổng các số.",
+     "/steps/0/hints/2/highlight": [
+      {
+       "cells": {
+        "range": "F9",
+        "role": "target"
+       }
+      },
+      {
+       "cells": {
+        "range": "F10:F19",
+        "role": "target"
+       }
+      }
+     ],
+     "/steps/0/hints/3/actions": [
+      "Chọn ô F9, gõ =SUM(C9:E9) rồi Enter.",
+      "Sao chép ô F9 (Ctrl+C), chọn F10:F19 rồi dán (Ctrl+V)."
+     ]
+    }
+   }
+  },
+  {
+   "name": "khoi-sao-chep-thieu-o-nguon",
+   "doc": {
+    "format": "authoring/1",
+    "exercise": {
+     "title": "T",
+     "sheet": "S"
+    },
+    "groups": [
+     {
+      "id": "g1",
+      "sheet": "S",
+      "steps": [
+       {
+        "id": "s1",
+        "title": "Bước 1",
+        "blocks": [
+         {
+          "id": "bc90001",
+          "kind": "task",
+          "text": "Nhập công thức."
+         },
+         {
+          "id": "bc90002",
+          "kind": "fill",
+          "range": "F10:F19"
+         },
+         {
+          "id": "bc90099",
+          "kind": "verify",
+          "criteria": [
+           {
+            "type": "is_formula",
+            "range": "F9"
+           }
+          ]
+         }
+        ],
+        "hints": {
+         "1": {
+          "text": "Nhắc mục tiêu."
+         }
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "expect": {
+    "errors": [
+     [
+      "field_missing",
+      "/groups/0/steps/0/blocks/1/from"
+     ],
+     [
+      "target_missing",
+      "/groups/0/steps/0/blocks"
+     ]
+    ],
+    "warnings": [
+     [
+      "hint_default_text",
+      "/groups/0/steps/0/hints/2"
+     ]
+    ],
+    "values": {}
+   }
   }
  ]
 }

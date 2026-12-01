@@ -1,0 +1,167 @@
+/** Khối Nhập công thức và Sao chép công thức (GĐ5 bước 5.6). */
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { useState } from "react";
+
+import { type AuthoringStep, blocksOfNodes, nodesOfStep } from "./authoring";
+import { formulaText, localFormula } from "./formulaText";
+import { FillNodeConfig, FormulaNodeConfig } from "./FormulaNodeConfig";
+import { nodeProblems } from "./saveReadiness";
+import { type FillNode, type FormulaNode, type StepContentNode, summarizeNode } from "./stepContentNodes";
+
+describe("dựng công thức", () => {
+  test("giống bộ biên dịch: in hoa địa chỉ, giữ tên trang tính, chuỗi có nháy kép, bỏ tham số trống ở cuối", () => {
+    expect(
+      formulaText("vlookup", [
+        { range: "c4" },
+        { range: "'Bảng giá'!$h$4:$i$6" },
+        { value: 2 },
+        { value: false },
+      ]),
+    ).toBe("=VLOOKUP(C4,'Bảng giá'!$H$4:$I$6,2,FALSE)");
+    expect(formulaText("IF", [{ range: "C9" }, { value: 'Đạt "tốt"' }, {}])).toBe('=IF(C9,"Đạt ""tốt""")');
+    expect(formulaText("SUM", [{ range: "" }])).toBeNull();
+    expect(formulaText("", [], "C9*D9")).toBe("=C9*D9");
+  });
+
+  test("hiện theo dấu phân cách của máy, không đổi dấu phẩy trong chuỗi", () => {
+    expect(localFormula('=IF(B2>=5,"Đạt, tốt",ROUND(B2,1))', ";")).toBe('=IF(B2>=5;"Đạt, tốt";ROUND(B2;1))');
+  });
+
+  test("khối ↔ node giữ nguyên, tóm tắt và báo thiếu", () => {
+    const step: AuthoringStep = {
+      id: "s",
+      blocks: [
+        {
+          id: "b000001",
+          kind: "formula",
+          range: "F9",
+          label: "ô Tổng",
+          function: "SUM",
+          arguments: [{ range: "C9:E9" }],
+        },
+        { id: "b000002", kind: "fill", from: "F9", range: "F10:F19", method: "copy_paste" },
+        { id: "b000003", kind: "formula", range: "G9", formula: "=C9*D9" },
+      ],
+    };
+    const nodes = nodesOfStep(step);
+    expect(blocksOfNodes(nodes)).toEqual(step.blocks);
+    expect(summarizeNode(nodes[0]!).title).toBe("=SUM(C9:E9)");
+    expect(summarizeNode(nodes[1]!).title).toBe("F9 → F10:F19");
+    expect(nodeProblems({ ...(nodes[0] as FormulaNode), fn: "", raw: "" })[0]?.message).toBe(
+      "Chưa chọn hàm.",
+    );
+  });
+});
+
+function setupFormula(initial: FormulaNode) {
+  const inserted: StepContentNode[] = [];
+  let latest = initial;
+  function Harness() {
+    const [node, setNode] = useState(initial);
+    return (
+      <FormulaNodeConfig
+        node={node}
+        nodes={[node]}
+        errors={{}}
+        sheets={["Bang_luong"]}
+        readOnly={false}
+        onChange={(next) => {
+          latest = next;
+          setNode(next);
+        }}
+        onInsertAfter={(created) => inserted.push(created)}
+      />
+    );
+  }
+  render(<Harness />);
+  return { inserted, latest: () => latest };
+}
+
+test("soạn VLOOKUP: tìm hàm không dấu, tham số theo danh mục, cố định $, thêm Red Flag kiểm từng tham số", async () => {
+  const user = userEvent.setup();
+  const start: FormulaNode = {
+    id: "b000010",
+    kind: "formula",
+    sheet: "Bang_luong",
+    range: "E4",
+    label: "",
+    fn: "",
+    args: [],
+    raw: "",
+    instruction: "",
+  };
+  const { inserted, latest } = setupFormula(start);
+  await user.type(screen.getByLabelText("Hàm"), "theo cot dau");
+  const found = screen.getByRole("list", { name: "Hàm tìm được" });
+  await user.click(within(found).getByRole("button", { name: "VLOOKUP" }));
+  expect(latest().args).toHaveLength(3); // 3 tham số bắt buộc, range_lookup tùy chọn
+  await user.type(screen.getByLabelText("Vùng của tham số 1"), "C4");
+  await user.type(screen.getByLabelText("Vùng của tham số 2"), "H4:I6");
+  await user.click(screen.getAllByLabelText("Cố định $")[1]!);
+  await user.selectOptions(screen.getByLabelText("Loại tham số 3"), "number");
+  await user.clear(screen.getByLabelText("Giá trị của tham số 3"));
+  await user.type(screen.getByLabelText("Giá trị của tham số 3"), "2");
+  await user.selectOptions(screen.getByLabelText("Loại tham số 4"), "boolean");
+  expect(formulaText(latest().fn, latest().args)).toBe("=VLOOKUP(C4,$H$4:$I$6,2,FALSE)");
+  expect(screen.getByRole("heading", { name: "=VLOOKUP(C4,$H$4:$I$6,2,FALSE)" })).toBeInTheDocument();
+
+  await user.click(screen.getByRole("button", { name: "Thêm Red Flag kiểm công thức" }));
+  expect(inserted[0]).toMatchObject({
+    kind: "checkpoint",
+    range: "E4",
+    criteria: [
+      {
+        type: "formula_arguments",
+        function: "VLOOKUP",
+        arguments: [
+          { position: 1, range: "C4" },
+          { position: 2, range: "$H$4:$I$6", absolute: true },
+          { position: 3, value: 2 },
+          { position: 4, value: false },
+        ],
+      },
+      { type: "value_equals", expected: { from: "solution" } },
+    ],
+  });
+});
+
+test("sao chép công thức: Red Flag kiểm sao chép đồng nhất trên cả ô nguồn và vùng đích", async () => {
+  const user = userEvent.setup();
+  const inserted: StepContentNode[] = [];
+  const node: FillNode = {
+    id: "b000020",
+    kind: "fill",
+    sheet: "Bài 01",
+    from: "F9",
+    range: "",
+    label: "",
+    method: "fill_handle",
+    instruction: "",
+  };
+  function Harness() {
+    const [current, setCurrent] = useState(node);
+    return (
+      <FillNodeConfig
+        node={current}
+        nodes={[current]}
+        errors={{}}
+        sheets={["Bài 01"]}
+        readOnly={false}
+        onChange={setCurrent}
+        onInsertAfter={(created) => inserted.push(created)}
+      />
+    );
+  }
+  render(<Harness />);
+  await user.type(screen.getByLabelText("Vùng đích"), "f10:f19");
+  await user.click(screen.getByRole("button", { name: "Thêm Red Flag kiểm sao chép" }));
+  expect(inserted[0]).toMatchObject({
+    kind: "checkpoint",
+    range: "F9:F19",
+    criteria: [
+      { type: "formula_consistent", range: "F9:F19" },
+      { type: "value_equals", range: "F9:F19" },
+    ],
+  });
+});

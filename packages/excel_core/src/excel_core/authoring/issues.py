@@ -36,6 +36,7 @@ class Code(StrEnum):
     NO_AUTO_CHECK = "no_auto_check"  # cảnh báo: bước chỉ dựa vào nút Đã xong
     HINT_DEFAULT_TEXT = "hint_default_text"  # cảnh báo: gợi ý còn trống, dùng câu mặc định
     HINT_ACTIONS_TRUNCATED = "hint_actions_truncated"  # cảnh báo: cấp 4 chỉ lấy 10 thao tác đầu
+    FUNCTION_UNKNOWN = "function_unknown"  # cảnh báo: hàm ngoài danh mục hàm của môn học
     SCRIPT_SCHEMA = "script_schema"  # kịch bản biên dịch ra sai lược đồ v1 (tầng 1)
     SCRIPT_CROSS_REFERENCE = "script_cross_reference"  # sai tham chiếu chéo (tầng 2)
 

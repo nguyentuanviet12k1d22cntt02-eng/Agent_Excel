@@ -19,6 +19,7 @@ import { CheckpointNodeConfig } from "./CheckpointNodeConfig";
 import type { OperationInput } from "./authoring";
 import { LinesNodeConfig } from "./LinesNodeConfig";
 import { OperationNodeConfig } from "./OperationNodeConfig";
+import { FillNodeConfig, FormulaNodeConfig } from "./FormulaNodeConfig";
 import { SheetPicker } from "./SheetPicker";
 import type { NodeField } from "./saveReadiness";
 import type {
@@ -137,6 +138,30 @@ export function NodeConfigPanel({
           readOnly={readOnly}
           exerciseId={exerciseId}
           sequence={sequence}
+          onChange={onChange}
+          onInsertAfter={onInsertAfter}
+        />
+      )}
+      {node.kind === "formula" && (
+        <FormulaNodeConfig
+          node={node}
+          nodes={nodes ?? []}
+          errors={fieldErrors}
+          sheets={sheets}
+          readOnly={readOnly}
+          exerciseId={exerciseId}
+          onChange={onChange}
+          onInsertAfter={onInsertAfter}
+        />
+      )}
+      {node.kind === "fill" && (
+        <FillNodeConfig
+          node={node}
+          nodes={nodes ?? []}
+          errors={fieldErrors}
+          sheets={sheets}
+          readOnly={readOnly}
+          exerciseId={exerciseId}
           onChange={onChange}
           onInsertAfter={onInsertAfter}
         />

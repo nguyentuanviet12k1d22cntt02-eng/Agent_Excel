@@ -279,6 +279,40 @@
         {
           "type": "object",
           "additionalProperties": false,
+          "required": ["action", "range", "formula", "text"],
+          "properties": {
+            "action": {
+              "const": "enter_formula",
+              "description": "Nhập công thức vào ô (gõ hoặc dùng hộp thoại hàm) rồi Enter. Desktop khoanh ô và hiện mẫu công thức theo dấu phân cách của máy học viên."
+            },
+            "range": { "description": "Ô (hoặc vùng, nhập bằng Ctrl+Enter) nhận công thức.", "$ref": "#/$defs/range" },
+            "formula": {
+              "description": "Mẫu công thức cú pháp tiếng Anh (dấu phân cách ','), như Range.Formula của Excel.",
+              "type": "string",
+              "pattern": "^=.+",
+              "maxLength": 500
+            },
+            "text": { "$ref": "#/$defs/message" }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["action", "from", "range", "text"],
+          "properties": {
+            "action": { "const": "fill", "description": "Sao chép công thức từ ô nguồn sang vùng đích." },
+            "from": { "description": "Ô nguồn đã có công thức.", "$ref": "#/$defs/range" },
+            "range": { "description": "Vùng đích nhận công thức sao chép.", "$ref": "#/$defs/range" },
+            "method": {
+              "description": "fill_handle (mặc định): kéo nút điền ở góc ô nguồn; copy_paste: Ctrl+C rồi dán vào vùng đích.",
+              "enum": ["fill_handle", "copy_paste"]
+            },
+            "text": { "$ref": "#/$defs/message" }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
           "required": ["action", "control", "text"],
           "properties": {
             "action": { "enum": ["click", "observe"] },
