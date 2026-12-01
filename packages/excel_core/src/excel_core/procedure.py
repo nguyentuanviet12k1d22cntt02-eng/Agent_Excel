@@ -303,13 +303,35 @@ def _keys(change: Change) -> list[tuple[str, str, str]]:
     """Một thay đổi tách theo từng cột/dòng: (loại, cột/dòng, ẩn|hiện); chèn/xóa gộp chung một khóa."""
     if change.kind in LAYOUT_KINDS:
         return [("layout", "", "")]
+    return [(change.kind.value, name, change.after) for name in _names(change)]
+
+
+def _names(change: Change) -> list[str]:
     first, _, last = (change.range or "").partition(":")
     last = last or first
-    if change.kind == ChangeKind.COL_HIDDEN:
-        names = [column_letter(c) for c in range(column_index(first), column_index(last) + 1)]
-    else:
-        names = [str(r) for r in range(int(first), int(last) + 1)]
-    return [(change.kind.value, name, change.after) for name in names]
+    if change.kind in {ChangeKind.COL_HIDDEN, ChangeKind.COL_INSERTED, ChangeKind.COL_DELETED}:
+        return [column_letter(c) for c in range(column_index(first), column_index(last) + 1)]
+    return [str(r) for r in range(int(first), int(last) + 1)]
+
+
+LAYOUT_WORDS = {
+    ChangeKind.COL_INSERTED: ("chèn", "cột"),
+    ChangeKind.COL_DELETED: ("xóa", "cột"),
+    ChangeKind.ROW_INSERTED: ("chèn", "dòng"),
+    ChangeKind.ROW_DELETED: ("xóa", "dòng"),
+}
+
+
+def _layout_actions(
+    before: WorkbookSnapshot, after: WorkbookSnapshot, sheet: str
+) -> list[tuple[ChangeKind, str]]:
+    """Chèn/xóa từng cột/dòng để đi từ `before` tới `after` (theo khớp nội dung của diff)."""
+    return [
+        (change.kind, name)
+        for change in structure_changes(before, after, sheet)
+        if change.kind in LAYOUT_KINDS
+        for name in _names(change)
+    ]
 
 
 def deviation(
@@ -318,15 +340,23 @@ def deviation(
     """Chỗ bài làm khác CẢ trạng thái trước lẫn sau bước: học viên bấm nhầm lệnh (ẩn nhầm cột, chèn nhầm chỗ).
 
     Cột (dòng) giống một trong hai trạng thái là đang đúng hướng (đang làm dở bước); rỗng là không lệch.
+    Chèn/xóa thì so thao tác học viên đã làm (trước → bài làm) với thao tác của bước (trước → sau): chèn, xóa
+    thừa thì nêu đúng cột/dòng đó ("xóa cột I"), kể cả khi số cột sau cùng vẫn bằng mong đợi.
     """
     off_before = {key for change in structure_changes(before, current, sheet) for key in _keys(change)}
     if not off_before:
         return []
     off_both = [k for c in structure_changes(after, current, sheet) for k in _keys(c) if k in off_before]
     found = []
+    wanted = set(_layout_actions(before, after, sheet))
+    extra = [action for action in _layout_actions(before, current, sheet) if action not in wanted]
+    for kind, name in extra:
+        verb, unit = LAYOUT_WORDS[kind]
+        found.append(f"{verb} {unit} {name} khác hướng dẫn")
     for kind, name, state in dict.fromkeys(off_both):
         if kind == "layout":
-            found.append("các cột/dòng bị chèn hoặc xóa khác hướng dẫn")
+            if not extra:
+                found.append("các cột/dòng bị chèn hoặc xóa khác hướng dẫn")
         else:
             unit = "cột" if kind == ChangeKind.COL_HIDDEN.value else "dòng"
             found.append(f"{unit} {name} đang {'bị ẩn' if state == 'ẩn' else 'hiện'}")

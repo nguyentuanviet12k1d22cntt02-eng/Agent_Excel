@@ -58,24 +58,13 @@ def test_preview_does_not_advance_for_an_action_in_the_wrong_order(preview):
     ("before", "action", "lines", "mentioned"),
     [
         (0, "hide", ["D", "F"], "D"),
-        pytest.param(
-            1,
-            "insert",
-            ["F"],
-            "F",
-            marks=pytest.mark.xfail(
-                strict=True, reason="PH-20: chèn nhầm không nêu cột", raises=AssertionError
-            ),
-        ),
-        pytest.param(
+        (1, "insert", ["F"], "chèn cột F"),  # PH-20: dải cột trống D–F, chèn trước "Nhóm" là cột F
+        (
             5,
             "delete",
             ["D", "E", "I"],
-            "I",
-            marks=pytest.mark.xfail(
-                strict=True, reason="PH-21: xóa nhầm thiếu báo lệch", raises=AssertionError
-            ),
-        ),
+            "xóa cột I",
+        ),  # PH-21: số cột vẫn bằng mong đợi nhưng mất cột "Số lượng"
     ],
 )
 def test_preview_stays_at_the_current_step_on_a_wrong_operation(preview, before, action, lines, mentioned):
@@ -100,8 +89,8 @@ def test_unrelated_column_width_does_not_count_as_structure_deviation(preview):
     assert not result.deviation and not result.advanced and session.index == 0
 
 
-@pytest.mark.xfail(strict=True, reason="PH-22: hiện thừa cột vẫn qua bước", raises=AssertionError)
 def test_preview_detects_an_extra_unhidden_column():
+    # PH-22: điều kiện của bước (cột E hiện) đạt nhưng hiện thừa cột F: chưa qua bước, báo đúng cột
     starter = read_workbook(BOOKS / "a15/de.xlsx", REQUEST)
     script = json.loads((SCRIPTS / "a15-procedure.json").read_text(encoding="utf-8"))
     session = PreviewSession(script, {}, starter)
