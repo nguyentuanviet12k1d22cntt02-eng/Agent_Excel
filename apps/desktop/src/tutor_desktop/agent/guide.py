@@ -1,4 +1,5 @@
-"""Chuỗi thao tác dẫn từng bước trên Excel (`step.guide`): chọn đúng cột/dòng → bấm nút → chọn mục trong menu.
+"""Chuỗi thao tác dẫn từng bước trên Excel (`step.guide`): chọn đúng cột/dòng → bấm nút → chọn mục trong menu,
+nhập công thức vào ô, sao chép công thức (GĐ5 bước 5.7).
 
 Chỉ là logic: luồng giám sát đưa vào vùng đang chọn và mục nào đang hiện trên màn hình, ra chỗ đang dẫn. Chỗ
 đang dẫn được tính lại mỗi lần nên tự quay lui khi học viên làm lệch: bỏ chọn vùng (hay chọn sai cột) thì về
@@ -19,6 +20,7 @@ _AREA = re.compile(r"^([A-Z]{1,3})?([1-9][0-9]*)?(?::([A-Z]{1,3})?([1-9][0-9]*)?
 _COLUMN = re.compile(r"^[A-Z]{1,3}$")
 _CONTROL = re.compile(r"^[A-Za-z][A-Za-z0-9_]*$")
 _SELECT_ACTIONS = {"select", "select_cells", "select_sheet"}
+WORK_ACTIONS = {"enter_formula", "fill"}  # thao tác trên trang tính: tiến độ theo ô đã có công thức chưa
 _MAX_COLUMN = 16384  # XFD
 _MAX_ROW = 1048576
 WHOLE = "*"  # vùng chọn cả dòng khi đang xét cột (hoặc cả cột khi xét dòng): phủ mọi cột/dòng
@@ -30,7 +32,7 @@ UNSUPPORTED_NOTE = "(gia sư chưa dẫn được thao tác này trên Excel)"
 
 @dataclass(frozen=True)
 class GuideItem:
-    action: str  # select_sheet | select | select_cells | click | observe | unsupported
+    action: str  # select_sheet | select | select_cells | click | observe | enter_formula | fill | unsupported
     text: str
     axis: str | None = None  # select: cols | rows
     lines: tuple[str, ...] = ()
@@ -38,6 +40,9 @@ class GuideItem:
     tab: str | None = None
     range: str | None = None
     sheet: str | None = None  # select_sheet: trang tính cần mở
+    formula: str | None = None  # enter_formula: mẫu công thức, đã đổi sang dấu phân cách của máy
+    source: str | None = None  # fill: ô nguồn
+    method: str | None = None  # fill: fill_handle | copy_paste
 
 
 @dataclass(frozen=True)
@@ -47,26 +52,60 @@ class Guide:
     active_index: int | None = None  # Khi định dạng đã đạt, chỉ tiếp vào vùng nhập.
 
 
-def parse_guide(step: Mapping[str, Any] | None) -> tuple[GuideItem, ...]:
+def local_formula(formula: str, separator: str) -> str:
+    """Công thức cú pháp tiếng Anh ("," giữa tham số) hiện theo dấu phân cách của máy học viên: máy dùng dấu
+    thập phân "," thì gõ ";" (spike S1). Không đổi dấu phẩy trong chuỗi "..." và tên trang tính '...'."""
+    if separator == ",":
+        return formula
+    out, quote = [], ""
+    for ch in formula:
+        if quote:
+            quote = "" if ch == quote else quote
+            out.append(ch)
+        elif ch in "\"'":
+            quote = ch
+            out.append(ch)
+        else:
+            out.append(separator if ch == "," else ch)
+    return "".join(out)
+
+
+def localize_text(text: str, formulas: Sequence[str], separator: str) -> str:
+    """Thay các mẫu công thức xuất hiện trong lời dẫn (gợi ý cấp 4…) bằng dạng theo dấu phân cách của máy."""
+    for formula in formulas:
+        text = text.replace(formula, local_formula(formula, separator))
+    return text
+
+
+def parse_guide(step: Mapping[str, Any] | None, separator: str = ",") -> tuple[GuideItem, ...]:
     """Đọc `step.guide`. Mục hỏng (thiếu trục, tên dòng/cột sai, vùng sai...) hay loại thao tác lạ không làm
-    luồng giám sát sập: đổi thành mục `unsupported` ở đúng vị trí và ghi log."""
+    luồng giám sát sập: đổi thành mục `unsupported` ở đúng vị trí và ghi log. `separator`: dấu phân cách tham
+    số của Excel đang chạy, để mẫu công thức trong lời dẫn gõ theo được."""
     if step is None:
         return ()
-    return tuple(_parse_item(index, item) for index, item in enumerate(step.get("guide", ())))
+    return tuple(_parse_item(index, item, separator) for index, item in enumerate(step.get("guide", ())))
 
 
-def _parse_item(index: int, item: Any) -> GuideItem:
+def _parse_item(index: int, item: Any, separator: str = ",") -> GuideItem:
     problem = _item_problem(item)
     if problem is None:
+        formula = item.get("formula")
+        text = item["text"]
+        if formula:
+            text = localize_text(text, [formula], separator)
+            formula = local_formula(formula, separator)
         return GuideItem(
             action=item["action"],
-            text=item["text"],
+            text=text,
             axis=item.get("axis"),
             lines=tuple(item.get("lines", ())),
             control=item.get("control"),
             tab=item.get("tab"),
             range=item.get("range"),
             sheet=item.get("sheet"),
+            formula=formula,
+            source=item.get("from"),
+            method=item.get("method", "fill_handle") if item["action"] == "fill" else None,
         )
     logger.warning("Bỏ qua thao tác guide[%d]: %s", index, problem)
     text = item.get("text") if isinstance(item, Mapping) else None
@@ -92,6 +131,16 @@ def _item_problem(item: Any) -> str | None:
         return None
     if action == "select":
         return _lines_problem(item.get("axis"), item.get("lines"))
+    if action in WORK_ACTIONS:
+        for key in ("range", "from") if action == "fill" else ("range",):
+            try:
+                parse_range(item.get(key) or "")
+            except AddressError, TypeError:
+                return f"vùng ô sai: {item.get(key)!r}"
+        formula = item.get("formula")
+        if action == "enter_formula" and not (isinstance(formula, str) and formula.startswith("=")):
+            return f"mẫu công thức sai: {formula!r}"
+        return None
     if action in {"click", "observe"}:
         control = item.get("control")
         return None if isinstance(control, str) and _CONTROL.match(control) else f"mã nút sai: {control!r}"
@@ -176,9 +225,16 @@ def selection_matches(item: GuideItem, address: str | None) -> bool:
     return item.axis is not None and selected_lines(address, item.axis) == set(item.lines)
 
 
-def position(items: Sequence[GuideItem], selection_ok: bool, shown: Callable[[int], bool]) -> int:
+def position(
+    items: Sequence[GuideItem],
+    selection_ok: bool,
+    shown: Callable[[int], bool],
+    done: Callable[[int], bool] = lambda _: False,
+) -> int:
     """Chỗ đang dẫn. Chưa chọn đúng vùng: bước chọn. Đã chọn: nút/mục menu sâu nhất đang hiện trên màn hình
-    (mục trong menu chỉ hiện khi menu cha đang mở). `shown(i)` hỏi mục i có đang hiện không."""
+    (mục trong menu chỉ hiện khi menu cha đang mở). `shown(i)` hỏi mục i có đang hiện không. Nhập, sao chép
+    công thức: tới thao tác đầu chưa xong (`done(i)`: ô đã có công thức); xong hết thì đứng ở thao tác cuối
+    chờ Red Flag hoặc điều kiện của bước xác nhận."""
     if items and items[0].action in {"select", "select_cells"} and not selection_ok:
         return 0
     # Chỉ xét cặp "chọn → bấm" đầu: các cặp sau (chọn vùng khác rồi bấm nút khác) do cờ kiểm tra đưa tới,
@@ -188,4 +244,9 @@ def position(items: Sequence[GuideItem], selection_ok: bool, shown: Callable[[in
     for index in reversed(controls):
         if shown(index):
             return index
-    return controls[0] if controls else 0
+    work = [i for i, item in enumerate(items[:end]) if item.action in WORK_ACTIONS]
+    undone = next((i for i in work if not done(i)), None)
+    candidates = [i for i in (controls[0] if controls else None, undone) if i is not None]
+    if candidates:
+        return min(candidates)
+    return work[-1] if work else 0
