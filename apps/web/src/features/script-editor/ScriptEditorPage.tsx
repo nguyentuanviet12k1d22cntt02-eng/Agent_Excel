@@ -11,6 +11,7 @@ import { ErrorAlert } from "@/components/ErrorAlert";
 import { Loading } from "@/components/Loading";
 import { Modal } from "@/components/Modal";
 import { useExercise } from "@/features/materials/materialsApi";
+import { ReviewActions } from "@/features/publishing/ReviewActions";
 import { clearLegacyEditorStorage } from "@/lib/legacyEditorStorage";
 
 import { AddStepDialog } from "./AddStepDialog";
@@ -50,7 +51,15 @@ import {
 import { StepDetailEditor } from "./StepDetailEditor";
 import { HintsEditor } from "./HintsEditor";
 import { FeedbackEditor } from "./FeedbackEditor";
-import { feedbackCodes, stepFeedback, stepSignals, withFeedback, withSignals } from "./feedback";
+import {
+  feedbackCodes,
+  stepFeedback,
+  stepSignals,
+  stepsWithoutAutoCheck,
+  withFeedback,
+  withSignals,
+} from "./feedback";
+import { NoAutoCheckNotice } from "./NoAutoCheckNotice";
 import { SignalsEditor } from "./SignalsEditor";
 import { changeStep, withHint } from "./hints";
 import { useDraftSync } from "./useDraftSync";
@@ -161,6 +170,7 @@ function AuthoringEditor({ exercise, initial }: { exercise: Exercise; initial: A
   ];
   const errors = issues.filter((issue) => issue.level === "error");
   const errorCounts = useMemo(() => errorCountByStep(doc, issues), [doc, issues]);
+  const withoutAutoCheck = useMemo(() => stepsWithoutAutoCheck(doc), [doc]);
   const unsaved = status === "dirty" || status === "saving" || status === "error";
   const busy = finalizing || discarding;
   const blocker = useBlocker(
@@ -393,6 +403,10 @@ function AuthoringEditor({ exercise, initial }: { exercise: Exercise; initial: A
         )}
         <ErrorAlert error={actionError} />
         {adding && <ErrorAlert error={preview.error} />}
+        <NoAutoCheckNotice
+          steps={withoutAutoCheck}
+          onOpen={(index) => setSelectedId(view.steps[index]?.id ?? null)}
+        />
         {errors.length > 0 && (
           <div
             ref={problemsRef}
@@ -703,9 +717,14 @@ function VersionDiagram({
             <button type="button" className="btn" onClick={() => setRunningInExcel(true)}>
               ▶ Chạy thử trên Desktop
             </button>
+            <ReviewActions
+              version={version}
+              exercise={exercise}
+              withoutAutoCheck={stepsWithoutAutoCheck(authoring)}
+            />
             <button
               type="button"
-              className="btn btn--primary"
+              className="btn"
               disabled={fromVersion.isPending}
               onClick={() => edit(false)}
               title="Mở bản này thành bản đang soạn để sửa; lưu lại sẽ thành bản kịch bản mới"

@@ -109,3 +109,19 @@ export function withSignals(step: AuthoringStep, signals: StepSignals): Authorin
   );
   return Object.keys(kept).length > 0 ? { ...rest, signals: kept } : rest;
 }
+
+// ---------------------------------------------------------------- bước không tự kiểm (GĐ3 bước 3.5)
+
+/** Bước có ít nhất một điều kiện gia sư tự chấm được (không chỉ nút Đã xong). */
+export function hasAutoCheck(step: AuthoringStep): boolean {
+  return stepCheckTypes(step).some((type) => type !== "observation_only");
+}
+
+/** Các bước chỉ dựa vào nút Đã xong, theo thứ tự trên sơ đồ (giống cảnh báo `no_auto_check` khi biên dịch). */
+export function stepsWithoutAutoCheck(doc: AuthoringDoc): { index: number; title: string }[] {
+  return doc.groups
+    .flatMap((group) => group.steps)
+    .flatMap((step, index) =>
+      hasAutoCheck(step) ? [] : [{ index, title: step.title?.trim() || "Bước chưa có tên" }],
+    );
+}

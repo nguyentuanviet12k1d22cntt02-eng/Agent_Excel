@@ -242,10 +242,13 @@ class _StepCompiler:
             parent.error(Code.TASK_MISSING, f"{path}/blocks", "Bước chưa có khối Yêu cầu bước.")
         if not self.cells:
             parent.error(Code.TARGET_MISSING, f"{path}/blocks", "Bước chưa có vùng ô nào (khối Chọn vùng).")
-        if not self.checks:
+        if all(check.get("type") == "observation_only" for check in self.checks):
+            # Bước chỉ dựa vào nút Đã xong (không điều kiện nào, hoặc chỉ khối Xác nhận): gia sư không biết
+            # học viên làm đúng hay chưa. Chỉ nhắc, vì bước quan sát (đọc, nhìn) là hợp lệ.
             parent.warn(
                 Code.NO_AUTO_CHECK, path, "Bước chưa có kiểm chứng tự động: học viên chỉ bấm Đã xong."
             )
+        if not self.checks:
             self.checks.append({"type": "observation_only", "confirm_text": DEFAULT_CONFIRM_TEXT})
             self.source(f"/checks/{len(self.checks) - 1}", path)
 
