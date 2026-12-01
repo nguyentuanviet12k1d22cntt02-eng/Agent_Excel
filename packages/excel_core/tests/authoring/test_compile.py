@@ -136,3 +136,34 @@ def test_bai_07_example_compiles_and_passes_self_check_on_its_workbooks(tmp_path
     ]
     report = self_check_files(script, *bai_07_workbooks(tmp_path))
     assert report.ok, report.errors
+
+
+def test_bai_06_built_only_from_blocks_passes_self_check_on_the_procedure_workbooks():
+    # GĐ4 bước 4.2: bài quy trình soạn chỉ bằng khối (chọn cột, nút, thao tác cấu trúc, Red Flag đề xuất)
+    from pathlib import Path
+
+    from excel_core.script import self_check_files
+
+    doc = json.loads((V1 / "examples" / "bai-06-quy-trinh.json").read_text(encoding="utf-8"))
+    kinds = {block["kind"] for group in doc["groups"] for step in group["steps"] for block in step["blocks"]}
+    assert kinds == {"task", "range", "lines", "ribbon", "operation", "checkpoint"}
+    result = compile_authoring(doc, "bai-06-thu")
+    assert result.issues == ()
+    script = result.script
+    assert [step["operation"]["action"] for step in script["steps"]] == [
+        "unhide",
+        "insert",
+        "hide",
+        "resize",
+        "unhide",
+        "delete",
+    ]
+    assert script["steps"][5]["guide"][0] == {
+        "action": "select",
+        "axis": "cols",
+        "lines": ["D", "E", "H"],
+        "text": "Chọn tiêu đề cột D → E, giữ Ctrl rồi chọn thêm cột H",
+    }
+    folder = Path(__file__).resolve().parents[1] / "fixtures" / "quy-trinh" / "b01"
+    report = self_check_files(script, folder / "de.xlsx", folder / "dap-an.xlsx")
+    assert report.ok, report.errors

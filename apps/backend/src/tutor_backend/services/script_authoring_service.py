@@ -18,11 +18,17 @@ from excel_core.address import (
     parse_rows,
 )
 from excel_core.diff import LAYOUT_KINDS, Change, ChangeKind, diff_workbooks, pair_request
-from excel_core.readers import read_workbook
+from excel_core.procedure import ProcedureError
+from excel_core.readers import full_request, read_workbook
 from excel_core.script import validate_script
+from excel_core.script.operation_preview import OperationStep, from_a1, preview_operation
 from excel_core.script.suggestions import suggest_checks
+from tutor_backend.core.errors import InvalidError
 from tutor_backend.models import Exercise
 from tutor_backend.schemas.script_authoring import (
+    OperationChange,
+    OperationPreviewOut,
+    OperationPreviewRequest,
     ScriptTransferPreview,
     ScriptTransferRequest,
     WorkbookChange,
@@ -113,6 +119,31 @@ def workbook_suggestions(
         sheets=list(dict.fromkeys(change.sheet for change in diff)),
         next_offset=next_offset if next_offset < len(matches) else None,
         changes=rows,
+    )
+
+
+def operation_preview(
+    store: FileStore, exercise: Exercise, body: OperationPreviewRequest
+) -> OperationPreviewOut:
+    """Làm lần lượt các thao tác cấu trúc trên file đề tới thao tác đang soạn (GĐ4 bước 4.2): trạng thái sau
+    thao tác và điều kiện đề xuất cho Red Flag. Thao tác không làm được thì 422 `operation_invalid`."""
+    starter_path = store.path(exercise.starter_file_path)
+    solution_path = store.path(exercise.solution_file_path)
+    starter = read_workbook(starter_path, from_a1(full_request(starter_path)))
+    solution = read_workbook(solution_path, from_a1(full_request(solution_path)))
+    steps = [OperationStep(item.sheet, item.operation) for item in body.operations]
+    try:
+        result = preview_operation(starter, solution, steps, body.index)
+    except (ProcedureError, ValueError, TypeError) as exc:
+        raise InvalidError(str(exc), code="operation_invalid") from exc
+    return OperationPreviewOut(
+        sheet=result.sheet,
+        operation=result.operation,
+        changes=[
+            OperationChange(kind=c.kind.value, range=c.range, before=c.before[:250], after=c.after[:250])
+            for c in result.changes
+        ],
+        checks=list(result.checks),
     )
 
 

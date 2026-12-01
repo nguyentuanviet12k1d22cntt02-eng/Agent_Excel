@@ -155,3 +155,18 @@ export function useDraftFromVersion(exerciseId: string) {
     onSuccess: (draft) => client.setQueryData(queryKeys.scriptDraft(exerciseId), draft),
   });
 }
+
+export type OperationPreview = components["schemas"]["OperationPreview"];
+
+/** Xem trước thao tác cấu trúc: trạng thái sau thao tác và điều kiện đề xuất cho Red Flag (GĐ4 bước 4.2). */
+export function useOperationPreview(exerciseId: string) {
+  return useMutation({
+    mutationFn: (body: components["schemas"]["OperationPreviewRequest"]) =>
+      unwrap(
+        api.POST("/exercises/{exercise_id}/operation-preview", {
+          params: { path: { exercise_id: exerciseId } },
+          body,
+        }),
+      ),
+  });
+}

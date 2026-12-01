@@ -4065,6 +4065,521 @@
      ]
     }
    }
+  },
+  {
+   "name": "khoi-thao-tac-an-cot",
+   "doc": {
+    "format": "authoring/1",
+    "exercise": {
+     "title": "T",
+     "sheet": "S"
+    },
+    "groups": [
+     {
+      "id": "g1",
+      "sheet": "S",
+      "steps": [
+       {
+        "id": "s1",
+        "title": "Bước 1",
+        "blocks": [
+         {
+          "id": "bo00001",
+          "kind": "task",
+          "text": "Ẩn cột."
+         },
+         {
+          "id": "bo00002",
+          "kind": "range",
+          "range": "D2:H10",
+          "in_guide": false
+         },
+         {
+          "id": "bo00003",
+          "kind": "lines",
+          "axis": "cols",
+          "lines": [
+           "D"
+          ]
+         },
+         {
+          "id": "bo00004",
+          "kind": "operation",
+          "action": "hide",
+          "axis": "cols",
+          "lines": [
+           "d"
+          ]
+         },
+         {
+          "id": "bo00099",
+          "kind": "verify",
+          "criteria": [
+           {
+            "type": "row_col_hidden",
+            "cols": "D",
+            "hidden": true
+           }
+          ]
+         }
+        ],
+        "hints": {
+         "1": {
+          "text": "Nhắc mục tiêu."
+         },
+         "2": {
+          "text": "Nêu công cụ."
+         }
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "expect": {
+    "errors": [],
+    "warnings": [],
+    "values": {
+     "/steps/0/guide": [
+      {
+       "action": "select",
+       "axis": "cols",
+       "lines": [
+        "D"
+       ],
+       "text": "Chọn cột D."
+      }
+     ],
+     "/steps/0/targets": {
+      "cells": [
+       {
+        "range": "D2:H10",
+        "role": "target"
+       }
+      ]
+     },
+     "/steps/0/operation": {
+      "action": "hide",
+      "axis": "cols",
+      "lines": [
+       "D"
+      ]
+     },
+     "/steps/0/hints/2/highlight": [
+      {
+       "cells": {
+        "range": "D2:H10",
+        "role": "target"
+       }
+      }
+     ],
+     "/steps/0/hints/3/actions": [
+      "Chọn cột D."
+     ]
+    }
+   }
+  },
+  {
+   "name": "khoi-thao-tac-chen-hai-cot",
+   "doc": {
+    "format": "authoring/1",
+    "exercise": {
+     "title": "T",
+     "sheet": "S"
+    },
+    "groups": [
+     {
+      "id": "g1",
+      "sheet": "S",
+      "steps": [
+       {
+        "id": "s1",
+        "title": "Bước 1",
+        "blocks": [
+         {
+          "id": "bo10001",
+          "kind": "task",
+          "text": "Ẩn cột."
+         },
+         {
+          "id": "bo10002",
+          "kind": "range",
+          "range": "D2:H10",
+          "in_guide": false
+         },
+         {
+          "id": "bo10003",
+          "kind": "operation",
+          "action": "insert",
+          "axis": "cols",
+          "lines": [
+           "H"
+          ],
+          "count": 2
+         },
+         {
+          "id": "bo10099",
+          "kind": "verify",
+          "criteria": [
+           {
+            "type": "row_col_hidden",
+            "cols": "D",
+            "hidden": true
+           }
+          ]
+         }
+        ],
+        "hints": {
+         "1": {
+          "text": "Nhắc mục tiêu."
+         },
+         "2": {
+          "text": "Nêu công cụ."
+         }
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "expect": {
+    "errors": [],
+    "warnings": [],
+    "values": {
+     "/steps/0/targets": {
+      "cells": [
+       {
+        "range": "D2:H10",
+        "role": "target"
+       }
+      ]
+     },
+     "/steps/0/operation": {
+      "action": "insert",
+      "axis": "cols",
+      "lines": [
+       "H"
+      ],
+      "count": 2
+     },
+     "/steps/0/hints/2/highlight": [
+      {
+       "cells": {
+        "range": "D2:H10",
+        "role": "target"
+       }
+      }
+     ],
+     "/steps/0/hints/3/actions": [
+      "Ẩn cột."
+     ]
+    }
+   }
+  },
+  {
+   "name": "khoi-thao-tac-chen-nhieu-vi-tri",
+   "doc": {
+    "format": "authoring/1",
+    "exercise": {
+     "title": "T",
+     "sheet": "S"
+    },
+    "groups": [
+     {
+      "id": "g1",
+      "sheet": "S",
+      "steps": [
+       {
+        "id": "s1",
+        "title": "Bước 1",
+        "blocks": [
+         {
+          "id": "bo20001",
+          "kind": "task",
+          "text": "Ẩn cột."
+         },
+         {
+          "id": "bo20002",
+          "kind": "range",
+          "range": "D2:H10",
+          "in_guide": false
+         },
+         {
+          "id": "bo20003",
+          "kind": "operation",
+          "action": "insert",
+          "axis": "cols",
+          "lines": [
+           "H",
+           "J"
+          ]
+         },
+         {
+          "id": "bo20099",
+          "kind": "verify",
+          "criteria": [
+           {
+            "type": "row_col_hidden",
+            "cols": "D",
+            "hidden": true
+           }
+          ]
+         }
+        ],
+        "hints": {
+         "1": {
+          "text": "Nhắc mục tiêu."
+         },
+         "2": {
+          "text": "Nêu công cụ."
+         }
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "expect": {
+    "errors": [
+     [
+      "range_invalid",
+      "/groups/0/steps/0/blocks/2/lines"
+     ]
+    ],
+    "warnings": [],
+    "values": {}
+   }
+  },
+  {
+   "name": "khoi-thao-tac-doi-kich-thuoc-thieu-so-do",
+   "doc": {
+    "format": "authoring/1",
+    "exercise": {
+     "title": "T",
+     "sheet": "S"
+    },
+    "groups": [
+     {
+      "id": "g1",
+      "sheet": "S",
+      "steps": [
+       {
+        "id": "s1",
+        "title": "Bước 1",
+        "blocks": [
+         {
+          "id": "bo30001",
+          "kind": "task",
+          "text": "Ẩn cột."
+         },
+         {
+          "id": "bo30002",
+          "kind": "range",
+          "range": "D2:H10",
+          "in_guide": false
+         },
+         {
+          "id": "bo30003",
+          "kind": "operation",
+          "action": "resize",
+          "axis": "rows",
+          "lines": [
+           "3",
+           "4"
+          ],
+          "sizes": {
+           "3": 30
+          }
+         },
+         {
+          "id": "bo30099",
+          "kind": "verify",
+          "criteria": [
+           {
+            "type": "row_col_hidden",
+            "cols": "D",
+            "hidden": true
+           }
+          ]
+         }
+        ],
+        "hints": {
+         "1": {
+          "text": "Nhắc mục tiêu."
+         },
+         "2": {
+          "text": "Nêu công cụ."
+         }
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "expect": {
+    "errors": [
+     [
+      "field_missing",
+      "/groups/0/steps/0/blocks/2/sizes"
+     ]
+    ],
+    "warnings": [],
+    "values": {}
+   }
+  },
+  {
+   "name": "khoi-thao-tac-thieu-hanh-dong",
+   "doc": {
+    "format": "authoring/1",
+    "exercise": {
+     "title": "T",
+     "sheet": "S"
+    },
+    "groups": [
+     {
+      "id": "g1",
+      "sheet": "S",
+      "steps": [
+       {
+        "id": "s1",
+        "title": "Bước 1",
+        "blocks": [
+         {
+          "id": "bo40001",
+          "kind": "task",
+          "text": "Ẩn cột."
+         },
+         {
+          "id": "bo40002",
+          "kind": "range",
+          "range": "D2:H10",
+          "in_guide": false
+         },
+         {
+          "id": "bo40003",
+          "kind": "operation",
+          "axis": "cols",
+          "lines": [
+           "D"
+          ]
+         },
+         {
+          "id": "bo40099",
+          "kind": "verify",
+          "criteria": [
+           {
+            "type": "row_col_hidden",
+            "cols": "D",
+            "hidden": true
+           }
+          ]
+         }
+        ],
+        "hints": {
+         "1": {
+          "text": "Nhắc mục tiêu."
+         },
+         "2": {
+          "text": "Nêu công cụ."
+         }
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "expect": {
+    "errors": [
+     [
+      "field_missing",
+      "/groups/0/steps/0/blocks/2/action"
+     ]
+    ],
+    "warnings": [],
+    "values": {}
+   }
+  },
+  {
+   "name": "hai-khoi-thao-tac",
+   "doc": {
+    "format": "authoring/1",
+    "exercise": {
+     "title": "T",
+     "sheet": "S"
+    },
+    "groups": [
+     {
+      "id": "g1",
+      "sheet": "S",
+      "steps": [
+       {
+        "id": "s1",
+        "title": "Bước 1",
+        "blocks": [
+         {
+          "id": "bo50001",
+          "kind": "task",
+          "text": "Ẩn cột."
+         },
+         {
+          "id": "bo50002",
+          "kind": "range",
+          "range": "D2:H10",
+          "in_guide": false
+         },
+         {
+          "id": "bo50003",
+          "kind": "operation",
+          "action": "hide",
+          "axis": "cols",
+          "lines": [
+           "D"
+          ]
+         },
+         {
+          "id": "bo50004",
+          "kind": "operation",
+          "action": "unhide",
+          "axis": "cols",
+          "lines": [
+           "E"
+          ]
+         },
+         {
+          "id": "bo50099",
+          "kind": "verify",
+          "criteria": [
+           {
+            "type": "row_col_hidden",
+            "cols": "D",
+            "hidden": true
+           }
+          ]
+         }
+        ],
+        "hints": {
+         "1": {
+          "text": "Nhắc mục tiêu."
+         },
+         "2": {
+          "text": "Nêu công cụ."
+         }
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "expect": {
+    "errors": [
+     [
+      "operation_duplicate",
+      "/groups/0/steps/0/blocks/3"
+     ]
+    ],
+    "warnings": [],
+    "values": {}
+   }
   }
  ]
 }

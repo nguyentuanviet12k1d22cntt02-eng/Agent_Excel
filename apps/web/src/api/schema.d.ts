@@ -1051,6 +1051,55 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/exercises/{exercise_id}/operation-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                exercise_id: components["parameters"]["ExerciseId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Xem trước thao tác cấu trúc (ẩn, hiện, chèn, xóa, đổi kích thước) khi soạn thủ công
+         * @description Làm lần lượt các thao tác trên file đề tới thao tác thứ `index`, trả trạng thái trước → sau và điều kiện đề xuất cho Red Flag (đạt sau thao tác, trượt trước thao tác). Thao tác đổi kích thước thiếu số đo thì lấy theo đáp án. Thao tác không làm được trả 422 `operation_invalid`.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    exercise_id: components["parameters"]["ExerciseId"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["OperationPreviewRequest"];
+                };
+            };
+            responses: {
+                /** @description Trạng thái sau thao tác và điều kiện đề xuất */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OperationPreview"];
+                    };
+                };
+                404: components["responses"]["NotFound"];
+                422: components["responses"]["Invalid"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/exercises/{exercise_id}/script-transfer-preview": {
         parameters: {
             query?: never;
@@ -2268,6 +2317,32 @@ export interface components {
             path: string;
             message: string;
             block_id?: string | null;
+        };
+        OperationPreviewRequest: {
+            operations: {
+                sheet: string;
+                /** @description Như `step.operation` của kịch bản v1 */
+                operation: {
+                    [key: string]: unknown;
+                };
+            }[];
+            index: number;
+        };
+        OperationPreview: {
+            sheet: string;
+            /** @description Thao tác đã điền kích thước còn thiếu theo đáp án */
+            operation: {
+                [key: string]: unknown;
+            };
+            changes: {
+                kind: string;
+                range: string | null;
+                before: string;
+                after: string;
+            }[];
+            checks: {
+                [key: string]: unknown;
+            }[];
         };
         WorkbookSuggestions: {
             total: number;

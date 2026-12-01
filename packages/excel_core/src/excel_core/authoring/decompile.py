@@ -2,8 +2,8 @@
 
 Dùng khi mở phiên bản cũ chưa có tài liệu soạn và khi nhập JSON. Yêu cầu: biên dịch lại ra đúng kịch bản cũ
 (`compile_authoring(decompile_script(s)) == s`, bỏ qua danh sách rỗng tùy chọn). Chọn cột/dòng thành khối
-`lines`, quan sát nút thành khối Ribbon có `observe`; phần chưa có khối tương ứng (thao tác cấu trúc) giữ
-nguyên văn trong khối `raw`.
+`lines`, quan sát nút thành khối Ribbon có `observe`, thao tác cấu trúc thành khối `operation`; phần chưa
+có khối tương ứng giữ nguyên văn trong khối `raw`.
 
 Bố cục khối của một bước: Yêu cầu bước, thông báo, rồi luồng thao tác theo `guide` (Red Flag xen đúng vị trí
 `after`, chỉ trỏ điều kiện qua `uses`), rồi vùng và nút không vào luồng, rồi các khối giữ điều kiện theo đúng
@@ -130,7 +130,12 @@ def _step(step: Mapping[str, Any], ids: _BlockIds) -> Json:
         )
     blocks += _flow(step, ids)
     if "operation" in step:
-        blocks.append({"id": ids(), "kind": "raw", "operation": step["operation"]})
+        operation = step["operation"]
+        block = {"id": ids(), "kind": "operation", **{k: operation[k] for k in ("action", "axis", "lines")}}
+        for key in ("count", "sizes"):
+            if key in operation:
+                block[key] = operation[key]
+        blocks.append(block)
     blocks += _check_blocks(step["checks"], ids)
 
     out: Json = {"id": step["id"], "title": step["title"]}

@@ -4,7 +4,16 @@ import { parseRange } from "@/lib/a1";
 import { type Criterion, newCriterion } from "./criteriaCatalog";
 
 export type StepNodeKind =
-  "notice" | "sheet" | "function" | "range" | "lines" | "checkpoint" | "verify" | "confirm" | "question";
+  | "notice"
+  | "sheet"
+  | "function"
+  | "range"
+  | "lines"
+  | "operation"
+  | "checkpoint"
+  | "verify"
+  | "confirm"
+  | "question";
 
 /** Khối của tài liệu soạn chưa có biểu mẫu trên Web (phần giữ nguyên từ kịch bản cũ): chỉ đọc. */
 export type LockedBlockKind = "raw";
@@ -51,6 +60,21 @@ export interface LinesNode {
   axis: "cols" | "rows";
   lines: string[];
   instruction: string;
+}
+
+export type OperationAction = "hide" | "unhide" | "insert" | "delete" | "resize";
+
+/** Thao tác cấu trúc của bước (`step.operation`): ẩn, hiện, chèn, xóa, đổi kích thước dòng/cột. */
+export interface OperationNode {
+  id: string;
+  kind: "operation";
+  action: OperationAction;
+  axis: "cols" | "rows";
+  lines: string[];
+  /** Chèn: số dòng/cột chèn (mặc định 1). */
+  count?: number;
+  /** Đổi kích thước: số đo sau thao tác theo từng dòng/cột. */
+  sizes: Record<string, number>;
 }
 
 export interface RangeNode {
@@ -154,6 +178,7 @@ export type StepContentNode =
   | FunctionNode
   | RangeNode
   | LinesNode
+  | OperationNode
   | CheckpointNode
   | VerifyNode
   | ConfirmNode
@@ -180,6 +205,11 @@ export const NODE_KIND_META: Record<StepNodeKind, { label: string; shortDesc: st
   range: {
     label: "Chọn vùng",
     shortDesc: "Chỉ định trang tính và vùng ô mục tiêu hoặc dữ liệu tham chiếu.",
+  },
+  operation: {
+    label: "Thao tác cấu trúc",
+    shortDesc:
+      "Ẩn, hiện, chèn, xóa hoặc đổi kích thước cột/dòng theo đề; xem trạng thái sau thao tác và đề xuất Red Flag.",
   },
   lines: {
     label: "Chọn cột/dòng",
@@ -287,6 +317,18 @@ export function createDefaultNode(
   if (kind === "lines") {
     return { id, kind: "lines", axis: "cols", lines: [], instruction: "" };
   }
+  if (kind === "operation") {
+    // Thường đi ngay sau khối Chọn cột/dòng của cùng thao tác: lấy sẵn trục và danh sách
+    const select = nodes.findLast((n) => n.kind === "lines");
+    return {
+      id,
+      kind: "operation",
+      action: "hide",
+      axis: select?.kind === "lines" ? select.axis : "cols",
+      lines: select?.kind === "lines" ? [...select.lines] : [],
+      sizes: {},
+    };
+  }
   if (kind === "confirm") {
     return { id, kind: "confirm", confirmText: "Quan sát xong thì bấm Đã xong để tiếp tục." };
   }
@@ -332,6 +374,14 @@ export function createDefaultNode(
 }
 
 export const MAX_CHECKPOINTS = 8;
+
+export const OPERATION_LABELS: Record<OperationAction, string> = {
+  hide: "Ẩn",
+  unhide: "Hiện",
+  insert: "Chèn",
+  delete: "Xóa",
+  resize: "Đổi kích thước",
+};
 
 const LOCKED_LABELS: Record<LockedBlockKind, string> = { raw: "Phần giữ nguyên từ bản cũ" };
 
@@ -386,6 +436,17 @@ export function summarizeNode(node: StepContentNode): { tag: string; title: stri
       tag: "Chọn trang tính",
       title: node.sheet.trim() || "(Chưa chọn trang tính)",
       meta: "Bấm tab ở đáy cửa sổ Excel",
+    };
+  }
+  if (node.kind === "operation") {
+    const what = node.axis === "cols" ? "cột" : "dòng";
+    return {
+      tag: "Thao tác cấu trúc",
+      title: `${OPERATION_LABELS[node.action]} ${what} ${node.lines.join(", ") || "…"}`,
+      meta:
+        node.action === "insert"
+          ? `Chèn ${String(node.count ?? 1)} ${what} vào trước`
+          : "Theo bố cục lúc làm bước",
     };
   }
   if (node.kind === "lines") {

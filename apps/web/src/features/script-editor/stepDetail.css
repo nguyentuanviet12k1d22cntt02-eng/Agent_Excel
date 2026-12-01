@@ -1619,3 +1619,8 @@ details.node-config__gate-rules[open] > summary {
   gap: 6px;
   font-size: 0.875rem;
 }
+
+/* Thao tác cấu trúc (GĐ4 bước 4.2) */
+.operation-config__size {
+  width: 7rem;
+}

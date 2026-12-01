@@ -14,6 +14,7 @@ const CONTROL_PATTERN = /^[A-Za-z][A-Za-z0-9_]{1,63}$/;
 /** Ô trong bảng cấu hình khối có thể bị thiếu / sai (để tô đỏ đúng ô). */
 export type NodeField =
   | "lines"
+  | "sizes"
   | "message"
   | "anchor"
   | "sheet"
@@ -53,6 +54,18 @@ export function nodeProblems(node: StepContentNode): NodeProblem[] {
   if (node.kind === "lines") {
     const problem = linesProblem(node.lines, node.axis);
     return problem ? [{ field: "lines", message: problem }] : [];
+  }
+  if (node.kind === "operation") {
+    const problem = linesProblem(node.lines, node.axis);
+    if (problem) return [{ field: "lines", message: problem }];
+    if (node.action === "insert" && node.lines.length !== 1) {
+      return [{ field: "lines", message: "Chèn: chỉ ghi một cột/dòng (chèn vào trước cột/dòng đó)." }];
+    }
+    const missing = node.lines.filter((line) => !((node.sizes[line] ?? 0) > 0));
+    if (node.action === "resize" && missing.length > 0) {
+      return [{ field: "sizes", message: `Chưa có kích thước mong đợi của ${missing.join(", ")}.` }];
+    }
+    return [];
   }
   if (node.kind === "locked") return [];
   if (node.kind === "confirm") {
@@ -133,7 +146,8 @@ export function fieldOfPath(path: string): NodeField {
   if (last === "answer") return "answer";
   if (last === "fail_message") return "failMessage";
   if (last === "control" || last === "tab") return "control";
-  if (last === "lines" || last === "axis") return "lines";
+  if (last === "lines" || last === "axis" || last === "action") return "lines";
+  if (named.includes("sizes")) return "sizes";
   if (last === "sheet") return "sheet";
   if (last === "range" || last === "blocks") return "range";
   if (named.includes("criteria") || named.includes("uses") || named.includes("checks")) return "criteria";

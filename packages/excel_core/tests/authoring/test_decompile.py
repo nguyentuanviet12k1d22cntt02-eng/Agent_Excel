@@ -73,15 +73,23 @@ def test_b22_becomes_editable_blocks_not_raw():
     assert doc["emit_sheet_groups"] is False  # b22 cũ chưa có sheet_groups
 
 
-def test_procedure_steps_select_columns_with_lines_blocks_and_keep_only_the_operation_raw():
-    # GĐ4 bước 4.1: chọn cột/dòng (kể cả không liền nhau như D, E, H) là khối sửa được
+def test_procedure_script_becomes_editable_blocks_without_raw():
+    # GĐ4 bước 4.1–4.2: chọn cột/dòng (kể cả D, E, H không liền nhau) và thao tác cấu trúc là khối sửa được
     script = json.loads(
         (AUTHORING / "conformance" / "decompile" / "quy-trinh-b01.json").read_text(encoding="utf-8")
     )
     steps = [step for group in decompile_script(script)["groups"] for step in group["steps"]]
-    for step in steps:
-        raws = [block for block in step["blocks"] if block["kind"] == "raw"]
-        assert [set(block) - {"id", "kind"} for block in raws] == [{"operation"}]
+    assert not [block for step in steps for block in step["blocks"] if block["kind"] == "raw"]
+    operations = [block for step in steps for block in step["blocks"] if block["kind"] == "operation"]
+    assert [(block["action"], block["lines"]) for block in operations] == [
+        ("unhide", ["E"]),
+        ("insert", ["H"]),
+        ("hide", ["H"]),
+        ("resize", ["I", "J"]),
+        ("unhide", ["H"]),
+        ("delete", ["D", "E", "H"]),
+    ]
+    assert operations[3]["sizes"] == {"I": 14.92, "J": 14.92}
     last = [block for block in steps[-1]["blocks"] if block["kind"] == "lines"]
     assert last == [
         {

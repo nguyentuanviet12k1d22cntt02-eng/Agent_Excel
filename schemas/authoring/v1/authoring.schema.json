@@ -330,7 +330,7 @@
       }
     },
     "block": {
-      "description": "Một khối trên sơ đồ của bước. Loại khối sẽ được thêm dần theo kế hoạch (operation, formula, fill, dialog...). Chọn định nghĩa theo kind (if/then) để báo lỗi đúng loại khối.",
+      "description": "Một khối trên sơ đồ của bước. Loại khối sẽ được thêm dần theo kế hoạch (formula, fill, dialog...). Chọn định nghĩa theo kind (if/then) để báo lỗi đúng loại khối.",
       "type": "object",
       "required": ["id", "kind"],
       "properties": {
@@ -342,6 +342,7 @@
             "range",
             "ribbon",
             "lines",
+            "operation",
             "checkpoint",
             "verify",
             "confirm",
@@ -421,6 +422,18 @@
           },
           "then": {
             "$ref": "#/$defs/block_lines"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "operation"
+              }
+            }
+          },
+          "then": {
+            "$ref": "#/$defs/block_operation"
           }
         },
         {
@@ -645,6 +658,47 @@
         },
         "instruction": {
           "$ref": "#/$defs/text"
+        }
+      }
+    },
+    "block_operation": {
+      "description": "Thao tác cấu trúc của bước (step.operation của v1): ẩn, hiện, chèn, xóa, đổi kích thước dòng/cột, ghi theo bố cục lúc làm bước. Mỗi bước tối đa một khối này.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "kind"],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/block_id"
+        },
+        "kind": {
+          "const": "operation"
+        },
+        "action": {
+          "enum": ["hide", "unhide", "insert", "delete", "resize"]
+        },
+        "axis": {
+          "enum": ["cols", "rows"]
+        },
+        "lines": {
+          "type": "array",
+          "maxItems": 50,
+          "items": {
+            "type": "string",
+            "maxLength": 8
+          }
+        },
+        "count": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
+        },
+        "sizes": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1000
+          }
         }
       }
     },
