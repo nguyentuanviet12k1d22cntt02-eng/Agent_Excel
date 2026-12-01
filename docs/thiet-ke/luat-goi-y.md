@@ -54,7 +54,7 @@
 | `COOLDOWN` | 20 s | — | Khoảng cách tối thiểu giữa hai lần gia sư **tự** lên tiếng |
 | `ESCALATE_GAP` | 15 s | — | Không tăng hai cấp liên tiếp trong khoảng này |
 
-Mọi tham số nằm trong một file cấu hình của Desktop (`agent/policy.py`), **ghi vào nhật ký mỗi phiên** để phân tích thực nghiệm biết phiên đó chạy với tham số nào.
+Phần tín hiệu của bước (R1, R3, R8, R11, giãn cách, `IDLE_FIRST`, `IDLE_NEXT`, `MAX_AUTO_LEVEL`, `COOLDOWN`) đã cài cho chạy thử ở `apps/desktop/src/tutor_desktop/agent/hint_policy.py` (GĐ3 bước 3.4). Mọi tham số nằm trong một file cấu hình của Desktop (`agent/policy.py`), **ghi vào nhật ký mỗi phiên** để phân tích thực nghiệm biết phiên đó chạy với tham số nào.
 
 ## 4. Luật (xét theo thứ tự ưu tiên, dừng ở luật đầu tiên khớp)
 

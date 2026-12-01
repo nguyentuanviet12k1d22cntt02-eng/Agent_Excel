@@ -50,7 +50,8 @@ import {
 import { StepDetailEditor } from "./StepDetailEditor";
 import { HintsEditor } from "./HintsEditor";
 import { FeedbackEditor } from "./FeedbackEditor";
-import { feedbackCodes, stepFeedback, withFeedback } from "./feedback";
+import { feedbackCodes, stepFeedback, stepSignals, withFeedback, withSignals } from "./feedback";
+import { SignalsEditor } from "./SignalsEditor";
 import { changeStep, withHint } from "./hints";
 import { useDraftSync } from "./useDraftSync";
 
@@ -479,6 +480,18 @@ function AuthoringEditor({ exercise, initial }: { exercise: Exercise; initial: A
           issues={issues.filter((issue) => issueStepIndex(doc, issue.path) === activeIndex)}
           onChange={(items) =>
             update((current) => changeStep(current, activeIndex, (step) => withFeedback(step, items)))
+          }
+        />
+      )}
+      {activeStep && steps[activeIndex] && (
+        <SignalsEditor
+          stepIndex={activeIndex}
+          signals={stepSignals(steps[activeIndex].step)}
+          codes={feedbackCodes(doc, steps[activeIndex].step)}
+          readOnly={busy}
+          issues={issues.filter((issue) => issueStepIndex(doc, issue.path) === activeIndex)}
+          onChange={(signals) =>
+            update((current) => changeStep(current, activeIndex, (step) => withSignals(step, signals)))
           }
         />
       )}
