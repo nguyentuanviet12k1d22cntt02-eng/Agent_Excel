@@ -306,6 +306,108 @@
       "name": "nguồn trích dẫn không có",
       "set": [["/steps/0/reference_ids", ["khong_co"]]],
       "expect": ["/steps/0"]
+    },
+    {
+      "name": "thao tác hộp thoại đúng danh mục",
+      "set": [
+        [
+          "/steps/0/guide",
+          [
+            {
+              "action": "dialog",
+              "text": "Làm trong hộp thoại.",
+              "dialog": "FormatCells",
+              "control": "category_currency"
+            }
+          ]
+        ]
+      ],
+      "expect": []
+    },
+    {
+      "name": "hộp thoại không có trong danh mục",
+      "set": [
+        [
+          "/steps/0/guide",
+          [
+            {
+              "action": "dialog",
+              "text": "Làm trong hộp thoại.",
+              "dialog": "Khong",
+              "control": "ok"
+            }
+          ]
+        ]
+      ],
+      "expect": ["/steps/0/guide/0"]
+    },
+    {
+      "name": "điều khiển không có trong hộp thoại",
+      "set": [
+        [
+          "/steps/0/guide",
+          [
+            {
+              "action": "dialog",
+              "text": "Làm trong hộp thoại.",
+              "dialog": "FormatCells",
+              "control": "khong_co"
+            }
+          ]
+        ]
+      ],
+      "expect": ["/steps/0/guide/0"]
+    },
+    {
+      "name": "tab không có trong hộp thoại",
+      "set": [
+        [
+          "/steps/0/guide",
+          [
+            {
+              "action": "dialog",
+              "text": "Làm trong hộp thoại.",
+              "dialog": "FormatCells",
+              "tab": "khong_co"
+            }
+          ]
+        ]
+      ],
+      "expect": ["/steps/0/guide/0"]
+    },
+    {
+      "name": "điều khiển nằm ở tab khác",
+      "set": [
+        [
+          "/steps/0/guide",
+          [
+            {
+              "action": "dialog",
+              "text": "Làm trong hộp thoại.",
+              "dialog": "FormatCells",
+              "tab": "border",
+              "control": "category_currency"
+            }
+          ]
+        ]
+      ],
+      "expect": ["/steps/0/guide/0"]
+    },
+    {
+      "name": "thao tác hộp thoại thiếu tab và điều khiển",
+      "set": [
+        [
+          "/steps/0/guide",
+          [
+            {
+              "action": "dialog",
+              "text": "Làm trong hộp thoại.",
+              "dialog": "FormatCells"
+            }
+          ]
+        ]
+      ],
+      "expect": ["/steps/0/guide/0"]
     }
   ]
 }

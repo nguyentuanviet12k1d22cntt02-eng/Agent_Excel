@@ -11,6 +11,7 @@ import schema from "@schemas/tutor-script/v1/tutor-script.schema.json";
 import type { Script, Step } from "@/api/types";
 import { parseRange } from "@/lib/a1";
 
+import { findDialog, findDialogControl, findDialogTab } from "./dialogCatalog";
 import { describePath } from "./scriptPaths";
 
 export interface ScriptIssue {
@@ -330,6 +331,11 @@ function workflowIssues(script: Script): ScriptIssue[] {
       [`${base}/hints/3/guide`, step.hints[3].guide, new Set<number>()],
     ] as const) {
       if (!guide) continue;
+      guide.forEach((item, i) => {
+        if (item.action !== "dialog") return;
+        const problem = dialogProblem(item.dialog, item.tab, item.control);
+        if (problem) add(`${path}/${String(i)}`, problem);
+      });
       const actions = guide.map(({ action }) => action);
       const last = actions.length - 1;
       actions.forEach((action, i) => {
@@ -345,8 +351,9 @@ function workflowIssues(script: Script): ScriptIssue[] {
           );
           return;
         }
+        const opened = actions.slice(segment, i);
         const returns =
-          i === last && action === "select_cells" && actions.slice(segment, i).includes("click");
+          i === last && action === "select_cells" && (opened.includes("click") || opened.includes("dialog"));
         if (!returns) {
           add(
             `${path}/${String(i)}`,
@@ -370,6 +377,20 @@ function workflowIssues(script: Script): ScriptIssue[] {
 }
 
 type AddIssue = (path: string, message: string) => void;
+
+/** Thao tác trong hộp thoại phải chỉ tới hộp thoại, tab, điều khiển có trong danh mục dialogs.json. */
+function dialogProblem(dialog: string, tab?: string, control?: string): string | null {
+  const info = findDialog(dialog);
+  if (!info) return `Hộp thoại ${dialog} chưa có trong danh mục.`;
+  if (!tab && !control) return "Thao tác trong hộp thoại cần tab hoặc điều khiển.";
+  if (tab && !findDialogTab(info, tab)) return `Hộp thoại ${info.label} không có tab ${tab}.`;
+  const found = findDialogControl(info, control);
+  if (control && !found) return `Hộp thoại ${info.label} không có điều khiển ${control}.`;
+  if (found && tab && found.tab !== undefined && found.tab !== tab) {
+    return `${found.label} nằm ở tab ${found.tab}, không phải ${tab}.`;
+  }
+  return null;
+}
 
 /**
  * Các luật tầng 2 của excel_core/script/cross_reference.py mà biểu mẫu chưa kiểm ở trên. Hai bên phải phát hiện

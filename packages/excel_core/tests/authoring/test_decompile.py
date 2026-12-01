@@ -155,3 +155,18 @@ def test_b22_example_document_matches_decompile_output():
     """examples/b22-chuyen-nguoc.json là tài liệu soạn mà Web dùng trong test: phải đúng như decompile ra."""
     example = json.loads((AUTHORING / "examples" / "b22-chuyen-nguoc.json").read_text(encoding="utf-8"))
     assert decompile_script(b22()) == example
+
+
+def test_dialog_actions_become_dialog_blocks_not_raw():
+    """Thao tác trong hộp thoại (GĐ6 bước 6.3) thành khối Trong hộp thoại sửa được trên Web."""
+    path = find_schema_file().parent / "examples" / "b09-dinh-dang-hop-thoai.json"
+    script = json.loads(path.read_text(encoding="utf-8"))
+    blocks = decompile_script(script)["groups"][0]["steps"][0]["blocks"]
+    dialogs = [block for block in blocks if block["kind"] == "dialog"]
+    assert [(b["dialog"], b.get("tab"), b["control"]) for b in dialogs] == [
+        ("FormatCells", None, "category_currency"),
+        ("FormatCells", None, "decimal_places"),
+        ("FormatCells", None, "ok"),
+    ]
+    assert not [block for block in blocks if block["kind"] == "raw"]
+    assert roundtrip(script) == canonical(script)

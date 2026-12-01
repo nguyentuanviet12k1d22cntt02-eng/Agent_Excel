@@ -330,7 +330,7 @@
       }
     },
     "block": {
-      "description": "Một khối trên sơ đồ của bước. Loại khối sẽ được thêm dần theo kế hoạch (dialog...). Chọn định nghĩa theo kind (if/then) để báo lỗi đúng loại khối.",
+      "description": "Một khối trên sơ đồ của bước. Loại khối sẽ được thêm dần theo kế hoạch. Chọn định nghĩa theo kind (if/then) để báo lỗi đúng loại khối.",
       "type": "object",
       "required": ["id", "kind"],
       "properties": {
@@ -345,6 +345,7 @@
             "operation",
             "formula",
             "fill",
+            "dialog",
             "checkpoint",
             "verify",
             "confirm",
@@ -460,6 +461,18 @@
           },
           "then": {
             "$ref": "#/$defs/block_fill"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "dialog"
+              }
+            }
+          },
+          "then": {
+            "$ref": "#/$defs/block_dialog"
           }
         },
         {
@@ -847,6 +860,35 @@
         },
         "in_targets": {
           "type": "boolean"
+        }
+      }
+    },
+    "block_dialog": {
+      "description": "Thao tác trong hộp thoại Excel (guide dialog, GĐ6 bước 6.3): mở tab hoặc làm với một điều khiển. dialog, tab, control là mã trong danh mục excel_core/data/dialogs.json; bỏ tab thì lấy tab của điều khiển, bỏ control thì chỉ mở tab.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "kind"],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/block_id"
+        },
+        "kind": {
+          "const": "dialog"
+        },
+        "dialog": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "tab": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "control": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "instruction": {
+          "$ref": "#/$defs/text"
         }
       }
     },

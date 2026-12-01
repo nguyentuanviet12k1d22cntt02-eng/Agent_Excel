@@ -71,6 +71,7 @@ const NODE_KIND_ORDER: StepNodeKind[] = [
   "fill",
   "operation",
   "function",
+  "dialog",
   "checkpoint",
   "verify",
   "confirm",

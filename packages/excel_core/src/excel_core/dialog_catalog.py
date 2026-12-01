@@ -99,3 +99,33 @@ def verified_dialogs() -> dict[str, tuple[str, ...]]:
     for item in _data()["verified"]:
         out[item["language"]] = (*out.get(item["language"], ()), *item["dialogs"])
     return out
+
+
+# Động từ của lời dẫn theo loại điều khiển (giống bộ dựng câu trên Web: dialogCatalog.ts)
+VERBS = {
+    "ListItemControl": "chọn",
+    "RadioButtonControl": "chọn",
+    "MenuItemControl": "chọn",
+    "CheckBoxControl": "đánh dấu",
+    "ButtonControl": "bấm",
+    "ListControl": "chọn trong",
+    "MenuControl": "chọn trong",
+}
+
+
+def display_name(names: tuple[str, ...]) -> str:
+    """Tên Excel hiện trên màn hình, bỏ dấu ":" và khoảng trắng cuối ("Category:" → "Category")."""
+    return names[0].strip().rstrip(":").strip()
+
+
+def dialog_instruction(info: DialogInfo, tab_id: str | None, control_id: str | None) -> str:
+    """Lời dẫn mặc định của thao tác trong hộp thoại, theo tên Excel hiện (học viên nhìn thấy):
+    "Trong hộp thoại Format Cells, tab Number: chọn Currency."."""
+    control = info.control(control_id) if control_id else None
+    tab = info.tab(tab_id or (control.tab if control else None) or "")
+    where = f"Trong hộp thoại {display_name(info.uia_names)}"
+    if control is None:
+        return f"{where}, mở tab {display_name(tab.uia_names)}." if tab else f"{where}."
+    verb = VERBS.get(control.type, "đặt")
+    what = f"{verb} {display_name(control.uia_names)}"
+    return f"{where}, tab {display_name(tab.uia_names)}: {what}." if tab else f"{where}: {what}."

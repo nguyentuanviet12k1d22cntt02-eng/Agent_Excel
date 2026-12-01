@@ -12,6 +12,7 @@ from typing import Any
 from excel_core.address import AddressError, parse_range
 from excel_core.authoring.issues import AuthoringIssue, Code, Level
 from excel_core.authoring.schema import authoring_schema_issues
+from excel_core.dialog_catalog import dialog_catalog, dialog_instruction
 from excel_core.function_catalog import function_catalog
 from excel_core.script import validate_script
 
@@ -628,6 +629,49 @@ class _StepCompiler:
         item: Json = {"action": "fill", "from": source, "range": target}
         if method != "fill_handle":
             item["method"] = method
+        self.add_guide({**item, "text": text}, path)
+
+    def block_dialog(self, block: Json, path: str) -> None:
+        """Thao tác trong hộp thoại: mã hộp thoại, tab, điều khiển phải có trong danh mục dialogs.json."""
+        parent = self.parent
+        dialog_id = _text(block.get("dialog"))
+        if not dialog_id:
+            parent.missing(f"{path}/dialog", "hộp thoại")
+            return
+        info = dialog_catalog().get(dialog_id)
+        if info is None:
+            parent.error(
+                Code.CONTROL_INVALID, f"{path}/dialog", f"Hộp thoại {dialog_id!r} chưa có trong danh mục."
+            )
+            return
+        tab_id, control_id = _text(block.get("tab")), _text(block.get("control"))
+        if not tab_id and not control_id:
+            parent.missing(f"{path}/control", "tab hoặc điều khiển trong hộp thoại")
+            return
+        if tab_id and info.tab(tab_id) is None:
+            parent.error(
+                Code.CONTROL_INVALID, f"{path}/tab", f"Hộp thoại {info.label} không có tab {tab_id!r}."
+            )
+            return
+        control = info.control(control_id) if control_id else None
+        if control_id and control is None:
+            parent.error(
+                Code.CONTROL_INVALID,
+                f"{path}/control",
+                f"Hộp thoại {info.label} không có điều khiển {control_id!r}.",
+            )
+            return
+        if control is not None and tab_id and control.tab not in (None, tab_id):
+            parent.error(
+                Code.CONTROL_INVALID, f"{path}/tab", f"Điều khiển {control.label} không nằm ở tab {tab_id!r}."
+            )
+            return
+        text = _text(block.get("instruction")) or dialog_instruction(info, tab_id or None, control_id or None)
+        item: Json = {"action": "dialog", "dialog": info.id}
+        if tab_id:
+            item["tab"] = tab_id
+        if control_id:
+            item["control"] = control_id
         self.add_guide({**item, "text": text}, path)
 
     def add_cell(self, block: Json, address: str, label: str, path: str) -> None:

@@ -5674,6 +5674,280 @@
     ],
     "values": {}
    }
+  },
+  {
+   "name": "khoi-hop-thoai",
+   "doc": {
+    "format": "authoring/1",
+    "exercise": {
+     "title": "T",
+     "sheet": "S"
+    },
+    "groups": [
+     {
+      "id": "g1",
+      "sheet": "S",
+      "steps": [
+       {
+        "id": "s1",
+        "title": "Bước 1",
+        "blocks": [
+         {
+          "id": "bd60001",
+          "kind": "task",
+          "text": "Định dạng tiền tệ cho cột Thành tiền."
+         },
+         {
+          "id": "bd60002",
+          "kind": "range",
+          "range": "H10:H14",
+          "label": "cột Thành tiền"
+         },
+         {
+          "id": "bd60003",
+          "kind": "ribbon",
+          "control": "FormatCellsNumberDialog",
+          "tab": "TabHome",
+          "label": "nút mở Format Cells"
+         },
+         {
+          "id": "bd60004",
+          "kind": "dialog",
+          "dialog": "FormatCells",
+          "control": "category_currency"
+         },
+         {
+          "id": "bd60005",
+          "kind": "dialog",
+          "dialog": "FormatCells",
+          "control": "decimal_places",
+          "instruction": "Đặt Decimal places là 2."
+         },
+         {
+          "id": "bd60006",
+          "kind": "dialog",
+          "dialog": "FormatCells",
+          "control": "ok"
+         },
+         {
+          "id": "bd60099",
+          "kind": "verify",
+          "criteria": [
+           {
+            "type": "number_format",
+            "range": "H10:H14",
+            "categories": [
+             "currency"
+            ],
+            "decimals": 2
+           }
+          ]
+         }
+        ],
+        "hints": {
+         "1": {
+          "text": "Nhắc mục tiêu."
+         },
+         "2": {
+          "text": "Dùng hộp thoại Format Cells."
+         }
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "expect": {
+    "errors": [],
+    "warnings": [],
+    "values": {
+     "/steps/0/guide": [
+      {
+       "action": "select_cells",
+       "range": "H10:H14",
+       "text": "Chọn vùng cột Thành tiền."
+      },
+      {
+       "action": "click",
+       "control": "FormatCellsNumberDialog",
+       "tab": "TabHome",
+       "text": "Bấm nút mở Format Cells."
+      },
+      {
+       "action": "dialog",
+       "dialog": "FormatCells",
+       "control": "category_currency",
+       "text": "Trong hộp thoại Format Cells, tab Number: chọn Currency."
+      },
+      {
+       "action": "dialog",
+       "dialog": "FormatCells",
+       "control": "decimal_places",
+       "text": "Đặt Decimal places là 2."
+      },
+      {
+       "action": "dialog",
+       "dialog": "FormatCells",
+       "control": "ok",
+       "text": "Trong hộp thoại Format Cells: bấm OK."
+      }
+     ],
+     "/steps/0/targets": {
+      "cells": [
+       {
+        "range": "H10:H14",
+        "role": "target",
+        "label": "cột Thành tiền"
+       }
+      ],
+      "ui": [
+       {
+        "tab": "TabHome",
+        "control": "FormatCellsNumberDialog",
+        "label": "nút mở Format Cells"
+       }
+      ]
+     },
+     "/steps/0/hints/2/highlight": [
+      {
+       "cells": {
+        "range": "H10:H14",
+        "role": "target"
+       }
+      },
+      {
+       "ui": {
+        "tab": "TabHome",
+        "control": "FormatCellsNumberDialog"
+       }
+      }
+     ],
+     "/steps/0/hints/3/actions": [
+      "Chọn vùng cột Thành tiền.",
+      "Bấm nút mở Format Cells.",
+      "Trong hộp thoại Format Cells, tab Number: chọn Currency.",
+      "Đặt Decimal places là 2.",
+      "Trong hộp thoại Format Cells: bấm OK."
+     ]
+    }
+   }
+  },
+  {
+   "name": "khoi-hop-thoai-sai-ma",
+   "doc": {
+    "format": "authoring/1",
+    "exercise": {
+     "title": "T",
+     "sheet": "S"
+    },
+    "groups": [
+     {
+      "id": "g1",
+      "sheet": "S",
+      "steps": [
+       {
+        "id": "s1",
+        "title": "Bước 1",
+        "blocks": [
+         {
+          "id": "bd61001",
+          "kind": "task",
+          "text": "Định dạng."
+         },
+         {
+          "id": "bd61002",
+          "kind": "range",
+          "range": "H10:H14"
+         },
+         {
+          "id": "bd61003",
+          "kind": "dialog"
+         },
+         {
+          "id": "bd61004",
+          "kind": "dialog",
+          "dialog": "Khong"
+         },
+         {
+          "id": "bd61005",
+          "kind": "dialog",
+          "dialog": "FormatCells"
+         },
+         {
+          "id": "bd61006",
+          "kind": "dialog",
+          "dialog": "FormatCells",
+          "control": "khong_co"
+         },
+         {
+          "id": "bd61007",
+          "kind": "dialog",
+          "dialog": "FormatCells",
+          "tab": "khong_co"
+         },
+         {
+          "id": "bd61008",
+          "kind": "dialog",
+          "dialog": "FormatCells",
+          "tab": "border",
+          "control": "category_currency"
+         },
+         {
+          "id": "bd61099",
+          "kind": "verify",
+          "criteria": [
+           {
+            "type": "number_format",
+            "range": "H10:H14",
+            "categories": [
+             "currency"
+            ]
+           }
+          ]
+         }
+        ],
+        "hints": {
+         "1": {
+          "text": "Nhắc mục tiêu."
+         },
+         "2": {
+          "text": "Dùng hộp thoại Format Cells."
+         }
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "expect": {
+    "errors": [
+     [
+      "field_missing",
+      "/groups/0/steps/0/blocks/2/dialog"
+     ],
+     [
+      "control_invalid",
+      "/groups/0/steps/0/blocks/3/dialog"
+     ],
+     [
+      "field_missing",
+      "/groups/0/steps/0/blocks/4/control"
+     ],
+     [
+      "control_invalid",
+      "/groups/0/steps/0/blocks/5/control"
+     ],
+     [
+      "control_invalid",
+      "/groups/0/steps/0/blocks/6/tab"
+     ],
+     [
+      "control_invalid",
+      "/groups/0/steps/0/blocks/7/tab"
+     ]
+    ],
+    "warnings": []
+   }
   }
  ]
 }

@@ -2,6 +2,7 @@ import type { Step } from "@/api/types";
 import { parseRange } from "@/lib/a1";
 
 import { type Criterion, newCriterion } from "./criteriaCatalog";
+import { findDialog, findDialogControl, findDialogTab } from "./dialogCatalog";
 import { type FormulaArgument, formulaText } from "./formulaText";
 
 export type StepNodeKind =
@@ -13,6 +14,7 @@ export type StepNodeKind =
   | "operation"
   | "formula"
   | "fill"
+  | "dialog"
   | "checkpoint"
   | "verify"
   | "confirm"
@@ -106,6 +108,18 @@ export interface FillNode {
   method: "fill_handle" | "copy_paste";
   instruction: string;
   inTargets?: boolean;
+}
+
+/** Thao tác trong hộp thoại Excel (`dialog`): mã hộp thoại, tab, điều khiển theo danh mục dialogs.json. */
+export interface DialogNode {
+  id: string;
+  kind: "dialog";
+  dialog: string;
+  /** Để trống: lấy tab của điều khiển trong danh mục. */
+  tab: string;
+  /** Để trống: chỉ cần mở tab. */
+  control: string;
+  instruction: string;
 }
 
 export interface RangeNode {
@@ -212,6 +226,7 @@ export type StepContentNode =
   | OperationNode
   | FormulaNode
   | FillNode
+  | DialogNode
   | CheckpointNode
   | VerifyNode
   | ConfirmNode
@@ -247,6 +262,11 @@ export const NODE_KIND_META: Record<StepNodeKind, { label: string; shortDesc: st
   fill: {
     label: "Sao chép công thức",
     shortDesc: "Sao chép công thức từ ô nguồn sang vùng đích bằng nút điền (Fill Handle) hoặc Copy/Paste.",
+  },
+  dialog: {
+    label: "Trong hộp thoại",
+    shortDesc:
+      "Dẫn học viên làm trong hộp thoại Excel (Format Cells, Sort, Page Setup, Insert Chart): mở tab, chọn mục, đánh dấu, bấm OK.",
   },
   operation: {
     label: "Thao tác cấu trúc",
@@ -387,6 +407,18 @@ export function createDefaultNode(
       instruction: "",
     };
   }
+  if (kind === "dialog") {
+    // Thường đi sau khối Chọn chức năng mở hộp thoại hoặc khối Trong hộp thoại khác: lấy cùng hộp thoại
+    const previous = nodes.findLast((n) => n.kind === "dialog");
+    return {
+      id,
+      kind: "dialog",
+      dialog: previous?.kind === "dialog" ? previous.dialog : "FormatCells",
+      tab: "",
+      control: "",
+      instruction: "",
+    };
+  }
   if (kind === "operation") {
     // Thường đi ngay sau khối Chọn cột/dòng của cùng thao tác: lấy sẵn trục và danh sách
     const select = nodes.findLast((n) => n.kind === "lines");
@@ -522,6 +554,16 @@ export function summarizeNode(node: StepContentNode): { tag: string; title: stri
       tag: "Sao chép công thức",
       title: `${node.from.trim().toUpperCase() || "…"} → ${node.range.trim().toUpperCase() || "…"}`,
       meta: node.method === "copy_paste" ? "Copy/Paste" : "Kéo nút điền (Fill Handle)",
+    };
+  }
+  if (node.kind === "dialog") {
+    const info = findDialog(node.dialog);
+    const control = findDialogControl(info, node.control);
+    const tab = findDialogTab(info, node.tab || control?.tab);
+    return {
+      tag: "Trong hộp thoại",
+      title: control?.label ?? (tab ? `Mở tab ${tab.label}` : "(Chưa chọn điều khiển)"),
+      meta: [info?.label ?? "Chưa chọn hộp thoại", tab?.label].filter(Boolean).join(" · "),
     };
   }
   if (node.kind === "operation") {

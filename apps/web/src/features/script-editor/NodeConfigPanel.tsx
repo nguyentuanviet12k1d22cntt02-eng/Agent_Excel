@@ -16,6 +16,7 @@ import {
 } from "./ribbonCatalog";
 import { type RibbonBrowse, RibbonColumns } from "./RibbonColumns";
 import { CheckpointNodeConfig } from "./CheckpointNodeConfig";
+import { DialogNodeConfig } from "./DialogNodeConfig";
 import type { OperationInput } from "./authoring";
 import { LinesNodeConfig } from "./LinesNodeConfig";
 import { OperationNodeConfig } from "./OperationNodeConfig";
@@ -165,6 +166,9 @@ export function NodeConfigPanel({
           onChange={onChange}
           onInsertAfter={onInsertAfter}
         />
+      )}
+      {node.kind === "dialog" && (
+        <DialogNodeConfig node={node} errors={fieldErrors} readOnly={readOnly} onChange={onChange} />
       )}
       {node.kind === "locked" && <LockedNodeView node={node} />}
       {node.kind === "range" && (

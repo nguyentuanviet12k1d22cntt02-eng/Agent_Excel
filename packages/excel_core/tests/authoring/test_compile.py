@@ -211,3 +211,26 @@ def test_nested_if_and_example_passes_self_check():
     assert report.diff_coverage == 1.0
     nested = [c for c in report.checks if c.type == "formula_arguments"]
     assert nested and all(c.passes_on_solution and c.fails_on_starter for c in nested)
+
+
+def test_dialog_blocks_example_guides_number_format_through_format_cells():
+    # GĐ6 bước 6.3: bước định dạng số soạn bằng khối Trong hộp thoại (Format Cells → Number → Currency → OK)
+    from pathlib import Path
+
+    from excel_core.script import self_check_files
+
+    doc = json.loads((V1 / "examples" / "dinh-dang-hop-thoai.json").read_text(encoding="utf-8"))
+    result = compile_authoring(doc, "dinh-dang-hop-thoai")
+    assert result.issues == ()
+    guide = result.script["steps"][0]["guide"]
+    assert [item["action"] for item in guide] == ["select_cells", "click", "dialog", "dialog", "dialog"]
+    assert guide[2] == {
+        "action": "dialog",
+        "dialog": "FormatCells",
+        "control": "category_currency",
+        "text": "Trong hộp thoại Format Cells, tab Number: chọn Currency.",
+    }
+    fixtures = Path(__file__).resolve().parents[1] / "fixtures" / "b09"
+    report = self_check_files(result.script, fixtures / "de.xlsx", fixtures / "dap-an.xlsx")
+    assert report.ok, report.errors
+    assert all(c.passes_on_solution and c.fails_on_starter for c in report.checks)
