@@ -2500,7 +2500,12 @@
    },
    "expect": {
     "errors": [],
-    "warnings": [],
+    "warnings": [
+     [
+      "no_auto_check",
+      "/groups/0/steps/0"
+     ]
+    ],
     "values": {
      "/steps/0/checks": [
       {
@@ -2521,7 +2526,8 @@
       "Chọn vùng A1."
      ]
     }
-   }
+   },
+   "description": "Bước chỉ có khối Xác nhận: vẫn cảnh báo chưa có kiểm chứng tự động (GĐ3 bước 3.5)."
   },
   {
    "name": "khoi-cau-hoi",
