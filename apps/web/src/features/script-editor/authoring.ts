@@ -15,6 +15,7 @@ import {
   type QuestionNode,
   type VerifyNode,
   type FunctionNode,
+  type LinesNode,
   type LockedBlockKind,
   newBlockId,
   type NoticeNode,
@@ -64,7 +65,9 @@ export type Block =
       instruction?: string;
       in_targets?: boolean;
       in_guide?: boolean;
+      observe?: boolean;
     }
+  | { id: string; kind: "lines"; axis?: "cols" | "rows"; lines?: string[]; instruction?: string }
   | {
       id: string;
       kind: "checkpoint";
@@ -285,7 +288,16 @@ export function nodesOfStep(step: AuthoringStep): StepContentNode[] {
           instruction: block.instruction ?? "",
           ...(block.in_targets !== undefined ? { inTargets: block.in_targets } : {}),
           ...(block.in_guide !== undefined ? { inGuide: block.in_guide } : {}),
+          ...(block.observe ? { observe: true } : {}),
         } satisfies FunctionNode;
+      case "lines":
+        return {
+          id: block.id,
+          kind: "lines",
+          axis: block.axis ?? "cols",
+          lines: block.lines ?? [],
+          instruction: block.instruction ?? "",
+        } satisfies LinesNode;
       case "checkpoint": {
         const criteria = block.criteria ?? [];
         const first = criteria.find((c) => typeof c.range === "string");
@@ -374,6 +386,15 @@ export function blocksOfNodes(nodes: StepContentNode[]): Block[] {
           ...opt("instruction", node.instruction),
           ...opt("in_targets", node.inTargets),
           ...opt("in_guide", node.inGuide),
+          ...(node.observe ? { observe: true } : {}),
+        };
+      case "lines":
+        return {
+          id: node.id,
+          kind: "lines",
+          axis: node.axis,
+          lines: node.lines,
+          ...opt("instruction", node.instruction),
         };
       case "checkpoint": {
         const flag = normalizeCheckpoint(node);

@@ -69,8 +69,8 @@ Mọi khối có `id` (`^b[a-z0-9]{6}$`, duy nhất trong **cả tài liệu**, 
 | `confirm` | ★`confirm_text`, `check_id`, `sheet`, `description` | GĐ1 |
 | `question` | ★`prompt`, ★`answer`, ★`correct_message`, ★`wrong_message` | GĐ1 |
 | `raw` | `guide_items[]`, `checks[]`, `operation` (nguyên văn từ v1, chỉ đọc) | GĐ1 |
-| `select_lines` | ★`sheet`, ★`axis`, ★`lines[]`, `instruction` | GĐ4 |
-| `observe` | ★`control`, `tab`, `instruction` | GĐ4 |
+| `lines` | ★`axis`, ★`lines[]`, `instruction` (thao tác `select` của v1 không ghi trang tính: chọn trên trang đang hướng dẫn) | GĐ4 |
+| `ribbon` + `observe: true` | như `ribbon`; quan sát nút dùng chung bộ chọn Ribbon nên là tùy chọn của khối `ribbon`, không tách khối riêng | GĐ4 |
 | `operation` | ★`action`, ★`axis`, ★`lines[]`, `count`, `sizes` | GĐ4 |
 | `formula` | ★`range`, ★`function`, `arguments[]`, `require` (`function`/`result`/`exact`) | GĐ5 |
 | `fill` | ★`source`, ★`range`, `method` (`fill_handle`/`copy_paste`) | GĐ5 |
@@ -94,7 +94,7 @@ Duyệt `blocks` theo thứ tự, giữ biến `guide` (danh sách thao tác) v�
 | `range` mục tiêu | `targets.cells += …`, `guide += select_cells` |
 | `range` nguồn | `targets.cells += …` (không vào `guide`) |
 | `ribbon` / `observe` | `targets.ui += …`, `guide += click` / `observe` |
-| `select_lines` | `guide += select` |
+| `lines` | `guide += select` (cột chữ in hoa, dòng số; sai trục hoặc trùng → `range_invalid`) |
 | `operation` | `operation` (mỗi bước tối đa một), thêm điều kiện trạng thái sau thao tác từ `excel_core.procedure` |
 | `checkpoint` | `checks += criteria` (id sinh nếu thiếu), `checkpoints += { after: len(guide) lúc gặp khối, checks: criteria + uses, pass_message, fail_message }` |
 | `verify` | `checks += criteria` (giữ id nếu có, không sinh) |

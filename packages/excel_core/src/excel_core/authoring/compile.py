@@ -19,6 +19,8 @@ type Json = dict[str, Any]
 V1_RANGE = re.compile(r"^\$?[A-Z]{1,3}\$?[1-9][0-9]{0,6}(:\$?[A-Z]{1,3}\$?[1-9][0-9]{0,6})?$")
 UI_CONTROL = re.compile(r"^[A-Za-z][A-Za-z0-9_]{1,63}$")
 GUIDE_CONTROL = re.compile(r"^[A-Za-z][A-Za-z0-9_]*$")
+LINE_PATTERN = {"cols": re.compile(r"^[A-Z]{1,3}$"), "rows": re.compile(r"^[1-9][0-9]{0,6}$")}
+AXIS_NAME = {"cols": "cột", "rows": "dòng"}
 MAX_NOTICES = 5
 MAX_GUIDE_ITEMS = 20
 MAX_CHECKPOINTS = 8
@@ -408,10 +410,34 @@ class _StepCompiler:
             self.source(f"/targets/ui/{len(self.ui)}", path)
             self.ui.append(target)
         if in_guide:
-            text = _text(block.get("instruction")) or f"Bấm {label or control}."
+            observe = block.get("observe", False)
+            default = f"Quan sát nút {label or control}." if observe else f"Bấm {label or control}."
+            text = _text(block.get("instruction")) or default
+            action = "observe" if observe else "click"
             self.add_guide(
-                {"action": "click", "control": control, **({"tab": tab} if tab else {}), "text": text}, path
+                {"action": action, "control": control, **({"tab": tab} if tab else {}), "text": text}, path
             )
+
+    def block_lines(self, block: Json, path: str) -> None:
+        axis = block.get("axis")
+        if axis not in LINE_PATTERN:
+            self.parent.missing(f"{path}/axis", "chọn cột hay dòng")
+            return
+        lines = [_text(line).upper() for line in block.get("lines", []) if _text(line)]
+        if not lines:
+            self.parent.missing(f"{path}/lines", f"các {AXIS_NAME[axis]} cần chọn")
+            return
+        wrong = [line for line in lines if not LINE_PATTERN[axis].match(line)]
+        if wrong or len(set(lines)) != len(lines):
+            what = (
+                f"{AXIS_NAME[axis]} {', '.join(wrong)} không hợp lệ"
+                if wrong
+                else f"{AXIS_NAME[axis]} bị trùng"
+            )
+            self.parent.error(Code.RANGE_INVALID, f"{path}/lines", f"Danh sách {what}.")
+            return
+        text = _text(block.get("instruction")) or f"Chọn {AXIS_NAME[axis]} {', '.join(lines)}."
+        self.add_guide({"action": "select", "axis": axis, "lines": lines, "text": text}, path)
 
     def add_checks(self, checks: Iterable[Json], path: str) -> list[str]:
         ids = []

@@ -73,14 +73,41 @@ def test_b22_becomes_editable_blocks_not_raw():
     assert doc["emit_sheet_groups"] is False  # b22 cũ chưa có sheet_groups
 
 
-def test_procedure_step_keeps_unsupported_parts_in_a_raw_block():
+def test_procedure_steps_select_columns_with_lines_blocks_and_keep_only_the_operation_raw():
+    # GĐ4 bước 4.1: chọn cột/dòng (kể cả không liền nhau như D, E, H) là khối sửa được
     script = json.loads(
         (AUTHORING / "conformance" / "decompile" / "quy-trinh-b01.json").read_text(encoding="utf-8")
     )
-    step = decompile_script(script)["groups"][0]["steps"][0]
-    raws = [block for block in step["blocks"] if block["kind"] == "raw"]
-    assert any("operation" in block for block in raws)
-    assert any(item["action"] == "select" for block in raws for item in block.get("guide_items", []))
+    steps = [step for group in decompile_script(script)["groups"] for step in group["steps"]]
+    for step in steps:
+        raws = [block for block in step["blocks"] if block["kind"] == "raw"]
+        assert [set(block) - {"id", "kind"} for block in raws] == [{"operation"}]
+    last = [block for block in steps[-1]["blocks"] if block["kind"] == "lines"]
+    assert last == [
+        {
+            "id": last[0]["id"],
+            "kind": "lines",
+            "axis": "cols",
+            "lines": ["D", "E", "H"],
+            "instruction": "Chọn tiêu đề cột D → E, giữ Ctrl rồi chọn thêm cột H",
+        }
+    ]
+    assert roundtrip(script) == canonical(script)
+
+
+def test_observe_becomes_a_ribbon_block_that_only_shows_the_button():
+    script = b22()
+    step = script["steps"][0]
+    step["guide"] = [
+        {"action": "select_cells", "range": "F9", "text": "Chọn F9."},
+        {"action": "observe", "control": "AutoSum", "tab": "TabHome", "text": "Nhìn nút AutoSum."},
+    ]
+    assert validate_script(script).ok
+    blocks = decompile_script(script)["groups"][0]["steps"][0]["blocks"]
+    ribbon = next(block for block in blocks if block["kind"] == "ribbon")
+    assert ribbon["observe"] is True and ribbon["instruction"] == "Nhìn nút AutoSum."
+    assert not [block for block in blocks if block["kind"] == "raw"]
+    assert roundtrip(script) == canonical(script)
 
 
 def test_checkpoint_between_actions_lands_at_its_position():
