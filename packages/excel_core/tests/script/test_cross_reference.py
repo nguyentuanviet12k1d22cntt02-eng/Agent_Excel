@@ -149,7 +149,7 @@ def test_checkpoints_point_to_verifiable_checks_in_flow_order(b22: dict):
 
 def test_completion_points_to_missing_step(b22: dict):
     issues = broken(b22, lambda s: s["completion"]["criteria"][0]["step_ids"].append("s9_khong_co"))
-    assert issues == ["/completion/criteria/0: trỏ tới bước không có: s9_khong_co"]
+    assert issues == ["/completion/criteria/0/step_ids/2: trỏ tới bước không có: s9_khong_co"]
 
 
 def test_feedback_code_must_be_returnable(b22: dict):

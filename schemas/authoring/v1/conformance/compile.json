@@ -6503,6 +6503,310 @@
     ],
     "values": {}
    }
+  },
+  {
+   "name": "hoan-thanh-tom-tat-ky-nang",
+   "doc": {
+    "format": "authoring/1",
+    "exercise": {
+     "title": "T",
+     "sheet": "S",
+     "summary": " Tính tổng tiền bằng SUM. ",
+     "skills": [
+      "formula_basics",
+      "function_math_stat"
+     ]
+    },
+    "groups": [
+     {
+      "id": "g1",
+      "sheet": "S",
+      "steps": [
+       {
+        "id": "s1",
+        "title": "Bước 1",
+        "blocks": [
+         {
+          "id": "b000001",
+          "kind": "task",
+          "text": "Làm."
+         },
+         {
+          "id": "b000002",
+          "kind": "range",
+          "range": "A1"
+         }
+        ],
+        "hints": {
+         "1": {
+          "text": "h1"
+         },
+         "2": {
+          "text": "h2"
+         }
+        },
+        "skills": [
+         "data_entry"
+        ]
+       }
+      ]
+     }
+    ],
+    "completion": {
+     "message": " Chúc mừng bạn đã xong bài! ",
+     "criteria": [
+      {
+       "text": "Tổng tiền đúng",
+       "step_ids": [
+        "s1"
+       ]
+      }
+     ]
+    },
+    "meta": {
+     "origin": "teacher",
+     "notes": " Kiểm lại số liệu. "
+    }
+   },
+   "expect": {
+    "errors": [],
+    "warnings": [
+     [
+      "no_auto_check",
+      "/groups/0/steps/0"
+     ]
+    ],
+    "values": {
+     "/exercise/summary": "Tính tổng tiền bằng SUM.",
+     "/exercise/skills": [
+      "formula_basics",
+      "function_math_stat"
+     ],
+     "/steps/0/skills": [
+      "data_entry"
+     ],
+     "/meta": {
+      "origin": "teacher",
+      "notes": "Kiểm lại số liệu."
+     },
+     "/completion": {
+      "message": "Chúc mừng bạn đã xong bài!",
+      "criteria": [
+       {
+        "text": "Tổng tiền đúng",
+        "step_ids": [
+         "s1"
+        ]
+       }
+      ]
+     }
+    }
+   }
+  },
+  {
+   "name": "hoan-thanh-de-trong",
+   "doc": {
+    "format": "authoring/1",
+    "exercise": {
+     "title": "T",
+     "sheet": "S",
+     "summary": "  ",
+     "skills": []
+    },
+    "groups": [
+     {
+      "id": "g1",
+      "sheet": "S",
+      "steps": [
+       {
+        "id": "s1",
+        "title": "Bước 1",
+        "blocks": [
+         {
+          "id": "b000001",
+          "kind": "task",
+          "text": "Làm."
+         },
+         {
+          "id": "b000002",
+          "kind": "range",
+          "range": "A1"
+         }
+        ],
+        "hints": {
+         "1": {
+          "text": "h1"
+         },
+         "2": {
+          "text": "h2"
+         }
+        },
+        "skills": []
+       }
+      ]
+     }
+    ],
+    "completion": {
+     "message": "",
+     "criteria": []
+    },
+    "meta": {
+     "notes": ""
+    }
+   },
+   "expect": {
+    "errors": [],
+    "warnings": [
+     [
+      "no_auto_check",
+      "/groups/0/steps/0"
+     ]
+    ],
+    "values": {
+     "/exercise/summary": "<thiếu>",
+     "/exercise/skills": "<thiếu>",
+     "/steps/0/skills": "<thiếu>",
+     "/meta": "<thiếu>",
+     "/completion": "<thiếu>"
+    }
+   }
+  },
+  {
+   "name": "hoan-thanh-tieu-chi-thieu",
+   "doc": {
+    "format": "authoring/1",
+    "exercise": {
+     "title": "T",
+     "sheet": "S"
+    },
+    "groups": [
+     {
+      "id": "g1",
+      "sheet": "S",
+      "steps": [
+       {
+        "id": "s1",
+        "title": "Bước 1",
+        "blocks": [
+         {
+          "id": "b000001",
+          "kind": "task",
+          "text": "Làm."
+         },
+         {
+          "id": "b000002",
+          "kind": "range",
+          "range": "A1"
+         }
+        ],
+        "hints": {
+         "1": {
+          "text": "h1"
+         },
+         "2": {
+          "text": "h2"
+         }
+        }
+       }
+      ]
+     }
+    ],
+    "completion": {
+     "criteria": [
+      {
+       "text": " ",
+       "step_ids": []
+      }
+     ]
+    }
+   },
+   "expect": {
+    "errors": [
+     [
+      "field_missing",
+      "/completion/criteria/0/text"
+     ],
+     [
+      "field_missing",
+      "/completion/criteria/0/step_ids"
+     ]
+    ],
+    "warnings": [
+     [
+      "no_auto_check",
+      "/groups/0/steps/0"
+     ]
+    ],
+    "values": {}
+   }
+  },
+  {
+   "name": "hoan-thanh-tieu-chi-tro-buoc-da-xoa",
+   "doc": {
+    "format": "authoring/1",
+    "exercise": {
+     "title": "T",
+     "sheet": "S"
+    },
+    "groups": [
+     {
+      "id": "g1",
+      "sheet": "S",
+      "steps": [
+       {
+        "id": "s1",
+        "title": "Bước 1",
+        "blocks": [
+         {
+          "id": "b000001",
+          "kind": "task",
+          "text": "Làm."
+         },
+         {
+          "id": "b000002",
+          "kind": "range",
+          "range": "A1"
+         }
+        ],
+        "hints": {
+         "1": {
+          "text": "h1"
+         },
+         "2": {
+          "text": "h2"
+         }
+        }
+       }
+      ]
+     }
+    ],
+    "completion": {
+     "criteria": [
+      {
+       "text": "Đúng",
+       "step_ids": [
+        "s1",
+        "s9"
+       ]
+      }
+     ]
+    }
+   },
+   "expect": {
+    "errors": [
+     [
+      "script_cross_reference",
+      "/completion/criteria/0/step_ids/1"
+     ]
+    ],
+    "warnings": [
+     [
+      "no_auto_check",
+      "/groups/0/steps/0"
+     ]
+    ],
+    "values": {}
+   }
   }
  ]
 }

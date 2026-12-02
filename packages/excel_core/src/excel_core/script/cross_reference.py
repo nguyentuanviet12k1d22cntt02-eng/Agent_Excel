@@ -254,7 +254,8 @@ def cross_reference_issues(script: Script) -> list[ScriptIssue]:
     except AddressError as exc:
         issues.append(ScriptIssue("/steps", f"địa chỉ không hợp lệ: {exc}"))
     for c, criterion in enumerate(script.get("completion", {}).get("criteria", [])):
-        for step_id in criterion["step_ids"]:
+        for s, step_id in enumerate(criterion["step_ids"]):
             if step_id not in step_ids:
-                issues.append(ScriptIssue(f"/completion/criteria/{c}", f"trỏ tới bước không có: {step_id}"))
+                path = f"/completion/criteria/{c}/step_ids/{s}"
+                issues.append(ScriptIssue(path, f"trỏ tới bước không có: {step_id}"))
     return issues

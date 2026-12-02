@@ -270,7 +270,7 @@
     {
       "name": "tiêu chí hoàn thành trỏ tới bước không có",
       "set": [["/completion/criteria/0/step_ids", ["khong_co"]]],
-      "expect": ["/completion/criteria/0"]
+      "expect": ["/completion/criteria/0/step_ids"]
     },
     {
       "name": "trang tính chính của bước khác nhóm",

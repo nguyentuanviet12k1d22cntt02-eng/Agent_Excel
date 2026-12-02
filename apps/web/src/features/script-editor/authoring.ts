@@ -880,6 +880,10 @@ export function fixHint(issue: AuthoringIssue): string {
     return "Mở phần Điều kiện toàn bài ở cuối trang, chọn loại điều kiện và nhập vùng ô (ví dụ B17:I22).";
   if (issue.path.startsWith("/references"))
     return "Mở phần Nguồn trích dẫn ở cuối trang và nhập đủ loại, tên nguồn.";
+  if (issue.path.startsWith("/completion"))
+    return "Mở phần Màn hình hoàn thành ở cuối trang: mỗi tiêu chí cần nội dung và ít nhất một bước còn trong bài.";
+  if (/^\/(exercise|meta)(\/|$)/.test(issue.path))
+    return "Mở phần Tổng quan bài ở cuối trang và nhập tên bài.";
   switch (issue.code) {
     case "task_missing":
       return "Bấm + Thêm, chọn “Hiển thị thông báo thường” và nhập yêu cầu của bước.";

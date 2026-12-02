@@ -1777,3 +1777,68 @@ details.node-config__gate-rules[open] > summary {
   margin: 4px 0 0;
   padding-left: 20px;
 }
+
+/* Tổng quan bài, kỹ năng, màn hình hoàn thành (GĐ7 bước 7.3) */
+.whole-exercise {
+  display: grid;
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.skills-picker,
+.whole-exercise__steps {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-small);
+}
+
+.whole-exercise__steps[aria-invalid] {
+  border-color: var(--color-danger);
+}
+
+.skills-picker__group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+}
+
+.skills-picker__group > .small {
+  min-width: 10rem;
+}
+
+.skills-picker__item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.875rem;
+}
+
+.whole-exercise__criteria {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding-left: 20px;
+}
+
+.whole-exercise__criterion {
+  display: grid;
+  gap: 6px;
+  padding: 10px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+}
+
+.whole-exercise__criterion[data-invalid] {
+  border-color: var(--color-danger);
+}
+
+.whole-exercise__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: end;
+}

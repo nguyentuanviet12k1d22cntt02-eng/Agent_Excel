@@ -15,7 +15,7 @@
       "$ref": "#/$defs/exercise"
     },
     "meta": {
-      "description": "Thông tin nguồn gốc của kịch bản cũ (meta của v1), giữ nguyên khi chuyển ngược. Chỉ đọc trên trình soạn.",
+      "description": "Thông tin nguồn gốc của kịch bản (meta của v1), giữ nguyên khi chuyển ngược. Trình soạn chỉ sửa notes (ghi chú cho người duyệt).",
       "type": "object"
     },
     "references": {
