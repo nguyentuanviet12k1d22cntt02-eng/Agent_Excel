@@ -7,6 +7,7 @@ from tutor_backend.models.class_ import Class, ClassExercise, ClassMember
 from tutor_backend.models.exercise import Exercise
 from tutor_backend.models.practice import EventLog, PracticeSession, SkillState, StepProgress, SurveyResponse
 from tutor_backend.models.script_draft import ScriptDraft
+from tutor_backend.models.script_preview_run import ScriptPreviewRun
 from tutor_backend.models.script_version import ScriptVersion
 from tutor_backend.models.textbook import Textbook, TextbookChunk, exercise_textbooks
 from tutor_backend.models.user import User
@@ -19,6 +20,7 @@ __all__ = [
     "Exercise",
     "PracticeSession",
     "ScriptDraft",
+    "ScriptPreviewRun",
     "ScriptVersion",
     "SkillState",
     "StepProgress",

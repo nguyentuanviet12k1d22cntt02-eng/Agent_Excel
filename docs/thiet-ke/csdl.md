@@ -20,6 +20,7 @@ erDiagram
     exercises ||--o{ script_versions : "có các revision"
     exercises ||--o{ script_drafts : "có bản đang soạn"
     users ||--o{ script_drafts : "soạn"
+    script_versions ||--o{ script_preview_runs : "được chạy thử"
     generation_jobs |o--o| script_versions : "tạo ra"
     script_versions |o--o{ script_versions : "sửa từ"
     users ||--o{ practice_sessions : "thực hành"
@@ -91,6 +92,16 @@ erDiagram
         int completion_tokens
         int duration_ms
         text error
+    }
+    script_preview_runs {
+        uuid id PK
+        uuid version_id FK
+        uuid user_id FK
+        timestamptz started_at
+        timestamptz finished_at
+        varchar excel_build
+        varchar ui_language
+        jsonb results
     }
     script_drafts {
         uuid exercise_id PK,FK
@@ -191,6 +202,7 @@ Sơ đồ lược bớt một số trường thời gian. `script_drafts` ghi th
 | `generation_jobs` | Lịch sử lượt sinh AI cũ | Giữ dữ liệu đánh giá kỹ thuật của luồng đã gỡ trong T5.5 |
 | `script_versions` | **Mỗi revision là một dòng, không sửa đè** | `content` là toàn bộ kịch bản JSON (đã qua lược đồ). `parent_version_id`: revision được sửa từ revision nào → so được AI sinh với giảng viên sửa. `self_check_report`: kết quả tự kiểm 3 tầng |
 | `script_drafts` | Một bản đang soạn cho mỗi cặp bài và giảng viên | `content` chấp nhận nội dung chưa hoàn chỉnh. `edit_token` phát hiện thay đổi từ tab khác và dùng để trả lại cùng revision khi gửi lại yêu cầu tạo phiên bản |
+| `script_preview_runs` | Một lần giảng viên chạy thử một phiên bản trên Excel (GĐ8 bước 8.3) | Desktop ghi khi đóng cửa sổ gia sư: `results` theo kịch bản chạy (bước đã qua, điều kiện đã đạt trên Excel ít nhất một lần), `excel_build`, `ui_language`. Web gắn vào khối khi đọc; bước 8.4 dùng làm bằng chứng gửi duyệt. Xóa theo phiên bản |
 
 Ràng buộc của `script_versions`:
 - `UNIQUE (exercise_id, revision)`; `revision` tăng dần theo bài.
@@ -227,4 +239,5 @@ Một đợt thực nghiệm: ~60 học viên × ~10 bài × ~150 sự kiện nh
 | `exercises` | `models/exercise.py` | `services/exercise_service.py` |
 | `script_versions` | `models/script_version.py` | `services/script_service.py`, `services/publish_service.py` |
 | `script_drafts` | `models/script_draft.py` | `services/script_draft_service.py` |
+| `script_preview_runs` | `models/script_preview_run.py` | `services/preview_run_service.py` |
 | `practice_sessions`, `step_progress`, `event_logs`, `skill_states`, `survey_responses` | `models/practice.py`… | `services/progress_service.py`, `services/report_service.py` |

@@ -786,6 +786,39 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/TryOutReport" }
         "422": { $ref: "#/components/responses/Invalid" }
+  /scripts/{version_id}/preview-runs:
+    parameters: [{ $ref: "#/components/parameters/VersionId" }]
+    post:
+      tags: [scripts]
+      summary: Desktop ghi kết quả một lần chạy thử phiên bản này trên Excel
+      description: >-
+        GĐ8 bước 8.3. Desktop gửi khi giảng viên đóng cửa sổ gia sư: điều kiện nào đã đạt trên Excel thật, bước nào
+        đã qua, bản Excel và ngôn ngữ giao diện. Bước và điều kiện ghi theo kịch bản chạy (mã bước, vị trí điều kiện).
+      x-roles: [admin, teacher]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PreviewRunCreate" }
+      responses:
+        "201":
+          description: Đã ghi
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PreviewRun" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/Invalid" }
+    get:
+      tags: [scripts]
+      summary: Các lần chạy thử phiên bản này trên Excel (mới nhất trước), gắn vào khối của tài liệu soạn
+      x-roles: [admin, teacher]
+      responses:
+        "200":
+          description: Tối đa 50 lần gần nhất; mỗi điều kiện có thêm `path`, `block_id` trong tài liệu soạn
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/PreviewRun" } }
+        "404": { $ref: "#/components/responses/NotFound" }
   /scripts/{version_id}/self-check:
     parameters: [{ $ref: "#/components/parameters/VersionId" }]
     post:
@@ -1509,6 +1542,55 @@ components:
                     code: { type: string }
                     message: { type: string }
                     severity: { enum: [error, info] }
+    PreviewCheckResult:
+      type: object
+      required: [index, type, status]
+      properties:
+        index: { type: integer, minimum: 0, description: Vị trí điều kiện trong bước (hoặc trong global_checks) }
+        type: { type: string, maxLength: 40 }
+        status:
+          enum: [passed, failed, not_evaluable, not_reached]
+          description: "passed: đã đạt trên Excel ít nhất một lần; not_reached: chưa chấm tới"
+        path: { type: [string, "null"], description: Chỉ khi đọc - vị trí trong tài liệu soạn của phiên bản }
+        block_id: { type: [string, "null"], description: Chỉ khi đọc - khối sinh ra điều kiện }
+    PreviewRunResults:
+      type: object
+      required: [finished, steps]
+      properties:
+        finished: { type: boolean, description: Đã làm hết các bước }
+        steps:
+          type: array
+          maxItems: 60
+          items:
+            type: object
+            required: [step_id, status]
+            properties:
+              step_id: { type: string, maxLength: 40 }
+              status: { enum: [passed, failed, not_reached] }
+              checks: { type: array, maxItems: 100, items: { $ref: "#/components/schemas/PreviewCheckResult" } }
+              path: { type: [string, "null"], description: Chỉ khi đọc - vị trí bước trong tài liệu soạn }
+        global_checks: { type: array, maxItems: 40, items: { $ref: "#/components/schemas/PreviewCheckResult" } }
+    PreviewRunCreate:
+      type: object
+      required: [started_at, finished_at, results]
+      properties:
+        started_at: { type: string, format: date-time }
+        finished_at: { type: string, format: date-time }
+        excel_build: { type: [string, "null"], maxLength: 40, description: "Ví dụ 16.0.20326" }
+        ui_language: { type: [string, "null"], maxLength: 20, description: "Ngôn ngữ giao diện Excel, ví dụ en-US, vi-VN" }
+        results: { $ref: "#/components/schemas/PreviewRunResults" }
+    PreviewRun:
+      type: object
+      required: [id, version_id, started_at, finished_at, results]
+      properties:
+        id: { $ref: "#/components/schemas/Id" }
+        version_id: { $ref: "#/components/schemas/Id" }
+        user_id: { oneOf: [{ $ref: "#/components/schemas/Id" }, { type: "null" }] }
+        started_at: { type: string, format: date-time }
+        finished_at: { type: string, format: date-time }
+        excel_build: { type: [string, "null"] }
+        ui_language: { type: [string, "null"] }
+        results: { $ref: "#/components/schemas/PreviewRunResults" }
     DraftTryOut:
       type: object
       description: Chấm thử file bài làm theo bản đang soạn (GĐ8 bước 8.2)

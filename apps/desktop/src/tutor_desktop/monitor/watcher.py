@@ -100,6 +100,7 @@ class ExcelWatcher(QThread):
     selection_observed = pyqtSignal(int, str, str)  # lượt vào bước, trang tính, địa chỉ đã chọn
     list_separator_ready = pyqtSignal(str)  # dấu phân cách tham số của Excel đang chạy ("," hoặc ";")
     formula_typing = pyqtSignal(str)  # câu nhắc khi công thức đang gõ lệch mẫu; "" là hết lệch
+    excel_info = pyqtSignal(str, int)  # bản Excel (16.0.20326), LanguageID giao diện (0: không đọc được)
     closed = pyqtSignal()
     failed = pyqtSignal(str)
 
@@ -208,6 +209,17 @@ class ExcelWatcher(QThread):
             gc.collect()
             pythoncom.CoUninitialize()
 
+    def _emit_excel_info(self, link: ExcelLink) -> None:
+        """Bản Excel và ngôn ngữ giao diện cho kết quả chạy thử (GĐ8 bước 8.3); không đọc được thì bỏ qua."""
+        try:
+            excel = link.excel
+            build = f"{call_with_retry(lambda: excel.Version)}.{call_with_retry(lambda: excel.Build)}"
+            language = int(call_with_retry(lambda: excel.LanguageSettings.LanguageID(2)))  # msoLanguageIDUI
+        except Exception:  # noqa: BLE001 — thông tin phụ, không được làm hỏng phiên chạy thử
+            logger.debug("Không đọc được bản Excel, ngôn ngữ giao diện", exc_info=True)
+            return
+        self.excel_info.emit(build, language)
+
     def _open(self) -> ExcelLink:
         link = ExcelLink(self.path, self._factory)
         link.open(show_window=self._show_excel)
@@ -215,6 +227,7 @@ class ExcelWatcher(QThread):
         events.watcher, events.full_name = self, str(call_with_retry(lambda: link.workbook.FullName))
         self._events = events  # giữ tham chiếu: mất thì không nhận sự kiện nữa
         self.opened.emit(str(call_with_retry(lambda: link.workbook.Name)))
+        self._emit_excel_info(link)
         self._separator = link.list_separator()
         self.list_separator_ready.emit(self._separator)
         return link

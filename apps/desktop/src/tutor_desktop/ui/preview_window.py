@@ -3,7 +3,8 @@
 Nhận dữ liệu qua signal của luồng giám sát (quy tắc code 2.3 mục 5); không gọi COM, không gọi API.
 """
 
-from collections.abc import Mapping, Sequence
+import logging
+from collections.abc import Callable, Mapping, Sequence
 from html import escape
 from typing import Any
 
@@ -25,6 +26,7 @@ from PyQt6.QtWidgets import (
 
 from excel_core.snapshot import WorkbookSnapshot
 from tutor_desktop.agent.guide import Guide
+from tutor_desktop.agent.preview_record import RunRecorder
 from tutor_desktop.agent.preview_session import (
     LOCATION_LEVEL,
     MAX_HINT_LEVEL,
@@ -44,6 +46,9 @@ IDLE_TICK_MS = 1000
 
 WINDOW_WIDTH = 400
 MARGIN = 12
+
+
+logger = logging.getLogger(__name__)
 
 
 def _label(text: str = "", *, bold: bool = False, size: int = 0, color: str = "") -> QLabel:
@@ -70,10 +75,14 @@ class PreviewWindow(QWidget):
         overlay: OverlayManager | None,
         *,
         settings: QSettings | None = None,
+        on_finish: Callable[[Mapping[str, Any]], None] | None = None,
     ) -> None:
         super().__init__()
         self.session, self.bundle, self.watcher, self.overlay = session, bundle, watcher, overlay
         self.settings = settings
+        # Kết quả chạy thử gửi Backend khi đóng cửa sổ (GĐ8 bước 8.3); chưa chấm lần nào thì không gửi
+        self.recorder = RunRecorder(session.script)
+        self._on_finish = on_finish
         self.last: Evaluation | None = None
         self._last_mascot_alert: tuple[str, ...] = ()
         self._mascot_marks: list[MarkRect] = []
@@ -90,6 +99,7 @@ class PreviewWindow(QWidget):
         self._build()
         self._sync_mascot_visibility()
         watcher.opened.connect(self._on_opened)
+        watcher.excel_info.connect(self.recorder.set_excel)
         watcher.snapshot_ready.connect(self._on_snapshot)
         watcher.selection_observed.connect(self._on_selection)
         watcher.list_separator_ready.connect(self._on_list_separator)
@@ -262,6 +272,7 @@ class PreviewWindow(QWidget):
         previous_entry_index = self.session.entry_guide_index
         evaluation = self.session.evaluate(snapshot)
         self.last = evaluation
+        self.recorder.note(evaluation)
         if evaluation.advanced:
             self._last_mascot_alert = ()
             self._last_gate = None
@@ -606,7 +617,17 @@ class PreviewWindow(QWidget):
             self.guide_next.setEnabled(index < len(lines) - 1)
         self.guide.setText(body)
 
+    def _send_record(self) -> None:
+        if self._on_finish is None or not self.recorder.evaluated:
+            return
+        on_finish, self._on_finish = self._on_finish, None  # gửi một lần
+        try:
+            on_finish(self.recorder.payload())
+        except Exception:  # noqa: BLE001 — mất mạng không được chặn việc đóng cửa sổ
+            logger.warning("Không gửi được kết quả chạy thử lên máy chủ", exc_info=True)
+
     def closeEvent(self, event: QCloseEvent | None) -> None:  # noqa: N802 — tên do Qt quy định
+        self._send_record()
         self.mascot_window.close()
         self.watcher.stop()
         self.watcher.wait(3000)

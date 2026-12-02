@@ -18,9 +18,9 @@ export const STATE_META: Record<CheckState, { label: string; icon: string }> = {
 };
 
 /** Kết quả theo khối (`block_id`). */
-export function resultsByBlock(report: DraftSelfCheck | null): Map<string, CheckResult[]> {
+export function resultsByBlock(results: CheckResult[]): Map<string, CheckResult[]> {
   const out = new Map<string, CheckResult[]>();
-  for (const result of report?.results ?? []) {
+  for (const result of results) {
     if (!result.block_id) continue;
     out.set(result.block_id, [...(out.get(result.block_id) ?? []), result]);
   }

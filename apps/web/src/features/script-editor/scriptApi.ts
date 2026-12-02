@@ -27,6 +27,16 @@ export function useScriptVersion(versionId: string) {
   });
 }
 
+/** Các lần chạy thử phiên bản trên Excel, mới nhất trước (GĐ8 bước 8.3). */
+export function usePreviewRuns(versionId: string) {
+  return useQuery({
+    queryKey: queryKeys.previewRuns(versionId),
+    queryFn: () =>
+      unwrap(api.GET("/scripts/{version_id}/preview-runs", { params: { path: { version_id: versionId } } })),
+    enabled: !!versionId,
+  });
+}
+
 export type WorkbookChange = components["schemas"]["WorkbookSuggestions"]["changes"][number];
 export type TransferPreview = Omit<components["schemas"]["ScriptTransferPreview"], "content"> & {
   content: Script;

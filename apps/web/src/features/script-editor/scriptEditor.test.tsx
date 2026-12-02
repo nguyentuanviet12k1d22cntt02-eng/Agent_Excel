@@ -91,6 +91,7 @@ function setup({
   api.on("GET", "/exercises/:id", exercise());
   api.on("GET", "/exercises/:id/sheet-preview", { sheet_names: ["Bài 01", "Bài 02"] });
   api.on("GET", "/scripts/:id", version());
+  api.on("GET", "/scripts/:id/preview-runs", []);
   api.on("GET", "/exercises/:id/script-draft", () => json(out()));
   api.on("PUT", "/exercises/:id/script-draft", (_req, _params, body) => {
     const { content, expected_token } = body as { content: AuthoringDoc; expected_token: string | null };
@@ -1357,4 +1358,73 @@ test("chấm thử file bài làm theo bản đang soạn: bước đang làm, m
 
   await user.click(first.getByRole("button", { name: "Mở khối" }));
   expect(screen.getByRole("region", { name: /^Sơ đồ nội dung bước 1/ })).toBeInTheDocument();
+});
+
+test("trang phiên bản: các lần chạy thử trên Excel và khối nào đã kiểm trên Excel", async () => {
+  const { api } = setup();
+  const check = (step: number, block: string, index: number, type: string, status: string) => ({
+    index,
+    type,
+    status,
+    path: `/groups/0/steps/${String(step)}/blocks/${block === "b000005" ? "4" : "2"}/criteria/${String(index)}`,
+    block_id: block,
+  });
+  const run = (id: string, finished: string, steps: unknown[], done = false) => ({
+    id,
+    version_id: VERSION_ID,
+    user_id: null,
+    started_at: "2026-12-02T01:00:00Z",
+    finished_at: finished,
+    excel_build: "16.0.20326",
+    ui_language: "en-US",
+    results: { finished: done, steps, global_checks: [] },
+  });
+  api.on("GET", "/scripts/:id/preview-runs", [
+    // Lần sau: bước 2 còn sai sao chép công thức
+    run("r2", "2026-12-02T02:10:00Z", [
+      {
+        step_id: "s1_first_total",
+        status: "passed",
+        checks: [0, 1, 2].map((i) => check(0, "b000005", i, "x", "passed")),
+      },
+      {
+        step_id: "s2_copy_down",
+        status: "failed",
+        checks: [
+          check(1, "b000008", 0, "is_formula", "passed"),
+          check(1, "b000008", 2, "formula_consistent", "failed"),
+        ],
+      },
+      { step_id: "s3_grand_total", status: "not_reached", checks: [] },
+    ]),
+    // Lần trước: chỉ tới bước 1, chưa đạt
+    run("r1", "2026-12-02T01:20:00Z", [
+      {
+        step_id: "s1_first_total",
+        status: "failed",
+        checks: [check(0, "b000005", 0, "is_formula", "failed")],
+      },
+    ]),
+  ]);
+  renderApp(`/scripts/${VERSION_ID}`);
+  const panel = within(await screen.findByRole("region", { name: "Chạy thử trên Excel" }));
+  expect(await panel.findByText(/Đã đạt trên Excel/)).toHaveTextContent(
+    "Đã đạt trên Excel: 4/12 điều kiện qua 2 lần chạy thử.",
+  );
+  const runs = within(panel.getByRole("list", { name: "Các lần chạy thử" })).getAllByRole("listitem");
+  expect(runs[0]).toHaveTextContent("70 phút · Excel 16.0.20326, giao diện tiếng Anh · qua 1/3 bước");
+  expect(runs[1]).toHaveTextContent("qua 0/1 bước");
+
+  const diagram = await canvas();
+  await userEvent.setup().click(diagram.getByRole("button", { name: /^1\. Tổng tiền/ }));
+  // Đạt ở lần sau thì tính đã kiểm, dù lần trước chưa đạt
+  expect(
+    within(screen.getByRole("region", { name: /^Sơ đồ nội dung bước 1/ })).getByText("Trên Excel: 3 Đạt"),
+  ).toBeInTheDocument();
+  await userEvent.setup().click(diagram.getByRole("button", { name: /^2\. Sao chép/ }));
+  expect(
+    within(screen.getByRole("region", { name: /^Sơ đồ nội dung bước 2/ })).getByText(
+      "Trên Excel: 1 Chưa đạt · 1 Đạt",
+    ),
+  ).toBeInTheDocument();
 });

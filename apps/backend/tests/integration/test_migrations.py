@@ -20,6 +20,7 @@ ERD_TABLES = {
     "generation_jobs",
     "script_versions",
     "script_drafts",
+    "script_preview_runs",
     "practice_sessions",
     "step_progress",
     "event_logs",

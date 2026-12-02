@@ -11,6 +11,8 @@ from tutor_backend.models import ScriptVersion
 from tutor_backend.schemas.script import (
     DraftSelfCheckOut,
     PreviewBundle,
+    PreviewRunCreate,
+    PreviewRunOut,
     RejectRequest,
     ScriptCreate,
     ScriptDraftFinalize,
@@ -29,6 +31,7 @@ from tutor_backend.schemas.script_authoring import (
     WorkbookSuggestions,
 )
 from tutor_backend.services import (
+    preview_run_service,
     publish_service,
     script_authoring_service,
     script_draft_service,
@@ -221,6 +224,26 @@ def delete_script(version_id: uuid.UUID, db: DbSession, _: Staff) -> Response:
 )
 def preview_bundle(version_id: uuid.UUID, db: DbSession, store: Store, _: Staff) -> PreviewBundle:
     return script_service.preview_bundle(db, store, script_service.get_version(db, version_id))
+
+
+@router.post(
+    "/scripts/{version_id}/preview-runs",
+    status_code=status.HTTP_201_CREATED,
+    summary="Desktop ghi kết quả một lần chạy thử phiên bản này trên Excel",
+)
+def record_preview_run(
+    version_id: uuid.UUID, body: PreviewRunCreate, db: DbSession, user: Staff
+) -> PreviewRunOut:
+    version = script_service.get_version(db, version_id)
+    return PreviewRunOut.model_validate(preview_run_service.record_run(db, version, user, body))
+
+
+@router.get(
+    "/scripts/{version_id}/preview-runs",
+    summary="Các lần chạy thử phiên bản này trên Excel (mới nhất trước), gắn vào khối của tài liệu soạn",
+)
+def list_preview_runs(version_id: uuid.UUID, db: DbSession, _: Staff) -> list[PreviewRunOut]:
+    return [PreviewRunOut.model_validate(run) for run in preview_run_service.get_version_runs(db, version_id)]
 
 
 @router.get(

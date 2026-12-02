@@ -42,6 +42,7 @@ class FakeWatcher(QObject):
     selection_observed = pyqtSignal(int, str, str)
     list_separator_ready = pyqtSignal(str)
     formula_typing = pyqtSignal(str)
+    excel_info = pyqtSignal(str, int)
     closed = pyqtSignal()
     failed = pyqtSignal(str)
 
@@ -477,3 +478,42 @@ def test_typing_hint_and_list_separator_from_the_watcher(app: QApplication):
     watcher.formula_typing.emit("")
     assert "cố định" not in view.feedback.text() or not view.feedback.isVisibleTo(view)
     view.close()
+
+
+# ----- Gửi kết quả chạy thử khi đóng cửa sổ (GĐ8 bước 8.3) -----
+
+
+def recording_window(on_finish: Any) -> tuple[PreviewWindow, FakeWatcher]:
+    """Cửa sổ gia sư gửi kết quả chạy thử qua `on_finish` (client giả, GĐ8 bước 8.3)."""
+    view, watcher = window()
+    view._on_finish = on_finish
+    return view, watcher
+
+
+def test_closing_the_window_sends_the_run_once(app: QApplication):
+    sent: list[dict] = []
+    view, watcher = recording_window(sent.append)
+    watcher.excel_info.emit("16.0.20326", 1033)
+    watcher.snapshot_ready.emit(snapshot("dap-an.xlsx"))
+    view.close()
+    view.close()
+    assert len(sent) == 1
+    assert sent[0]["ui_language"] == "en-US"
+    assert sent[0]["results"]["steps"][0]["status"] == "passed"
+
+
+def test_window_closed_before_any_check_sends_nothing(app: QApplication):
+    sent: list[dict] = []
+    view, _ = recording_window(sent.append)
+    view.close()
+    assert sent == []
+
+
+def test_send_failure_does_not_block_closing(app: QApplication):
+    def offline(_payload: dict) -> None:
+        raise ConnectionError("mất mạng")
+
+    view, watcher = recording_window(offline)
+    watcher.snapshot_ready.emit(snapshot("de.xlsx"))
+    view.close()
+    assert not view.isVisible()
