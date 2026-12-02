@@ -28,6 +28,12 @@ CONTROL_TYPES = frozenset(
 
 
 @dataclass(frozen=True)
+class DialogOpener:
+    control: str  # idMso của nút mở trên Ribbon
+    tab: str  # thẻ Ribbon chứa nút
+
+
+@dataclass(frozen=True)
 class DialogTab:
     id: str
     label: str
@@ -53,7 +59,7 @@ class DialogInfo:
     label: str
     class_name: str
     uia_names: tuple[str, ...]
-    openers: tuple[str, ...]
+    openers: tuple[DialogOpener, ...]
     tabs: tuple[DialogTab, ...]
     controls: tuple[DialogControl, ...]
 
@@ -78,7 +84,7 @@ def dialog_catalog() -> dict[str, DialogInfo]:
             item["label"],
             item["class_name"],
             tuple(item["uia_names"]),
-            tuple(item["openers"]),
+            tuple(DialogOpener(**opener) for opener in item["openers"]),
             tuple(DialogTab(t["id"], t["label"], tuple(t["uia_names"])) for t in item["tabs"]),
             tuple(DialogControl(**{**c, "uia_names": tuple(c["uia_names"])}) for c in item["controls"]),
         )

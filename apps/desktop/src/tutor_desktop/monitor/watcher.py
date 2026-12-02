@@ -22,10 +22,12 @@ import uiautomation as auto
 import win32com.client
 from PyQt6.QtCore import QThread, pyqtSignal
 
+from excel_core.dialog_catalog import dialog_catalog
 from excel_core.ribbon_catalog import ribbon_locator
 from excel_core.snapshot import ReadRequest
 from tutor_desktop.agent.formula_typing import typing_problem
 from tutor_desktop.agent.guide import (
+    DIALOG,
     UNSUPPORTED,
     Guide,
     GuideItem,
@@ -36,6 +38,7 @@ from tutor_desktop.agent.guide import (
 from tutor_desktop.agent.preview_session import Highlight
 from tutor_desktop.monitor.excel_link import (
     UIA_ERRORS,
+    DialogState,
     ExcelBusyError,
     ExcelLink,
     Rect,
@@ -130,6 +133,11 @@ class ExcelWatcher(QThread):
         self._selection_watch: tuple[int, tuple[str, ...]] = (0, ())
         self._separator = ","
         self._typing_message = ""
+        # Thao tác trong hộp thoại kiểu ô nhập, ô chọn, nút: xong khi học viên bấm vào (tiêu điểm chuyển tới
+        # điều khiển đó). Tiêu điểm sẵn có lúc hộp thoại vừa mở không tính: phải thấy điều khiển chưa có
+        # tiêu điểm trước.
+        self._dialog_unfocused: set[int] = set()
+        self._dialog_visited: set[int] = set()
 
     # ------------------------------------------------------------ gọi từ luồng giao diện
     def set_request(self, request: ReadRequest) -> None:
@@ -151,6 +159,8 @@ class ExcelWatcher(QThread):
         with self._lock:
             self._highlights = list(highlights)
             self._guide = guide
+            self._dialog_unfocused.clear()
+            self._dialog_visited.clear()
             self._focus = self._origin_focus = focus
             self._sheets = tuple(sheets)
             self._visual_revision += 1
@@ -315,9 +325,18 @@ class ExcelWatcher(QThread):
         rest = items[lead:]
         selected = selection_matches(rest[0], self._last_selection)
         found: dict[int, tuple[Rect, str]] = {}
+        states: dict[int, DialogState | None] = {}
+
+        def dialog_state(index: int) -> DialogState | None:
+            if index not in states:
+                item = items[index]
+                states[index] = link.dialog_state(item.dialog or "", item.dialog_tab, item.control)
+            return states[index]
 
         def shown(index: int) -> bool:
             item = items[index]
+            if item.action == DIALOG:
+                return link.dialog_open(item.dialog or "")
             target = link.ui_target(item.control or "", item.tab)
             if target is not None:
                 found[index] = target
@@ -325,8 +344,10 @@ class ExcelWatcher(QThread):
             return target is not None and target[1] in {"control", "scroll"}
 
         def done(index: int) -> bool:
-            # Nhập/sao chép công thức xong khi ô (vùng đích) đã có công thức
             item = items[index]
+            if item.action == DIALOG:
+                return self._dialog_done(index, dialog_state(index))
+            # Nhập/sao chép công thức xong khi ô (vùng đích) đã có công thức
             with contextlib.suppress(pywintypes.com_error, AttributeError):
                 return link.has_formula(item.range or "", sheet)
             return False
@@ -345,6 +366,12 @@ class ExcelWatcher(QThread):
         if item.action == UNSUPPORTED:
             # Mục guide hỏng hoặc chưa hỗ trợ: không khoanh, lời dẫn vẫn hiện ở cửa sổ gia sư
             return []
+        if item.action == DIALOG:
+            return self._dialog_marks(link, item, f"{index + 1}/{total}", dialog_state(index))
+        if any(i.action == DIALOG for i in items):
+            # Đang không ở thao tác trong hộp thoại (đã đóng hoặc chưa mở): lần mở sau tính lại từ đầu
+            self._dialog_unfocused.clear()
+            self._dialog_visited.clear()
         if item.action == "enter_formula" and item.range:
             rect = link.cell_rect(item.range, sheet)
             return [MarkRect(rect, f"{label}", "location")] if rect else []
@@ -383,6 +410,43 @@ class ExcelWatcher(QThread):
         locator = ribbon_locator(item.control or "", item.tab)
         role = "menu" if locator and locator.kind in {"menu_item", "dialog"} else "location"
         return [MarkRect(rect, label, role)]
+
+    def _dialog_done(self, index: int, state: DialogState | None) -> bool:
+        if state is None:
+            return False
+        if not state.by_focus:
+            return state.done  # mục đã chọn, ô đã đánh dấu, tab đã mở
+        if not state.focused:
+            self._dialog_unfocused.add(index)
+        elif index in self._dialog_unfocused:
+            self._dialog_visited.add(index)
+        return index in self._dialog_visited
+
+    @staticmethod
+    def _dialog_marks(
+        link: ExcelLink, item: GuideItem, number: str, state: DialogState | None
+    ) -> list[MarkRect]:
+        """Khoanh điều khiển trong hộp thoại; tab chưa mở thì khoanh tab, điều khiển chưa hiện thì khoanh mục
+        phải chọn trước. Hộp thoại chưa mở (hoặc vừa đóng) thì chỉ về nút mở trên Ribbon."""
+        if state is not None:
+            caption = {
+                "tab": f"{number}. Mở tab được khoanh trước: {item.text}",
+                "parent": f"{number}. Chọn mục được khoanh trước: {item.text}",
+            }.get(state.kind, f"{number}. {item.text}")
+            return [MarkRect(state.rect, caption, "menu")]
+        info = dialog_catalog().get(item.dialog or "")
+        if info is None or link.dialog_open(info.id):
+            return []  # hộp thoại đang mở nhưng không tìm thấy điều khiển (bản Excel khác danh mục)
+        opener = info.openers[0]
+        target = link.ribbon_rect(opener.control, opener.tab)
+        if target is None:
+            return []
+        rect, kind = target
+        if kind == "tab":
+            return [
+                MarkRect(rect, f"{number}. Mở thẻ chứa nút mở hộp thoại {info.label}: {item.text}", "tab")
+            ]
+        return [MarkRect(rect, f"{number}. Mở hộp thoại {info.label} trước: {item.text}", "location")]
 
     def _fill_marks(
         self, link: ExcelLink, item: GuideItem, sheet: str, index: int, total: int

@@ -24,7 +24,8 @@ def test_catalog_has_the_four_dialogs_checked_on_real_excel():
 def test_dialog_is_consistent(dialog_id):
     info = dialog_catalog()[dialog_id]
     assert info.label and info.class_name and info.uia_names
-    assert info.openers and set(info.openers) <= ribbon_ids()
+    assert info.openers and {o.control for o in info.openers} <= ribbon_ids()
+    assert all(o.tab.startswith("Tab") for o in info.openers)
     tab_ids = [t.id for t in info.tabs]
     control_ids = [c.id for c in info.controls]
     assert len(tab_ids) == len(set(tab_ids))

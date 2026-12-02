@@ -1,5 +1,6 @@
 """Chuỗi thao tác dẫn từng bước trên Excel (`step.guide`): chọn đúng cột/dòng → bấm nút → chọn mục trong menu,
-nhập công thức vào ô, sao chép công thức (GĐ5 bước 5.7).
+nhập công thức vào ô, sao chép công thức (GĐ5 bước 5.7), chọn tab và điều khiển trong hộp thoại (GĐ6
+bước 6.2).
 
 Chỉ là logic: luồng giám sát đưa vào vùng đang chọn và mục nào đang hiện trên màn hình, ra chỗ đang dẫn. Chỗ
 đang dẫn được tính lại mỗi lần nên tự quay lui khi học viên làm lệch: bỏ chọn vùng (hay chọn sai cột) thì về
@@ -13,6 +14,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from excel_core.address import AddressError, column_index, column_letter, parse_range
+from excel_core.dialog_catalog import dialog_catalog
 
 logger = logging.getLogger(__name__)
 
@@ -21,6 +23,7 @@ _COLUMN = re.compile(r"^[A-Z]{1,3}$")
 _CONTROL = re.compile(r"^[A-Za-z][A-Za-z0-9_]*$")
 _SELECT_ACTIONS = {"select", "select_cells", "select_sheet"}
 WORK_ACTIONS = {"enter_formula", "fill"}  # thao tác trên trang tính: tiến độ theo ô đã có công thức chưa
+DIALOG = "dialog"  # thao tác trong hộp thoại: chỉ khoanh được khi hộp thoại đang mở
 _MAX_COLUMN = 16384  # XFD
 _MAX_ROW = 1048576
 WHOLE = "*"  # vùng chọn cả dòng khi đang xét cột (hoặc cả cột khi xét dòng): phủ mọi cột/dòng
@@ -32,7 +35,8 @@ UNSUPPORTED_NOTE = "(gia sư chưa dẫn được thao tác này trên Excel)"
 
 @dataclass(frozen=True)
 class GuideItem:
-    action: str  # select_sheet | select | select_cells | click | observe | enter_formula | fill | unsupported
+    # select_sheet | select | select_cells | click | observe | enter_formula | fill | dialog | unsupported
+    action: str
     text: str
     axis: str | None = None  # select: cols | rows
     lines: tuple[str, ...] = ()
@@ -43,6 +47,8 @@ class GuideItem:
     formula: str | None = None  # enter_formula: mẫu công thức, đã đổi sang dấu phân cách của máy
     source: str | None = None  # fill: ô nguồn
     method: str | None = None  # fill: fill_handle | copy_paste
+    dialog: str | None = None  # dialog: mã hộp thoại trong danh mục (FormatCells…)
+    dialog_tab: str | None = None  # dialog: mã tab trong hộp thoại (lấy theo danh mục khi kịch bản bỏ trống)
 
 
 @dataclass(frozen=True)
@@ -100,17 +106,49 @@ def _parse_item(index: int, item: Any, separator: str = ",") -> GuideItem:
             axis=item.get("axis"),
             lines=tuple(item.get("lines", ())),
             control=item.get("control"),
-            tab=item.get("tab"),
+            tab=item.get("tab") if item["action"] != DIALOG else None,
             range=item.get("range"),
             sheet=item.get("sheet"),
             formula=formula,
             source=item.get("from"),
             method=item.get("method", "fill_handle") if item["action"] == "fill" else None,
+            **_dialog_fields(item),
         )
     logger.warning("Bỏ qua thao tác guide[%d]: %s", index, problem)
     text = item.get("text") if isinstance(item, Mapping) else None
     text = text.strip() if isinstance(text, str) and text.strip() else "Thao tác"
     return GuideItem(action=UNSUPPORTED, text=f"{text} {UNSUPPORTED_NOTE}")
+
+
+def _dialog_fields(item: Mapping[str, Any]) -> dict[str, Any]:
+    """Mục `dialog`: mã hộp thoại, tab (lấy theo danh mục khi bỏ trống), mã điều khiển; `tab` của GuideItem
+    là thẻ Ribbon nên không dùng cho tab trong hộp thoại."""
+    if item["action"] != DIALOG:
+        return {}
+    info = dialog_catalog()[item["dialog"]]
+    control = info.control(item["control"]) if item.get("control") else None
+    return {
+        "dialog": item["dialog"],
+        "dialog_tab": item.get("tab") or (control.tab if control else None),
+    }
+
+
+def _dialog_problem(item: Mapping[str, Any]) -> str | None:
+    info = dialog_catalog().get(item.get("dialog"))
+    if info is None:
+        return f"hộp thoại chưa có trong danh mục: {item.get('dialog')!r}"
+    tab_id, control_id = item.get("tab"), item.get("control")
+    if not tab_id and not control_id:
+        return "thiếu tab hoặc điều khiển trong hộp thoại"
+    if tab_id and info.tab(tab_id) is None:
+        return f"tab {tab_id!r} không có trong hộp thoại {info.id}"
+    if control_id:
+        control = info.control(control_id)
+        if control is None:
+            return f"điều khiển {control_id!r} không có trong hộp thoại {info.id}"
+        if tab_id and control.tab not in (None, tab_id):
+            return f"điều khiển {control_id!r} nằm ở tab {control.tab!r}, không phải {tab_id!r}"
+    return None
 
 
 def _item_problem(item: Any) -> str | None:
@@ -141,6 +179,8 @@ def _item_problem(item: Any) -> str | None:
         if action == "enter_formula" and not (isinstance(formula, str) and formula.startswith("=")):
             return f"mẫu công thức sai: {formula!r}"
         return None
+    if action == DIALOG:
+        return _dialog_problem(item)
     if action in {"click", "observe"}:
         control = item.get("control")
         return None if isinstance(control, str) and _CONTROL.match(control) else f"mã nút sai: {control!r}"
@@ -234,15 +274,20 @@ def position(
     """Chỗ đang dẫn. Chưa chọn đúng vùng: bước chọn. Đã chọn: nút/mục menu sâu nhất đang hiện trên màn hình
     (mục trong menu chỉ hiện khi menu cha đang mở). `shown(i)` hỏi mục i có đang hiện không. Nhập, sao chép
     công thức: tới thao tác đầu chưa xong (`done(i)`: ô đã có công thức); xong hết thì đứng ở thao tác cuối
-    chờ Red Flag hoặc điều kiện của bước xác nhận."""
+    chờ Red Flag hoặc điều kiện của bước xác nhận. Trong hộp thoại (`dialog`, hiện khi hộp thoại đang mở):
+    tới thao tác đầu chưa xong của nhóm thao tác liền nhau trên cùng hộp thoại (`done(i)`: đã chọn mục, đã
+    đánh dấu, đã bấm vào ô nhập…); đóng hộp thoại thì quay về nút mở nó."""
     if items and items[0].action in {"select", "select_cells"} and not selection_ok:
         return 0
     # Chỉ xét cặp "chọn → bấm" đầu: các cặp sau (chọn vùng khác rồi bấm nút khác) do cờ kiểm tra đưa tới,
     # nếu không thì nút của cặp cuối cũng đang hiện trên Ribbon sẽ kéo chỗ dẫn nhảy thẳng tới cuối.
     end = next((i for i, item in enumerate(items) if i > 0 and item.action in _SELECT_ACTIONS), len(items))
-    controls = [i for i, item in enumerate(items[:end]) if item.action in {"click", "observe"}]
+    controls = [i for i, item in enumerate(items[:end]) if item.action in {"click", "observe", DIALOG}]
     for index in reversed(controls):
         if shown(index):
+            if items[index].action == DIALOG:
+                group = dialog_group(items, index)
+                return next((i for i in group if not done(i)), group[-1])
             return index
     work = [i for i, item in enumerate(items[:end]) if item.action in WORK_ACTIONS]
     undone = next((i for i in work if not done(i)), None)
@@ -250,3 +295,15 @@ def position(
     if candidates:
         return min(candidates)
     return work[-1] if work else 0
+
+
+def dialog_group(items: Sequence[GuideItem], index: int) -> list[int]:
+    """Các thao tác liền nhau trên cùng hộp thoại chứa thao tác `index` (đang mở thì cùng hiện một lúc)."""
+    dialog = items[index].dialog
+    first = index
+    while first > 0 and items[first - 1].action == DIALOG and items[first - 1].dialog == dialog:
+        first -= 1
+    last = index
+    while last + 1 < len(items) and items[last + 1].action == DIALOG and items[last + 1].dialog == dialog:
+        last += 1
+    return list(range(first, last + 1))

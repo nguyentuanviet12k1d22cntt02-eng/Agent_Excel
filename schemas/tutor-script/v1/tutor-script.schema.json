@@ -313,6 +313,33 @@
         {
           "type": "object",
           "additionalProperties": false,
+          "required": ["action", "dialog", "text"],
+          "properties": {
+            "action": {
+              "const": "dialog",
+              "description": "Thao tác trong hộp thoại đang mở (GĐ6): chọn tab hoặc điều khiển. Desktop khoanh điều khiển trong hộp thoại; hộp thoại chưa mở hoặc đã đóng thì chỉ về nút mở trên Ribbon."
+            },
+            "dialog": {
+              "description": "Mã hộp thoại trong danh mục excel_core/data/dialogs.json (FormatCells, Sort, PageSetup, InsertChart).",
+              "type": "string",
+              "pattern": "^[A-Z][A-Za-z0-9]*$"
+            },
+            "tab": {
+              "description": "Mã tab trong hộp thoại (number, alignment…). Bỏ trống thì lấy tab của điều khiển trong danh mục.",
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]*$"
+            },
+            "control": {
+              "description": "Mã điều khiển trong hộp thoại theo danh mục (category_currency, decimal_places, ok…). Bỏ trống: chỉ cần mở tab (phải có tab hoặc điều khiển, kiểm ở tầng 2).",
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]*$"
+            },
+            "text": { "$ref": "#/$defs/message" }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
           "required": ["action", "control", "text"],
           "properties": {
             "action": { "enum": ["click", "observe"] },

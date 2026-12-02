@@ -84,12 +84,8 @@ def act(control: auto.Control) -> None:
 
 def check_dialog(window: auto.Control, pid: int, dialog_spec: dict[str, Any]) -> dict[str, Any]:
     result: dict[str, Any] = {"id": dialog_spec["id"], "controls": {}}
-    opener_id = dialog_spec["openers"][0]
-    ribbon_tab = {"FormatCellsNumberDialog": "TabHome", "SortDialog": "TabData"}.get(
-        opener_id,
-        {"PageSetupPageDialog": "TabPageLayoutExcel", "ChartInsertGalleryNew": "TabInsert"}.get(opener_id),
-    )
-    window.Control(searchDepth=TAB_SEARCH_DEPTH, AutomationId=ribbon_tab).GetPattern(
+    opener_id = dialog_spec["openers"][0]["control"]
+    window.Control(searchDepth=TAB_SEARCH_DEPTH, AutomationId=dialog_spec["openers"][0]["tab"]).GetPattern(
         auto.PatternId.SelectionItemPattern
     ).Select()
     opener = window.Control(searchDepth=BUTTON_SEARCH_DEPTH, AutomationId=opener_id)

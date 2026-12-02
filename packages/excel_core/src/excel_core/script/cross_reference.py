@@ -9,6 +9,7 @@ from typing import Any
 
 from excel_core.address import AddressError, parse_range
 from excel_core.checks import codes_for
+from excel_core.dialog_catalog import dialog_catalog
 from excel_core.script.schema import ScriptIssue
 
 type Script = Mapping[str, Any]
@@ -139,6 +140,24 @@ GUIDE_SHEET_MESSAGE = (
 SELECTIONS = {"select", "select_cells", "select_sheet"}
 
 
+def _dialog_issues(path: str, item: Mapping[str, Any]) -> Iterator[ScriptIssue]:
+    """Thao tác trong hộp thoại phải chỉ tới hộp thoại, tab, điều khiển có trong danh mục dialogs.json."""
+    info = dialog_catalog().get(item["dialog"])
+    if info is None:
+        yield ScriptIssue(f"{path}/dialog", f"hộp thoại {item['dialog']} chưa có trong danh mục")
+        return
+    tab = item.get("tab")
+    if not tab and not item.get("control"):
+        yield ScriptIssue(path, "thao tác trong hộp thoại cần tab hoặc điều khiển")
+    if tab and info.tab(tab) is None:
+        yield ScriptIssue(f"{path}/tab", f"hộp thoại {info.id} không có tab {tab}")
+    control = info.control(item["control"]) if item.get("control") else None
+    if item.get("control") and control is None:
+        yield ScriptIssue(f"{path}/control", f"hộp thoại {info.id} không có điều khiển {item['control']}")
+    elif control is not None and tab and info.tab(tab) is not None and control.tab not in (None, tab):
+        yield ScriptIssue(f"{path}/tab", f"điều khiển {control.id} nằm ở tab {control.tab}, không phải {tab}")
+
+
 def _guide_issues(
     path: str, owner: Mapping[str, Any], types: list[str], starts: frozenset[int] = frozenset()
 ) -> Iterator[ScriptIssue]:
@@ -148,6 +167,9 @@ def _guide_issues(
     """
     actions = [item["action"] for item in owner.get("guide", [])]
     last = len(actions) - 1
+    for i, item in enumerate(owner.get("guide", [])):
+        if item["action"] == "dialog":
+            yield from _dialog_issues(f"{path}/{i}", item)
     for i, action in enumerate(actions):
         if i == 0 or i in starts or action not in SELECTIONS:
             continue
@@ -157,7 +179,8 @@ def _guide_issues(
         if action == "select_sheet":
             yield ScriptIssue(f"{path}/{i}", GUIDE_SHEET_MESSAGE)
             continue
-        returns = i == last and action == "select_cells" and "click" in actions[segment:i]
+        opened = {"click", "dialog"} & set(actions[segment:i])
+        returns = i == last and action == "select_cells" and bool(opened)
         if not returns:
             yield ScriptIssue(f"{path}/{i}", GUIDE_SELECTION_MESSAGE)
         elif "number_format" not in types:

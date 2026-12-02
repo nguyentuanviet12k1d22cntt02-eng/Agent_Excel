@@ -244,3 +244,37 @@ def test_shared_conformance_cases(b22: dict, case: dict):
         assert paths == []
     for expected in case["expect"]:
         assert any(p == expected or (expected != "/" and p.startswith(f"{expected}/")) for p in paths), paths
+
+
+@pytest.fixture
+def dialog_example() -> dict:
+    return load_script(EXAMPLES / "b09-dinh-dang-hop-thoai.json")
+
+
+def test_dialog_example_has_no_cross_reference_issue(dialog_example: dict):
+    assert [str(i) for i in cross_reference_issues(dialog_example)] == []
+
+
+@pytest.mark.parametrize(
+    ("change", "expected"),
+    [
+        ({"dialog": "Khong"}, "/steps/0/guide/2/dialog: hộp thoại Khong chưa có trong danh mục"),
+        (
+            {"control": "khong_co"},
+            "/steps/0/guide/2/control: hộp thoại FormatCells không có điều khiển khong_co",
+        ),
+        ({"tab": "khong_co"}, "/steps/0/guide/2/tab: hộp thoại FormatCells không có tab khong_co"),
+        (
+            {"tab": "border"},
+            "/steps/0/guide/2/tab: điều khiển category_currency nằm ở tab number, không phải border",
+        ),
+    ],
+)
+def test_dialog_guide_must_match_the_catalog(dialog_example: dict, change: dict, expected: str):
+    issues = broken(dialog_example, lambda s: s["steps"][0]["guide"][2].update(change))
+    assert issues == [expected]
+
+
+def test_dialog_guide_needs_a_tab_or_a_control(dialog_example: dict):
+    issues = broken(dialog_example, lambda s: s["steps"][0]["guide"][2].pop("control"))
+    assert issues == ["/steps/0/guide/2: thao tác trong hộp thoại cần tab hoặc điều khiển"]
