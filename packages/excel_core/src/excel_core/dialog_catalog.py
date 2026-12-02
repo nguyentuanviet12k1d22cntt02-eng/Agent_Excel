@@ -1,0 +1,95 @@
+"""Danh mục hộp thoại Excel (GĐ6 bước 6.1, spike S2), dùng chung với Web qua `data/dialogs.json`.
+
+Mỗi hộp thoại có nút mở trên Ribbon (idMso), lớp cửa sổ, các tab và điều khiển. Điều khiển trong hộp
+thoại Excel không có AutomationId nên Desktop tìm theo loại UIA và tên hiển thị (đổi theo ngôn ngữ giao diện
+Office); trình soạn hiện nhãn tiếng Việt. Quy tắc tìm (`match`, `within`, `nth`, `after`) ghi trong mô tả
+của file dữ liệu.
+"""
+
+import json
+from dataclasses import dataclass
+from functools import cache
+from importlib.resources import files
+
+CONTROL_TYPES = frozenset(
+    {
+        "ButtonControl",
+        "CheckBoxControl",
+        "ComboBoxControl",
+        "EditControl",
+        "ListControl",
+        "ListItemControl",
+        "MenuControl",
+        "MenuItemControl",
+        "RadioButtonControl",
+        "SpinnerControl",
+    }
+)
+
+
+@dataclass(frozen=True)
+class DialogTab:
+    id: str
+    label: str
+    uia_names: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class DialogControl:
+    id: str
+    type: str  # loại điều khiển UIA (ControlTypeName của uiautomation)
+    label: str
+    uia_names: tuple[str, ...]
+    tab: str | None = None  # None: hiện ở mọi tab (OK, Cancel) hoặc hộp thoại không có tab
+    match: str = "exact"  # "prefix": tên có thêm trạng thái phía sau ("Color Automatic")
+    within: str | None = None  # mã điều khiển chứa nó, khi tên trùng nơi khác
+    nth: int = 1  # lần xuất hiện thứ mấy khi tên vẫn trùng
+    after: str | None = None  # điều khiển phải chọn hoặc bấm trước thì điều khiển này mới hiện
+
+
+@dataclass(frozen=True)
+class DialogInfo:
+    id: str
+    label: str
+    class_name: str
+    uia_names: tuple[str, ...]
+    openers: tuple[str, ...]
+    tabs: tuple[DialogTab, ...]
+    controls: tuple[DialogControl, ...]
+
+    def control(self, control_id: str) -> DialogControl | None:
+        return next((c for c in self.controls if c.id == control_id), None)
+
+    def tab(self, tab_id: str) -> DialogTab | None:
+        return next((t for t in self.tabs if t.id == tab_id), None)
+
+
+@cache
+def _data() -> dict:
+    return json.loads(files("excel_core").joinpath("data", "dialogs.json").read_text(encoding="utf-8"))
+
+
+@cache
+def dialog_catalog() -> dict[str, DialogInfo]:
+    """Mã hộp thoại (`FormatCells`, `Sort`…) → thông tin hộp thoại."""
+    return {
+        item["id"]: DialogInfo(
+            item["id"],
+            item["label"],
+            item["class_name"],
+            tuple(item["uia_names"]),
+            tuple(item["openers"]),
+            tuple(DialogTab(t["id"], t["label"], tuple(t["uia_names"])) for t in item["tabs"]),
+            tuple(DialogControl(**{**c, "uia_names": tuple(c["uia_names"])}) for c in item["controls"]),
+        )
+        for item in _data()["dialogs"]
+    }
+
+
+@cache
+def verified_dialogs() -> dict[str, tuple[str, ...]]:
+    """Ngôn ngữ giao diện Office (`en-US`) → các hộp thoại đã kiểm trên Excel thật."""
+    out: dict[str, tuple[str, ...]] = {}
+    for item in _data()["verified"]:
+        out[item["language"]] = (*out.get(item["language"], ()), *item["dialogs"])
+    return out

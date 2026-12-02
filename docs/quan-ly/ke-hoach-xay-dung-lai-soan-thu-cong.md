@@ -196,6 +196,8 @@ Biên dịch tất định: cùng tài liệu ra cùng JSON (sắp khóa ổn đ
 | **6.3** | Khối **Trong hộp thoại** trên Web, chọn từ `/catalog/dialogs` | Ca conformance + Vitest | Bước định dạng số dẫn được qua Format Cells |
 | **6.4** | Mục con trong menu thả xuống của thư viện hàm (Math & Trig → SUM…) và menu chuột phải: bổ sung danh mục bằng chế độ ghi nhận UIA của giảng viên (T6.10) | `EXCEL_TESTS=1`: khoanh đúng mục SUM trong menu Math & Trig | — |
 
+**Tiến độ GĐ6 (01/12/2026):** 6.1 spike S2 xong ([README](../../spikes/t6-10-hop-thoai-uia/README.md)): mở được cả 4 hộp thoại Format Cells, Sort, Page Setup, Insert Chart bằng nút trên Ribbon (UIA Invoke), lớp `bosa_sdm_XL9` hoặc `NUIDialog`, tiêu đề đúng tên; chọn tab, đọc tab đang chọn được. Điều khiển trong hộp thoại **không có AutomationId**, tìm theo loại UIA + tên hiển thị (tên của nhãn đứng trước), có quy tắc cho tên trùng (`within`, `nth`), tên đổi theo trạng thái (`match: prefix`) và điều khiển hiện sau thao tác (`after`). Danh mục `excel_core/data/dialogs.json` (4 hộp thoại, 12 tab, 136 điều khiển, nhãn tiếng Việt), đọc qua `excel_core.dialog_catalog`; **kiểm trên Excel thật 136/136 điều khiển tìm thấy**, trung vị 132 ms. Phát hiện: Page Setup thuộc một cửa sổ `XLMAIN` khác của cùng tiến trình nên 6.2 phải tìm hộp thoại theo PID thay cho chủ sở hữu gốc; khi tìm không đi vào danh sách (tab Font có ~1.500 tên phông, duyệt cả cây mất 6,9 s). Chưa thử Excel giao diện tiếng Việt (`feature/T6.10-spike-hop-thoai-uia`).
+
 ### Giai đoạn 7 — Phần toàn bài (T6.9, ≈ 5 ngày)
 
 | Bước | Việc | Kiểm thử ngay | Xong khi |
