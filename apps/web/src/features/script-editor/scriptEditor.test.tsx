@@ -953,3 +953,90 @@ test("phiên bản có kịch bản sai lược đồ (không có tài liệu so
   expect(await screen.findByText(/không vẽ được thành sơ đồ/)).toBeVisible();
   expect(screen.queryByRole("region", { name: "Sơ đồ kịch bản" })).not.toBeInTheDocument();
 });
+
+test("nguồn trích dẫn: thêm đoạn giáo trình, gắn vào gợi ý cấp 2, xóa nguồn đang dùng thì gỡ khỏi mọi bước", async () => {
+  const { api, server } = setup();
+  api.on("GET", "/textbooks/search", [
+    {
+      chunk_id: "55555555-5555-4555-8555-555555555555",
+      textbook_id: "11111111-1111-4111-8111-111111111111",
+      textbook_title: "Giáo trình Excel cơ bản",
+      heading: "Chương 3 > Bài 22. Hàm SUM",
+      page: 41,
+      content: "Hàm SUM cộng các số trong vùng.",
+      score: 7.5,
+    },
+  ]);
+  renderApp(COMPOSE);
+  const diagram = await canvas();
+  const user = userEvent.setup();
+  const panel = within(screen.getByRole("region", { name: "Nguồn trích dẫn của bài" }));
+  expect(panel.getByText("Dùng ở: Bước 1, Bước 2, Bước 3.")).toBeInTheDocument();
+
+  await user.type(panel.getByLabelText("Từ khóa tìm trong giáo trình"), "ham sum");
+  await user.click(panel.getByRole("button", { name: "Tìm" }));
+  await user.click(await panel.findByRole("button", { name: "Thêm làm nguồn: Chương 3 > Bài 22. Hàm SUM" }));
+  expect(panel.getByRole("button", { name: "Thêm làm nguồn: Chương 3 > Bài 22. Hàm SUM" })).toHaveTextContent(
+    "Đã thêm",
+  );
+
+  await openStep(diagram, /^1\. Tổng tiền/, 1);
+  const level2 = within(screen.getByRole("group", { name: "Nguồn trích dẫn của gợi ý cấp 2" }));
+  await user.click(
+    level2.getByRole("checkbox", { name: "Giáo trình Excel cơ bản — Chương 3 > Bài 22. Hàm SUM, trang 41" }),
+  );
+  await saveNow(server, user);
+  const saved = server.doc as AuthoringDoc;
+  expect(saved.references?.[1]).toMatchObject({
+    id: "ref_2",
+    kind: "textbook",
+    textbook_chunk_id: "55555555-5555-4555-8555-555555555555",
+  });
+  expect(flatSteps(saved)[0]?.step.hints?.["2"]?.reference_ids).toEqual(["ref_2"]);
+
+  await user.click(panel.getByRole("button", { name: /^Xóa nguồn Yêu cầu của đề/ }));
+  const dialog = within(screen.getByRole("dialog", { name: "Xóa nguồn đang được dùng?" }));
+  expect(dialog.getAllByRole("listitem").map((item) => item.textContent)).toEqual([
+    "Bước 1",
+    "Bước 2",
+    "Bước 3",
+  ]);
+  await user.click(dialog.getByRole("button", { name: "Xóa nguồn" }));
+  await saveNow(server, user);
+  const after = server.doc as AuthoringDoc;
+  expect(after.references?.map(({ id }) => id)).toEqual(["ref_2"]);
+  expect(flatSteps(after).map(({ step }) => step.reference_ids)).toEqual([undefined, undefined, undefined]);
+});
+
+test("nguồn trích dẫn khi giáo trình chưa lập chỉ mục: tìm không thấy thì nhập tay, gắn vào bước", async () => {
+  const { api, server } = setup();
+  api.on("GET", "/textbooks/search", []);
+  renderApp(COMPOSE);
+  const diagram = await canvas();
+  const user = userEvent.setup();
+  const panel = within(screen.getByRole("region", { name: "Nguồn trích dẫn của bài" }));
+  await user.type(panel.getByLabelText("Từ khóa tìm trong giáo trình"), "định dạng số");
+  await user.click(panel.getByRole("button", { name: "Tìm" }));
+  expect(await panel.findByText(/Không tìm thấy đoạn nào/)).toBeInTheDocument();
+
+  await user.click(panel.getByRole("button", { name: "+ Nguồn nhập tay" }));
+  const added = within(panel.getAllByRole("listitem").at(-1) as HTMLElement);
+  expect(added.getByLabelText("Loại nguồn")).toHaveValue("teacher_note");
+  await user.type(added.getByLabelText("Tên nguồn"), "Ghi chú của giảng viên");
+  await user.type(added.getByLabelText("Đoạn trích (tùy chọn)"), "SUM bỏ qua ô chữ.");
+  await openStep(diagram, /^3\. Dòng TỔNG CỘNG/, 3);
+  await user.click(
+    within(screen.getByRole("group", { name: "Nguồn trích dẫn của bước" })).getByRole("checkbox", {
+      name: "Ghi chú của giảng viên",
+    }),
+  );
+  await saveNow(server, user);
+  const saved = server.doc as AuthoringDoc;
+  expect(saved.references?.[1]).toEqual({
+    id: "ref_2",
+    kind: "teacher_note",
+    title: "Ghi chú của giảng viên",
+    quote: "SUM bỏ qua ô chữ.",
+  });
+  expect(flatSteps(saved)[2]?.step.reference_ids).toEqual(["ref_task", "ref_2"]);
+});

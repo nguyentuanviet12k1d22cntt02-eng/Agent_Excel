@@ -63,6 +63,8 @@ import {
 import { NoAutoCheckNotice } from "./NoAutoCheckNotice";
 import { SignalsEditor } from "./SignalsEditor";
 import { changeStep, withHint } from "./hints";
+import { ReferencesPanel } from "./ReferencesPanel";
+import { docReferences, withHintReferences, withStepReferences } from "./references";
 import { useDraftSync } from "./useDraftSync";
 
 import "./editor.css";
@@ -436,6 +438,19 @@ function AuthoringEditor({ exercise, initial }: { exercise: Exercise; initial: A
                     <p className="save-problem__fix">
                       <strong>Cách sửa:</strong> {fixHint(issue)}
                     </p>
+                    {!step && issue.path.startsWith("/references") && (
+                      <button
+                        type="button"
+                        className="btn btn--small"
+                        onClick={() => {
+                          const panel = document.getElementById("references-panel");
+                          if (panel && typeof panel.scrollIntoView === "function")
+                            panel.scrollIntoView({ behavior: "smooth", block: "start" });
+                        }}
+                      >
+                        Mở phần Nguồn trích dẫn
+                      </button>
+                    )}
                     {step && (
                       <button
                         type="button"
@@ -482,8 +497,16 @@ function AuthoringEditor({ exercise, initial }: { exercise: Exercise; initial: A
           stepIndex={activeIndex}
           readOnly={busy}
           issues={issues.filter((issue) => issueStepIndex(doc, issue.path) === activeIndex)}
+          references={docReferences(doc)}
           onChange={(level, hint) =>
             update((current) => changeStep(current, activeIndex, (step) => withHint(step, level, hint)))
+          }
+          onChangeReferences={(level, ids) =>
+            update((current) =>
+              changeStep(current, activeIndex, (step) =>
+                level === null ? withStepReferences(step, ids) : withHintReferences(step, level, ids),
+              ),
+            )
           }
         />
       )}
@@ -511,6 +534,12 @@ function AuthoringEditor({ exercise, initial }: { exercise: Exercise; initial: A
           }
         />
       )}
+      <ReferencesPanel
+        doc={doc}
+        readOnly={busy}
+        issues={issues.filter((issue) => issue.path.startsWith("/references"))}
+        onChange={update}
+      />
       {adding && (
         <AddStepDialog
           groups={groups}

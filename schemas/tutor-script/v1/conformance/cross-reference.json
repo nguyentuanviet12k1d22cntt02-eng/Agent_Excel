@@ -305,7 +305,12 @@
     {
       "name": "nguồn trích dẫn không có",
       "set": [["/steps/0/reference_ids", ["khong_co"]]],
-      "expect": ["/steps/0"]
+      "expect": ["/steps/0/reference_ids/0"]
+    },
+    {
+      "name": "gợi ý trỏ nguồn trích dẫn không có",
+      "set": [["/steps/0/hints/1/reference_ids", ["khong_co"]]],
+      "expect": ["/steps/0/hints/1/reference_ids/0"]
     },
     {
       "name": "thao tác hộp thoại đúng danh mục",

@@ -5948,6 +5948,291 @@
     ],
     "warnings": []
    }
+  },
+  {
+   "name": "nguon-gan-buoc-va-goi-y",
+   "doc": {
+    "format": "authoring/1",
+    "exercise": {
+     "title": "T",
+     "sheet": "S"
+    },
+    "groups": [
+     {
+      "id": "g1",
+      "sheet": "S",
+      "steps": [
+       {
+        "id": "s1",
+        "title": "Bước 1",
+        "blocks": [
+         {
+          "id": "b000001",
+          "kind": "task",
+          "text": "Làm."
+         },
+         {
+          "id": "b000002",
+          "kind": "range",
+          "range": "A1"
+         }
+        ],
+        "hints": {
+         "1": {
+          "text": "h1"
+         },
+         "2": {
+          "text": "h2",
+          "reference_ids": [
+           "ref_sum",
+           "ref_gv"
+          ]
+         }
+        },
+        "reference_ids": [
+         "ref_gv"
+        ]
+       }
+      ]
+     }
+    ],
+    "references": [
+     {
+      "id": "ref_gv",
+      "kind": "teacher_note",
+      "title": "Ghi chú của giảng viên",
+      "quote": "Ô A1 là ô đầu bảng."
+     },
+     {
+      "id": "ref_sum",
+      "kind": "textbook",
+      "title": "Giáo trình Excel",
+      "location": "Chương 3 > Bài 22. Hàm SUM, trang 41",
+      "quote": "Hàm SUM cộng các số trong vùng.",
+      "textbook_chunk_id": "c-41"
+     }
+    ]
+   },
+   "expect": {
+    "errors": [],
+    "warnings": [
+     [
+      "no_auto_check",
+      "/groups/0/steps/0"
+     ]
+    ],
+    "values": {
+     "/references/1": {
+      "id": "ref_sum",
+      "kind": "textbook",
+      "title": "Giáo trình Excel",
+      "location": "Chương 3 > Bài 22. Hàm SUM, trang 41",
+      "quote": "Hàm SUM cộng các số trong vùng."
+     },
+     "/steps/0/reference_ids": [
+      "ref_gv"
+     ],
+     "/steps/0/hints/1/reference_ids": [
+      "ref_sum",
+      "ref_gv"
+     ]
+    }
+   }
+  },
+  {
+   "name": "nguon-da-xoa-van-dung-o-buoc",
+   "doc": {
+    "format": "authoring/1",
+    "exercise": {
+     "title": "T",
+     "sheet": "S"
+    },
+    "groups": [
+     {
+      "id": "g1",
+      "sheet": "S",
+      "steps": [
+       {
+        "id": "s1",
+        "title": "Bước 1",
+        "blocks": [
+         {
+          "id": "b000001",
+          "kind": "task",
+          "text": "Làm."
+         },
+         {
+          "id": "b000002",
+          "kind": "range",
+          "range": "A1"
+         }
+        ],
+        "hints": {
+         "1": {
+          "text": "h1"
+         },
+         "2": {
+          "text": "h2"
+         }
+        },
+        "reference_ids": [
+         "ref_gv",
+         "ref_sum"
+        ]
+       }
+      ]
+     }
+    ],
+    "references": [
+     {
+      "id": "ref_gv",
+      "kind": "teacher_note",
+      "title": "Ghi chú của giảng viên",
+      "quote": "Ô A1 là ô đầu bảng."
+     }
+    ]
+   },
+   "expect": {
+    "errors": [
+     [
+      "script_cross_reference",
+      "/groups/0/steps/0/reference_ids/1"
+     ]
+    ],
+    "warnings": [
+     [
+      "no_auto_check",
+      "/groups/0/steps/0"
+     ]
+    ],
+    "values": {}
+   }
+  },
+  {
+   "name": "nguon-da-xoa-van-dung-o-goi-y",
+   "doc": {
+    "format": "authoring/1",
+    "exercise": {
+     "title": "T",
+     "sheet": "S"
+    },
+    "groups": [
+     {
+      "id": "g1",
+      "sheet": "S",
+      "steps": [
+       {
+        "id": "s1",
+        "title": "Bước 1",
+        "blocks": [
+         {
+          "id": "b000001",
+          "kind": "task",
+          "text": "Làm."
+         },
+         {
+          "id": "b000002",
+          "kind": "range",
+          "range": "A1"
+         }
+        ],
+        "hints": {
+         "1": {
+          "text": "h1"
+         },
+         "2": {
+          "text": "h2",
+          "reference_ids": [
+           "ref_sum"
+          ]
+         }
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "expect": {
+    "errors": [
+     [
+      "script_cross_reference",
+      "/groups/0/steps/0/hints/2/reference_ids/0"
+     ]
+    ],
+    "warnings": [
+     [
+      "no_auto_check",
+      "/groups/0/steps/0"
+     ]
+    ],
+    "values": {}
+   }
+  },
+  {
+   "name": "nguon-nhap-tay-thieu-ten",
+   "doc": {
+    "format": "authoring/1",
+    "exercise": {
+     "title": "T",
+     "sheet": "S"
+    },
+    "groups": [
+     {
+      "id": "g1",
+      "sheet": "S",
+      "steps": [
+       {
+        "id": "s1",
+        "title": "Bước 1",
+        "blocks": [
+         {
+          "id": "b000001",
+          "kind": "task",
+          "text": "Làm."
+         },
+         {
+          "id": "b000002",
+          "kind": "range",
+          "range": "A1"
+         }
+        ],
+        "hints": {
+         "1": {
+          "text": "h1"
+         },
+         "2": {
+          "text": "h2"
+         }
+        },
+        "reference_ids": [
+         "ref_gv"
+        ]
+       }
+      ]
+     }
+    ],
+    "references": [
+     {
+      "id": "ref_gv",
+      "kind": "teacher_note"
+     }
+    ]
+   },
+   "expect": {
+    "errors": [
+     [
+      "field_missing",
+      "/references/0/title"
+     ]
+    ],
+    "warnings": [
+     [
+      "no_auto_check",
+      "/groups/0/steps/0"
+     ]
+    ],
+    "values": {}
+   }
   }
  ]
 }

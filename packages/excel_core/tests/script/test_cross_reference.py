@@ -29,7 +29,7 @@ def broken(script: dict, change: Callable[[dict], object]) -> list[str]:
 
 def test_missing_reference(b09: dict):
     issues = broken(b09, lambda s: s["steps"][1].update(reference_ids=["ref_khong_co"]))
-    assert issues == ["/steps/1: không có nguồn trích dẫn ref_khong_co"]
+    assert issues == ["/steps/1/reference_ids/0: không có nguồn trích dẫn ref_khong_co"]
 
 
 def test_hint_can_return_to_cells_after_a_verified_format(b22: dict):
