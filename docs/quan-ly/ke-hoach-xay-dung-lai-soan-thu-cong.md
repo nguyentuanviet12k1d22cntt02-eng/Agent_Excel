@@ -207,6 +207,8 @@ Biên dịch tất định: cùng tài liệu ra cùng JSON (sắp khóa ổn đ
 | **7.3** | **Màn hình hoàn thành**, **tóm tắt bài**, **kỹ năng** theo bài và theo bước (danh sách lấy từ ma trận T1.3) | Vitest + ca conformance | Mọi trường v1 soạn được bằng biểu mẫu (bảng đối chiếu ở mục 6 của kế hoạch cũ) |
 | **7.4** | Test CI **độ phủ biểu mẫu**: liệt kê mọi trường và loại trong lược đồ v1, so với danh sách trường biểu mẫu khai báo; thiếu thì CI đỏ | Chính test này | Thêm loại mới vào lược đồ mà quên biểu mẫu thì CI báo |
 
+**Tiến độ GĐ7 (02/12/2026):** 7.1 nguồn trích dẫn: phần **Nguồn trích dẫn** của bài trên trang soạn tìm đoạn giáo trình qua `/textbooks/search` và thêm thành nguồn (tên giáo trình, tiêu đề + trang, đoạn trích, giữ `textbook_chunk_id` trên trình soạn), hoặc **nhập tay** khi giáo trình chưa lập chỉ mục; gắn nguồn vào bước và từng cấp gợi ý (phần Gợi ý 4 cấp). Nguồn dùng theo mã nên sửa tên, đoạn trích thì mọi nơi dùng thấy ngay; xóa nguồn đang dùng thì hỏi lại kèm danh sách nơi dùng và gỡ khỏi mọi bước, cấp gợi ý. Tầng 2 (`excel_core`) báo nguồn không còn tại đúng chỗ dùng (`…/reference_ids/<i>`, kể cả trong gợi ý) như Web; 4 ca conformance (`nguon-gan-buoc-va-goi-y`, `nguon-da-xoa-van-dung-o-buoc`, `nguon-da-xoa-van-dung-o-goi-y`, `nguon-nhap-tay-thieu-ten`) (`feature/T6.9-nguon-trich-dan`).
+
 ### Giai đoạn 8 — Kiểm tra trước khi phát hành (T6.9, T6.12, ≈ 6 ngày)
 
 | Bước | Việc | Kiểm thử ngay | Xong khi |

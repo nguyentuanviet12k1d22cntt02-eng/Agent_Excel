@@ -17,25 +17,37 @@ import {
   sameMark,
   stepHint,
 } from "./hints";
+import { ReferencePicker } from "./ReferencePicker";
+import type { Reference } from "./references";
+
+const REFERENCE_PATH = /\/reference_ids(\/|$)/;
 
 /**
  * Gợi ý 4 cấp của bước (GĐ3 bước 3.2). Cấp 1–2 giảng viên viết; cấp 3–4 tự sinh từ khối của bước, tắt
- * “Tự sinh” để tự soạn. Lỗi và cảnh báo lấy từ Backend theo đường dẫn `/…/hints/<cấp>`.
+ * “Tự sinh” để tự soạn. Lỗi và cảnh báo lấy từ Backend theo đường dẫn `/…/hints/<cấp>`. Nguồn trích dẫn của
+ * bài gắn được vào cả bước và từng cấp gợi ý (GĐ7 bước 7.1).
  */
 export function HintsEditor({
   step,
   stepIndex,
   readOnly,
   issues = [],
+  references = [],
   onChange,
+  onChangeReferences,
 }: {
   step: AuthoringStep;
   stepIndex: number;
   readOnly: boolean;
   /** Lỗi và cảnh báo của bước này. */
   issues?: AuthoringIssue[];
+  /** Nguồn trích dẫn của bài. */
+  references?: Reference[];
   onChange: (level: HintLevel, hint: AuthoringHint) => void;
+  /** Đổi nguồn của bước (`level` null) hoặc của một cấp gợi ý. */
+  onChangeReferences?: (level: HintLevel | null, ids: string[]) => void;
 }) {
+  const stepReferenceIssues = issues.filter((issue) => /\/steps\/\d+\/reference_ids(\/|$)/.test(issue.path));
   return (
     <section
       className="node-config-panel hints-editor"
@@ -51,6 +63,17 @@ export function HintsEditor({
           </p>
         </div>
       </header>
+      {onChangeReferences && (
+        <ReferencePicker
+          label="Nguồn trích dẫn của bước"
+          references={references}
+          selected={step.reference_ids ?? []}
+          readOnly={readOnly}
+          issues={stepReferenceIssues}
+          emptyText="Bài chưa có nguồn trích dẫn: thêm ở phần Nguồn trích dẫn của bài rồi gắn vào bước hoặc cấp gợi ý."
+          onChange={(ids) => onChangeReferences(null, ids)}
+        />
+      )}
       <div className="hints-editor__levels">
         {HINT_LEVELS.map((level) => (
           <HintLevelCard
@@ -59,7 +82,9 @@ export function HintsEditor({
             step={step}
             readOnly={readOnly}
             issues={issues.filter((issue) => new RegExp(`/hints/${String(level)}(/|$)`).test(issue.path))}
+            references={onChangeReferences ? references : undefined}
             onChange={(hint) => onChange(level, hint)}
+            onChangeReferences={onChangeReferences && ((ids) => onChangeReferences(level, ids))}
           />
         ))}
       </div>
@@ -72,19 +97,23 @@ function HintLevelCard({
   step,
   readOnly,
   issues,
+  references,
   onChange,
+  onChangeReferences,
 }: {
   level: HintLevel;
   step: AuthoringStep;
   readOnly: boolean;
   issues: AuthoringIssue[];
+  references?: Reference[];
   onChange: (hint: AuthoringHint) => void;
+  onChangeReferences?: (ids: string[]) => void;
 }) {
   const meta = HINT_META[level];
   const hint = stepHint(step, level);
   const auto = isAuto(hint);
   const text = hint.text ?? "";
-  const errors = issues.filter((issue) => issue.level === "error");
+  const errors = issues.filter((issue) => issue.level === "error" && !REFERENCE_PATH.test(issue.path));
   const textWarning = issues.some((issue) => issue.code === "hint_default_text");
   const empty = !text.trim();
 
@@ -144,6 +173,16 @@ function HintLevelCard({
 
       {level === 3 && <HighlightPart step={step} hint={hint} readOnly={readOnly} onChange={onChange} />}
       {level === 4 && <ActionsPart step={step} hint={hint} readOnly={readOnly} onChange={onChange} />}
+      {references && onChangeReferences && (
+        <ReferencePicker
+          label={`Nguồn trích dẫn của gợi ý cấp ${String(level)}`}
+          references={references}
+          selected={hint.reference_ids ?? []}
+          readOnly={readOnly}
+          issues={issues.filter((issue) => REFERENCE_PATH.test(issue.path))}
+          onChange={onChangeReferences}
+        />
+      )}
 
       {errors.map((issue) => (
         <p key={`${issue.path}:${issue.code}`} className="field__error" role="alert">

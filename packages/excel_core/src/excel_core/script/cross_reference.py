@@ -121,12 +121,16 @@ def _code_issues(path: str, step: Mapping[str, Any], global_codes: set[str]) -> 
 
 
 def _reference_issues(path: str, step: Mapping[str, Any], reference_ids: set[str]) -> Iterator[ScriptIssue]:
-    used = list(step.get("reference_ids", []))
-    for hint in step["hints"]:
-        used += hint.get("reference_ids", [])
-    for ref in used:
+    # Lỗi trỏ đúng chỗ dùng nguồn (bước hoặc cấp gợi ý) để trình soạn mở đúng ô chọn nguồn
+    used = [(f"{path}/reference_ids/{i}", ref) for i, ref in enumerate(step.get("reference_ids", []))]
+    for h, hint in enumerate(step["hints"]):
+        used += [
+            (f"{path}/hints/{h}/reference_ids/{i}", ref)
+            for i, ref in enumerate(hint.get("reference_ids", []))
+        ]
+    for where, ref in used:
         if ref not in reference_ids:
-            yield ScriptIssue(path, f"không có nguồn trích dẫn {ref}")
+            yield ScriptIssue(where, f"không có nguồn trích dẫn {ref}")
 
 
 GUIDE_SELECTION_MESSAGE = (

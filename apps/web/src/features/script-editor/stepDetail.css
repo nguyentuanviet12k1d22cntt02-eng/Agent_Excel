@@ -1673,3 +1673,69 @@ details.node-config__gate-rules[open] > summary {
   padding-left: 8px;
   border-left: 2px solid var(--color-border);
 }
+
+/* Nguồn trích dẫn (GĐ7 bước 7.1) */
+.references-panel {
+  display: grid;
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.references-panel__finder {
+  display: grid;
+  gap: 8px;
+}
+
+.references-panel__list {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding-left: 20px;
+}
+
+.references-panel__item {
+  display: grid;
+  gap: 6px;
+  padding: 10px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+}
+
+.references-panel__item[data-invalid] {
+  border-color: var(--color-danger);
+}
+
+.references-panel__row {
+  display: grid;
+  grid-template-columns: minmax(0, 12rem) minmax(0, 1fr) minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: end;
+}
+
+.reference-picker {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-small);
+}
+
+.reference-picker[data-invalid] {
+  border-color: var(--color-danger);
+}
+
+.reference-picker__item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.875rem;
+}
+
+.reference-picker__item--missing {
+  color: var(--color-danger);
+}
+
+.reference-picker__empty {
+  margin: 0;
+}

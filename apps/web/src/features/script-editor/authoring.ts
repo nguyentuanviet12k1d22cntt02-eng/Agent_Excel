@@ -899,9 +899,13 @@ export function fixHint(issue: AuthoringIssue): string {
     case "script_schema":
       return "Mở khối được khoanh đỏ và sửa tiêu chí có nhãn “Cần sửa”.";
     case "script_cross_reference":
-      return "Kiểm lại vùng, nút và tiêu chí của khối được nêu cho khớp nhau.";
+      return issue.message.includes("nguồn trích dẫn")
+        ? "Mở bước, ở phần Gợi ý 4 cấp bỏ chọn nguồn không còn trong bài, hoặc thêm lại nguồn ở phần Nguồn trích dẫn."
+        : "Kiểm lại vùng, nút và tiêu chí của khối được nêu cho khớp nhau.";
     default:
-      return "Mở khối được nêu và nhập đủ các ô còn trống.";
+      return issue.path.startsWith("/references")
+        ? "Mở phần Nguồn trích dẫn ở cuối trang và nhập đủ loại, tên nguồn."
+        : "Mở khối được nêu và nhập đủ các ô còn trống.";
   }
 }
 
