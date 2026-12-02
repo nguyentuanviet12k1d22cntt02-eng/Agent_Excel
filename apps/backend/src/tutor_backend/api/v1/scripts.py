@@ -9,6 +9,7 @@ from fastapi.responses import FileResponse
 from tutor_backend.api.deps import AnyRole, AppSettings, DbSession, Staff, Store
 from tutor_backend.models import ScriptVersion
 from tutor_backend.schemas.script import (
+    DraftSelfCheckOut,
     PreviewBundle,
     RejectRequest,
     ScriptCreate,
@@ -16,6 +17,7 @@ from tutor_backend.schemas.script import (
     ScriptDraftFromVersion,
     ScriptDraftOut,
     ScriptDraftSave,
+    ScriptDraftSelfCheck,
     ScriptVersionOut,
     ScriptVersionSummary,
 )
@@ -165,6 +167,19 @@ def finalize_draft(
         db, store, get_exercise(db, exercise_id), user, body.edit_token
     )
     return _version_out(version)
+
+
+@router.post(
+    "/exercises/{exercise_id}/script-draft/self-check",
+    summary="Tự kiểm bản đang soạn trên file đề và đáp án (không lưu phiên bản)",
+)
+def self_check_draft(
+    exercise_id: uuid.UUID, body: ScriptDraftSelfCheck, db: DbSession, store: Store, user: Staff
+) -> DraftSelfCheckOut:
+    report = script_draft_service.self_check_draft(
+        db, store, get_exercise(db, exercise_id), user, body.edit_token
+    )
+    return DraftSelfCheckOut.model_validate(report)
 
 
 @router.get("/scripts/{version_id}", summary="Một revision, kèm nội dung và báo cáo tự kiểm")

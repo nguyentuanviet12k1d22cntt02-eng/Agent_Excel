@@ -24,6 +24,7 @@ import { fieldErrorsByNode, stepProblems } from "./saveReadiness";
 import { move } from "./listOps";
 
 import "./stepDetail.css";
+import { type CheckResult, describeCounts, worstState } from "./selfCheck";
 
 function TrashIcon({ size = 13 }: { size?: number }) {
   return (
@@ -87,6 +88,7 @@ export function StepDetailEditor({
   issues = [],
   nodes,
   focus,
+  checkResults,
   onChangeNodes,
   onDeleteStep,
   diagramHost,
@@ -107,6 +109,8 @@ export function StepDetailEditor({
   readOnly: boolean;
   /** Lỗi và cảnh báo của Backend thuộc bước này (gắn khối bằng block_id). */
   issues?: AuthoringIssue[];
+  /** Kết quả "Kiểm trên đề và đáp án" theo khối (GĐ8 bước 8.1). */
+  checkResults?: Map<string, CheckResult[]>;
   /** Các khối của bước theo thứ tự trên sơ đồ (khối của tài liệu soạn). */
   nodes: StepContentNode[];
   onChangeNodes?: (nodes: StepContentNode[]) => void;
@@ -332,6 +336,7 @@ export function StepDetailEditor({
                                 {problemNodes.has(node.id) && (
                                   <span className="step-process__problem">⚠ Cần sửa</span>
                                 )}
+                                <BlockCheckBadge results={checkResults?.get(node.id)} />
                               </>
                             }
                             selected={activeNode?.id === node.id}
@@ -602,5 +607,20 @@ function AddNodeKindDialog({
         </Field>
       </div>
     </Modal>
+  );
+}
+
+/** Nhãn kết quả tự kiểm trên thẻ khối: trạng thái nặng nhất và số điều kiện theo trạng thái. */
+function BlockCheckBadge({ results }: { results?: CheckResult[] }) {
+  const state = results ? worstState(results) : undefined;
+  if (!results || !state) return null;
+  return (
+    <span
+      className="self-check__tag"
+      data-state={state}
+      title={results.map((result) => result.message).join(" · ")}
+    >
+      Tự kiểm: {describeCounts(results)}
+    </span>
   );
 }

@@ -1842,3 +1842,69 @@ details.node-config__gate-rules[open] > summary {
   gap: 8px;
   align-items: end;
 }
+
+/* Kết quả kiểm trên đề và đáp án (GĐ8 bước 8.1) */
+.self-check {
+  display: grid;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.self-check[data-stale] {
+  opacity: 0.85;
+}
+
+.self-check__counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.self-check__findings,
+.self-check__results {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding-left: 20px;
+}
+
+.self-check__findings li[data-level="error"] {
+  color: var(--color-danger);
+}
+
+.self-check__tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  background: var(--color-surface-muted);
+}
+
+.self-check__tag[data-state="passed"],
+.self-check__counts [data-state="passed"] {
+  color: var(--color-success, #1f7a3d);
+}
+
+.self-check__tag[data-state="failed"],
+.self-check__counts [data-state="failed"] {
+  color: var(--color-danger);
+}
+
+.self-check__tag[data-state="needs_excel"],
+.self-check__counts [data-state="needs_excel"] {
+  color: var(--color-info);
+}
+
+.self-check__tag[data-state="no_data"],
+.self-check__counts [data-state="no_data"] {
+  color: var(--color-warning);
+}
+
+.self-check__line {
+  margin: 0;
+}

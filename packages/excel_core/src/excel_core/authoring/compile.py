@@ -4,6 +4,7 @@ Hàm thuần, tất định: cùng tài liệu ra cùng kịch bản. Mỗi ph�
 tầng 1–2 của kịch bản v1 được báo lại đúng khối và trường trên trình soạn.
 """
 
+import dataclasses
 import re
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
@@ -44,10 +45,16 @@ DEFAULT_HINTS = {
 class CompileResult:
     script: Json | None  # None khi còn lỗi
     issues: tuple[AuthoringIssue, ...]
+    # pointer trong kịch bản v1 → pointer trong tài liệu soạn (phần nào của tài liệu sinh ra phần đó)
+    sources: Mapping[str, str] = dataclasses.field(default_factory=dict)
 
     @property
     def ok(self) -> bool:
         return self.script is not None
+
+    def authoring_path(self, v1_path: str) -> str:
+        """Vị trí trong tài liệu soạn của một vị trí trong kịch bản biên dịch ra ("" nếu không rõ)."""
+        return translate(self.sources, v1_path)
 
     @property
     def errors(self) -> tuple[AuthoringIssue, ...]:
@@ -78,7 +85,22 @@ def compile_authoring(doc: Any, exercise_code: str, revision: int = 1) -> Compil
                 compiler.error(code, path, issue.message)
     issues = tuple(compiler.issues)
     ok = not any(issue.level == Level.ERROR for issue in issues)
-    return CompileResult(script if ok else None, issues)
+    return CompileResult(script if ok else None, issues, dict(compiler.sources))
+
+
+def translate(sources: Mapping[str, str], v1_path: str) -> str:
+    """Pointer trong kịch bản v1 → pointer trong tài liệu soạn (khớp tiền tố dài nhất)."""
+    parts = v1_path.split("/")
+    for end in range(len(parts), 0, -1):
+        prefix = "/".join(parts[:end])
+        if prefix in sources:
+            return sources[prefix] + "/".join(["", *parts[end:]]) if end < len(parts) else sources[prefix]
+    return ""
+
+
+def block_at(doc: Any, path: str) -> str | None:
+    """id khối chứa vị trí `path` của tài liệu soạn (nếu có)."""
+    return _block_at(doc, path)
 
 
 def _block_at(doc: Any, path: str) -> str | None:
@@ -199,16 +221,7 @@ class _Compiler:
 
     def translate(self, v1_path: str) -> str:
         """Pointer của lỗi trong kịch bản v1 → pointer trong tài liệu soạn (khớp tiền tố dài nhất)."""
-        parts = v1_path.split("/")
-        for end in range(len(parts), 0, -1):
-            prefix = "/".join(parts[:end])
-            if prefix in self.sources:
-                return (
-                    self.sources[prefix] + "/".join(["", *parts[end:]])
-                    if end < len(parts)
-                    else self.sources[prefix]
-                )
-        return ""
+        return translate(self.sources, v1_path)
 
     # ------------------------------------------------------------------ cả bài
 

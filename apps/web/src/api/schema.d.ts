@@ -1347,6 +1347,58 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/exercises/{exercise_id}/script-draft/self-check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                exercise_id: components["parameters"]["ExerciseId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Tự kiểm bản đang soạn trên file đề và đáp án (không lưu phiên bản)
+         * @description GĐ8 bước 8.1. Biên dịch bản đang soạn rồi chạy tự kiểm tầng 3; mỗi điều kiện có trạng thái gắn vào vị trí trong tài liệu soạn. Chỉ đọc: không lưu gì, không chặn lưu hay chốt phiên bản.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    exercise_id: components["parameters"]["ExerciseId"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        edit_token: components["schemas"]["Id"];
+                    };
+                };
+            };
+            responses: {
+                /** @description Kết quả tự kiểm (bản còn lỗi biên dịch thì `compiled` false và chỉ có `issues`) */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DraftSelfCheck"];
+                    };
+                };
+                404: components["responses"]["NotFound"];
+                409: components["responses"]["Conflict"];
+                422: components["responses"]["Invalid"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/scripts/{version_id}": {
         parameters: {
             query?: never;
@@ -2306,6 +2358,40 @@ export interface components {
          */
         ScriptDraftContent: {
             [key: string]: unknown;
+        };
+        /** @description Kết quả tự kiểm bản đang soạn (GĐ8 bước 8.1), gắn vào vị trí trong tài liệu soạn. */
+        DraftSelfCheck: {
+            /** @description false: còn lỗi biên dịch (xem issues), chưa tự kiểm */
+            compiled: boolean;
+            issues: components["schemas"]["AuthoringIssue"][];
+            results: {
+                /** @description JSON pointer trong tài liệu soạn (tiêu chí của khối */
+                path: string;
+                block_id?: string | null;
+                /** @description null = điều kiện toàn bài */
+                step_id?: string | null;
+                /** @description Loại điều kiện */
+                type: string;
+                /**
+                 * @description Đạt / Chưa đạt / Cần kiểm trên Excel / Không đủ dữ liệu
+                 * @enum {unknown}
+                 */
+                state: "passed" | "failed" | "needs_excel" | "no_data";
+                message: string;
+            }[];
+            /** @description Nhận xét không thuộc riêng một điều kiện (bước đạt sẵn, Red Flag, độ phủ diff, chữ gợi ý) */
+            findings: {
+                /** @enum {unknown} */
+                level: "error" | "warning";
+                /** @description Bước trong tài liệu soạn */
+                path: string;
+                message: string;
+            }[];
+            diff_coverage?: number | null;
+            /** @description Số điều kiện theo trạng thái */
+            counts: {
+                [key: string]: number;
+            };
         };
         /** @description Lỗi (chặn lưu thành phiên bản) hoặc cảnh báo của tài liệu soạn, gắn vị trí trong tài liệu. */
         AuthoringIssue: {

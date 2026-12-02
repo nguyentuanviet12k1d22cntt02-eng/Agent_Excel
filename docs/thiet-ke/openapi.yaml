@@ -658,6 +658,33 @@ paths:
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
         "422": { $ref: "#/components/responses/Invalid" }
+  /exercises/{exercise_id}/script-draft/self-check:
+    parameters: [{ $ref: "#/components/parameters/ExerciseId" }]
+    post:
+      tags: [scripts]
+      summary: Tự kiểm bản đang soạn trên file đề và đáp án (không lưu phiên bản)
+      description: >-
+        GĐ8 bước 8.1. Biên dịch bản đang soạn rồi chạy tự kiểm tầng 3; mỗi điều kiện có trạng thái gắn vào vị trí
+        trong tài liệu soạn. Chỉ đọc: không lưu gì, không chặn lưu hay chốt phiên bản.
+      x-roles: [admin, teacher]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [edit_token]
+              properties:
+                edit_token: { $ref: "#/components/schemas/Id" }
+      responses:
+        "200":
+          description: Kết quả tự kiểm (bản còn lỗi biên dịch thì `compiled` false và chỉ có `issues`)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DraftSelfCheck" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "422": { $ref: "#/components/responses/Invalid" }
   /scripts/{version_id}:
     parameters: [{ $ref: "#/components/parameters/VersionId" }]
     get:
@@ -1163,6 +1190,42 @@ components:
         docs/thiet-ke/soan-thu-cong.md). PUT chỉ nhận định dạng này (422 script_draft_format nếu khác); bản soạn
         kiểu cũ lưu trước đó (format tutor-script/1) vẫn đọc và chốt được.
       additionalProperties: true
+    DraftSelfCheck:
+      type: object
+      description: Kết quả tự kiểm bản đang soạn (GĐ8 bước 8.1), gắn vào vị trí trong tài liệu soạn.
+      required: [compiled, issues, results, findings, counts]
+      properties:
+        compiled: { type: boolean, description: "false: còn lỗi biên dịch (xem issues), chưa tự kiểm" }
+        issues: { type: array, items: { $ref: "#/components/schemas/AuthoringIssue" } }
+        results:
+          type: array
+          items:
+            type: object
+            required: [path, type, state, message]
+            properties:
+              path: { type: string, description: JSON pointer trong tài liệu soạn (tiêu chí của khối, /global_checks/i) }
+              block_id: { type: [string, "null"] }
+              step_id: { type: [string, "null"], description: null = điều kiện toàn bài }
+              type: { type: string, description: Loại điều kiện }
+              state:
+                enum: [passed, failed, needs_excel, no_data]
+                description: Đạt / Chưa đạt / Cần kiểm trên Excel / Không đủ dữ liệu
+              message: { type: string }
+        findings:
+          type: array
+          description: Nhận xét không thuộc riêng một điều kiện (bước đạt sẵn, Red Flag, độ phủ diff, chữ gợi ý)
+          items:
+            type: object
+            required: [level, path, message]
+            properties:
+              level: { enum: [error, warning] }
+              path: { type: string, description: Bước trong tài liệu soạn, rỗng là cả bài }
+              message: { type: string }
+        diff_coverage: { type: [number, "null"], minimum: 0, maximum: 1 }
+        counts:
+          type: object
+          description: Số điều kiện theo trạng thái
+          additionalProperties: { type: integer }
     AuthoringIssue:
       type: object
       description: Lỗi (chặn lưu thành phiên bản) hoặc cảnh báo của tài liệu soạn, gắn vị trí trong tài liệu.

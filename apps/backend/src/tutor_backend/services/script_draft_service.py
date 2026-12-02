@@ -17,7 +17,13 @@ from sqlalchemy import delete, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from excel_core.authoring import FORMAT, authoring_schema_issues, compile_authoring, decompile_script
+from excel_core.authoring import (
+    FORMAT,
+    authoring_schema_issues,
+    compile_authoring,
+    decompile_script,
+    draft_self_check,
+)
 from excel_core.script import schema_issues, validate_script
 from tutor_backend.core.errors import ConflictError, InvalidError, NotFoundError
 from tutor_backend.db.base import utcnow
@@ -294,3 +300,22 @@ def finalize_draft(
     return script_service.save_revision(
         db, store, exercise, result.script, user, base_version_id, version_id=token, authoring=content
     )
+
+
+def self_check_draft(db: Session, store: FileStore, exercise: Exercise, user: User, token: uuid.UUID) -> Json:
+    """Tự kiểm bản đang soạn trên file đề và đáp án (GĐ8 bước 8.1). Chỉ đọc: không lưu, không chặn lưu."""
+    draft = get_draft(db, exercise.id, user.id)
+    if draft is None or draft.edit_token != token:
+        raise _conflict()
+    if draft.format != FORMAT:
+        raise InvalidError(
+            "Bản đang soạn kiểu cũ chưa tự kiểm được: mở lại trên trình soạn để chuyển sang sơ đồ mới.",
+            code="script_draft_legacy",
+        )
+    report = draft_self_check(
+        draft.content,
+        exercise.code,
+        store.path(exercise.starter_file_path),
+        store.path(exercise.solution_file_path),
+    )
+    return report.to_dict()

@@ -7,6 +7,7 @@ import type { components } from "@/api/schema";
 import type { Script, ScriptVersion } from "@/api/types";
 
 import type { AuthoringDoc } from "./authoring";
+import type { DraftSelfCheck } from "./selfCheck";
 
 // Kiểu trả về của openapi-fetch đi qua bộ biến đổi Readable (bộ 4 cấp gợi ý thành mảng thường) và kiểu
 // TutorScript có thêm khóa "$defs" (xem api/types.ts): ép về kiểu kịch bản ở đúng một chỗ này.
@@ -132,6 +133,16 @@ export async function finalizeDraft(exerciseId: string, token: string): Promise<
         body: { edit_token: token },
       }),
     ),
+  );
+}
+
+/** Tự kiểm bản đang soạn (đúng lần lưu `token`) trên file đề và đáp án; chỉ đọc, không chặn lưu (GĐ8 bước 8.1). */
+export async function selfCheckDraft(exerciseId: string, token: string): Promise<DraftSelfCheck> {
+  return unwrap(
+    api.POST("/exercises/{exercise_id}/script-draft/self-check", {
+      params: { path: { exercise_id: exerciseId } },
+      body: { edit_token: token },
+    }),
   );
 }
 
