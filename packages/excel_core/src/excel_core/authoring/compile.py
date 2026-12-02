@@ -30,6 +30,7 @@ MAX_NOTICES = 5
 MAX_GUIDE_ITEMS = 20
 MAX_CHECKPOINTS = 8
 MAX_ACTIONS = 10
+GLOBAL_CHECK_TYPES = {"data_unchanged": "Dữ liệu gốc không bị sửa", "is_formula": "Là công thức"}
 DEFAULT_CONFIRM_TEXT = "Thực hiện yêu cầu rồi bấm Đã xong để tiếp tục."
 DEFAULT_HINTS = {
     1: "Đọc kỹ yêu cầu của bước trước khi làm.",
@@ -235,7 +236,7 @@ class _Compiler:
         if "references" in doc:
             script["references"] = [self.reference(i, ref) for i, ref in enumerate(doc["references"])]
         if "global_checks" in doc:
-            script["global_checks"] = list(doc["global_checks"])
+            script["global_checks"] = self.global_checks()
             self.sources["/global_checks"] = "/global_checks"
 
         steps, sheet_groups = self.groups()
@@ -255,6 +256,37 @@ class _Compiler:
             if not ref.get(field):
                 self.missing(f"{path}/{field}", what)
         return {key: value for key, value in ref.items() if key != "textbook_chunk_id"}
+
+    def global_checks(self) -> list[Json]:
+        """Điều kiện toàn bài (GĐ7 bước 7.2): báo loại lạ, thiếu vùng, vùng sai đúng ô trên trình soạn."""
+        out: list[Json] = []
+        for i, check in enumerate(self.doc["global_checks"]):
+            path = f"/global_checks/{i}"
+            self.sources[path] = path
+            kind = _text(check.get("type"))
+            if kind not in GLOBAL_CHECK_TYPES:
+                names = " hoặc ".join(f"“{name}”" for name in GLOBAL_CHECK_TYPES.values())
+                self.error(Code.SCHEMA_INVALID, f"{path}/type", f"Điều kiện toàn bài chỉ nhận {names}.")
+                continue
+            text = _text(check.get("range")).upper()
+            if not text:
+                self.missing(f"{path}/range", "vùng của điều kiện toàn bài")
+                continue
+            try:
+                parse_range(text)
+            except AddressError:
+                text = ""
+            if not V1_RANGE.match(text):
+                self.error(
+                    Code.RANGE_INVALID,
+                    f"{path}/range",
+                    f"Địa chỉ {check.get('range')!r} không phải một ô hoặc vùng liền kề kiểu A1.",
+                )
+                continue
+            # Bỏ trường trống của bản đang soạn (trang tính chưa chọn thì dùng trang tính của bài)
+            kept = {key: value for key, value in check.items() if value not in ("", None)}
+            out.append({**kept, "type": kind, "range": text})
+        return out
 
     def groups(self) -> tuple[list[Json], list[Json]]:
         steps: list[Json] = []

@@ -875,6 +875,11 @@ export function errorCountByStep(doc: AuthoringDoc, issues: AuthoringIssue[]): M
 
 /** Cách sửa theo mã lỗi (excel_core/authoring/issues.py). */
 export function fixHint(issue: AuthoringIssue): string {
+  // Phần toàn bài (cuối trang soạn): cách sửa theo phần, không theo khối
+  if (issue.path.startsWith("/global_checks"))
+    return "Mở phần Điều kiện toàn bài ở cuối trang, chọn loại điều kiện và nhập vùng ô (ví dụ B17:I22).";
+  if (issue.path.startsWith("/references"))
+    return "Mở phần Nguồn trích dẫn ở cuối trang và nhập đủ loại, tên nguồn.";
   switch (issue.code) {
     case "task_missing":
       return "Bấm + Thêm, chọn “Hiển thị thông báo thường” và nhập yêu cầu của bước.";
@@ -903,9 +908,7 @@ export function fixHint(issue: AuthoringIssue): string {
         ? "Mở bước, ở phần Gợi ý 4 cấp bỏ chọn nguồn không còn trong bài, hoặc thêm lại nguồn ở phần Nguồn trích dẫn."
         : "Kiểm lại vùng, nút và tiêu chí của khối được nêu cho khớp nhau.";
     default:
-      return issue.path.startsWith("/references")
-        ? "Mở phần Nguồn trích dẫn ở cuối trang và nhập đủ loại, tên nguồn."
-        : "Mở khối được nêu và nhập đủ các ô còn trống.";
+      return "Mở khối được nêu và nhập đủ các ô còn trống.";
   }
 }
 

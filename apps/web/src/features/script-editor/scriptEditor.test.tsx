@@ -1040,3 +1040,61 @@ test("nguồn trích dẫn khi giáo trình chưa lập chỉ mục: tìm không
   });
   expect(flatSteps(saved)[2]?.step.reference_ids).toEqual(["ref_task", "ref_2"]);
 });
+
+test("điều kiện toàn bài: thêm giữ công thức, lỗi vùng của Backend hiện đúng điều kiện, đề xuất vùng nguồn", async () => {
+  const { server } = setup({
+    issues: (doc) =>
+      (doc.global_checks ?? []).flatMap((check, i) =>
+        check.range === "F9:F" || !check.range
+          ? [
+              {
+                level: "error" as const,
+                code: check.range ? "range_invalid" : "field_missing",
+                path: `/global_checks/${String(i)}/range`,
+                message: check.range
+                  ? "Địa chỉ 'F9:F' không phải một ô hoặc vùng liền kề kiểu A1."
+                  : "Chưa nhập vùng.",
+              },
+            ]
+          : [],
+      ),
+  });
+  renderApp(COMPOSE);
+  await canvas();
+  const user = userEvent.setup();
+  const panel = within(screen.getByRole("region", { name: "Điều kiện toàn bài" }));
+  expect(panel.getByLabelText("Vùng của điều kiện 1")).toHaveValue("C9:E19");
+  expect(panel.getByLabelText("Loại điều kiện 1")).toHaveDisplayValue("Dữ liệu gốc không bị sửa");
+
+  await user.click(panel.getByRole("button", { name: "+ Giữ công thức có sẵn" }));
+  await user.type(panel.getByLabelText("Vùng của điều kiện 2"), "F9:F");
+  await saveNow(server, user);
+  expect(
+    await panel.findByText("Địa chỉ 'F9:F' không phải một ô hoặc vùng liền kề kiểu A1."),
+  ).toBeInTheDocument();
+  const problems = within(screen.getByRole("region", { name: "Chỗ cần sửa để lưu thành bản kịch bản" }));
+  expect(problems.getByText(/Mở phần Điều kiện toàn bài ở cuối trang/)).toBeInTheDocument();
+  expect(problems.getByRole("button", { name: "Mở phần Điều kiện toàn bài" })).toBeInTheDocument();
+
+  await user.type(panel.getByLabelText("Vùng của điều kiện 2"), "19");
+  await saveNow(server, user);
+  expect(server.doc?.global_checks).toEqual([
+    {
+      type: "data_unchanged",
+      id: "source_data_kept",
+      range: "C9:E19",
+      description: "Không sửa số liệu tiền Bún, Thịt, Cá.",
+    },
+    { type: "is_formula", range: "F9:F19" },
+  ]);
+  expect(panel.queryByRole("alert")).not.toBeInTheDocument();
+
+  // Xóa điều kiện giữ dữ liệu: vùng nguồn C9:E9 của bước 1 thành đề xuất, bấm Thêm là có lại điều kiện
+  await user.click(panel.getByRole("button", { name: "Xóa điều kiện toàn bài 1" }));
+  await user.click(panel.getByRole("button", { name: "Thêm điều kiện giữ dữ liệu vùng C9:E9" }));
+  await saveNow(server, user);
+  expect(server.doc?.global_checks).toEqual([
+    { type: "is_formula", range: "F9:F19" },
+    { type: "data_unchanged", range: "C9:E9" },
+  ]);
+});
