@@ -685,6 +685,34 @@ paths:
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
         "422": { $ref: "#/components/responses/Invalid" }
+  /exercises/{exercise_id}/script-draft/try-out:
+    parameters: [{ $ref: "#/components/parameters/ExerciseId" }]
+    post:
+      tags: [scripts]
+      summary: Chấm thử một file bài làm theo bản đang soạn, như Desktop sẽ chấm (không lưu phiên bản)
+      description: >-
+        GĐ8 bước 8.2. Như `/scripts/{version_id}/try-out` nhưng theo bản đang soạn (đúng lần lưu `edit_token`); mỗi
+        điều kiện có thêm vị trí trong tài liệu soạn. Không lưu file, không ghi gì vào CSDL.
+      x-roles: [admin, teacher]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [edit_token, file]
+              properties:
+                edit_token: { $ref: "#/components/schemas/Id" }
+                file: { type: string, contentMediaType: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet }
+      responses:
+        "200":
+          description: Kết quả chấm (bản còn lỗi biên dịch thì `compiled` false, `report` null)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DraftTryOut" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "422": { $ref: "#/components/responses/Invalid" }
   /scripts/{version_id}:
     parameters: [{ $ref: "#/components/parameters/VersionId" }]
     get:
@@ -1452,6 +1480,8 @@ components:
         code: { type: [string, "null"], description: Mã lỗi khi chưa đạt }
         cells: { type: array, items: { type: string }, description: Ô chưa đạt }
         detail: { type: string, description: Giải thích cho giảng viên (không hiện cho học viên) }
+        path: { type: string, description: "Chỉ khi chấm theo bản đang soạn: vị trí trong tài liệu soạn" }
+        block_id: { type: [string, "null"], description: Chỉ khi chấm theo bản đang soạn - khối sinh ra điều kiện }
     TryOutReport:
       type: object
       required: [current_step_id, global_checks, steps]
@@ -1466,6 +1496,7 @@ components:
             properties:
               step_id: { type: string }
               title: { type: string }
+              path: { type: string, description: "Chỉ khi chấm theo bản đang soạn: vị trí bước trong tài liệu soạn" }
               status: { enum: [passed, failed, not_evaluable] }
               checks: { type: array, items: { $ref: "#/components/schemas/CheckGrade" } }
               feedback:
@@ -1478,6 +1509,17 @@ components:
                     code: { type: string }
                     message: { type: string }
                     severity: { enum: [error, info] }
+    DraftTryOut:
+      type: object
+      description: Chấm thử file bài làm theo bản đang soạn (GĐ8 bước 8.2)
+      required: [compiled, issues, report]
+      properties:
+        compiled: { type: boolean, description: "false: bản đang soạn còn lỗi biên dịch (xem issues), chưa chấm" }
+        issues: { type: array, items: { $ref: "#/components/schemas/AuthoringIssue" } }
+        report:
+          oneOf:
+            - { $ref: "#/components/schemas/TryOutReport" }
+            - { type: "null" }
     TutorScript:
       $ref: "../../schemas/tutor-script/v1/tutor-script.schema.json"
     SessionUpsert:

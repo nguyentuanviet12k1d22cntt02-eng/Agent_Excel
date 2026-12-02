@@ -45,6 +45,7 @@ import {
   discardDraft,
   finalizeDraft,
   selfCheckDraft,
+  tryOutDraft,
   useAuthoringDraftQuery,
   useDraftFromVersion,
   useScriptVersion,
@@ -70,6 +71,7 @@ import { withStepSkills } from "./wholeExercise";
 import { ReferencesPanel } from "./ReferencesPanel";
 import { type DraftSelfCheck, resultsByBlock } from "./selfCheck";
 import { SelfCheckPanel } from "./SelfCheckPanel";
+import { type DraftTryOut, TryOutPanel } from "./TryOutPanel";
 import { docReferences, withHintReferences, withStepReferences } from "./references";
 import { useDraftSync } from "./useDraftSync";
 
@@ -178,6 +180,10 @@ function AuthoringEditor({ exercise, initial }: { exercise: Exercise; initial: A
   // Kết quả "Kiểm trên đề và đáp án" và bản soạn lúc kiểm (sửa sau đó thì kết quả đã cũ)
   const [selfCheck, setSelfCheck] = useState<{ report: DraftSelfCheck; doc: AuthoringDoc } | null>(null);
   const [checking, setChecking] = useState(false);
+  // Chấm thử file bài làm theo bản đang soạn (GĐ8 bước 8.2)
+  const [tryOut, setTryOut] = useState<{ result: DraftTryOut; doc: AuthoringDoc } | null>(null);
+  const [tryingOut, setTryingOut] = useState(false);
+  const [tryOutError, setTryOutError] = useState<unknown>(null);
   const problemsRef = useRef<HTMLDivElement | null>(null);
   const leaving = useRef(false);
 
@@ -280,6 +286,21 @@ function AuthoringEditor({ exercise, initial }: { exercise: Exercise; initial: A
       setActionError(error);
     } finally {
       setChecking(false);
+    }
+  }
+
+  async function runTryOut(file: File) {
+    setTryOutError(null);
+    setTryingOut(true);
+    const checkedDoc = doc;
+    try {
+      const token = await sync.flush();
+      if (!token) return;
+      setTryOut({ result: await tryOutDraft(exercise.id, token, file), doc: checkedDoc });
+    } catch (error) {
+      setTryOutError(error);
+    } finally {
+      setTryingOut(false);
     }
   }
 
@@ -540,6 +561,15 @@ function AuthoringEditor({ exercise, initial }: { exercise: Exercise; initial: A
           onOpen={openFromSelfCheck}
         />
       )}
+      <TryOutPanel
+        doc={doc}
+        busy={tryingOut || busy || status === "conflict"}
+        result={tryOut?.result ?? null}
+        error={tryOutError}
+        stale={tryOut !== null && tryOut.doc !== doc}
+        onRun={(file) => void runTryOut(file)}
+        onOpen={openFromSelfCheck}
+      />
       {activeStep && (
         <StepDetailEditor
           exerciseId={exercise.id}

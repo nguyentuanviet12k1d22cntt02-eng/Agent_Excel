@@ -3,7 +3,7 @@
 import uuid
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Query, Response, UploadFile, status
+from fastapi import APIRouter, Form, Query, Response, UploadFile, status
 from fastapi.responses import FileResponse
 
 from tutor_backend.api.deps import AnyRole, AppSettings, DbSession, Staff, Store
@@ -180,6 +180,24 @@ def self_check_draft(
         db, store, get_exercise(db, exercise_id), user, body.edit_token
     )
     return DraftSelfCheckOut.model_validate(report)
+
+
+@router.post(
+    "/exercises/{exercise_id}/script-draft/try-out",
+    summary="Chấm thử một file bài làm theo bản đang soạn, như Desktop sẽ chấm (không lưu phiên bản)",
+)
+def try_out_draft(
+    exercise_id: uuid.UUID,
+    edit_token: Annotated[uuid.UUID, Form()],
+    file: UploadFile,
+    db: DbSession,
+    store: Store,
+    settings: AppSettings,
+    user: Staff,
+) -> dict[str, Any]:
+    data = read_limited(file.file, settings.max_upload_bytes, "file")
+    exercise = get_exercise(db, exercise_id)
+    return script_draft_service.try_out_draft(db, store, exercise, user, edit_token, data)
 
 
 @router.get("/scripts/{version_id}", summary="Một revision, kèm nội dung và báo cáo tự kiểm")

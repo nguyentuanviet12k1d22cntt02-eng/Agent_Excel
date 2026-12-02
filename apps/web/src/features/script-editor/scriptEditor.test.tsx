@@ -1284,3 +1284,77 @@ test("kiểm trên đề và đáp án khi bản đang soạn còn lỗi biên d
   const panel = within(await screen.findByRole("region", { name: "Kết quả kiểm trên đề và đáp án" }));
   expect(panel.getByRole("alert")).toHaveTextContent("còn 1 lỗi nên chưa kiểm được trên file");
 });
+
+test("chấm thử file bài làm theo bản đang soạn: bước đang làm, mã lỗi, ô sai, phản hồi, mở đúng khối", async () => {
+  const { api, server } = setup();
+  const graded = (index: number, type: string, extra: Record<string, unknown> = {}) => ({
+    index,
+    type,
+    status: "passed",
+    code: null,
+    cells: [],
+    detail: "",
+    path: `/groups/0/steps/0/blocks/4/criteria/${String(index)}`,
+    block_id: "b000005",
+    ...extra,
+  });
+  api.on("POST", "/exercises/:id/script-draft/try-out", (_req, _params, body) => {
+    const form = body as FormData;
+    expect(form.get("edit_token")).toBe(server.token);
+    expect((form.get("file") as File).size).toBe(4); // jsdom không giữ tên file qua Request
+    return {
+      compiled: true,
+      issues: [],
+      report: {
+        current_step_id: "s1_first_total",
+        global_checks: [],
+        steps: [
+          {
+            step_id: "s1_first_total",
+            title: "Tổng tiền ngày đầu tiên",
+            path: "/groups/0/steps/0",
+            status: "failed",
+            checks: [
+              graded(0, "is_formula", { status: "failed", code: "hardcoded_value", cells: ["F9"] }),
+              graded(1, "formula_uses_function"),
+            ],
+            feedback: [{ code: "hardcoded_value", message: "Hãy gõ công thức, đừng gõ kết quả." }],
+          },
+          {
+            step_id: "s2_copy_down",
+            title: "Sao chép công thức",
+            path: "/groups/0/steps/1",
+            status: "failed",
+            checks: [],
+            feedback: [],
+          },
+        ],
+      },
+    };
+  });
+  renderApp(COMPOSE);
+  await canvas();
+  const user = userEvent.setup();
+  const panel = within(screen.getByRole("region", { name: "Chấm thử file bài làm" }));
+  expect(panel.getByRole("button", { name: "Chấm thử" })).toBeDisabled();
+  await user.upload(
+    panel.getByLabelText("File bài làm (.xlsx)"),
+    new File(["xlsx"], "bai-lam.xlsx", {
+      type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    }),
+  );
+  await user.click(panel.getByRole("button", { name: "Chấm thử" }));
+
+  expect(await panel.findByText(/Học viên đang ở bước/)).toHaveTextContent("Tổng tiền ngày đầu tiên");
+  const steps = within(panel.getByRole("list", { name: "Kết quả chấm từng bước" }));
+  const first = within(steps.getAllByRole("listitem")[0] as HTMLElement);
+  expect(first.getByText(/hardcoded_value/).closest("li")).toHaveTextContent("· ô F9");
+  expect(first.getByRole("list", { name: /Phản hồi gia sư/ })).toHaveTextContent(
+    "Gia sư nói: “Hãy gõ công thức, đừng gõ kết quả.”",
+  );
+  // Điều kiện đã đạt không liệt kê
+  expect(first.queryByText(/Dùng hàm/)).not.toBeInTheDocument();
+
+  await user.click(first.getByRole("button", { name: "Mở khối" }));
+  expect(screen.getByRole("region", { name: /^Sơ đồ nội dung bước 1/ })).toBeInTheDocument();
+});
