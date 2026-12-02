@@ -9,6 +9,7 @@ import type { CellTarget, UiTarget } from "@/api/types";
 import { parseRange } from "@/lib/a1";
 
 import type { AuthoringDoc, AuthoringStep, Block } from "./authoring";
+import { dialogInstruction } from "./dialogCatalog";
 import { breakdown, formulaText } from "./formulaText";
 
 export type HintLevel = 1 | 2 | 3 | 4;
@@ -168,6 +169,15 @@ export function guideTexts(step: AuthoringStep): string[] {
           block.method === "copy_paste"
             ? `Sao chép ô ${source} (Ctrl+C), chọn ${where} rồi dán (Ctrl+V).`
             : `Kéo nút điền ở góc dưới phải ô ${source} tới hết ${where}.`;
+        return [clean(block.instruction) || fallback];
+      }
+      case "dialog": {
+        const fallback = dialogInstruction(
+          clean(block.dialog),
+          clean(block.tab) || undefined,
+          clean(block.control) || undefined,
+        );
+        if (fallback === null) return [];
         return [clean(block.instruction) || fallback];
       }
       case "raw": {

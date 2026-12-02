@@ -232,6 +232,10 @@ def _flow(step: Mapping[str, Any], ids: _BlockIds) -> list[Json]:
             ui_index = match + 1
         elif action == "select_sheet":
             blocks.append({"id": ids(), "kind": "sheet", "sheet": item["sheet"], "instruction": item["text"]})
+        elif action == "dialog":
+            block = {"id": ids(), "kind": "dialog", "dialog": item["dialog"]}
+            block |= {key: item[key] for key in ("tab", "control") if key in item}
+            blocks.append({**block, "instruction": item["text"]})
         elif blocks and blocks[-1]["kind"] == "raw" and set(blocks[-1]) == {"id", "kind", "guide_items"}:
             blocks[-1]["guide_items"].append(item)  # gộp các thao tác chưa có khối liền nhau
         else:

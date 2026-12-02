@@ -74,7 +74,7 @@ Mọi khối có `id` (`^b[a-z0-9]{6}$`, duy nhất trong **cả tài liệu**, 
 | `operation` | ★`action`, ★`axis`, ★`lines[]`, `count` (chèn), ★`sizes` (đổi kích thước) — mỗi bước một khối; Web xem trước qua `POST /exercises/{id}/operation-preview` (mô phỏng trên file đề, đề xuất Red Flag, lấy số đo theo đáp án) | GĐ4 |
 | `formula` | ★`range`, ★`function` + `arguments[]` (`range`/`value`/`expression`/`call` hàm con lồng nhau/{} bỏ trống) hoặc ★`formula` nguyên văn, `label`, `instruction`, `in_targets` | GĐ5 |
 | `fill` | ★`from`, ★`range`, `method` (`fill_handle`/`copy_paste`), `label`, `instruction`, `in_targets` (bản nháp ghi `source`, đổi thành `from` cho khớp thao tác `fill` của v1; bản nháp có `require` cho khối `formula`, nay mức chặt chọn bằng Red Flag: Mức 1–3 của “Lấy từ đáp án” hoặc nút “Thêm Red Flag kiểm công thức”) | GĐ5 |
-| `dialog` | ★`dialog`, `tab`, ★`control`, `instruction` | GĐ6 |
+| `dialog` | ★`dialog`, `tab`, `control` (cần tab hoặc điều khiển; mã theo danh mục `excel_core/data/dialogs.json`, Web đọc qua `@excel-data`), `instruction` | GĐ6 |
 
 `Criterion` là một điều kiện v1 không có `id` (id do biên dịch sinh).
 
@@ -94,6 +94,7 @@ Duyệt `blocks` theo thứ tự, giữ biến `guide` (danh sách thao tác) v�
 | `range` mục tiêu | `targets.cells += …`, `guide += select_cells` |
 | `range` nguồn | `targets.cells += …` (không vào `guide`) |
 | `ribbon` / `observe` | `targets.ui += …`, `guide += click` / `observe` |
+| `dialog` | `guide += dialog` (mã hộp thoại, tab, điều khiển không có trong danh mục hoặc điều khiển khác tab → `control_invalid`; lời dẫn mặc định theo tên Excel hiện: “Trong hộp thoại Format Cells, tab Number: chọn Currency.”) |
 | `lines` | `guide += select` (cột chữ in hoa, dòng số; sai trục hoặc trùng → `range_invalid`) |
 | `operation` | `operation` (mỗi bước tối đa một), thêm điều kiện trạng thái sau thao tác từ `excel_core.procedure` |
 | `checkpoint` | `checks += criteria` (id sinh nếu thiếu), `checkpoints += { after: len(guide) lúc gặp khối, checks: criteria + uses, pass_message, fail_message }` |

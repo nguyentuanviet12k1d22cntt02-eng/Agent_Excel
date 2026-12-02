@@ -6,6 +6,7 @@ import { parseRange } from "@/lib/a1";
 
 import { type AuthoringIssue, fixHint } from "./authoring";
 import { criterionIssues } from "./criteriaCatalog";
+import { dialogInstruction, findDialog } from "./dialogCatalog";
 import { formulaText } from "./formulaText";
 import { linesProblem } from "./lines";
 import { normalizeCheckpoint, type StepContentNode, summarizeNode } from "./stepContentNodes";
@@ -65,6 +66,15 @@ export function nodeProblems(node: StepContentNode): NodeProblem[] {
       return [{ field: "criteria", message: "Còn tham số vùng chưa nhập." }];
     }
     return [];
+  }
+  if (node.kind === "dialog") {
+    if (!findDialog(node.dialog)) return [{ field: "control", message: "Chưa chọn hộp thoại." }];
+    if (!node.tab && !node.control) {
+      return [{ field: "control", message: "Chọn tab hoặc điều khiển trong hộp thoại." }];
+    }
+    return dialogInstruction(node.dialog, node.tab || undefined, node.control || undefined) === null
+      ? [{ field: "control", message: "Điều khiển không nằm ở tab đã chọn." }]
+      : [];
   }
   if (node.kind === "fill") {
     const problems: NodeProblem[] = [];
@@ -164,7 +174,7 @@ export function fieldOfPath(path: string): NodeField {
   if (last === "wrong_message") return "failMessage";
   if (last === "answer") return "answer";
   if (last === "fail_message") return "failMessage";
-  if (last === "control" || last === "tab") return "control";
+  if (last === "control" || last === "tab" || last === "dialog") return "control";
   if (last === "lines" || last === "axis" || last === "action") return "lines";
   if (named.includes("sizes")) return "sizes";
   if (last === "sheet") return "sheet";

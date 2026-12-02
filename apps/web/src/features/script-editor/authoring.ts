@@ -16,6 +16,7 @@ import {
   type QuestionNode,
   type VerifyNode,
   type FunctionNode,
+  type DialogNode,
   type FillNode,
   type FormulaNode,
   type LinesNode,
@@ -95,6 +96,14 @@ export type Block =
       method?: "fill_handle" | "copy_paste";
       instruction?: string;
       in_targets?: boolean;
+    }
+  | {
+      id: string;
+      kind: "dialog";
+      dialog?: string;
+      tab?: string;
+      control?: string;
+      instruction?: string;
     }
   | {
       id: string;
@@ -360,6 +369,15 @@ export function nodesOfStep(step: AuthoringStep): StepContentNode[] {
           instruction: block.instruction ?? "",
           ...(block.in_targets !== undefined ? { inTargets: block.in_targets } : {}),
         } satisfies FillNode;
+      case "dialog":
+        return {
+          id: block.id,
+          kind: "dialog",
+          dialog: block.dialog ?? "",
+          tab: block.tab ?? "",
+          control: block.control ?? "",
+          instruction: block.instruction ?? "",
+        } satisfies DialogNode;
       case "operation":
         return {
           id: block.id,
@@ -490,6 +508,15 @@ export function blocksOfNodes(nodes: StepContentNode[]): Block[] {
           ...(node.method === "copy_paste" ? { method: node.method } : {}),
           ...opt("instruction", node.instruction),
           ...opt("in_targets", node.inTargets),
+        };
+      case "dialog":
+        return {
+          id: node.id,
+          kind: "dialog",
+          dialog: node.dialog,
+          ...opt("tab", node.tab),
+          ...opt("control", node.control),
+          ...opt("instruction", node.instruction),
         };
       case "operation": {
         const sizes = Object.fromEntries(
@@ -856,7 +883,9 @@ export function fixHint(issue: AuthoringIssue): string {
     case "range_invalid":
       return "Mở khối được khoanh đỏ, nhập địa chỉ một ô hoặc một vùng liền kề (ví dụ B2 hoặc E7:E10).";
     case "control_invalid":
-      return "Mở khối Chọn chức năng, chọn lại nút trên Ribbon.";
+      return issue.message.includes("hộp thoại") || issue.message.includes("tab")
+        ? "Mở khối Trong hộp thoại, chọn lại hộp thoại, tab và điều khiển trong danh sách."
+        : "Mở khối Chọn chức năng, chọn lại nút trên Ribbon.";
     case "checkpoint_empty":
       return "Mở khối Red Flag, thêm ít nhất một tiêu chí.";
     case "too_many_guide_items":

@@ -1,0 +1,83 @@
+{
+  "format": "authoring/1",
+  "exercise": {
+    "title": "Định dạng tiền tệ qua hộp thoại Format Cells",
+    "sheet": "2. Bang_Ke_Ban_Hang"
+  },
+  "groups": [
+    {
+      "id": "g1",
+      "sheet": "2. Bang_Ke_Ban_Hang",
+      "steps": [
+        {
+          "id": "s1_amount_currency",
+          "title": "Định dạng Thành tiền qua Format Cells",
+          "blocks": [
+            {
+              "id": "bhd0001",
+              "kind": "task",
+              "text": "Cột Thành tiền hiển thị kiểu tiền tệ, đúng 2 chữ số thập phân. Dùng hộp thoại Format Cells."
+            },
+            {
+              "id": "bhd0002",
+              "kind": "range",
+              "range": "H10:H14",
+              "label": "cột Thành tiền"
+            },
+            {
+              "id": "bhd0003",
+              "kind": "ribbon",
+              "control": "FormatCellsNumberDialog",
+              "tab": "TabHome",
+              "label": "nút mở rộng ở góc nhóm Number",
+              "instruction": "Thẻ Home, bấm nút mở rộng ở góc nhóm Number để mở hộp thoại Format Cells."
+            },
+            {
+              "id": "bhd0004",
+              "kind": "dialog",
+              "dialog": "FormatCells",
+              "control": "category_currency"
+            },
+            {
+              "id": "bhd0005",
+              "kind": "dialog",
+              "dialog": "FormatCells",
+              "control": "decimal_places",
+              "instruction": "Trong hộp thoại Format Cells, đặt Decimal places là 2."
+            },
+            {
+              "id": "bhd0006",
+              "kind": "dialog",
+              "dialog": "FormatCells",
+              "control": "ok"
+            },
+            {
+              "id": "bhd0099",
+              "kind": "verify",
+              "criteria": [
+                {
+                  "type": "number_format",
+                  "range": "H10:H14",
+                  "categories": [
+                    "number",
+                    "accounting",
+                    "currency"
+                  ],
+                  "decimals": 2
+                }
+              ]
+            }
+          ],
+          "hints": {
+            "1": {
+              "text": "Thành tiền là số tiền, nên hiển thị kiểu tiền tệ với 2 chữ số thập phân."
+            },
+            "2": {
+              "text": "Mở hộp thoại Format Cells (nút mở rộng ở góc nhóm Number), tab Number, chọn Currency."
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
