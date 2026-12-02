@@ -73,6 +73,24 @@ Khung (so với góc hộp thoại) đúng chỗ, kích thước hợp lý (ví 
   khiển không phải mục danh sách thì **không đi vào `ListControl`, `MenuControl`** → về dưới 0,5 s. Không được bỏ
   qua `DataGridControl` (các ô chọn của Sort nằm trong đó).
 
+### 4. Mục con trong menu thư viện hàm và menu chuột phải (bước 6.4)
+
+`spike_menus.py` (kết quả thô `ket-qua-menu.json`):
+
+- **Menu thư viện hàm** (thẻ Formulas: Math & Trig, Logical, Text, Date & Time, Lookup & Reference): nút là
+  `MenuItemControl` có ExpandCollapse, AutomationId = idMso (`FunctionsMathTrigInsertGallery`…). Mở ra thì
+  các hàm là `ListItemControl` tên đúng tên hàm (`SUM`), nằm **ngay dưới nút** (độ sâu 4) — đúng cách Desktop
+  đã tìm mục menu Ribbon. Danh sách dài: SUM, VLOOKUP nằm ngoài khung (`IsOffscreen`), phải cuộn; Desktop đã
+  có cách chỉ vào danh sách để cuộn.
+- **Menu chuột phải của ô**: cửa sổ popup riêng lớp `Net UI Tool Window`; trong cây UIA là `MenuControl` tên
+  `Context Menu` nằm **dưới cửa sổ XLMAIN** của Excel (không ở gốc), các mục là `MenuItemControl`
+  (`Format Cells...`, `Insert...`, `Delete...`…). Không có nút mở trên Ribbon nên tìm thẳng menu đang mở.
+- **Chế độ ghi nhận của giảng viên**: `python -m tutor_desktop.ribbon_probe --record <nút mở menu>` đọc các mục
+  đang hiện và gộp vào `ribbon_catalog.json` (mã mục = tiền tố + tên, `uia_names` theo ngôn ngữ giao diện,
+  một lần kiểm trong `verified`). `record_menus.py` chạy chế độ này trên phiên Excel riêng: **204 mục** của 5 menu
+  thư viện hàm và **19 mục** menu chuột phải của ô. Phím Menu gửi vào lưới ô đôi khi bị bỏ qua ngay sau khi
+  đóng menu Ribbon: gửi lại tới khi menu hiện.
+
 ## Kết luận
 
 1. **Làm `guide: dialog` ở bước 6.2: có.** Desktop tìm cửa sổ hộp thoại theo tiến trình + lớp + tiêu đề, chuyển
@@ -84,6 +102,9 @@ Khung (so với góc hộp thoại) đúng chỗ, kích thước hợp lý (ví 
 3. Lời dẫn chỉ tới điều khiển bằng **tên Excel hiện** (đổi theo ngôn ngữ giao diện), không dùng nhãn tiếng Việt của
    trình soạn làm tên để tìm.
 4. Bước 6.2 sửa `dialog_hwnd` (lọc theo PID thay cho chủ sở hữu gốc) để Page Setup dẫn được.
+5. Mục con trong menu thư viện hàm và menu chuột phải dẫn được bằng cơ chế mục menu sẵn có (`menu_item` +
+   `parent` + `uia_names`); menu chuột phải là loại `context_menu` trong danh mục. Danh mục bổ sung bằng chế độ
+   ghi nhận, không gõ tay (bước 6.4).
 
 ## Giới hạn, chưa thử
 
@@ -91,8 +112,10 @@ Khung (so với góc hộp thoại) đúng chỗ, kích thước hợp lý (ví 
   cây nhiều khả năng giữ nguyên nhưng **tiêu đề, tên tab, tên điều khiển là tiếng Việt**: `uia_names` của danh mục
   mới chỉ có tên tiếng Anh đã kiểm; thêm tên tiếng Việt khi chạy lại `check_catalog.py` trên máy có gói tiếng Việt
   (T9.3).
-- Mới mở mỗi hộp thoại bằng một nút; Format Cells còn mở được từ menu chuột phải, `Ctrl+1`, nút mở rộng nhóm
-  Font/Alignment (mở thẳng tab tương ứng) — thử ở 6.4.
+- Mới mở mỗi hộp thoại bằng một nút; Format Cells mở từ menu chuột phải (`CellMenu_FormatCells`) đã có mục menu
+  ở 6.4; `Ctrl+1`, nút mở rộng nhóm Font/Alignment (mở thẳng tab tương ứng) chưa thử.
+- Menu chuột phải mới ghi nhận cho ô; menu của dòng, cột, thẻ trang tính ghi nhận cùng cách khi cần.
+- Hàm thống kê (AVERAGE, COUNT…) nằm ở More Functions → Statistical, chưa ghi nhận.
 - Chưa thử hộp thoại con (More Colors, Custom Header, Sort Options) và các ô chọn đang mở (danh sách thả xuống của
   `Horizontal:`, `Sort by`).
 - Excel đặt ngoài màn hình nên chưa kiểm khung trên màn hình thật ở các mức DPI; Desktop đã có cách vẽ khung theo

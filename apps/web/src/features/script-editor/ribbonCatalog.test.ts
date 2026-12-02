@@ -1,7 +1,13 @@
 import rawCatalog from "@excel-data/ribbon_catalog.json";
 import { describe, expect, test } from "vitest";
 
-import { findRibbonTab, type RibbonNode, RIBBON_TABS, searchRibbonCommands } from "./ribbonCatalog";
+import {
+  findRibbonTab,
+  locateRibbonCommand,
+  type RibbonNode,
+  RIBBON_TABS,
+  searchRibbonCommands,
+} from "./ribbonCatalog";
 
 function group(tabId: string, groupId: string) {
   const found = findRibbonTab(tabId)?.groups.find((g) => g.id === groupId);
@@ -120,5 +126,23 @@ describe("danh mục Ribbon phân cấp", () => {
     );
     expect(hit?.group.id).toBe("GroupCells");
     expect(hit?.ancestors.map((n) => n.id)).toEqual(["FormatCellsMenu", "HideUnhideMenu"]);
+  });
+});
+
+describe("mục menu con ghi nhận bằng chế độ ghi nhận UIA (GĐ6 bước 6.4)", () => {
+  test("SUM nằm trong menu Math & Trig của nhóm thư viện hàm, đã kiểm trên Excel thật", () => {
+    const hit = searchRibbonCommands("SUM", "TabFormulas", "ALL").find(
+      (h) => h.node.id === "FunctionsMathTrigInsertGallery_SUM",
+    );
+    expect(hit?.group.id).toBe("GroupFunctionLibrary");
+    expect(hit?.ancestors.map((a) => a.id)).toEqual(["FunctionsMathTrigInsertGallery"]);
+    expect(hit?.node).toMatchObject({ kind: "menu_item", verified: true, labelEn: "SUM" });
+  });
+
+  test("mục menu chuột phải của ô nằm ở nhóm Ô của thẻ menu chuột phải", () => {
+    const hit = locateRibbonCommand("CellMenu_FormatCells", undefined);
+    expect(hit?.tab.category).toBe("context_menu");
+    expect(hit?.group.id).toBe("ContextMenuCell");
+    expect(hit?.node).toMatchObject({ verified: true, labelEn: "Format Cells..." });
   });
 });

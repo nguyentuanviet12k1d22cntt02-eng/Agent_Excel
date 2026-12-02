@@ -101,6 +101,26 @@ def find_dialog(owner: int, class_name: str, names: Sequence[str]) -> int | None
     return matches[0] if matches else None
 
 
+def context_menu(owner: int, names: Sequence[str]) -> auto.Control | None:
+    """Menu chuột phải đang mở của tiến trình Excel: cửa sổ popup riêng ("Net UI Tool Window"), trong cây UIA
+    là MenuControl tên "Context Menu" nằm dưới cửa sổ XLMAIN của Excel (spike S2 phần 3)."""
+    wanted = {menu_name(name) for name in names}
+    pid = win32process.GetWindowThreadProcessId(owner)[1]
+
+    def matches(control: auto.Control) -> bool:
+        return control.ControlTypeName == "MenuControl" and menu_name(control.Name) in wanted
+
+    for window in auto.GetRootControl().GetChildren():
+        if window.ProcessId != pid:
+            continue
+        if matches(window):
+            return window
+        for child in window.GetChildren() if window.ClassName == "XLMAIN" else ():
+            if matches(child):
+                return child
+    return None
+
+
 @dataclass(frozen=True)
 class DialogState:
     """Chỗ dẫn trong hộp thoại đang mở: khung cần khoanh, loại ("control" | "tab": mở tab trước | "parent":
@@ -431,12 +451,19 @@ class ExcelLink:
         item = MENU_ITEMS[key]
         if not item.parent:
             return None
-        parent = (
-            self._menu_element(item.parent)
-            if item.parent in MENU_ITEMS
-            else self._ribbon_control(item.parent)
-        )
-        if parent is None or not self._expanded(parent):
+        popup = ribbon_locator(item.parent, None)
+        if popup is not None and popup.kind == "context_menu":
+            # Menu chuột phải: cửa sổ popup riêng, không có nút mở trên Ribbon (GĐ6 bước 6.4)
+            parent = context_menu(self.hwnd, popup.names)
+        else:
+            parent = (
+                self._menu_element(item.parent)
+                if item.parent in MENU_ITEMS
+                else self._ribbon_control(item.parent)
+            )
+            if parent is not None and not self._expanded(parent):
+                return None
+        if parent is None:
             return None
         wanted = {menu_name(n) for n in item.names}
 
