@@ -1098,3 +1098,70 @@ test("điều kiện toàn bài: thêm giữ công thức, lỗi vùng của Bac
     { type: "data_unchanged", range: "C9:E9" },
   ]);
 });
+
+test("tổng quan bài, kỹ năng của bước và màn hình hoàn thành soạn được và lưu đúng", async () => {
+  const { server } = setup({
+    issues: (doc) =>
+      ((doc.completion as { criteria?: { text: string }[] } | undefined)?.criteria ?? []).flatMap((c, i) =>
+        c.text.trim()
+          ? []
+          : [
+              {
+                level: "error" as const,
+                code: "field_missing",
+                path: `/completion/criteria/${String(i)}/text`,
+                message: "Chưa nhập nội dung tiêu chí hoàn thành.",
+              },
+            ],
+      ),
+  });
+  renderApp(COMPOSE);
+  const diagram = await canvas();
+  const user = userEvent.setup();
+
+  const overview = within(screen.getByRole("region", { name: "Tổng quan bài" }));
+  expect(overview.getByLabelText("Tên bài")).toHaveValue("Hàm tính tổng SUM");
+  expect(overview.getByTestId("exercise-sheet")).toHaveTextContent("Trang tính mặc định của bài: Bài 01");
+  await user.clear(overview.getByLabelText("Tóm tắt cho học viên"));
+  await user.type(overview.getByLabelText("Tóm tắt cho học viên"), "Tính tổng bằng SUM.");
+  await user.click(overview.getByRole("checkbox", { name: "Nhập liệu" }));
+  await user.clear(overview.getByLabelText("Ghi chú cho người duyệt (tùy chọn)"));
+
+  await openStep(diagram, /^1\. Tổng tiền/, 1);
+  const stepSkills = within(screen.getByRole("region", { name: "Kỹ năng của bước 1" }));
+  expect(stepSkills.getByText(/Đang dùng kỹ năng của bài: Nhập liệu, Công thức cơ bản/)).toBeInTheDocument();
+  await user.click(stepSkills.getByRole("checkbox", { name: "Hàm toán học và thống kê" }));
+
+  const completion = within(screen.getByRole("region", { name: "Màn hình hoàn thành" }));
+  expect(completion.getByLabelText("Tiêu chí 1")).toHaveValue("Tính Tổng tiền bằng hàm SUM");
+  await user.click(completion.getByRole("button", { name: "+ Thêm tiêu chí" }));
+  const fourth = within(completion.getAllByRole("listitem").at(-1) as HTMLElement);
+  await user.click(fourth.getByRole("checkbox", { name: "3. Dòng TỔNG CỘNG" }));
+  await user.click(fourth.getByRole("checkbox", { name: /^1\. Tổng tiền/ }));
+  await saveNow(server, user);
+  expect(await completion.findByText("Chưa nhập nội dung tiêu chí hoàn thành.")).toBeInTheDocument();
+  expect(
+    within(screen.getByRole("region", { name: "Chỗ cần sửa để lưu thành bản kịch bản" })).getByRole(
+      "button",
+      {
+        name: "Mở phần Màn hình hoàn thành",
+      },
+    ),
+  ).toBeInTheDocument();
+
+  await user.type(completion.getByLabelText("Tiêu chí 4"), "Không gõ tay kết quả");
+  await saveNow(server, user);
+  const saved = server.doc as AuthoringDoc;
+  expect(saved.exercise).toEqual({
+    title: "Hàm tính tổng SUM",
+    summary: "Tính tổng bằng SUM.",
+    sheet: "Bài 01",
+    skills: ["data_entry", "formula_basics", "function_math_stat"],
+  });
+  expect(saved.meta).toEqual({ origin: "teacher" });
+  expect(flatSteps(saved)[0]?.step.skills).toEqual(["function_math_stat"]);
+  expect((saved.completion as { criteria: unknown[] }).criteria.at(-1)).toEqual({
+    text: "Không gõ tay kết quả",
+    step_ids: ["s1_first_total", "s3_grand_total"],
+  });
+});

@@ -224,15 +224,15 @@ class _Compiler:
             "title": _text(exercise.get("title")),
             "sheet": self.default_sheet,
         }
-        if "summary" in exercise:
-            out_exercise["summary"] = exercise["summary"]
-        if "skills" in exercise:
+        if summary := _text(exercise.get("summary")):
+            out_exercise["summary"] = summary
+        if exercise.get("skills"):
             out_exercise["skills"] = list(exercise["skills"])
         self.sources["/exercise"] = "/exercise"
 
         script: Json = {"schema_version": "1", "exercise": out_exercise, "revision": revision}
-        if "meta" in doc:
-            script["meta"] = doc["meta"]
+        if meta := self.meta():
+            script["meta"] = meta
         if "references" in doc:
             script["references"] = [self.reference(i, ref) for i, ref in enumerate(doc["references"])]
         if "global_checks" in doc:
@@ -244,9 +244,9 @@ class _Compiler:
         if doc.get("emit_sheet_groups", True) and sheet_groups:
             script["sheet_groups"] = sheet_groups
         self.sources["/sheet_groups"] = "/groups"
-        if "completion" in doc:
-            script["completion"] = doc["completion"]
-            self.sources["/completion"] = "/completion"
+        if completion := self.completion():
+            script["completion"] = completion
+        self.sources["/completion"] = "/completion"
         return script
 
     def reference(self, index: int, ref: Json) -> Json:
@@ -256,6 +256,33 @@ class _Compiler:
             if not ref.get(field):
                 self.missing(f"{path}/{field}", what)
         return {key: value for key, value in ref.items() if key != "textbook_chunk_id"}
+
+    def meta(self) -> Json:
+        """Nguồn gốc của kịch bản cũ giữ nguyên; ghi chú cho người duyệt soạn được, để trống thì bỏ."""
+        meta = {key: value for key, value in self.doc.get("meta", {}).items() if key != "notes"}
+        if notes := _text(self.doc.get("meta", {}).get("notes")):
+            meta["notes"] = notes
+        return meta
+
+    def completion(self) -> Json:
+        """Màn hình hoàn thành (GĐ7 bước 7.3): lời chúc và tiêu chí, mỗi tiêu chí chọn các bước."""
+        completion = self.doc.get("completion", {})
+        out: Json = {}
+        if message := _text(completion.get("message")):
+            out["message"] = message
+        criteria: list[Json] = []
+        for i, criterion in enumerate(completion.get("criteria", [])):
+            path = f"/completion/criteria/{i}"
+            text = _text(criterion.get("text"))
+            step_ids = [step_id for step_id in criterion.get("step_ids", []) if _text(step_id)]
+            if not text:
+                self.missing(f"{path}/text", "nội dung tiêu chí hoàn thành")
+            if not step_ids:
+                self.missing(f"{path}/step_ids", "bước ứng với tiêu chí hoàn thành")
+            criteria.append({"text": text, "step_ids": step_ids})
+        if criteria:
+            out["criteria"] = criteria
+        return out
 
     def global_checks(self) -> list[Json]:
         """Điều kiện toàn bài (GĐ7 bước 7.2): báo loại lạ, thiếu vùng, vùng sai đúng ô trên trình soạn."""
@@ -378,7 +405,7 @@ class _StepCompiler:
             out["notices"] = self.notices
         if self.checkpoints:
             out["checkpoints"] = self.checkpoints
-        if "skills" in step:
+        if step.get("skills"):  # danh sách rỗng: dùng kỹ năng của bài
             out["skills"] = list(step["skills"])
         out["targets"] = {"cells": self.cells, **({"ui": self.ui} if self.ui else {})}
         out["checks"] = self.checks

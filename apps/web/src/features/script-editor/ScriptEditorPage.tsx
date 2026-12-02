@@ -64,6 +64,8 @@ import { NoAutoCheckNotice } from "./NoAutoCheckNotice";
 import { SignalsEditor } from "./SignalsEditor";
 import { changeStep, withHint } from "./hints";
 import { GlobalChecksPanel } from "./GlobalChecksPanel";
+import { CompletionPanel, ExerciseOverviewPanel, StepSkillsEditor } from "./WholeExercisePanels";
+import { withStepSkills } from "./wholeExercise";
 import { ReferencesPanel } from "./ReferencesPanel";
 import { docReferences, withHintReferences, withStepReferences } from "./references";
 import { useDraftSync } from "./useDraftSync";
@@ -128,6 +130,18 @@ function LegacyDraftNotice({ exercise, onDiscarded }: { exercise: Exercise; onDi
       </button>
     </div>
   );
+}
+
+/** Phần toàn bài ở cuối trang soạn ứng với lỗi (lỗi không thuộc bước nào). */
+const WHOLE_PANELS = [
+  { prefix: /^\/(exercise|meta)(\/|$)/, id: "overview-panel", name: "Tổng quan bài" },
+  { prefix: /^\/global_checks(\/|$)/, id: "global-checks-panel", name: "Điều kiện toàn bài" },
+  { prefix: /^\/references(\/|$)/, id: "references-panel", name: "Nguồn trích dẫn" },
+  { prefix: /^\/completion(\/|$)/, id: "completion-panel", name: "Màn hình hoàn thành" },
+];
+
+function wholePanel(path: string): { id: string; name: string } | undefined {
+  return WHOLE_PANELS.find(({ prefix }) => prefix.test(path));
 }
 
 const STATUS_TEXT = {
@@ -439,21 +453,17 @@ function AuthoringEditor({ exercise, initial }: { exercise: Exercise; initial: A
                     <p className="save-problem__fix">
                       <strong>Cách sửa:</strong> {fixHint(issue)}
                     </p>
-                    {!step && /^\/(references|global_checks)/.test(issue.path) && (
+                    {!step && wholePanel(issue.path) && (
                       <button
                         type="button"
                         className="btn btn--small"
                         onClick={() => {
-                          const panel = document.getElementById(
-                            issue.path.startsWith("/references") ? "references-panel" : "global-checks-panel",
-                          );
+                          const panel = document.getElementById(wholePanel(issue.path)?.id ?? "");
                           if (panel && typeof panel.scrollIntoView === "function")
                             panel.scrollIntoView({ behavior: "smooth", block: "start" });
                         }}
                       >
-                        {issue.path.startsWith("/references")
-                          ? "Mở phần Nguồn trích dẫn"
-                          : "Mở phần Điều kiện toàn bài"}
+                        Mở phần {wholePanel(issue.path)?.name}
                       </button>
                     )}
                     {step && (
@@ -539,6 +549,23 @@ function AuthoringEditor({ exercise, initial }: { exercise: Exercise; initial: A
           }
         />
       )}
+      {activeStep && steps[activeIndex] && (
+        <StepSkillsEditor
+          step={steps[activeIndex].step}
+          stepIndex={activeIndex}
+          exerciseSkills={doc.exercise.skills ?? []}
+          readOnly={busy}
+          onChange={(skills) =>
+            update((current) => changeStep(current, activeIndex, (step) => withStepSkills(step, skills)))
+          }
+        />
+      )}
+      <ExerciseOverviewPanel
+        doc={doc}
+        readOnly={busy}
+        issues={issues.filter((issue) => /^\/(exercise|meta)(\/|$)/.test(issue.path))}
+        onChange={update}
+      />
       <GlobalChecksPanel
         doc={doc}
         sheets={sheetNames}
@@ -550,6 +577,12 @@ function AuthoringEditor({ exercise, initial }: { exercise: Exercise; initial: A
         doc={doc}
         readOnly={busy}
         issues={issues.filter((issue) => issue.path.startsWith("/references"))}
+        onChange={update}
+      />
+      <CompletionPanel
+        doc={doc}
+        readOnly={busy}
+        issues={issues.filter((issue) => issue.path.startsWith("/completion"))}
         onChange={update}
       />
       {adding && (
