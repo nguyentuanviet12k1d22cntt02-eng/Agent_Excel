@@ -1,0 +1,8230 @@
+{
+ "excel_build": 20326.0,
+ "excel_ui_lcid": 1033,
+ "galleries": {
+  "FunctionsMathTrigInsertGallery": {
+   "button": {
+    "type": "MenuItemControl",
+    "name": "Math & Trig",
+    "automation_id": "FunctionsMathTrigInsertGallery",
+    "class": "NetUIAnchor",
+    "rect": [
+     -31548,
+     -31917,
+     46,
+     76
+    ],
+    "offscreen": false
+   },
+   "patterns": {
+    "expand": true,
+    "invoke": false
+   },
+   "expand_ms": 1392,
+   "state_after": 1,
+   "under_button": [
+    {
+     "depth": 1,
+     "type": "MenuControl",
+     "name": "Math & Trig",
+     "automation_id": "",
+     "class": "NetUIToolWindow",
+     "rect": [
+      0,
+      0,
+      169,
+      679
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 2,
+     "type": "MenuControl",
+     "name": "Math & Trig",
+     "automation_id": "",
+     "class": "NetUIGalleryContainer",
+     "rect": [
+      0,
+      0,
+      169,
+      679
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "ABS",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      2,
+      148,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "ACOS",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      30,
+      148,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "ACOSH",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      58,
+      148,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "ACOT",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      86,
+      148,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "ACOTH",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      114,
+      148,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "AGGREGATE",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      142,
+      148,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "ARABIC",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      170,
+      148,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "ASIN",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      198,
+      148,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "ASINH",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      226,
+      148,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "ATAN",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      254,
+      148,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "ATAN2",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      282,
+      148,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "ATANH",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      310,
+      148,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "BASE",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      338,
+      148,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "CEILING.MATH",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      366,
+      148,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "COMBIN",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      394,
+      148,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "COMBINA",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      422,
+      148,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "COS",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      450,
+      148,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "COSH",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      478,
+      148,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "COT",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      506,
+      148,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "COTH",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      534,
+      148,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "CSC",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      562,
+      148,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "CSCH",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      590,
+      148,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "DECIMAL",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      618,
+      148,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "DEGREES",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      646,
+      148,
+      28
+     ],
+     "offscreen": true
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "EVEN",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      674,
+      148,
+      28
+     ],
+     "offscreen": true
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "EXP",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      702,
+      148,
+      28
+     ],
+     "offscreen": true
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "FACT",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      730,
+      148,
+      28
+     ],
+     "offscreen": true
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "FACTDOUBLE",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      758,
+      148,
+      28
+     ],
+     "offscreen": true
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "FLOOR.MATH",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      786,
+      148,
+      28
+     ],
+     "offscreen": true
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "GCD",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      814,
+      148,
+      28
+     ],
+     "offscreen": true
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "INT",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      842,
+      148,
+      28
+     ],
+     "offscreen": true
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "LCM",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      870,
+      148,
+      28
+     ],
+     "offscreen": true
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "LN",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      898,
+      148,
+      28
+     ],
+     "offscreen": true
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "LOG",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      926,
+      148,
+      28
+     ],
+     "offscreen": true
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "LOG10",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      954,
+      148,
+      28
+     ],
+     "offscreen": true
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "MDETERM",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      982,
+      148,
+      28
+     ],
+     "offscreen": true
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "MINVERSE",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      1010,
+      148,
+      28
+     ],
+     "offscreen": true
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "MMULT",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      1038,
+      148,
+      28
+     ],
+     "offscreen": true
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "MOD",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      1066,
+      148,
+      28
+     ],
+     "offscreen": true
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "MROUND",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      1094,
+      148,
+      28
+     ],
+     "offscreen": true
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "MULTINOMIAL",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      1122,
+      148,
+      28
+     ],
+     "offscreen": true
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "MUNIT",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      1150,
+      148,
+      28
+     ],
+     "offscreen": true
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "ODD",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      1178,
+      148,
+      28
+     ],
+     "offscreen": true
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "PERCENTOF",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      1206,
+      148,
+      28
+     ],
+     "offscreen": true
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "PI",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      1234,
+      148,
+      28
+     ],
+     "offscreen": true
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "POWER",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      1262,
+      148,
+      28
+     ],
+     "offscreen": true
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "PRODUCT",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      1290,
+      148,
+      28
+     ],
+     "offscreen": true
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "QUOTIENT",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      1318,
+      148,
+      28
+     ],
+     "offscreen": true
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "RADIANS",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      1346,
+      148,
+      28
+     ],
+     "offscreen": true
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "RAND",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      1374,
+      148,
+      28
+     ],
+     "offscreen": true
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "RANDARRAY",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      1402,
+      148,
+      28
+     ],
+     "offscreen": true
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "RANDBETWEEN",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      1430,
+      148,
+      28
+     ],
+     "offscreen": true
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "ROMAN",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      1458,
+      148,
+      28
+     ],
+     "offscreen": true
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "ROUND",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      1486,
+      148,
+      28
+     ],
+     "offscreen": true
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "ROUNDDOWN",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      1514,
+      148,
+      28
+     ],
+     "offscreen": true
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "ROUNDUP",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      1542,
+      148,
+      28
+     ],
+     "offscreen": true
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "SEC",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      1570,
+      148,
+      28
+     ],
+     "offscreen": true
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "SECH",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      1598,
+      148,
+      28
+     ],
+     "offscreen": true
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "SEQUENCE",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      1626,
+      148,
+      28
+     ],
+     "offscreen": true
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "SERIESSUM",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      1654,
+      148,
+      28
+     ],
+     "offscreen": true
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "SIGN",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      1682,
+      148,
+      28
+     ],
+     "offscreen": true
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "SIN",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      1710,
+      148,
+      28
+     ],
+     "offscreen": true
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "SINH",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      1738,
+      148,
+      28
+     ],
+     "offscreen": true
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "SQRT",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      1766,
+      148,
+      28
+     ],
+     "offscreen": true
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "SQRTPI",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      1794,
+      148,
+      28
+     ],
+     "offscreen": true
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "SUBTOTAL",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      1822,
+      148,
+      28
+     ],
+     "offscreen": true
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "SUM",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      1850,
+      148,
+      28
+     ],
+     "offscreen": true
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "SUMIF",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      1878,
+      148,
+      28
+     ],
+     "offscreen": true
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "SUMIFS",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      1906,
+      148,
+      28
+     ],
+     "offscreen": true
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "SUMPRODUCT",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      1934,
+      148,
+      28
+     ],
+     "offscreen": true
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "SUMSQ",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      1962,
+      148,
+      28
+     ],
+     "offscreen": true
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "SUMX2MY2",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      1990,
+      148,
+      28
+     ],
+     "offscreen": true
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "SUMX2PY2",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      2018,
+      148,
+      28
+     ],
+     "offscreen": true
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "SUMXMY2",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      2046,
+      148,
+      28
+     ],
+     "offscreen": true
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "TAN",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      2074,
+      148,
+      28
+     ],
+     "offscreen": true
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "TANH",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      2102,
+      148,
+      28
+     ],
+     "offscreen": true
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "TRUNC",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      2130,
+      148,
+      28
+     ],
+     "offscreen": true
+    },
+    {
+     "depth": 4,
+     "type": "ButtonControl",
+     "name": "Line up",
+     "automation_id": "",
+     "class": "NetUIRepeatButton",
+     "rect": [
+      150,
+      2,
+      17,
+      17
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 4,
+     "type": "ButtonControl",
+     "name": "Page up",
+     "automation_id": "",
+     "class": "NetUIRepeatButton",
+     "rect": null,
+     "offscreen": true
+    },
+    {
+     "depth": 4,
+     "type": "ButtonControl",
+     "name": "Page down",
+     "automation_id": "",
+     "class": "NetUIRepeatButton",
+     "rect": [
+      150,
+      201,
+      17,
+      428
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 4,
+     "type": "ButtonControl",
+     "name": "Line down",
+     "automation_id": "",
+     "class": "NetUIRepeatButton",
+     "rect": [
+      150,
+      629,
+      17,
+      17
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 4,
+     "type": "MenuItemControl",
+     "name": "Insert Function...",
+     "automation_id": "",
+     "class": "NetUITWBtnMenuItem",
+     "rect": [
+      2,
+      649,
+      165,
+      28
+     ],
+     "offscreen": false
+    }
+   ],
+   "under_parent": [
+    {
+     "depth": 1,
+     "type": "ButtonControl",
+     "name": "Insert Function...",
+     "automation_id": "FunctionWizard",
+     "class": "NetUIRibbonButton",
+     "rect": [
+      -31979,
+      -31917,
+      52,
+      76
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 2,
+     "type": "ButtonControl",
+     "name": "Sum",
+     "automation_id": "AutoSum",
+     "class": "NetUIRibbonButton",
+     "rect": [
+      -31914,
+      -31917,
+      55,
+      38
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 2,
+     "type": "MenuItemControl",
+     "name": "More Options",
+     "automation_id": "AutoSumMenu_Dropdown",
+     "class": "NetUIRibbonButton",
+     "rect": [
+      -31914,
+      -31879,
+      55,
+      38
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 1,
+     "type": "MenuItemControl",
+     "name": "Recently Used",
+     "automation_id": "FunctionsRecentlyUsedtInsertGallery",
+     "class": "NetUIAnchor",
+     "rect": [
+      -31857,
+      -31917,
+      50,
+      76
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 1,
+     "type": "MenuItemControl",
+     "name": "Financial",
+     "automation_id": "FunctionsFinancialInsertGallery",
+     "class": "NetUIAnchor",
+     "rect": [
+      -31805,
+      -31917,
+      52,
+      76
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 1,
+     "type": "MenuItemControl",
+     "name": "Logical",
+     "automation_id": "FunctionsLogicalInsertGallery",
+     "class": "NetUIAnchor",
+     "rect": [
+      -31751,
+      -31917,
+      43,
+      76
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 1,
+     "type": "MenuItemControl",
+     "name": "Text",
+     "automation_id": "FunctionsTextInsertGallery",
+     "class": "NetUIAnchor",
+     "rect": [
+      -31706,
+      -31917,
+      42,
+      76
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 1,
+     "type": "MenuItemControl",
+     "name": "Date & Time",
+     "automation_id": "FunctionsDateTimeInsertGallery",
+     "class": "NetUIAnchor",
+     "rect": [
+      -31662,
+      -31917,
+      42,
+      76
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 1,
+     "type": "MenuItemControl",
+     "name": "Lookup & Reference",
+     "automation_id": "FunctionsLookupReferenceInsertGallery",
+     "class": "NetUIAnchor",
+     "rect": [
+      -31618,
+      -31917,
+      68,
+      76
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 1,
+     "type": "MenuItemControl",
+     "name": "Math & Trig",
+     "automation_id": "FunctionsMathTrigInsertGallery",
+     "class": "NetUIAnchor",
+     "rect": [
+      -31548,
+      -31917,
+      46,
+      76
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 2,
+     "type": "MenuControl",
+     "name": "Math & Trig",
+     "automation_id": "",
+     "class": "NetUIToolWindow",
+     "rect": [
+      0,
+      0,
+      169,
+      679
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 3,
+     "type": "MenuControl",
+     "name": "Math & Trig",
+     "automation_id": "",
+     "class": "NetUIGalleryContainer",
+     "rect": [
+      0,
+      0,
+      169,
+      679
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "ABS",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      2,
+      148,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "ACOS",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      30,
+      148,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "ACOSH",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      58,
+      148,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "ACOT",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      86,
+      148,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "ACOTH",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      114,
+      148,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "AGGREGATE",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      142,
+      148,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "ARABIC",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      170,
+      148,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "ASIN",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      198,
+      148,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "ASINH",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      226,
+      148,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "ATAN",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      254,
+      148,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "ATAN2",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      282,
+      148,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "ATANH",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      310,
+      148,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "BASE",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      338,
+      148,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "CEILING.MATH",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      366,
+      148,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "COMBIN",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      394,
+      148,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "COMBINA",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      422,
+      148,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "COS",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      450,
+      148,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "COSH",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      478,
+      148,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "COT",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      506,
+      148,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "COTH",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      534,
+      148,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "CSC",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      562,
+      148,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "CSCH",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      590,
+      148,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "DECIMAL",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      618,
+      148,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "DEGREES",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      646,
+      148,
+      28
+     ],
+     "offscreen": true
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "EVEN",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      674,
+      148,
+      28
+     ],
+     "offscreen": true
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "EXP",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      702,
+      148,
+      28
+     ],
+     "offscreen": true
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "FACT",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      730,
+      148,
+      28
+     ],
+     "offscreen": true
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "FACTDOUBLE",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      758,
+      148,
+      28
+     ],
+     "offscreen": true
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "FLOOR.MATH",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      786,
+      148,
+      28
+     ],
+     "offscreen": true
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "GCD",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      814,
+      148,
+      28
+     ],
+     "offscreen": true
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "INT",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      842,
+      148,
+      28
+     ],
+     "offscreen": true
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "LCM",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      870,
+      148,
+      28
+     ],
+     "offscreen": true
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "LN",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      898,
+      148,
+      28
+     ],
+     "offscreen": true
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "LOG",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      926,
+      148,
+      28
+     ],
+     "offscreen": true
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "LOG10",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      954,
+      148,
+      28
+     ],
+     "offscreen": true
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "MDETERM",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      982,
+      148,
+      28
+     ],
+     "offscreen": true
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "MINVERSE",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      1010,
+      148,
+      28
+     ],
+     "offscreen": true
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "MMULT",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      1038,
+      148,
+      28
+     ],
+     "offscreen": true
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "MOD",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      1066,
+      148,
+      28
+     ],
+     "offscreen": true
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "MROUND",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      1094,
+      148,
+      28
+     ],
+     "offscreen": true
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "MULTINOMIAL",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      1122,
+      148,
+      28
+     ],
+     "offscreen": true
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "MUNIT",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      1150,
+      148,
+      28
+     ],
+     "offscreen": true
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "ODD",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      1178,
+      148,
+      28
+     ],
+     "offscreen": true
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "PERCENTOF",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      1206,
+      148,
+      28
+     ],
+     "offscreen": true
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "PI",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      1234,
+      148,
+      28
+     ],
+     "offscreen": true
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "POWER",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      1262,
+      148,
+      28
+     ],
+     "offscreen": true
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "PRODUCT",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      1290,
+      148,
+      28
+     ],
+     "offscreen": true
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "QUOTIENT",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      1318,
+      148,
+      28
+     ],
+     "offscreen": true
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "RADIANS",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      1346,
+      148,
+      28
+     ],
+     "offscreen": true
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "RAND",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      1374,
+      148,
+      28
+     ],
+     "offscreen": true
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "RANDARRAY",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      1402,
+      148,
+      28
+     ],
+     "offscreen": true
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "RANDBETWEEN",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      1430,
+      148,
+      28
+     ],
+     "offscreen": true
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "ROMAN",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      1458,
+      148,
+      28
+     ],
+     "offscreen": true
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "ROUND",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      1486,
+      148,
+      28
+     ],
+     "offscreen": true
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "ROUNDDOWN",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      1514,
+      148,
+      28
+     ],
+     "offscreen": true
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "ROUNDUP",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      1542,
+      148,
+      28
+     ],
+     "offscreen": true
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "SEC",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      1570,
+      148,
+      28
+     ],
+     "offscreen": true
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "SECH",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      1598,
+      148,
+      28
+     ],
+     "offscreen": true
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "SEQUENCE",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      1626,
+      148,
+      28
+     ],
+     "offscreen": true
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "SERIESSUM",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      1654,
+      148,
+      28
+     ],
+     "offscreen": true
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "SIGN",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      1682,
+      148,
+      28
+     ],
+     "offscreen": true
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "SIN",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      1710,
+      148,
+      28
+     ],
+     "offscreen": true
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "SINH",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      1738,
+      148,
+      28
+     ],
+     "offscreen": true
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "SQRT",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      1766,
+      148,
+      28
+     ],
+     "offscreen": true
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "SQRTPI",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      1794,
+      148,
+      28
+     ],
+     "offscreen": true
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "SUBTOTAL",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      1822,
+      148,
+      28
+     ],
+     "offscreen": true
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "SUM",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      1850,
+      148,
+      28
+     ],
+     "offscreen": true
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "SUMIF",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      1878,
+      148,
+      28
+     ],
+     "offscreen": true
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "SUMIFS",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      1906,
+      148,
+      28
+     ],
+     "offscreen": true
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "SUMPRODUCT",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      1934,
+      148,
+      28
+     ],
+     "offscreen": true
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "SUMSQ",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      1962,
+      148,
+      28
+     ],
+     "offscreen": true
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "SUMX2MY2",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      1990,
+      148,
+      28
+     ],
+     "offscreen": true
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "SUMX2PY2",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      2018,
+      148,
+      28
+     ],
+     "offscreen": true
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "SUMXMY2",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      2046,
+      148,
+      28
+     ],
+     "offscreen": true
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "TAN",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      2074,
+      148,
+      28
+     ],
+     "offscreen": true
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "TANH",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      2102,
+      148,
+      28
+     ],
+     "offscreen": true
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "TRUNC",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      2130,
+      148,
+      28
+     ],
+     "offscreen": true
+    },
+    {
+     "depth": 5,
+     "type": "ButtonControl",
+     "name": "Line up",
+     "automation_id": "",
+     "class": "NetUIRepeatButton",
+     "rect": [
+      150,
+      2,
+      17,
+      17
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 5,
+     "type": "ButtonControl",
+     "name": "Page up",
+     "automation_id": "",
+     "class": "NetUIRepeatButton",
+     "rect": null,
+     "offscreen": true
+    },
+    {
+     "depth": 5,
+     "type": "ButtonControl",
+     "name": "Page down",
+     "automation_id": "",
+     "class": "NetUIRepeatButton",
+     "rect": [
+      150,
+      201,
+      17,
+      428
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 5,
+     "type": "ButtonControl",
+     "name": "Line down",
+     "automation_id": "",
+     "class": "NetUIRepeatButton",
+     "rect": [
+      150,
+      629,
+      17,
+      17
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 5,
+     "type": "MenuItemControl",
+     "name": "Insert Function...",
+     "automation_id": "",
+     "class": "NetUITWBtnMenuItem",
+     "rect": [
+      2,
+      649,
+      165,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 1,
+     "type": "MenuItemControl",
+     "name": "More Functions",
+     "automation_id": "FormulaMoreFunctionsMenu",
+     "class": "NetUIAnchor",
+     "rect": [
+      -31500,
+      -31917,
+      68,
+      76
+     ],
+     "offscreen": false
+    }
+   ],
+   "popups": [
+    {
+     "class": "Net UI Tool Window",
+     "title": "",
+     "items": []
+    },
+    {
+     "class": "MSO_BORDEREFFECT_WINDOW_CLASS",
+     "title": "",
+     "items": []
+    },
+    {
+     "class": "MSO_BORDEREFFECT_WINDOW_CLASS",
+     "title": "",
+     "items": []
+    },
+    {
+     "class": "MSO_BORDEREFFECT_WINDOW_CLASS",
+     "title": "",
+     "items": []
+    },
+    {
+     "class": "MSO_BORDEREFFECT_WINDOW_CLASS",
+     "title": "",
+     "items": []
+    }
+   ],
+   "found": {
+    "SUM": {
+     "type": "ListItemControl",
+     "name": "SUM",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      1850,
+      148,
+      28
+     ],
+     "offscreen": true
+    },
+    "SUMIF": {
+     "type": "ListItemControl",
+     "name": "SUMIF",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      1878,
+      148,
+      28
+     ],
+     "offscreen": true
+    },
+    "ROUND": {
+     "type": "ListItemControl",
+     "name": "ROUND",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      1486,
+      148,
+      28
+     ],
+     "offscreen": true
+    }
+   }
+  },
+  "FunctionsLogicalInsertGallery": {
+   "button": {
+    "type": "MenuItemControl",
+    "name": "Logical",
+    "automation_id": "FunctionsLogicalInsertGallery",
+    "class": "NetUIAnchor",
+    "rect": [
+     -31751,
+     -31917,
+     43,
+     76
+    ],
+    "offscreen": false
+   },
+   "patterns": {
+    "expand": true,
+    "invoke": false
+   },
+   "expand_ms": 1352,
+   "state_after": 1,
+   "under_button": [
+    {
+     "depth": 1,
+     "type": "MenuControl",
+     "name": "Logical",
+     "automation_id": "",
+     "class": "NetUIToolWindow",
+     "rect": [
+      0,
+      0,
+      152,
+      567
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 2,
+     "type": "MenuControl",
+     "name": "Logical",
+     "automation_id": "",
+     "class": "NetUIGalleryContainer",
+     "rect": [
+      0,
+      0,
+      152,
+      567
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "AND",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      2,
+      148,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "BYCOL",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      30,
+      148,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "BYROW",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      58,
+      148,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "FALSE",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      86,
+      148,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "IF",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      114,
+      148,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "IFERROR",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      142,
+      148,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "IFNA",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      170,
+      148,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "IFS",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      198,
+      148,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "LAMBDA",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      226,
+      148,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "LET",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      254,
+      148,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "MAKEARRAY",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      282,
+      148,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "MAP",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      310,
+      148,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "NOT",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      338,
+      148,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "OR",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      366,
+      148,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "REDUCE",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      394,
+      148,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "SCAN",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      422,
+      148,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "SWITCH",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      450,
+      148,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "TRUE",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      478,
+      148,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "XOR",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      506,
+      148,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 4,
+     "type": "MenuItemControl",
+     "name": "Insert Function...",
+     "automation_id": "",
+     "class": "NetUITWBtnMenuItem",
+     "rect": [
+      2,
+      537,
+      148,
+      28
+     ],
+     "offscreen": false
+    }
+   ],
+   "under_parent": [
+    {
+     "depth": 1,
+     "type": "ButtonControl",
+     "name": "Insert Function...",
+     "automation_id": "FunctionWizard",
+     "class": "NetUIRibbonButton",
+     "rect": [
+      -31979,
+      -31917,
+      52,
+      76
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 2,
+     "type": "ButtonControl",
+     "name": "Sum",
+     "automation_id": "AutoSum",
+     "class": "NetUIRibbonButton",
+     "rect": [
+      -31914,
+      -31917,
+      55,
+      38
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 2,
+     "type": "MenuItemControl",
+     "name": "More Options",
+     "automation_id": "AutoSumMenu_Dropdown",
+     "class": "NetUIRibbonButton",
+     "rect": [
+      -31914,
+      -31879,
+      55,
+      38
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 1,
+     "type": "MenuItemControl",
+     "name": "Recently Used",
+     "automation_id": "FunctionsRecentlyUsedtInsertGallery",
+     "class": "NetUIAnchor",
+     "rect": [
+      -31857,
+      -31917,
+      50,
+      76
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 1,
+     "type": "MenuItemControl",
+     "name": "Financial",
+     "automation_id": "FunctionsFinancialInsertGallery",
+     "class": "NetUIAnchor",
+     "rect": [
+      -31805,
+      -31917,
+      52,
+      76
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 1,
+     "type": "MenuItemControl",
+     "name": "Logical",
+     "automation_id": "FunctionsLogicalInsertGallery",
+     "class": "NetUIAnchor",
+     "rect": [
+      -31751,
+      -31917,
+      43,
+      76
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 2,
+     "type": "MenuControl",
+     "name": "Logical",
+     "automation_id": "",
+     "class": "NetUIToolWindow",
+     "rect": [
+      0,
+      0,
+      152,
+      567
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 3,
+     "type": "MenuControl",
+     "name": "Logical",
+     "automation_id": "",
+     "class": "NetUIGalleryContainer",
+     "rect": [
+      0,
+      0,
+      152,
+      567
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "AND",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      2,
+      148,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "BYCOL",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      30,
+      148,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "BYROW",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      58,
+      148,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "FALSE",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      86,
+      148,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "IF",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      114,
+      148,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "IFERROR",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      142,
+      148,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "IFNA",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      170,
+      148,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "IFS",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      198,
+      148,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "LAMBDA",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      226,
+      148,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "LET",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      254,
+      148,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "MAKEARRAY",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      282,
+      148,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "MAP",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      310,
+      148,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "NOT",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      338,
+      148,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "OR",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      366,
+      148,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "REDUCE",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      394,
+      148,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "SCAN",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      422,
+      148,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "SWITCH",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      450,
+      148,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "TRUE",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      478,
+      148,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "XOR",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      506,
+      148,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 5,
+     "type": "MenuItemControl",
+     "name": "Insert Function...",
+     "automation_id": "",
+     "class": "NetUITWBtnMenuItem",
+     "rect": [
+      2,
+      537,
+      148,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 1,
+     "type": "MenuItemControl",
+     "name": "Text",
+     "automation_id": "FunctionsTextInsertGallery",
+     "class": "NetUIAnchor",
+     "rect": [
+      -31706,
+      -31917,
+      42,
+      76
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 1,
+     "type": "MenuItemControl",
+     "name": "Date & Time",
+     "automation_id": "FunctionsDateTimeInsertGallery",
+     "class": "NetUIAnchor",
+     "rect": [
+      -31662,
+      -31917,
+      42,
+      76
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 1,
+     "type": "MenuItemControl",
+     "name": "Lookup & Reference",
+     "automation_id": "FunctionsLookupReferenceInsertGallery",
+     "class": "NetUIAnchor",
+     "rect": [
+      -31618,
+      -31917,
+      68,
+      76
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 1,
+     "type": "MenuItemControl",
+     "name": "Math & Trig",
+     "automation_id": "FunctionsMathTrigInsertGallery",
+     "class": "NetUIAnchor",
+     "rect": [
+      -31548,
+      -31917,
+      46,
+      76
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 1,
+     "type": "MenuItemControl",
+     "name": "More Functions",
+     "automation_id": "FormulaMoreFunctionsMenu",
+     "class": "NetUIAnchor",
+     "rect": [
+      -31500,
+      -31917,
+      68,
+      76
+     ],
+     "offscreen": false
+    }
+   ],
+   "popups": [
+    {
+     "class": "Net UI Tool Window",
+     "title": "",
+     "items": []
+    },
+    {
+     "class": "MSO_BORDEREFFECT_WINDOW_CLASS",
+     "title": "",
+     "items": []
+    },
+    {
+     "class": "MSO_BORDEREFFECT_WINDOW_CLASS",
+     "title": "",
+     "items": []
+    },
+    {
+     "class": "MSO_BORDEREFFECT_WINDOW_CLASS",
+     "title": "",
+     "items": []
+    },
+    {
+     "class": "MSO_BORDEREFFECT_WINDOW_CLASS",
+     "title": "",
+     "items": []
+    }
+   ],
+   "found": {
+    "IF": {
+     "type": "ListItemControl",
+     "name": "IF",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      114,
+      148,
+      28
+     ],
+     "offscreen": false
+    }
+   }
+  },
+  "FunctionsTextInsertGallery": {
+   "button": {
+    "type": "MenuItemControl",
+    "name": "Text",
+    "automation_id": "FunctionsTextInsertGallery",
+    "class": "NetUIAnchor",
+    "rect": [
+     -31706,
+     -31917,
+     42,
+     76
+    ],
+    "offscreen": false
+   },
+   "patterns": {
+    "expand": true,
+    "invoke": false
+   },
+   "expand_ms": 1345,
+   "state_after": 1,
+   "under_button": [
+    {
+     "depth": 1,
+     "type": "MenuControl",
+     "name": "Text",
+     "automation_id": "",
+     "class": "NetUIToolWindow",
+     "rect": [
+      0,
+      0,
+      169,
+      679
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 2,
+     "type": "MenuControl",
+     "name": "Text",
+     "automation_id": "",
+     "class": "NetUIGalleryContainer",
+     "rect": [
+      0,
+      0,
+      169,
+      679
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "ARRAYTOTEXT",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      2,
+      148,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "BAHTTEXT",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      30,
+      148,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "CLEAN",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      58,
+      148,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "CODE",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      86,
+      148,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "CONCAT",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      114,
+      148,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "CHAR",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      142,
+      148,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "DETECTLANGUAGE",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      170,
+      148,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "DOLLAR",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      198,
+      148,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "EXACT",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      226,
+      148,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "FIND",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      254,
+      148,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "FIXED",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      282,
+      148,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "LEFT",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      310,
+      148,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "LEN",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      338,
+      148,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "LOWER",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      366,
+      148,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "MID",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      394,
+      148,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "NUMBERVALUE",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      422,
+      148,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "PROPER",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      450,
+      148,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "REGEXEXTRACT",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      478,
+      148,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "REGEXREPLACE",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      506,
+      148,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "REGEXTEST",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      534,
+      148,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "REPLACE",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      562,
+      148,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "REPT",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      590,
+      148,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "RIGHT",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      618,
+      148,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "SEARCH",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      646,
+      148,
+      28
+     ],
+     "offscreen": true
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "SUBSTITUTE",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      674,
+      148,
+      28
+     ],
+     "offscreen": true
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "T",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      702,
+      148,
+      28
+     ],
+     "offscreen": true
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "TEXT",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      730,
+      148,
+      28
+     ],
+     "offscreen": true
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "TEXTAFTER",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      758,
+      148,
+      28
+     ],
+     "offscreen": true
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "TEXTBEFORE",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      786,
+      148,
+      28
+     ],
+     "offscreen": true
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "TEXTJOIN",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      814,
+      148,
+      28
+     ],
+     "offscreen": true
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "TEXTSPLIT",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      842,
+      148,
+      28
+     ],
+     "offscreen": true
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "TRANSLATE",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      870,
+      148,
+      28
+     ],
+     "offscreen": true
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "TRIM",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      898,
+      148,
+      28
+     ],
+     "offscreen": true
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "UNICODE",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      926,
+      148,
+      28
+     ],
+     "offscreen": true
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "UNICHAR",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      954,
+      148,
+      28
+     ],
+     "offscreen": true
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "UPPER",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      982,
+      148,
+      28
+     ],
+     "offscreen": true
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "VALUE",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      1010,
+      148,
+      28
+     ],
+     "offscreen": true
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "VALUETOTEXT",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      1038,
+      148,
+      28
+     ],
+     "offscreen": true
+    },
+    {
+     "depth": 4,
+     "type": "ButtonControl",
+     "name": "Line up",
+     "automation_id": "",
+     "class": "NetUIRepeatButton",
+     "rect": [
+      150,
+      2,
+      17,
+      17
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 4,
+     "type": "ButtonControl",
+     "name": "Page up",
+     "automation_id": "",
+     "class": "NetUIRepeatButton",
+     "rect": null,
+     "offscreen": true
+    },
+    {
+     "depth": 4,
+     "type": "ButtonControl",
+     "name": "Page down",
+     "automation_id": "",
+     "class": "NetUIRepeatButton",
+     "rect": [
+      150,
+      388,
+      17,
+      241
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 4,
+     "type": "ButtonControl",
+     "name": "Line down",
+     "automation_id": "",
+     "class": "NetUIRepeatButton",
+     "rect": [
+      150,
+      629,
+      17,
+      17
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 4,
+     "type": "MenuItemControl",
+     "name": "Insert Function...",
+     "automation_id": "",
+     "class": "NetUITWBtnMenuItem",
+     "rect": [
+      2,
+      649,
+      165,
+      28
+     ],
+     "offscreen": false
+    }
+   ],
+   "under_parent": [
+    {
+     "depth": 1,
+     "type": "ButtonControl",
+     "name": "Insert Function...",
+     "automation_id": "FunctionWizard",
+     "class": "NetUIRibbonButton",
+     "rect": [
+      -31979,
+      -31917,
+      52,
+      76
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 2,
+     "type": "ButtonControl",
+     "name": "Sum",
+     "automation_id": "AutoSum",
+     "class": "NetUIRibbonButton",
+     "rect": [
+      -31914,
+      -31917,
+      55,
+      38
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 2,
+     "type": "MenuItemControl",
+     "name": "More Options",
+     "automation_id": "AutoSumMenu_Dropdown",
+     "class": "NetUIRibbonButton",
+     "rect": [
+      -31914,
+      -31879,
+      55,
+      38
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 1,
+     "type": "MenuItemControl",
+     "name": "Recently Used",
+     "automation_id": "FunctionsRecentlyUsedtInsertGallery",
+     "class": "NetUIAnchor",
+     "rect": [
+      -31857,
+      -31917,
+      50,
+      76
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 1,
+     "type": "MenuItemControl",
+     "name": "Financial",
+     "automation_id": "FunctionsFinancialInsertGallery",
+     "class": "NetUIAnchor",
+     "rect": [
+      -31805,
+      -31917,
+      52,
+      76
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 1,
+     "type": "MenuItemControl",
+     "name": "Logical",
+     "automation_id": "FunctionsLogicalInsertGallery",
+     "class": "NetUIAnchor",
+     "rect": [
+      -31751,
+      -31917,
+      43,
+      76
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 1,
+     "type": "MenuItemControl",
+     "name": "Text",
+     "automation_id": "FunctionsTextInsertGallery",
+     "class": "NetUIAnchor",
+     "rect": [
+      -31706,
+      -31917,
+      42,
+      76
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 2,
+     "type": "MenuControl",
+     "name": "Text",
+     "automation_id": "",
+     "class": "NetUIToolWindow",
+     "rect": [
+      0,
+      0,
+      169,
+      679
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 3,
+     "type": "MenuControl",
+     "name": "Text",
+     "automation_id": "",
+     "class": "NetUIGalleryContainer",
+     "rect": [
+      0,
+      0,
+      169,
+      679
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "ARRAYTOTEXT",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      2,
+      148,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "BAHTTEXT",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      30,
+      148,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "CLEAN",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      58,
+      148,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "CODE",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      86,
+      148,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "CONCAT",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      114,
+      148,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "CHAR",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      142,
+      148,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "DETECTLANGUAGE",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      170,
+      148,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "DOLLAR",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      198,
+      148,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "EXACT",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      226,
+      148,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "FIND",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      254,
+      148,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "FIXED",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      282,
+      148,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "LEFT",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      310,
+      148,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "LEN",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      338,
+      148,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "LOWER",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      366,
+      148,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "MID",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      394,
+      148,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "NUMBERVALUE",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      422,
+      148,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "PROPER",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      450,
+      148,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "REGEXEXTRACT",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      478,
+      148,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "REGEXREPLACE",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      506,
+      148,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "REGEXTEST",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      534,
+      148,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "REPLACE",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      562,
+      148,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "REPT",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      590,
+      148,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "RIGHT",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      618,
+      148,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "SEARCH",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      646,
+      148,
+      28
+     ],
+     "offscreen": true
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "SUBSTITUTE",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      674,
+      148,
+      28
+     ],
+     "offscreen": true
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "T",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      702,
+      148,
+      28
+     ],
+     "offscreen": true
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "TEXT",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      730,
+      148,
+      28
+     ],
+     "offscreen": true
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "TEXTAFTER",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      758,
+      148,
+      28
+     ],
+     "offscreen": true
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "TEXTBEFORE",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      786,
+      148,
+      28
+     ],
+     "offscreen": true
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "TEXTJOIN",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      814,
+      148,
+      28
+     ],
+     "offscreen": true
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "TEXTSPLIT",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      842,
+      148,
+      28
+     ],
+     "offscreen": true
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "TRANSLATE",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      870,
+      148,
+      28
+     ],
+     "offscreen": true
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "TRIM",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      898,
+      148,
+      28
+     ],
+     "offscreen": true
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "UNICODE",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      926,
+      148,
+      28
+     ],
+     "offscreen": true
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "UNICHAR",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      954,
+      148,
+      28
+     ],
+     "offscreen": true
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "UPPER",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      982,
+      148,
+      28
+     ],
+     "offscreen": true
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "VALUE",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      1010,
+      148,
+      28
+     ],
+     "offscreen": true
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "VALUETOTEXT",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      1038,
+      148,
+      28
+     ],
+     "offscreen": true
+    },
+    {
+     "depth": 5,
+     "type": "ButtonControl",
+     "name": "Line up",
+     "automation_id": "",
+     "class": "NetUIRepeatButton",
+     "rect": [
+      150,
+      2,
+      17,
+      17
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 5,
+     "type": "ButtonControl",
+     "name": "Page up",
+     "automation_id": "",
+     "class": "NetUIRepeatButton",
+     "rect": null,
+     "offscreen": true
+    },
+    {
+     "depth": 5,
+     "type": "ButtonControl",
+     "name": "Page down",
+     "automation_id": "",
+     "class": "NetUIRepeatButton",
+     "rect": [
+      150,
+      388,
+      17,
+      241
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 5,
+     "type": "ButtonControl",
+     "name": "Line down",
+     "automation_id": "",
+     "class": "NetUIRepeatButton",
+     "rect": [
+      150,
+      629,
+      17,
+      17
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 5,
+     "type": "MenuItemControl",
+     "name": "Insert Function...",
+     "automation_id": "",
+     "class": "NetUITWBtnMenuItem",
+     "rect": [
+      2,
+      649,
+      165,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 1,
+     "type": "MenuItemControl",
+     "name": "Date & Time",
+     "automation_id": "FunctionsDateTimeInsertGallery",
+     "class": "NetUIAnchor",
+     "rect": [
+      -31662,
+      -31917,
+      42,
+      76
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 1,
+     "type": "MenuItemControl",
+     "name": "Lookup & Reference",
+     "automation_id": "FunctionsLookupReferenceInsertGallery",
+     "class": "NetUIAnchor",
+     "rect": [
+      -31618,
+      -31917,
+      68,
+      76
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 1,
+     "type": "MenuItemControl",
+     "name": "Math & Trig",
+     "automation_id": "FunctionsMathTrigInsertGallery",
+     "class": "NetUIAnchor",
+     "rect": [
+      -31548,
+      -31917,
+      46,
+      76
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 1,
+     "type": "MenuItemControl",
+     "name": "More Functions",
+     "automation_id": "FormulaMoreFunctionsMenu",
+     "class": "NetUIAnchor",
+     "rect": [
+      -31500,
+      -31917,
+      68,
+      76
+     ],
+     "offscreen": false
+    }
+   ],
+   "popups": [
+    {
+     "class": "Net UI Tool Window",
+     "title": "",
+     "items": []
+    },
+    {
+     "class": "MSO_BORDEREFFECT_WINDOW_CLASS",
+     "title": "",
+     "items": []
+    },
+    {
+     "class": "MSO_BORDEREFFECT_WINDOW_CLASS",
+     "title": "",
+     "items": []
+    },
+    {
+     "class": "MSO_BORDEREFFECT_WINDOW_CLASS",
+     "title": "",
+     "items": []
+    },
+    {
+     "class": "MSO_BORDEREFFECT_WINDOW_CLASS",
+     "title": "",
+     "items": []
+    }
+   ],
+   "found": {
+    "LEFT": {
+     "type": "ListItemControl",
+     "name": "LEFT",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      310,
+      148,
+      28
+     ],
+     "offscreen": false
+    }
+   }
+  },
+  "FunctionsDateTimeInsertGallery": {
+   "button": {
+    "type": "MenuItemControl",
+    "name": "Date & Time",
+    "automation_id": "FunctionsDateTimeInsertGallery",
+    "class": "NetUIAnchor",
+    "rect": [
+     -31662,
+     -31917,
+     42,
+     76
+    ],
+    "offscreen": false
+   },
+   "patterns": {
+    "expand": true,
+    "invoke": false
+   },
+   "expand_ms": 1341,
+   "state_after": 1,
+   "under_button": [
+    {
+     "depth": 1,
+     "type": "MenuControl",
+     "name": "Date & Time",
+     "automation_id": "",
+     "class": "NetUIToolWindow",
+     "rect": [
+      0,
+      0,
+      179,
+      679
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 2,
+     "type": "MenuControl",
+     "name": "Date & Time",
+     "automation_id": "",
+     "class": "NetUIGalleryContainer",
+     "rect": [
+      0,
+      0,
+      179,
+      679
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "DATE",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      2,
+      158,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "DATEVALUE",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      30,
+      158,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "DAY",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      58,
+      158,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "DAYS",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      86,
+      158,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "DAYS360",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      114,
+      158,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "EDATE",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      142,
+      158,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "EOMONTH",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      170,
+      158,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "HOUR",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      198,
+      158,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "ISOWEEKNUM",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      226,
+      158,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "MINUTE",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      254,
+      158,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "MONTH",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      282,
+      158,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "NETWORKDAYS",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      310,
+      158,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "NETWORKDAYS.INTL",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      338,
+      158,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "NOW",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      366,
+      158,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "SECOND",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      394,
+      158,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "TIME",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      422,
+      158,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "TIMEVALUE",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      450,
+      158,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "TODAY",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      478,
+      158,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "WEEKDAY",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      506,
+      158,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "WEEKNUM",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      534,
+      158,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "WORKDAY",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      562,
+      158,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "WORKDAY.INTL",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      590,
+      158,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "YEAR",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      618,
+      158,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "YEARFRAC",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      646,
+      158,
+      28
+     ],
+     "offscreen": true
+    },
+    {
+     "depth": 4,
+     "type": "ButtonControl",
+     "name": "Line up",
+     "automation_id": "",
+     "class": "NetUIRepeatButton",
+     "rect": [
+      160,
+      2,
+      17,
+      17
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 4,
+     "type": "ButtonControl",
+     "name": "Page up",
+     "automation_id": "",
+     "class": "NetUIRepeatButton",
+     "rect": null,
+     "offscreen": true
+    },
+    {
+     "depth": 4,
+     "type": "ButtonControl",
+     "name": "Page down",
+     "automation_id": "",
+     "class": "NetUIRepeatButton",
+     "rect": [
+      160,
+      603,
+      17,
+      26
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 4,
+     "type": "ButtonControl",
+     "name": "Line down",
+     "automation_id": "",
+     "class": "NetUIRepeatButton",
+     "rect": [
+      160,
+      629,
+      17,
+      17
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 4,
+     "type": "MenuItemControl",
+     "name": "Insert Function...",
+     "automation_id": "",
+     "class": "NetUITWBtnMenuItem",
+     "rect": [
+      2,
+      649,
+      175,
+      28
+     ],
+     "offscreen": false
+    }
+   ],
+   "under_parent": [
+    {
+     "depth": 1,
+     "type": "ButtonControl",
+     "name": "Insert Function...",
+     "automation_id": "FunctionWizard",
+     "class": "NetUIRibbonButton",
+     "rect": [
+      -31979,
+      -31917,
+      52,
+      76
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 2,
+     "type": "ButtonControl",
+     "name": "Sum",
+     "automation_id": "AutoSum",
+     "class": "NetUIRibbonButton",
+     "rect": [
+      -31914,
+      -31917,
+      55,
+      38
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 2,
+     "type": "MenuItemControl",
+     "name": "More Options",
+     "automation_id": "AutoSumMenu_Dropdown",
+     "class": "NetUIRibbonButton",
+     "rect": [
+      -31914,
+      -31879,
+      55,
+      38
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 1,
+     "type": "MenuItemControl",
+     "name": "Recently Used",
+     "automation_id": "FunctionsRecentlyUsedtInsertGallery",
+     "class": "NetUIAnchor",
+     "rect": [
+      -31857,
+      -31917,
+      50,
+      76
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 1,
+     "type": "MenuItemControl",
+     "name": "Financial",
+     "automation_id": "FunctionsFinancialInsertGallery",
+     "class": "NetUIAnchor",
+     "rect": [
+      -31805,
+      -31917,
+      52,
+      76
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 1,
+     "type": "MenuItemControl",
+     "name": "Logical",
+     "automation_id": "FunctionsLogicalInsertGallery",
+     "class": "NetUIAnchor",
+     "rect": [
+      -31751,
+      -31917,
+      43,
+      76
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 1,
+     "type": "MenuItemControl",
+     "name": "Text",
+     "automation_id": "FunctionsTextInsertGallery",
+     "class": "NetUIAnchor",
+     "rect": [
+      -31706,
+      -31917,
+      42,
+      76
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 1,
+     "type": "MenuItemControl",
+     "name": "Date & Time",
+     "automation_id": "FunctionsDateTimeInsertGallery",
+     "class": "NetUIAnchor",
+     "rect": [
+      -31662,
+      -31917,
+      42,
+      76
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 2,
+     "type": "MenuControl",
+     "name": "Date & Time",
+     "automation_id": "",
+     "class": "NetUIToolWindow",
+     "rect": [
+      0,
+      0,
+      179,
+      679
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 3,
+     "type": "MenuControl",
+     "name": "Date & Time",
+     "automation_id": "",
+     "class": "NetUIGalleryContainer",
+     "rect": [
+      0,
+      0,
+      179,
+      679
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "DATE",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      2,
+      158,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "DATEVALUE",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      30,
+      158,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "DAY",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      58,
+      158,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "DAYS",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      86,
+      158,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "DAYS360",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      114,
+      158,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "EDATE",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      142,
+      158,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "EOMONTH",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      170,
+      158,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "HOUR",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      198,
+      158,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "ISOWEEKNUM",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      226,
+      158,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "MINUTE",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      254,
+      158,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "MONTH",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      282,
+      158,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "NETWORKDAYS",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      310,
+      158,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "NETWORKDAYS.INTL",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      338,
+      158,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "NOW",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      366,
+      158,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "SECOND",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      394,
+      158,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "TIME",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      422,
+      158,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "TIMEVALUE",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      450,
+      158,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "TODAY",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      478,
+      158,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "WEEKDAY",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      506,
+      158,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "WEEKNUM",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      534,
+      158,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "WORKDAY",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      562,
+      158,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "WORKDAY.INTL",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      590,
+      158,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "YEAR",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      618,
+      158,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "YEARFRAC",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      646,
+      158,
+      28
+     ],
+     "offscreen": true
+    },
+    {
+     "depth": 5,
+     "type": "ButtonControl",
+     "name": "Line up",
+     "automation_id": "",
+     "class": "NetUIRepeatButton",
+     "rect": [
+      160,
+      2,
+      17,
+      17
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 5,
+     "type": "ButtonControl",
+     "name": "Page up",
+     "automation_id": "",
+     "class": "NetUIRepeatButton",
+     "rect": null,
+     "offscreen": true
+    },
+    {
+     "depth": 5,
+     "type": "ButtonControl",
+     "name": "Page down",
+     "automation_id": "",
+     "class": "NetUIRepeatButton",
+     "rect": [
+      160,
+      603,
+      17,
+      26
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 5,
+     "type": "ButtonControl",
+     "name": "Line down",
+     "automation_id": "",
+     "class": "NetUIRepeatButton",
+     "rect": [
+      160,
+      629,
+      17,
+      17
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 5,
+     "type": "MenuItemControl",
+     "name": "Insert Function...",
+     "automation_id": "",
+     "class": "NetUITWBtnMenuItem",
+     "rect": [
+      2,
+      649,
+      175,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 1,
+     "type": "MenuItemControl",
+     "name": "Lookup & Reference",
+     "automation_id": "FunctionsLookupReferenceInsertGallery",
+     "class": "NetUIAnchor",
+     "rect": [
+      -31618,
+      -31917,
+      68,
+      76
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 1,
+     "type": "MenuItemControl",
+     "name": "Math & Trig",
+     "automation_id": "FunctionsMathTrigInsertGallery",
+     "class": "NetUIAnchor",
+     "rect": [
+      -31548,
+      -31917,
+      46,
+      76
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 1,
+     "type": "MenuItemControl",
+     "name": "More Functions",
+     "automation_id": "FormulaMoreFunctionsMenu",
+     "class": "NetUIAnchor",
+     "rect": [
+      -31500,
+      -31917,
+      68,
+      76
+     ],
+     "offscreen": false
+    }
+   ],
+   "popups": [
+    {
+     "class": "Net UI Tool Window",
+     "title": "",
+     "items": []
+    },
+    {
+     "class": "MSO_BORDEREFFECT_WINDOW_CLASS",
+     "title": "",
+     "items": []
+    },
+    {
+     "class": "MSO_BORDEREFFECT_WINDOW_CLASS",
+     "title": "",
+     "items": []
+    },
+    {
+     "class": "MSO_BORDEREFFECT_WINDOW_CLASS",
+     "title": "",
+     "items": []
+    },
+    {
+     "class": "MSO_BORDEREFFECT_WINDOW_CLASS",
+     "title": "",
+     "items": []
+    }
+   ],
+   "found": {
+    "TODAY": {
+     "type": "ListItemControl",
+     "name": "TODAY",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      478,
+      158,
+      28
+     ],
+     "offscreen": false
+    }
+   }
+  },
+  "FunctionsLookupReferenceInsertGallery": {
+   "button": {
+    "type": "MenuItemControl",
+    "name": "Lookup & Reference",
+    "automation_id": "FunctionsLookupReferenceInsertGallery",
+    "class": "NetUIAnchor",
+    "rect": [
+     -31618,
+     -31917,
+     68,
+     76
+    ],
+    "offscreen": false
+   },
+   "patterns": {
+    "expand": true,
+    "invoke": false
+   },
+   "expand_ms": 1347,
+   "state_after": 1,
+   "under_button": [
+    {
+     "depth": 1,
+     "type": "MenuControl",
+     "name": "Lookup & Reference",
+     "automation_id": "",
+     "class": "NetUIToolWindow",
+     "rect": [
+      0,
+      0,
+      169,
+      679
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 2,
+     "type": "MenuControl",
+     "name": "Lookup & Reference",
+     "automation_id": "",
+     "class": "NetUIGalleryContainer",
+     "rect": [
+      0,
+      0,
+      169,
+      679
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "ADDRESS",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      2,
+      148,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "AREAS",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      30,
+      148,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "COLUMN",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      58,
+      148,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "COLUMNS",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      86,
+      148,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "CHOOSE",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      114,
+      148,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "CHOOSECOLS",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      142,
+      148,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "CHOOSEROWS",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      170,
+      148,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "DROP",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      198,
+      148,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "EXPAND",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      226,
+      148,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "FIELDVALUE",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      254,
+      148,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "FILTER",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      282,
+      148,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "FORMULATEXT",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      310,
+      148,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "GETPIVOTDATA",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      338,
+      148,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "GROUPBY",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      366,
+      148,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "HLOOKUP",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      394,
+      148,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "HSTACK",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      422,
+      148,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "HYPERLINK",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      450,
+      148,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "IMAGE",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      478,
+      148,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "INDEX",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      506,
+      148,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "INDIRECT",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      534,
+      148,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "LOOKUP",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      562,
+      148,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "MATCH",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      590,
+      148,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "OFFSET",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      618,
+      148,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "PIVOTBY",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      646,
+      148,
+      28
+     ],
+     "offscreen": true
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "ROW",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      674,
+      148,
+      28
+     ],
+     "offscreen": true
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "ROWS",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      702,
+      148,
+      28
+     ],
+     "offscreen": true
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "RTD",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      730,
+      148,
+      28
+     ],
+     "offscreen": true
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "SORT",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      758,
+      148,
+      28
+     ],
+     "offscreen": true
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "SORTBY",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      786,
+      148,
+      28
+     ],
+     "offscreen": true
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "TAKE",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      814,
+      148,
+      28
+     ],
+     "offscreen": true
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "TOCOL",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      842,
+      148,
+      28
+     ],
+     "offscreen": true
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "TOROW",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      870,
+      148,
+      28
+     ],
+     "offscreen": true
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "TRANSPOSE",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      898,
+      148,
+      28
+     ],
+     "offscreen": true
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "TRIMRANGE",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      926,
+      148,
+      28
+     ],
+     "offscreen": true
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "UNIQUE",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      954,
+      148,
+      28
+     ],
+     "offscreen": true
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "VLOOKUP",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      982,
+      148,
+      28
+     ],
+     "offscreen": true
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "VSTACK",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      1010,
+      148,
+      28
+     ],
+     "offscreen": true
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "WRAPCOLS",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      1038,
+      148,
+      28
+     ],
+     "offscreen": true
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "WRAPROWS",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      1066,
+      148,
+      28
+     ],
+     "offscreen": true
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "XLOOKUP",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      1094,
+      148,
+      28
+     ],
+     "offscreen": true
+    },
+    {
+     "depth": 4,
+     "type": "ListItemControl",
+     "name": "XMATCH",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      1122,
+      148,
+      28
+     ],
+     "offscreen": true
+    },
+    {
+     "depth": 4,
+     "type": "ButtonControl",
+     "name": "Line up",
+     "automation_id": "",
+     "class": "NetUIRepeatButton",
+     "rect": [
+      150,
+      2,
+      17,
+      17
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 4,
+     "type": "ButtonControl",
+     "name": "Page up",
+     "automation_id": "",
+     "class": "NetUIRepeatButton",
+     "rect": null,
+     "offscreen": true
+    },
+    {
+     "depth": 4,
+     "type": "ButtonControl",
+     "name": "Page down",
+     "automation_id": "",
+     "class": "NetUIRepeatButton",
+     "rect": [
+      150,
+      361,
+      17,
+      268
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 4,
+     "type": "ButtonControl",
+     "name": "Line down",
+     "automation_id": "",
+     "class": "NetUIRepeatButton",
+     "rect": [
+      150,
+      629,
+      17,
+      17
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 4,
+     "type": "MenuItemControl",
+     "name": "Insert Function...",
+     "automation_id": "",
+     "class": "NetUITWBtnMenuItem",
+     "rect": [
+      2,
+      649,
+      165,
+      28
+     ],
+     "offscreen": false
+    }
+   ],
+   "under_parent": [
+    {
+     "depth": 1,
+     "type": "ButtonControl",
+     "name": "Insert Function...",
+     "automation_id": "FunctionWizard",
+     "class": "NetUIRibbonButton",
+     "rect": [
+      -31979,
+      -31917,
+      52,
+      76
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 2,
+     "type": "ButtonControl",
+     "name": "Sum",
+     "automation_id": "AutoSum",
+     "class": "NetUIRibbonButton",
+     "rect": [
+      -31914,
+      -31917,
+      55,
+      38
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 2,
+     "type": "MenuItemControl",
+     "name": "More Options",
+     "automation_id": "AutoSumMenu_Dropdown",
+     "class": "NetUIRibbonButton",
+     "rect": [
+      -31914,
+      -31879,
+      55,
+      38
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 1,
+     "type": "MenuItemControl",
+     "name": "Recently Used",
+     "automation_id": "FunctionsRecentlyUsedtInsertGallery",
+     "class": "NetUIAnchor",
+     "rect": [
+      -31857,
+      -31917,
+      50,
+      76
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 1,
+     "type": "MenuItemControl",
+     "name": "Financial",
+     "automation_id": "FunctionsFinancialInsertGallery",
+     "class": "NetUIAnchor",
+     "rect": [
+      -31805,
+      -31917,
+      52,
+      76
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 1,
+     "type": "MenuItemControl",
+     "name": "Logical",
+     "automation_id": "FunctionsLogicalInsertGallery",
+     "class": "NetUIAnchor",
+     "rect": [
+      -31751,
+      -31917,
+      43,
+      76
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 1,
+     "type": "MenuItemControl",
+     "name": "Text",
+     "automation_id": "FunctionsTextInsertGallery",
+     "class": "NetUIAnchor",
+     "rect": [
+      -31706,
+      -31917,
+      42,
+      76
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 1,
+     "type": "MenuItemControl",
+     "name": "Date & Time",
+     "automation_id": "FunctionsDateTimeInsertGallery",
+     "class": "NetUIAnchor",
+     "rect": [
+      -31662,
+      -31917,
+      42,
+      76
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 1,
+     "type": "MenuItemControl",
+     "name": "Lookup & Reference",
+     "automation_id": "FunctionsLookupReferenceInsertGallery",
+     "class": "NetUIAnchor",
+     "rect": [
+      -31618,
+      -31917,
+      68,
+      76
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 2,
+     "type": "MenuControl",
+     "name": "Lookup & Reference",
+     "automation_id": "",
+     "class": "NetUIToolWindow",
+     "rect": [
+      0,
+      0,
+      169,
+      679
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 3,
+     "type": "MenuControl",
+     "name": "Lookup & Reference",
+     "automation_id": "",
+     "class": "NetUIGalleryContainer",
+     "rect": [
+      0,
+      0,
+      169,
+      679
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "ADDRESS",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      2,
+      148,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "AREAS",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      30,
+      148,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "COLUMN",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      58,
+      148,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "COLUMNS",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      86,
+      148,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "CHOOSE",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      114,
+      148,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "CHOOSECOLS",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      142,
+      148,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "CHOOSEROWS",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      170,
+      148,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "DROP",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      198,
+      148,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "EXPAND",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      226,
+      148,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "FIELDVALUE",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      254,
+      148,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "FILTER",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      282,
+      148,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "FORMULATEXT",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      310,
+      148,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "GETPIVOTDATA",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      338,
+      148,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "GROUPBY",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      366,
+      148,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "HLOOKUP",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      394,
+      148,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "HSTACK",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      422,
+      148,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "HYPERLINK",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      450,
+      148,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "IMAGE",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      478,
+      148,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "INDEX",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      506,
+      148,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "INDIRECT",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      534,
+      148,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "LOOKUP",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      562,
+      148,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "MATCH",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      590,
+      148,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "OFFSET",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      618,
+      148,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "PIVOTBY",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      646,
+      148,
+      28
+     ],
+     "offscreen": true
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "ROW",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      674,
+      148,
+      28
+     ],
+     "offscreen": true
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "ROWS",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      702,
+      148,
+      28
+     ],
+     "offscreen": true
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "RTD",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      730,
+      148,
+      28
+     ],
+     "offscreen": true
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "SORT",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      758,
+      148,
+      28
+     ],
+     "offscreen": true
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "SORTBY",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      786,
+      148,
+      28
+     ],
+     "offscreen": true
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "TAKE",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      814,
+      148,
+      28
+     ],
+     "offscreen": true
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "TOCOL",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      842,
+      148,
+      28
+     ],
+     "offscreen": true
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "TOROW",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      870,
+      148,
+      28
+     ],
+     "offscreen": true
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "TRANSPOSE",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      898,
+      148,
+      28
+     ],
+     "offscreen": true
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "TRIMRANGE",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      926,
+      148,
+      28
+     ],
+     "offscreen": true
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "UNIQUE",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      954,
+      148,
+      28
+     ],
+     "offscreen": true
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "VLOOKUP",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      982,
+      148,
+      28
+     ],
+     "offscreen": true
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "VSTACK",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      1010,
+      148,
+      28
+     ],
+     "offscreen": true
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "WRAPCOLS",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      1038,
+      148,
+      28
+     ],
+     "offscreen": true
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "WRAPROWS",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      1066,
+      148,
+      28
+     ],
+     "offscreen": true
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "XLOOKUP",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      1094,
+      148,
+      28
+     ],
+     "offscreen": true
+    },
+    {
+     "depth": 5,
+     "type": "ListItemControl",
+     "name": "XMATCH",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      1122,
+      148,
+      28
+     ],
+     "offscreen": true
+    },
+    {
+     "depth": 5,
+     "type": "ButtonControl",
+     "name": "Line up",
+     "automation_id": "",
+     "class": "NetUIRepeatButton",
+     "rect": [
+      150,
+      2,
+      17,
+      17
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 5,
+     "type": "ButtonControl",
+     "name": "Page up",
+     "automation_id": "",
+     "class": "NetUIRepeatButton",
+     "rect": null,
+     "offscreen": true
+    },
+    {
+     "depth": 5,
+     "type": "ButtonControl",
+     "name": "Page down",
+     "automation_id": "",
+     "class": "NetUIRepeatButton",
+     "rect": [
+      150,
+      361,
+      17,
+      268
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 5,
+     "type": "ButtonControl",
+     "name": "Line down",
+     "automation_id": "",
+     "class": "NetUIRepeatButton",
+     "rect": [
+      150,
+      629,
+      17,
+      17
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 5,
+     "type": "MenuItemControl",
+     "name": "Insert Function...",
+     "automation_id": "",
+     "class": "NetUITWBtnMenuItem",
+     "rect": [
+      2,
+      649,
+      165,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 1,
+     "type": "MenuItemControl",
+     "name": "Math & Trig",
+     "automation_id": "FunctionsMathTrigInsertGallery",
+     "class": "NetUIAnchor",
+     "rect": [
+      -31548,
+      -31917,
+      46,
+      76
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 1,
+     "type": "MenuItemControl",
+     "name": "More Functions",
+     "automation_id": "FormulaMoreFunctionsMenu",
+     "class": "NetUIAnchor",
+     "rect": [
+      -31500,
+      -31917,
+      68,
+      76
+     ],
+     "offscreen": false
+    }
+   ],
+   "popups": [
+    {
+     "class": "Net UI Tool Window",
+     "title": "",
+     "items": []
+    },
+    {
+     "class": "MSO_BORDEREFFECT_WINDOW_CLASS",
+     "title": "",
+     "items": []
+    },
+    {
+     "class": "MSO_BORDEREFFECT_WINDOW_CLASS",
+     "title": "",
+     "items": []
+    },
+    {
+     "class": "MSO_BORDEREFFECT_WINDOW_CLASS",
+     "title": "",
+     "items": []
+    },
+    {
+     "class": "MSO_BORDEREFFECT_WINDOW_CLASS",
+     "title": "",
+     "items": []
+    }
+   ],
+   "found": {
+    "VLOOKUP": {
+     "type": "ListItemControl",
+     "name": "VLOOKUP",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      2,
+      982,
+      148,
+      28
+     ],
+     "offscreen": true
+    }
+   }
+  },
+  "FunctionsRecentlyUsedInsertGallery": {
+   "error": "không thấy nút"
+  },
+  "AutoSumMenu": {
+   "error": "không thấy nút"
+  }
+ },
+ "context_menu": [
+  {
+   "class": "Net UI Tool Window",
+   "title": "",
+   "items": [
+    {
+     "depth": 1,
+     "type": "MenuControl",
+     "name": "Context Menu",
+     "automation_id": "",
+     "class": "NetUIToolWindow",
+     "rect": [
+      0,
+      0,
+      224,
+      624
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 3,
+     "type": "MenuControl",
+     "name": "",
+     "automation_id": "",
+     "class": "NetUITWMenuContainer",
+     "rect": [
+      2,
+      2,
+      220,
+      620
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 5,
+     "type": "MenuItemControl",
+     "name": "Cut",
+     "automation_id": "",
+     "class": "NetUITWBtnMenuItem",
+     "rect": [
+      2,
+      34,
+      220,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 5,
+     "type": "MenuItemControl",
+     "name": "Copy",
+     "automation_id": "",
+     "class": "NetUITWBtnMenuItem",
+     "rect": [
+      2,
+      62,
+      220,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 5,
+     "type": "MenuControl",
+     "name": "Paste Options",
+     "automation_id": "",
+     "class": "NetUIGalleryContainer",
+     "rect": [
+      34,
+      92,
+      188,
+      58
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 7,
+     "type": "ListItemControl",
+     "name": "Paste",
+     "automation_id": "",
+     "class": "NetUIGalleryButton",
+     "rect": [
+      34,
+      120,
+      30,
+      30
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 5,
+     "type": "MenuItemControl",
+     "name": "Paste Special...",
+     "automation_id": "",
+     "class": "NetUITWBtnMenuItem",
+     "rect": [
+      2,
+      153,
+      220,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 5,
+     "type": "MenuItemControl",
+     "name": "Insert...",
+     "automation_id": "",
+     "class": "NetUITWBtnMenuItem",
+     "rect": [
+      2,
+      184,
+      220,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 5,
+     "type": "MenuItemControl",
+     "name": "Delete...",
+     "automation_id": "",
+     "class": "NetUITWBtnMenuItem",
+     "rect": [
+      2,
+      212,
+      220,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 5,
+     "type": "MenuItemControl",
+     "name": "Clear Contents",
+     "automation_id": "",
+     "class": "NetUITWBtnMenuItem",
+     "rect": [
+      2,
+      240,
+      220,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 5,
+     "type": "MenuItemControl",
+     "name": "Quick Analysis",
+     "automation_id": "",
+     "class": "NetUITWBtnMenuItem",
+     "rect": [
+      2,
+      271,
+      220,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 5,
+     "type": "MenuItemControl",
+     "name": "Filter",
+     "automation_id": "",
+     "class": "NetUIAnchor",
+     "rect": [
+      2,
+      299,
+      220,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 5,
+     "type": "MenuItemControl",
+     "name": "Sort",
+     "automation_id": "",
+     "class": "NetUIAnchor",
+     "rect": [
+      2,
+      327,
+      220,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 5,
+     "type": "MenuItemControl",
+     "name": "Get Data from Table/Range...",
+     "automation_id": "",
+     "class": "NetUITWBtnMenuItem",
+     "rect": [
+      2,
+      358,
+      220,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 5,
+     "type": "MenuItemControl",
+     "name": "New Comment",
+     "automation_id": "",
+     "class": "NetUITWBtnMenuItem",
+     "rect": [
+      2,
+      389,
+      220,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 5,
+     "type": "MenuItemControl",
+     "name": "New Note",
+     "automation_id": "",
+     "class": "NetUITWBtnMenuItem",
+     "rect": [
+      2,
+      417,
+      220,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 5,
+     "type": "MenuItemControl",
+     "name": "Format Cells...",
+     "automation_id": "",
+     "class": "NetUITWBtnMenuItem",
+     "rect": [
+      2,
+      448,
+      220,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 5,
+     "type": "MenuItemControl",
+     "name": "Pick From Drop-down List...",
+     "automation_id": "",
+     "class": "NetUITWBtnMenuItem",
+     "rect": [
+      2,
+      476,
+      220,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 5,
+     "type": "MenuItemControl",
+     "name": "Define Name...",
+     "automation_id": "",
+     "class": "NetUITWBtnMenuItem",
+     "rect": [
+      2,
+      504,
+      220,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 6,
+     "type": "MenuItemControl",
+     "name": "Link",
+     "automation_id": "",
+     "class": "NetUITWBtnCheckMenuItem",
+     "rect": [
+      2,
+      535,
+      197,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 6,
+     "type": "ButtonControl",
+     "name": "Link",
+     "automation_id": "",
+     "class": "NetUITWSplitBtnDropArrow",
+     "rect": [
+      200,
+      535,
+      22,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 5,
+     "type": "MenuItemControl",
+     "name": "Open Hyperlink",
+     "automation_id": "",
+     "class": "NetUITWBtnMenuItem",
+     "rect": [
+      2,
+      563,
+      220,
+      28
+     ],
+     "offscreen": false
+    },
+    {
+     "depth": 5,
+     "type": "MenuItemControl",
+     "name": "Link to this Range",
+     "automation_id": "",
+     "class": "NetUITWBtnMenuItem",
+     "rect": [
+      2,
+      594,
+      220,
+      28
+     ],
+     "offscreen": false
+    }
+   ]
+  },
+  {
+   "class": "MSO_BORDEREFFECT_WINDOW_CLASS",
+   "title": "",
+   "items": []
+  },
+  {
+   "class": "MSO_BORDEREFFECT_WINDOW_CLASS",
+   "title": "",
+   "items": []
+  },
+  {
+   "class": "MSO_BORDEREFFECT_WINDOW_CLASS",
+   "title": "",
+   "items": []
+  },
+  {
+   "class": "MSO_BORDEREFFECT_WINDOW_CLASS",
+   "title": "",
+   "items": []
+  }
+ ],
+ "context_menu_from_root": {
+  "type": "MenuControl",
+  "name": "Context Menu",
+  "automation_id": "",
+  "class": "Net UI Tool Window",
+  "rect": [
+   0,
+   0,
+   224,
+   624
+  ],
+  "offscreen": false
+ },
+ "context_menu_items": [
+  {
+   "depth": 1,
+   "type": "MenuControl",
+   "name": "Context Menu",
+   "automation_id": "",
+   "class": "NetUIToolWindow",
+   "rect": [
+    0,
+    0,
+    224,
+    624
+   ],
+   "offscreen": false
+  },
+  {
+   "depth": 3,
+   "type": "MenuControl",
+   "name": "",
+   "automation_id": "",
+   "class": "NetUITWMenuContainer",
+   "rect": [
+    2,
+    2,
+    220,
+    620
+   ],
+   "offscreen": false
+  },
+  {
+   "depth": 5,
+   "type": "MenuItemControl",
+   "name": "Cut",
+   "automation_id": "",
+   "class": "NetUITWBtnMenuItem",
+   "rect": [
+    2,
+    34,
+    220,
+    28
+   ],
+   "offscreen": false
+  },
+  {
+   "depth": 5,
+   "type": "MenuItemControl",
+   "name": "Copy",
+   "automation_id": "",
+   "class": "NetUITWBtnMenuItem",
+   "rect": [
+    2,
+    62,
+    220,
+    28
+   ],
+   "offscreen": false
+  },
+  {
+   "depth": 5,
+   "type": "MenuControl",
+   "name": "Paste Options",
+   "automation_id": "",
+   "class": "NetUIGalleryContainer",
+   "rect": [
+    34,
+    92,
+    188,
+    58
+   ],
+   "offscreen": false
+  },
+  {
+   "depth": 7,
+   "type": "ListItemControl",
+   "name": "Paste",
+   "automation_id": "",
+   "class": "NetUIGalleryButton",
+   "rect": [
+    34,
+    120,
+    30,
+    30
+   ],
+   "offscreen": false
+  },
+  {
+   "depth": 5,
+   "type": "MenuItemControl",
+   "name": "Paste Special...",
+   "automation_id": "",
+   "class": "NetUITWBtnMenuItem",
+   "rect": [
+    2,
+    153,
+    220,
+    28
+   ],
+   "offscreen": false
+  },
+  {
+   "depth": 5,
+   "type": "MenuItemControl",
+   "name": "Insert...",
+   "automation_id": "",
+   "class": "NetUITWBtnMenuItem",
+   "rect": [
+    2,
+    184,
+    220,
+    28
+   ],
+   "offscreen": false
+  },
+  {
+   "depth": 5,
+   "type": "MenuItemControl",
+   "name": "Delete...",
+   "automation_id": "",
+   "class": "NetUITWBtnMenuItem",
+   "rect": [
+    2,
+    212,
+    220,
+    28
+   ],
+   "offscreen": false
+  },
+  {
+   "depth": 5,
+   "type": "MenuItemControl",
+   "name": "Clear Contents",
+   "automation_id": "",
+   "class": "NetUITWBtnMenuItem",
+   "rect": [
+    2,
+    240,
+    220,
+    28
+   ],
+   "offscreen": false
+  },
+  {
+   "depth": 5,
+   "type": "MenuItemControl",
+   "name": "Quick Analysis",
+   "automation_id": "",
+   "class": "NetUITWBtnMenuItem",
+   "rect": [
+    2,
+    271,
+    220,
+    28
+   ],
+   "offscreen": false
+  },
+  {
+   "depth": 5,
+   "type": "MenuItemControl",
+   "name": "Filter",
+   "automation_id": "",
+   "class": "NetUIAnchor",
+   "rect": [
+    2,
+    299,
+    220,
+    28
+   ],
+   "offscreen": false
+  },
+  {
+   "depth": 5,
+   "type": "MenuItemControl",
+   "name": "Sort",
+   "automation_id": "",
+   "class": "NetUIAnchor",
+   "rect": [
+    2,
+    327,
+    220,
+    28
+   ],
+   "offscreen": false
+  },
+  {
+   "depth": 5,
+   "type": "MenuItemControl",
+   "name": "Get Data from Table/Range...",
+   "automation_id": "",
+   "class": "NetUITWBtnMenuItem",
+   "rect": [
+    2,
+    358,
+    220,
+    28
+   ],
+   "offscreen": false
+  },
+  {
+   "depth": 5,
+   "type": "MenuItemControl",
+   "name": "New Comment",
+   "automation_id": "",
+   "class": "NetUITWBtnMenuItem",
+   "rect": [
+    2,
+    389,
+    220,
+    28
+   ],
+   "offscreen": false
+  },
+  {
+   "depth": 5,
+   "type": "MenuItemControl",
+   "name": "New Note",
+   "automation_id": "",
+   "class": "NetUITWBtnMenuItem",
+   "rect": [
+    2,
+    417,
+    220,
+    28
+   ],
+   "offscreen": false
+  },
+  {
+   "depth": 5,
+   "type": "MenuItemControl",
+   "name": "Format Cells...",
+   "automation_id": "",
+   "class": "NetUITWBtnMenuItem",
+   "rect": [
+    2,
+    448,
+    220,
+    28
+   ],
+   "offscreen": false
+  },
+  {
+   "depth": 5,
+   "type": "MenuItemControl",
+   "name": "Pick From Drop-down List...",
+   "automation_id": "",
+   "class": "NetUITWBtnMenuItem",
+   "rect": [
+    2,
+    476,
+    220,
+    28
+   ],
+   "offscreen": false
+  },
+  {
+   "depth": 5,
+   "type": "MenuItemControl",
+   "name": "Define Name...",
+   "automation_id": "",
+   "class": "NetUITWBtnMenuItem",
+   "rect": [
+    2,
+    504,
+    220,
+    28
+   ],
+   "offscreen": false
+  },
+  {
+   "depth": 6,
+   "type": "MenuItemControl",
+   "name": "Link",
+   "automation_id": "",
+   "class": "NetUITWBtnCheckMenuItem",
+   "rect": [
+    2,
+    535,
+    197,
+    28
+   ],
+   "offscreen": false
+  },
+  {
+   "depth": 6,
+   "type": "ButtonControl",
+   "name": "Link",
+   "automation_id": "",
+   "class": "NetUITWSplitBtnDropArrow",
+   "rect": [
+    200,
+    535,
+    22,
+    28
+   ],
+   "offscreen": false
+  },
+  {
+   "depth": 5,
+   "type": "MenuItemControl",
+   "name": "Open Hyperlink",
+   "automation_id": "",
+   "class": "NetUITWBtnMenuItem",
+   "rect": [
+    2,
+    563,
+    220,
+    28
+   ],
+   "offscreen": false
+  },
+  {
+   "depth": 5,
+   "type": "MenuItemControl",
+   "name": "Link to this Range",
+   "automation_id": "",
+   "class": "NetUITWBtnMenuItem",
+   "rect": [
+    2,
+    594,
+    220,
+    28
+   ],
+   "offscreen": false
+  }
+ ]
+}
