@@ -1739,3 +1739,41 @@ details.node-config__gate-rules[open] > summary {
 .reference-picker__empty {
   margin: 0;
 }
+
+/* Điều kiện toàn bài (GĐ7 bước 7.2) */
+.global-checks {
+  display: grid;
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.global-checks__list {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding-left: 20px;
+}
+
+.global-checks__item {
+  display: grid;
+  gap: 6px;
+  padding: 10px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+}
+
+.global-checks__item[data-invalid] {
+  border-color: var(--color-danger);
+}
+
+.global-checks__row {
+  display: grid;
+  grid-template-columns: minmax(0, 14rem) minmax(0, 14rem) minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: end;
+}
+
+.global-checks__suggestions ul {
+  margin: 4px 0 0;
+  padding-left: 20px;
+}

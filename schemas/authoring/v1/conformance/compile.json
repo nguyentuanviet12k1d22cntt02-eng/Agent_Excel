@@ -6233,6 +6233,276 @@
     ],
     "values": {}
    }
+  },
+  {
+   "name": "toan-bai-du-lieu-goc-va-cong-thuc",
+   "doc": {
+    "format": "authoring/1",
+    "exercise": {
+     "title": "T",
+     "sheet": "S"
+    },
+    "global_checks": [
+     {
+      "type": "data_unchanged",
+      "range": " a2:c10 ",
+      "description": "Không sửa dữ liệu gốc."
+     },
+     {
+      "type": "is_formula",
+      "range": "D2:D10",
+      "sheet": "",
+      "description": ""
+     }
+    ],
+    "groups": [
+     {
+      "id": "g1",
+      "sheet": "S",
+      "steps": [
+       {
+        "id": "s1",
+        "title": "Bước 1",
+        "blocks": [
+         {
+          "id": "b000001",
+          "kind": "task",
+          "text": "Làm."
+         },
+         {
+          "id": "b000002",
+          "kind": "range",
+          "range": "E2"
+         }
+        ],
+        "hints": {
+         "1": {
+          "text": "h1"
+         },
+         "2": {
+          "text": "h2"
+         }
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "expect": {
+    "errors": [],
+    "warnings": [
+     [
+      "no_auto_check",
+      "/groups/0/steps/0"
+     ]
+    ],
+    "values": {
+     "/global_checks": [
+      {
+       "type": "data_unchanged",
+       "range": "A2:C10",
+       "description": "Không sửa dữ liệu gốc."
+      },
+      {
+       "type": "is_formula",
+       "range": "D2:D10"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "toan-bai-thieu-vung",
+   "doc": {
+    "format": "authoring/1",
+    "exercise": {
+     "title": "T",
+     "sheet": "S"
+    },
+    "global_checks": [
+     {
+      "type": "data_unchanged",
+      "range": "A2:C10"
+     },
+     {
+      "type": "is_formula"
+     }
+    ],
+    "groups": [
+     {
+      "id": "g1",
+      "sheet": "S",
+      "steps": [
+       {
+        "id": "s1",
+        "title": "Bước 1",
+        "blocks": [
+         {
+          "id": "b000001",
+          "kind": "task",
+          "text": "Làm."
+         },
+         {
+          "id": "b000002",
+          "kind": "range",
+          "range": "E2"
+         }
+        ],
+        "hints": {
+         "1": {
+          "text": "h1"
+         },
+         "2": {
+          "text": "h2"
+         }
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "expect": {
+    "errors": [
+     [
+      "field_missing",
+      "/global_checks/1/range"
+     ]
+    ],
+    "warnings": [
+     [
+      "no_auto_check",
+      "/groups/0/steps/0"
+     ]
+    ],
+    "values": {}
+   }
+  },
+  {
+   "name": "toan-bai-vung-sai",
+   "doc": {
+    "format": "authoring/1",
+    "exercise": {
+     "title": "T",
+     "sheet": "S"
+    },
+    "global_checks": [
+     {
+      "type": "data_unchanged",
+      "range": "A2:C"
+     }
+    ],
+    "groups": [
+     {
+      "id": "g1",
+      "sheet": "S",
+      "steps": [
+       {
+        "id": "s1",
+        "title": "Bước 1",
+        "blocks": [
+         {
+          "id": "b000001",
+          "kind": "task",
+          "text": "Làm."
+         },
+         {
+          "id": "b000002",
+          "kind": "range",
+          "range": "E2"
+         }
+        ],
+        "hints": {
+         "1": {
+          "text": "h1"
+         },
+         "2": {
+          "text": "h2"
+         }
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "expect": {
+    "errors": [
+     [
+      "range_invalid",
+      "/global_checks/0/range"
+     ]
+    ],
+    "warnings": [
+     [
+      "no_auto_check",
+      "/groups/0/steps/0"
+     ]
+    ],
+    "values": {}
+   }
+  },
+  {
+   "name": "toan-bai-loai-khong-ho-tro",
+   "doc": {
+    "format": "authoring/1",
+    "exercise": {
+     "title": "T",
+     "sheet": "S"
+    },
+    "global_checks": [
+     {
+      "type": "value_equals",
+      "range": "A2",
+      "expected": 1
+     }
+    ],
+    "groups": [
+     {
+      "id": "g1",
+      "sheet": "S",
+      "steps": [
+       {
+        "id": "s1",
+        "title": "Bước 1",
+        "blocks": [
+         {
+          "id": "b000001",
+          "kind": "task",
+          "text": "Làm."
+         },
+         {
+          "id": "b000002",
+          "kind": "range",
+          "range": "E2"
+         }
+        ],
+        "hints": {
+         "1": {
+          "text": "h1"
+         },
+         "2": {
+          "text": "h2"
+         }
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "expect": {
+    "errors": [
+     [
+      "schema_invalid",
+      "/global_checks/0/type"
+     ]
+    ],
+    "warnings": [
+     [
+      "no_auto_check",
+      "/groups/0/steps/0"
+     ]
+    ],
+    "values": {}
+   }
   }
  ]
 }

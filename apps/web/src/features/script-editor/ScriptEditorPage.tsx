@@ -63,6 +63,7 @@ import {
 import { NoAutoCheckNotice } from "./NoAutoCheckNotice";
 import { SignalsEditor } from "./SignalsEditor";
 import { changeStep, withHint } from "./hints";
+import { GlobalChecksPanel } from "./GlobalChecksPanel";
 import { ReferencesPanel } from "./ReferencesPanel";
 import { docReferences, withHintReferences, withStepReferences } from "./references";
 import { useDraftSync } from "./useDraftSync";
@@ -438,17 +439,21 @@ function AuthoringEditor({ exercise, initial }: { exercise: Exercise; initial: A
                     <p className="save-problem__fix">
                       <strong>Cách sửa:</strong> {fixHint(issue)}
                     </p>
-                    {!step && issue.path.startsWith("/references") && (
+                    {!step && /^\/(references|global_checks)/.test(issue.path) && (
                       <button
                         type="button"
                         className="btn btn--small"
                         onClick={() => {
-                          const panel = document.getElementById("references-panel");
+                          const panel = document.getElementById(
+                            issue.path.startsWith("/references") ? "references-panel" : "global-checks-panel",
+                          );
                           if (panel && typeof panel.scrollIntoView === "function")
                             panel.scrollIntoView({ behavior: "smooth", block: "start" });
                         }}
                       >
-                        Mở phần Nguồn trích dẫn
+                        {issue.path.startsWith("/references")
+                          ? "Mở phần Nguồn trích dẫn"
+                          : "Mở phần Điều kiện toàn bài"}
                       </button>
                     )}
                     {step && (
@@ -534,6 +539,13 @@ function AuthoringEditor({ exercise, initial }: { exercise: Exercise; initial: A
           }
         />
       )}
+      <GlobalChecksPanel
+        doc={doc}
+        sheets={sheetNames}
+        readOnly={busy}
+        issues={issues.filter((issue) => issue.path.startsWith("/global_checks"))}
+        onChange={update}
+      />
       <ReferencesPanel
         doc={doc}
         readOnly={busy}
