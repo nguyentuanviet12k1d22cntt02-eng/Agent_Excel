@@ -122,3 +122,71 @@ def test_stale_token_or_missing_draft_is_a_conflict(client, teacher, draft_url):
     save(client, draft_url, teacher, authoring_doc(GROUP["checks"][:1]), draft["edit_token"])
     stale = self_check(client, draft_url, teacher, draft["edit_token"])
     assert stale.status_code == 409 and stale.json()["code"] == "script_draft_conflict"
+
+
+# ----- Chấm thử file bài làm theo bản đang soạn (GĐ8 bước 8.2) -----
+
+XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+
+
+def try_out(client: TestClient, url: str, headers: dict[str, str], token: str, attempt: str) -> Any:
+    data = (EXCEL_FIXTURES / "authoring" / "cong-thuc" / f"{attempt}.xlsx").read_bytes()
+    return client.post(
+        f"{url}/try-out",
+        headers=headers,
+        data={"edit_token": token},
+        files={"file": (f"{attempt}.xlsx", data, XLSX)},
+    )
+
+
+@pytest.mark.parametrize("attempt", [a for a in GROUP["attempts"] if a != "dung"])
+def test_wrong_attempt_reports_code_and_cells_on_the_block(client, teacher, draft_url, attempt):
+    draft = save(client, draft_url, teacher, authoring_doc(GROUP["checks"]))
+    response = try_out(client, draft_url, teacher, draft["edit_token"], attempt)
+    assert response.status_code == 200, response.json()
+    body = response.json()
+    assert body["compiled"] is True
+    step = body["report"]["steps"][0]
+    assert (body["report"]["current_step_id"], step["path"], step["status"]) == (
+        "s1",
+        "/groups/0/steps/0",
+        "failed",
+    )
+    for failure in GROUP["attempts"][attempt]:
+        graded = step["checks"][failure["check"]]
+        assert (graded["status"], graded["code"]) == ("failed", failure["code"])
+        assert graded["path"] == f"/groups/0/steps/0/blocks/2/criteria/{failure['check']}"
+        assert graded["block_id"] == "bverify"
+    # Chỉ đọc: bản đang soạn giữ nguyên
+    assert client.get(draft_url, headers=teacher).json() == draft
+
+
+def test_correct_attempt_passes_and_cells_point_at_wrong_cells_otherwise(client, teacher, draft_url):
+    draft = save(client, draft_url, teacher, authoring_doc(GROUP["checks"]))
+    done = try_out(client, draft_url, teacher, draft["edit_token"], "dung").json()["report"]
+    assert done["current_step_id"] is None and done["steps"][0]["status"] == "passed"
+    wrong = try_out(client, draft_url, teacher, draft["edit_token"], "sai-go-cung").json()["report"]
+    typed = wrong["steps"][0]["checks"][0]  # is_formula E4:G9: bài này gõ tay kết quả cột Thành tiền
+    assert typed["code"] == "hardcoded_value"
+    assert typed["cells"] == ["F4", "F5", "F6", "F7", "F8", "F9"]
+
+
+def test_try_out_rejects_stale_token_and_non_xlsx_file(client, teacher, draft_url):
+    draft = save(client, draft_url, teacher, authoring_doc(GROUP["checks"]))
+    stale = try_out(client, draft_url, teacher, "00000000-0000-4000-8000-000000000000", "dung")
+    assert stale.status_code == 409
+    text = client.post(
+        f"{draft_url}/try-out",
+        headers=teacher,
+        data={"edit_token": draft["edit_token"]},
+        files={"file": ("bai-lam.txt", b"khong phai excel", "text/plain")},
+    )
+    assert text.status_code == 422 and text.json()["code"] == "file_type_invalid"
+
+
+def test_try_out_of_unfinished_draft_returns_issues(client, teacher, draft_url):
+    doc = authoring_doc(GROUP["checks"])
+    doc["groups"][0]["steps"][0]["blocks"][1]["range"] = "E4:"
+    draft = save(client, draft_url, teacher, doc)
+    body = try_out(client, draft_url, teacher, draft["edit_token"], "dung").json()
+    assert body["compiled"] is False and body["report"] is None and body["issues"]

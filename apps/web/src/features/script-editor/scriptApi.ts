@@ -1,13 +1,14 @@
 /** Gọi API revision kịch bản (T5.6) và xem trước trang tính cho trình sửa (T6.4). */
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { api, unwrap } from "@/api/client";
+import { api, sendForm, unwrap } from "@/api/client";
 import { queryKeys } from "@/api/queryKeys";
 import type { components } from "@/api/schema";
 import type { Script, ScriptVersion } from "@/api/types";
 
 import type { AuthoringDoc } from "./authoring";
 import type { DraftSelfCheck } from "./selfCheck";
+import type { DraftTryOut } from "./TryOutPanel";
 
 // Kiểu trả về của openapi-fetch đi qua bộ biến đổi Readable (bộ 4 cấp gợi ý thành mảng thường) và kiểu
 // TutorScript có thêm khóa "$defs" (xem api/types.ts): ép về kiểu kịch bản ở đúng một chỗ này.
@@ -144,6 +145,14 @@ export async function selfCheckDraft(exerciseId: string, token: string): Promise
       body: { edit_token: token },
     }),
   );
+}
+
+/** Chấm thử file bài làm theo bản đang soạn (đúng lần lưu `token`), như Desktop sẽ chấm (GĐ8 bước 8.2). */
+export async function tryOutDraft(exerciseId: string, token: string, file: File): Promise<DraftTryOut> {
+  const form = new FormData();
+  form.append("edit_token", token);
+  form.append("file", file);
+  return sendForm<DraftTryOut>("POST", `/exercises/${exerciseId}/script-draft/try-out`, form);
 }
 
 export async function discardDraft(exerciseId: string): Promise<void> {

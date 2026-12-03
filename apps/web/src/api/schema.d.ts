@@ -1399,6 +1399,59 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/exercises/{exercise_id}/script-draft/try-out": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                exercise_id: components["parameters"]["ExerciseId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Chấm thử một file bài làm theo bản đang soạn, như Desktop sẽ chấm (không lưu phiên bản)
+         * @description GĐ8 bước 8.2. Như `/scripts/{version_id}/try-out` nhưng theo bản đang soạn (đúng lần lưu `edit_token`); mỗi điều kiện có thêm vị trí trong tài liệu soạn. Không lưu file, không ghi gì vào CSDL.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    exercise_id: components["parameters"]["ExerciseId"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "multipart/form-data": {
+                        edit_token: components["schemas"]["Id"];
+                        file: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Kết quả chấm (bản còn lỗi biên dịch thì `compiled` false, `report` null) */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DraftTryOut"];
+                    };
+                };
+                404: components["responses"]["NotFound"];
+                409: components["responses"]["Conflict"];
+                422: components["responses"]["Invalid"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/scripts/{version_id}": {
         parameters: {
             query?: never;
@@ -2597,6 +2650,10 @@ export interface components {
             cells: string[];
             /** @description Giải thích cho giảng viên (không hiện cho học viên) */
             detail: string;
+            /** @description Chỉ khi chấm theo bản đang soạn: vị trí trong tài liệu soạn */
+            path?: string;
+            /** @description Chỉ khi chấm theo bản đang soạn - khối sinh ra điều kiện */
+            block_id?: string | null;
         };
         TryOutReport: {
             /** @description Bước đầu tiên chưa đạt (null: xong cả bài) */
@@ -2605,6 +2662,8 @@ export interface components {
             steps: {
                 step_id: string;
                 title: string;
+                /** @description Chỉ khi chấm theo bản đang soạn: vị trí bước trong tài liệu soạn */
+                path?: string;
                 /** @enum {unknown} */
                 status: "passed" | "failed" | "not_evaluable";
                 checks: components["schemas"]["CheckGrade"][];
@@ -2616,6 +2675,13 @@ export interface components {
                     severity?: "error" | "info";
                 }[];
             }[];
+        };
+        /** @description Chấm thử file bài làm theo bản đang soạn (GĐ8 bước 8.2) */
+        DraftTryOut: {
+            /** @description false: bản đang soạn còn lỗi biên dịch (xem issues), chưa chấm */
+            compiled: boolean;
+            issues: components["schemas"]["AuthoringIssue"][];
+            report: components["schemas"]["TryOutReport"] | null;
         };
         TutorScript: components["schemas"]["tutor-script.schema"];
         SessionUpsert: {

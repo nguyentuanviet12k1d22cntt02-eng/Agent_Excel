@@ -8,11 +8,15 @@ Bản đang soạn có hai định dạng:
 """
 
 import json
+import tempfile
 import uuid
+import zipfile
 from dataclasses import dataclass, field
 from datetime import datetime
+from pathlib import Path
 from typing import Any
 
+from openpyxl.utils.exceptions import InvalidFileException
 from sqlalchemy import delete, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -23,6 +27,7 @@ from excel_core.authoring import (
     compile_authoring,
     decompile_script,
     draft_self_check,
+    draft_try_out,
 )
 from excel_core.script import schema_issues, validate_script
 from tutor_backend.core.errors import ConflictError, InvalidError, NotFoundError
@@ -32,6 +37,7 @@ from tutor_backend.models.script_draft import LEGACY_FORMAT
 from tutor_backend.schemas.script import ScriptDraftSave
 from tutor_backend.services import script_service
 from tutor_backend.services.storage import FileStore
+from tutor_backend.services.uploads import require_type
 
 MAX_DRAFT_BYTES = 1024 * 1024
 
@@ -302,20 +308,52 @@ def finalize_draft(
     )
 
 
-def self_check_draft(db: Session, store: FileStore, exercise: Exercise, user: User, token: uuid.UUID) -> Json:
-    """Tự kiểm bản đang soạn trên file đề và đáp án (GĐ8 bước 8.1). Chỉ đọc: không lưu, không chặn lưu."""
+def _current_authoring(db: Session, exercise: Exercise, user: User, token: uuid.UUID) -> Json:
+    """Tài liệu soạn đúng lần lưu `token` (409 khi đã đổi ở cửa sổ khác hoặc không còn bản đang soạn)."""
     draft = get_draft(db, exercise.id, user.id)
     if draft is None or draft.edit_token != token:
         raise _conflict()
     if draft.format != FORMAT:
         raise InvalidError(
-            "Bản đang soạn kiểu cũ chưa tự kiểm được: mở lại trên trình soạn để chuyển sang sơ đồ mới.",
+            "Bản đang soạn kiểu cũ chưa kiểm được: mở lại trên trình soạn để chuyển sang sơ đồ mới.",
             code="script_draft_legacy",
         )
+    return draft.content
+
+
+def self_check_draft(db: Session, store: FileStore, exercise: Exercise, user: User, token: uuid.UUID) -> Json:
+    """Tự kiểm bản đang soạn trên file đề và đáp án (GĐ8 bước 8.1). Chỉ đọc: không lưu, không chặn lưu."""
+    content = _current_authoring(db, exercise, user, token)
     report = draft_self_check(
-        draft.content,
+        content,
         exercise.code,
         store.path(exercise.starter_file_path),
         store.path(exercise.solution_file_path),
     )
     return report.to_dict()
+
+
+def try_out_draft(
+    db: Session, store: FileStore, exercise: Exercise, user: User, token: uuid.UUID, data: bytes
+) -> Json:
+    """Chấm thử file bài làm theo bản đang soạn (GĐ8 bước 8.2), như `/scripts/{id}/try-out`. Chỉ đọc."""
+    content = _current_authoring(db, exercise, user, token)
+    require_type(data, {"xlsx"}, "file")
+    with tempfile.TemporaryDirectory(prefix="tutor-try-") as folder:
+        current = Path(folder) / "bai-lam.xlsx"
+        current.write_bytes(data)
+        try:
+            result = draft_try_out(
+                content,
+                exercise.code,
+                current,
+                store.path(exercise.starter_file_path),
+                store.path(exercise.solution_file_path),
+            )
+        except (InvalidFileException, zipfile.BadZipFile, KeyError, ValueError) as exc:
+            raise InvalidError(
+                "Không đọc được file bài làm",
+                code="file_invalid",
+                errors=[{"path": "/file", "message": "không phải file .xlsx hợp lệ"}],
+            ) from exc
+    return result.to_dict()
