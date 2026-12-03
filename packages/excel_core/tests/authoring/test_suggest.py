@@ -242,3 +242,4 @@ def test_hidden_columns_are_suggested_when_the_table_does_not_start_at_a1(tmp_pa
     (step,) = result.steps
     assert step.task == Task.LAYOUT
     assert [check["type"] for check in step.step["blocks"][-1]["criteria"]] == ["row_col_hidden"]
+    assert step.step["blocks"][0]["text"] == "Ẩn cột D."  # một cột ghi "D", không ghi "D:D"

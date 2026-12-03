@@ -405,14 +405,20 @@ def _target(address: str, kind: ChangeKind, solution: WorkbookSnapshot, sheet: s
     (“cột D:E”), vùng một cột có tiêu đề → nhãn “cột Thành tiền”."""
     if kind in {ChangeKind.ROW_HIDDEN, ChangeKind.ROW_HEIGHT}:
         first, _, last = address.partition(":")
-        return f"A{first}:A{last or first}", f"dòng {address}"
+        return f"A{first}:A{last or first}", f"dòng {_span(address)}"
     if kind in {ChangeKind.COL_HIDDEN, ChangeKind.COL_WIDTH}:
         first, _, last = address.partition(":")
-        return f"{first}1:{last or first}1", f"cột {address}"
+        return f"{first}1:{last or first}1", f"cột {_span(address)}"
     try:
         return address, _column_label(solution, sheet, parse_range(address))
     except AddressError:
         return address, ""
+
+
+def _span(address: str) -> str:
+    """Dải dòng/cột để ghi vào lời: "6:6" → "6", "B:AE" giữ nguyên."""
+    first, _, last = address.partition(":")
+    return first if last in ("", first) else address
 
 
 def _layout_text(changes: list[Change]) -> str:
@@ -420,10 +426,10 @@ def _layout_text(changes: list[Change]) -> str:
     for change in changes:
         axis = "dòng" if change.kind in {ChangeKind.ROW_HIDDEN, ChangeKind.ROW_HEIGHT} else "cột"
         if change.kind in {ChangeKind.ROW_HIDDEN, ChangeKind.COL_HIDDEN}:
-            parts.append(f"{'ẩn' if change.after == 'ẩn' else 'hiện'} {axis} {change.range}")
+            parts.append(f"{'ẩn' if change.after == 'ẩn' else 'hiện'} {axis} {_span(change.range or '')}")
         else:
             size = "chiều cao" if axis == "dòng" else "độ rộng"
-            parts.append(f"đổi {size} {axis} {change.range} thành {change.after}")
+            parts.append(f"đổi {size} {axis} {_span(change.range or '')} thành {change.after}")
     text = "; ".join(parts)
     return text[:1].upper() + text[1:] + "."
 

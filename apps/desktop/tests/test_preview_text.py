@@ -22,6 +22,20 @@ def test_format_failure_names_expected_category_and_cells() -> None:
     assert pt.format_failure(state) == "Chọn đúng loại định dạng (Kế toán) ở B2, B3."
 
 
+def test_format_failure_names_every_category_and_marks_more_cells() -> None:
+    """Bài 08: ngày ghi bằng tên tiếng Việt; vùng 5 ô liệt kê 4 ô kèm số ô còn lại."""
+    state: Any = SimpleNamespace(
+        result=SimpleNamespace(
+            code="wrong_category", cells=["G11", "G12", "G13", "G14", "G15"], status=CheckStatus.FAILED
+        ),
+        check={"range": "G11:G15", "categories": ["date"]},
+    )
+    assert (
+        pt.format_failure(state) == "Chọn đúng loại định dạng (Ngày (Date)) ở G11, G12, G13, G14 và 1 ô khác."
+    )
+    assert set(pt.FORMAT_NAMES) >= {"general", "number", "date", "time", "text", "percent", "currency"}
+
+
 def test_format_failure_falls_back_to_check_range_without_cells() -> None:
     state: Any = SimpleNamespace(
         result=SimpleNamespace(code="khong_biet", cells=[], status=CheckStatus.FAILED),

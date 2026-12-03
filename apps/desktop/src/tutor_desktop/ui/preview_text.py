@@ -32,7 +32,19 @@ FORMAT_REQUIREMENTS = {
     "wrong_decimals": "Chỉnh số chữ số thập phân",
     "wrong_date_pattern": "Chỉnh mẫu ngày",
 }
-FORMAT_NAMES = {"number": "Số (Number)", "text": "Văn bản (Text)", "accounting": "Kế toán"}
+FORMAT_NAMES = {
+    "general": "Chung (General)",
+    "number": "Số (Number)",
+    "currency": "Tiền tệ (Currency)",
+    "accounting": "Kế toán",
+    "percent": "Phần trăm (Percentage)",
+    "date": "Ngày (Date)",
+    "time": "Giờ (Time)",
+    "text": "Văn bản (Text)",
+    "scientific": "Khoa học (Scientific)",
+    "fraction": "Phân số (Fraction)",
+}
+SHOWN_CELLS = 4  # liệt kê tối đa từng này ô chưa đạt, còn lại ghi "và N ô khác"
 
 
 def mascot_order(mark: MarkRect) -> int:
@@ -51,7 +63,10 @@ def format_failure(state: CheckState) -> str:
         expected = ", ".join(FORMAT_NAMES.get(kind, kind) for kind in state.check.get("categories", ()))
         if expected:
             requirement = f"{requirement} ({expected})"
-    cells = ", ".join(state.result.cells[:4]) or state.check["range"]
+    shown = list(state.result.cells[:SHOWN_CELLS])
+    rest = len(state.result.cells) - len(shown)
+    more = f" và {rest} ô khác" if rest > 0 else ""
+    cells = ", ".join(shown) + more if shown else state.check["range"]
     return f"{requirement} ở {cells}."
 
 
