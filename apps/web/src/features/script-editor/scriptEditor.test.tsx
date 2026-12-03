@@ -14,6 +14,10 @@ import { renderApp, signIn } from "@/test/renderApp";
 
 import { type AuthoringDoc, type AuthoringIssue, flatSteps } from "./authoring";
 
+// Trang soạn đầy đủ (sơ đồ, khối, phần toàn bài): mỗi test 1–2,5 s khi chạy riêng, chạy song song cả bộ có lúc
+// vượt 5 s mặc định
+vi.setConfig({ testTimeout: 15_000 });
+
 const NEW_VERSION_ID = "88888888-8888-4888-8888-888888888888";
 const COMPOSE = `/exercises/${EXERCISE_ID}/compose`;
 const BLOCK_ID = /^b[a-z0-9]{6}$/;
@@ -1164,4 +1168,119 @@ test("tổng quan bài, kỹ năng của bước và màn hình hoàn thành so�
     text: "Không gõ tay kết quả",
     step_ids: ["s1_first_total", "s3_grand_total"],
   });
+});
+
+test("kiểm trên đề và đáp án: lưu ngay rồi kiểm, kết quả theo khối và điều kiện toàn bài, không chặn lưu", async () => {
+  const { api, server } = setup();
+  const report = {
+    compiled: true,
+    issues: [],
+    results: [
+      {
+        path: "/global_checks/0",
+        block_id: null,
+        step_id: null,
+        type: "data_unchanged",
+        state: "failed",
+        message: "Điều kiện toàn bài không đạt trên file đề (changed).",
+      },
+      {
+        path: "/groups/0/steps/0/blocks/4/criteria/0",
+        block_id: "b000005",
+        step_id: "s1_first_total",
+        type: "is_formula",
+        state: "passed",
+        message: "Đạt trên đáp án, chưa đạt trên file đề.",
+      },
+      {
+        path: "/groups/0/steps/0/blocks/4/criteria/2",
+        block_id: "b000005",
+        step_id: "s1_first_total",
+        type: "value_equals",
+        state: "no_data",
+        message: "Không chấm được trên file đáp án: chưa có giá trị công thức.",
+      },
+      {
+        path: "/groups/0/steps/1/blocks/2/criteria/0",
+        block_id: "b000008",
+        step_id: "s2_copy_down",
+        type: "range_selected",
+        state: "needs_excel",
+        message: "Chỉ chấm được khi chạy thử trên Excel (Desktop).",
+      },
+    ],
+    findings: [
+      {
+        level: "warning",
+        path: "/groups/0/steps/2",
+        message: "bước s3_grand_total: có số 12.500 không có trong bài",
+      },
+    ],
+    diff_coverage: 1,
+    counts: { passed: 1, failed: 1, needs_excel: 1, no_data: 1 },
+  };
+  api.on("POST", "/exercises/:id/script-draft/self-check", (_req, _params, body) => {
+    expect((body as { edit_token: string }).edit_token).toBe(server.token);
+    return report;
+  });
+  renderApp(COMPOSE);
+  await canvas();
+  const user = userEvent.setup();
+
+  // Có thay đổi chưa lưu: bấm kiểm thì lưu trước, kiểm đúng lần lưu đó
+  await user.click(
+    within(screen.getByRole("region", { name: "Tổng quan bài" })).getByRole("checkbox", { name: "Lọc" }),
+  );
+  await user.click(screen.getByRole("button", { name: "Kiểm trên đề và đáp án" }));
+  const panel = within(await screen.findByRole("region", { name: "Kết quả kiểm trên đề và đáp án" }));
+  expect(server.saves).toBe(1);
+  expect(api.callsTo("POST", `/exercises/${EXERCISE_ID}/script-draft/self-check`)).toHaveLength(1);
+  const counts = within(panel.getByRole("list", { name: "Số điều kiện theo kết quả" }));
+  expect(counts.getByText(/Chưa đạt/)).toHaveTextContent("Chưa đạt: 1");
+  expect(counts.getByText(/Cần kiểm trên Excel/)).toHaveTextContent("Cần kiểm trên Excel: 1");
+  expect(panel.getByRole("list", { name: "Nhận xét khi tự kiểm" })).toHaveTextContent(
+    "Bước 3 “Dòng TỔNG CỘNG”: bước s3_grand_total: có số 12.500 không có trong bài",
+  );
+  const rows = within(panel.getByRole("list", { name: "Điều kiện cần xem lại" })).getAllByRole("listitem");
+  expect(rows.map((row) => row.textContent.split(":")[0])).toEqual([
+    "✕ Chưa đạt Điều kiện toàn bài · Dữ liệu gốc không bị sửa",
+    "? Không đủ dữ liệu Bước 1 “Tổng tiền ngày đầu tiên” · Giá trị đúng",
+    "◎ Cần kiểm trên Excel Bước 2 “Sao chép công thức xuống các ngày còn lại” · Đã chọn đúng vùng",
+  ]);
+
+  // Điều kiện toàn bài: kết quả ngay trên thẻ của điều kiện
+  const globals = within(screen.getByRole("region", { name: "Điều kiện toàn bài" }));
+  expect(globals.getByText(/không đạt trên file đề \(changed\)/)).toBeInTheDocument();
+
+  // Mở khối từ danh sách: bước 1, thẻ khối Kiểm chứng mang kết quả tự kiểm của nó
+  await user.click(within(rows[1] as HTMLElement).getByRole("button", { name: "Mở khối" }));
+  const detail = within(screen.getByRole("region", { name: /^Sơ đồ nội dung bước 1/ }));
+  expect(detail.getByText("Tự kiểm: 1 Không đủ dữ liệu · 1 Đạt")).toBeInTheDocument();
+
+  // Sửa sau lần kiểm: kết quả đánh dấu đã cũ; lưu vẫn chạy bình thường
+  await user.click(
+    within(screen.getByRole("region", { name: "Tổng quan bài" })).getByRole("checkbox", { name: "Lọc" }),
+  );
+  expect(panel.getByText(/đã sửa sau lần kiểm này/)).toBeInTheDocument();
+  await saveNow(server, user);
+  expect(server.saves).toBe(2);
+});
+
+test("kiểm trên đề và đáp án khi bản đang soạn còn lỗi biên dịch: báo chưa kiểm được", async () => {
+  const { api } = setup();
+  api.on("POST", "/exercises/:id/script-draft/self-check", {
+    compiled: false,
+    issues: [
+      { level: "error", code: "range_invalid", path: "/groups/0/steps/0/blocks/1/range", message: "Sai." },
+    ],
+    results: [],
+    findings: [],
+    diff_coverage: null,
+    counts: { passed: 0, failed: 0, needs_excel: 0, no_data: 0 },
+  });
+  renderApp(COMPOSE);
+  await canvas();
+  await userEvent.setup().click(screen.getByRole("button", { name: "Kiểm trên đề và đáp án" }));
+  const panel = within(await screen.findByRole("region", { name: "Kết quả kiểm trên đề và đáp án" }));
+  expect(panel.getByRole("alert")).toHaveTextContent("còn 1 lỗi nên chưa kiểm được trên file");
 });

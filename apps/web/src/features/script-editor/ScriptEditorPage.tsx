@@ -44,6 +44,7 @@ import {
   type AuthoringDraft,
   discardDraft,
   finalizeDraft,
+  selfCheckDraft,
   useAuthoringDraftQuery,
   useDraftFromVersion,
   useScriptVersion,
@@ -67,6 +68,8 @@ import { GlobalChecksPanel } from "./GlobalChecksPanel";
 import { CompletionPanel, ExerciseOverviewPanel, StepSkillsEditor } from "./WholeExercisePanels";
 import { withStepSkills } from "./wholeExercise";
 import { ReferencesPanel } from "./ReferencesPanel";
+import { type DraftSelfCheck, resultsByBlock } from "./selfCheck";
+import { SelfCheckPanel } from "./SelfCheckPanel";
 import { docReferences, withHintReferences, withStepReferences } from "./references";
 import { useDraftSync } from "./useDraftSync";
 
@@ -172,6 +175,9 @@ function AuthoringEditor({ exercise, initial }: { exercise: Exercise; initial: A
   const [finalizing, setFinalizing] = useState(false);
   const [actionError, setActionError] = useState<unknown>(null);
   const [revealProblems, setRevealProblems] = useState(0);
+  // Kết quả "Kiểm trên đề và đáp án" và bản soạn lúc kiểm (sửa sau đó thì kết quả đã cũ)
+  const [selfCheck, setSelfCheck] = useState<{ report: DraftSelfCheck; doc: AuthoringDoc } | null>(null);
+  const [checking, setChecking] = useState(false);
   const problemsRef = useRef<HTMLDivElement | null>(null);
   const leaving = useRef(false);
 
@@ -187,6 +193,7 @@ function AuthoringEditor({ exercise, initial }: { exercise: Exercise; initial: A
     ...new Set([doc.exercise.sheet ?? exercise.sheet_name, ...groups.map(({ sheet }) => sheet)]),
   ];
   const errors = issues.filter((issue) => issue.level === "error");
+  const checkResults = useMemo(() => resultsByBlock(selfCheck?.report ?? null), [selfCheck]);
   const errorCounts = useMemo(() => errorCountByStep(doc, issues), [doc, issues]);
   const withoutAutoCheck = useMemo(() => stepsWithoutAutoCheck(doc), [doc]);
   const unsaved = status === "dirty" || status === "saving" || status === "error";
@@ -257,6 +264,34 @@ function AuthoringEditor({ exercise, initial }: { exercise: Exercise; initial: A
       setActionError(error);
       setFinalizing(false);
     }
+  }
+
+  async function runSelfCheck() {
+    setActionError(null);
+    setChecking(true);
+    // Bản giảng viên đang thấy lúc bấm: lưu ngay rồi kiểm đúng lần lưu đó
+    const checkedDoc = doc;
+    try {
+      const token = await sync.flush();
+      if (!token) return;
+      const report = await selfCheckDraft(exercise.id, token);
+      setSelfCheck({ report, doc: checkedDoc });
+    } catch (error) {
+      setActionError(error);
+    } finally {
+      setChecking(false);
+    }
+  }
+
+  function openFromSelfCheck(stepIndex: number | undefined, blockId: string | null | undefined) {
+    if (stepIndex === undefined) {
+      const panel = document.getElementById("global-checks-panel");
+      if (panel && typeof panel.scrollIntoView === "function")
+        panel.scrollIntoView({ behavior: "smooth", block: "start" });
+      return;
+    }
+    setSelectedId(view.steps[stepIndex]?.id ?? null);
+    if (blockId) setFocus((previous) => ({ blockId, seq: (previous?.seq ?? 0) + 1 }));
   }
 
   function saveAsVersion() {
@@ -384,6 +419,15 @@ function AuthoringEditor({ exercise, initial }: { exercise: Exercise; initial: A
             <button
               type="button"
               className="btn"
+              disabled={busy || checking || status === "conflict" || noSteps}
+              onClick={() => void runSelfCheck()}
+              title="Chạy các điều kiện trên file đề và file đáp án của bài; không chặn lưu."
+            >
+              {checking ? "Đang kiểm…" : "Kiểm trên đề và đáp án"}
+            </button>
+            <button
+              type="button"
+              className="btn"
               onClick={saveAsVersion}
               disabled={saveDisabled}
               title={saveReason}
@@ -488,6 +532,14 @@ function AuthoringEditor({ exercise, initial }: { exercise: Exercise; initial: A
           </div>
         )}
       </BlockCanvas>
+      {selfCheck && (
+        <SelfCheckPanel
+          report={selfCheck.report}
+          doc={doc}
+          stale={selfCheck.doc !== doc}
+          onOpen={openFromSelfCheck}
+        />
+      )}
       {activeStep && (
         <StepDetailEditor
           exerciseId={exercise.id}
@@ -499,6 +551,7 @@ function AuthoringEditor({ exercise, initial }: { exercise: Exercise; initial: A
           issues={issues.filter((issue) => issueStepIndex(doc, issue.path) === activeIndex)}
           nodes={nodesOfStep(steps[activeIndex]?.step ?? { id: "", blocks: [] })}
           focus={focus}
+          checkResults={checkResults}
           onChangeNodes={(nodes) => update((current) => setStepNodes(current, activeIndex, nodes))}
           operationSequence={(nodes, blockId) => operationSequence(doc, activeIndex, nodes, blockId)}
           onDeleteStep={() => setDeletingIndex(activeIndex)}
@@ -568,6 +621,7 @@ function AuthoringEditor({ exercise, initial }: { exercise: Exercise; initial: A
       />
       <GlobalChecksPanel
         doc={doc}
+        selfCheck={selfCheck?.report ?? null}
         sheets={sheetNames}
         readOnly={busy}
         issues={issues.filter((issue) => issue.path.startsWith("/global_checks"))}

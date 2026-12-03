@@ -11,6 +11,8 @@ import {
   suggestedRanges,
   withGlobalChecks,
 } from "./globalChecks";
+import { type CheckResult, type DraftSelfCheck, globalResult } from "./selfCheck";
+import { StateTag } from "./SelfCheckPanel";
 
 /**
  * Điều kiện toàn bài (GĐ7 bước 7.2): gia sư kiểm ở mọi bước, không đạt thì báo học viên đã làm hỏng dữ liệu.
@@ -21,9 +23,12 @@ export function GlobalChecksPanel({
   sheets,
   readOnly,
   issues = [],
+  selfCheck = null,
   onChange,
 }: {
   doc: AuthoringDoc;
+  /** Kết quả "Kiểm trên đề và đáp án" gần nhất (GĐ8 bước 8.1). */
+  selfCheck?: DraftSelfCheck | null;
   /** Trang tính của file đề (để chọn trang tính khác trang tính của bài). */
   sheets: string[];
   readOnly: boolean;
@@ -69,6 +74,7 @@ export function GlobalChecksPanel({
             issues={issues.filter((issue) =>
               new RegExp(`^/global_checks/${String(index)}(/|$)`).test(issue.path),
             )}
+            result={globalResult(selfCheck, index)}
             onChange={(next) => set((all) => all.map((c, i) => (i === index ? next : c)))}
             onRemove={() => set((all) => all.filter((_, i) => i !== index))}
           />
@@ -127,10 +133,12 @@ function GlobalCheckCard({
   exerciseSheet,
   readOnly,
   issues,
+  result,
   onChange,
   onRemove,
 }: {
   index: number;
+  result?: CheckResult;
   check: GlobalCheck;
   sheets: string[];
   exerciseSheet: string;
@@ -224,6 +232,11 @@ function GlobalCheckCard({
           />
         )}
       </Field>
+      {result && (
+        <p className="small self-check__line" data-state={result.state}>
+          <StateTag state={result.state} /> {result.message}
+        </p>
+      )}
       {other.map((issue) => (
         <p key={`${issue.path}:${issue.code}`} className="field__error" role="alert">
           {issue.message}

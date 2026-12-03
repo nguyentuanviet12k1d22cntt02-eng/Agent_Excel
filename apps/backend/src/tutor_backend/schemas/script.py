@@ -66,6 +66,40 @@ class ScriptDraftOut(ApiModel):
     issues: list[AuthoringIssueOut] = []
 
 
+class ScriptDraftSelfCheck(BaseModel):
+    edit_token: uuid.UUID = Field(description="Mã lần lưu vừa gửi: tự kiểm đúng bản giảng viên đang thấy.")
+
+
+class DraftCheckResultOut(BaseModel):
+    """Kết quả tự kiểm một điều kiện, gắn vào vị trí trong tài liệu soạn (GĐ8 bước 8.1)."""
+
+    path: str = Field(
+        description="JSON pointer trong tài liệu soạn (tiêu chí của khối, hoặc /global_checks/i)"
+    )
+    block_id: str | None = None
+    step_id: str | None = Field(None, description="null = điều kiện toàn bài")
+    type: str
+    state: Literal["passed", "failed", "needs_excel", "no_data"] = Field(
+        description="Đạt / Chưa đạt / Cần kiểm trên Excel / Không đủ dữ liệu"
+    )
+    message: str
+
+
+class DraftFindingOut(BaseModel):
+    level: Literal["error", "warning"]
+    path: str = Field(description="Bước trong tài liệu soạn, rỗng là cả bài")
+    message: str
+
+
+class DraftSelfCheckOut(BaseModel):
+    compiled: bool = Field(description="false: bản đang soạn còn lỗi biên dịch (xem issues), chưa tự kiểm")
+    issues: list[AuthoringIssueOut] = []
+    results: list[DraftCheckResultOut] = []
+    findings: list[DraftFindingOut] = []
+    diff_coverage: float | None = None
+    counts: dict[str, int] = Field(default_factory=dict, description="Số điều kiện theo trạng thái")
+
+
 class ScriptDraftFromVersion(BaseModel):
     replace: bool = Field(False, description="Thay bản đang soạn hiện có (nếu có) bằng bản mở từ phiên bản.")
 

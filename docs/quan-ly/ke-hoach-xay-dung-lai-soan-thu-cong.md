@@ -218,6 +218,8 @@ Biên dịch tất định: cùng tài liệu ra cùng JSON (sắp khóa ổn đ
 | **8.3** | Bảng `script_preview_runs` + API; Desktop gửi kết quả sau mỗi lần chạy thử; Web hiện khối nào đã được kiểm trên Excel | Test Backend; test Desktop với client giả; Vitest | — |
 | **8.4** | Điều kiện **gửi duyệt**: qua tầng 1–2; tầng 3 đạt hoặc có ghi chú miễn trừ; bước chỉ kiểm được trên Desktop phải có lần chạy thử đạt ở đúng phiên bản | Test API cho từng điều kiện chặn | Người duyệt thấy đủ bằng chứng trên một màn hình |
 
+**Tiến độ GĐ8 (02/12/2026):** 8.1 nút **“Kiểm trên đề và đáp án”** trên trang soạn: lưu ngay rồi gọi `POST /exercises/{id}/script-draft/self-check` (đúng lần lưu `edit_token`; chỉ đọc, không tạo phiên bản, không chặn lưu). `excel_core.authoring.draft_self_check` biên dịch bản đang soạn, chạy tầng 3 và gắn mỗi điều kiện vào vị trí trong tài liệu soạn nhờ bảng nguồn của bộ biên dịch (`CompileResult.sources`): Đạt / Chưa đạt / Cần kiểm trên Excel / Không đủ dữ liệu; nhận xét (bước đạt sẵn trên đề, Red Flag, độ phủ diff, chữ gợi ý) gắn vào bước hoặc cả bài; bản còn lỗi biên dịch thì trả lỗi, chưa kiểm. Web hiện phần kết quả (đếm theo trạng thái, nhận xét, điều kiện cần xem lại kèm nút mở đúng khối), nhãn tự kiểm trên thẻ khối, kết quả trên từng điều kiện toàn bài, nhắc kiểm lại khi đã sửa sau lần kiểm. Test trên bộ dữ liệu thử 0.3: bản đúng đạt hết ở cả 8 nhóm, đổi file đáp án thành bài làm sai thì đúng tiêu chí trượt với đúng mã lỗi; API: bản đúng, bản chọn nhầm hàm, bản còn lỗi, mã lần lưu cũ (`feature/T6.9-tu-kiem-ban-soan`).
+
 ### Giai đoạn 9 — Mẫu, sao chép, nhập/xuất (T6.11, ≈ 6 ngày)
 
 | Bước | Việc | Kiểm thử ngay | Xong khi |
