@@ -8,9 +8,10 @@ import json
 from pathlib import Path
 
 import pytest
-from openpyxl import Workbook
+from openpyxl import Workbook, load_workbook
 
 from excel_core.authoring import CheckState, compile_authoring, draft_self_check, draft_try_out
+from excel_core.authoring.compile import MAX_CHECKPOINTS
 from excel_core.authoring.suggest import (
     LAYOUT_SKIP,
     MOVED_SKIP,
@@ -29,7 +30,11 @@ EXPECTED = {
     "cau-truc": [("Cau_truc", Task.LAYOUT)],
     "cong-thuc": [("Bang_luong", Task.FORMULA)] * 3,
     "dia-chi-nhieu-trang": [("Ban_hang", Task.FORMAT), ("Danh_muc", Task.DATA)],
-    "nhap-lieu-dinh-dang": [("Nhap_lieu", Task.DATA), ("Nhap_lieu", Task.FORMAT)],
+    "nhap-lieu-dinh-dang": [
+        *[("Nhap_lieu", Task.TYPE)] * 3,
+        ("Nhap_lieu", Task.DATA),
+        ("Nhap_lieu", Task.FORMAT),
+    ],
     "quan-sat-tuong-tac": [],
     "sap-xep-loc": [("Nhan_vien", Task.SORT), ("Nhan_vien", Task.FILTER)],
     "trang-in": [("Bao_cao", Task.PAGE)],
@@ -131,12 +136,52 @@ def test_page_setup_changes_become_one_step_with_header_footer():
     assert len(page.changes) == 5
 
 
-def test_only_first_range_of_a_step_goes_into_the_flow():
+def test_data_type_is_formatted_before_entering_data_one_step_per_category():
     _, steps = suggested("nhap-lieu-dinh-dang")
-    ranges = [block for block in steps[1].step["blocks"] if block["kind"] == "range"]
-    assert len(ranges) == 5
-    assert "in_guide" not in ranges[0]
-    assert all(block["in_guide"] is False for block in ranges[1:])
+    assert [step.step["title"] for step in steps] == [
+        "Định dạng kiểu Date",
+        "Định dạng kiểu Number",
+        "Định dạng kiểu Percentage",
+        "Nhập dữ liệu",
+        "Định dạng ô: phông chữ, màu nền, đường viền",
+    ]
+    assert steps[0].step["blocks"][0]["text"] == (
+        "Định dạng cột Ngày nhập kiểu Date trước khi nhập (Excel hiểu đúng ngày và tự căn phải)."
+    )
+
+
+def test_type_step_guides_through_format_cells():
+    """Thẻ Home → nút mở rộng nhóm Number → Format Cells: chọn loại, số chữ số thập phân, OK."""
+    _, steps = suggested("nhap-lieu-dinh-dang")
+    blocks = steps[2].step["blocks"]  # Percentage, 1 chữ số thập phân
+    assert [(b["kind"], b.get("control")) for b in blocks[1:-1]] == [
+        ("range", None),
+        ("ribbon", "FormatCellsNumberDialog"),
+        ("dialog", "category_percentage"),
+        ("dialog", "decimal_places"),
+        ("dialog", "ok"),
+    ]
+    assert blocks[4]["instruction"] == "Trong hộp thoại Format Cells, đặt Decimal places là 1."
+    # Lỡ gõ trước khi định dạng: phản hồi theo mã lỗi của điều kiện định dạng số
+    assert [item["code"] for item in steps[2].step["feedback"]] == ["wrong_category"]
+
+
+def test_ranges_after_a_command_only_range_stay_out_of_the_flow():
+    """Vùng định dạng phông/nền/viền chưa có nút dẫn: không đặt Red Flag ngay sau chọn vùng đó (luồng không
+    còn gì để dẫn), vùng sau chỉ vào vùng mục tiêu."""
+    _, steps = suggested("nhap-lieu-dinh-dang")
+    blocks = steps[-1].step["blocks"]
+    assert [b["kind"] for b in blocks] == ["task", "range", "range", "verify"]
+    assert "in_guide" not in blocks[1] and blocks[2]["in_guide"] is False
+
+
+def test_data_ranges_are_guided_one_by_one_with_red_flags():
+    _, steps = suggested("nhap-lieu-dinh-dang")
+    blocks = steps[3].step["blocks"]
+    assert [b["kind"] for b in blocks] == ["task", "range", "checkpoint", "range", "verify"]
+    assert blocks[2]["pass_message"] == "Đã nhập xong cột Ngày nhập."
+    assert [c["range"] for c in blocks[2]["criteria"]] == ["C4:C6"]
+    assert [c["range"] for c in blocks[-1]["criteria"]] == ["D4:E6"]  # không lặp điều kiện đã ở cờ
 
 
 def _save(path: Path, rows: list[list[object]], *, extra_sheet: str | None = None) -> Path:
@@ -170,13 +215,120 @@ def test_added_sheet_and_many_ranges_are_split(tmp_path: Path):
     starter = _save(tmp_path / "de.xlsx", blank)
     filled = [row[:] for row in blank]
     for n in range(RANGES_PER_STEP + 2):
-        filled[n * 2][0] = f"Giá trị {n}"  # các ô A1, A3, A5…: mỗi ô một vùng riêng
+        filled[n * 2][0] = f"Giá trị {n}"  # các ô A1, A3, A5…: mỗi ô một vùng riêng, cùng một bảng
     solution = _save(tmp_path / "dap-an.xlsx", filled, extra_sheet="Tong_hop")
     result = suggest_steps_from_files(starter, solution)
     titles = [step.step["title"] for step in result.steps]
     assert titles == ["Nhập dữ liệu (1/2)", "Nhập dữ liệu (2/2)", "Thêm trang tính Tong_hop"]
-    assert len(result.steps[0].step["blocks"]) == RANGES_PER_STEP + 2  # Yêu cầu, các vùng, Kiểm chứng
+    kinds = [block["kind"] for block in result.steps[0].step["blocks"]]
+    # Tối đa 8 Red Flag một bước: 9 vùng đầu vào luồng, vùng thứ 10 chỉ vào vùng mục tiêu
+    assert (kinds.count("range"), kinds.count("checkpoint")) == (RANGES_PER_STEP, MAX_CHECKPOINTS)
     assert result.steps[-1].sheet is None  # bước thêm trang tính làm trên trang tính mặc định
     doc = result.doc("Bài thử", "Du_lieu")
     assert [group["sheet"] for group in doc["groups"]] == ["Du_lieu"]
-    assert compile_authoring(doc, "bai-thu").ok
+    compiled = compile_authoring(doc, "bai-thu")
+    assert compiled.ok, [issue.message for issue in compiled.issues if issue.level == "error"]
+
+
+def test_each_table_on_a_sheet_gets_its_own_steps(tmp_path: Path):
+    """Hai bảng cách xa nhau trên một trang tính: mỗi bảng đủ cụm kiểu dữ liệu → nhập, tên bước ghi dải dòng;
+    tiêu đề nhiều dòng chỉ lấy dòng đầu, tiêu đề bắt đầu bằng “Cột” không lặp chữ."""
+    rows: list[list[object]] = [[None] * 3 for _ in range(12)]
+    rows[0] = ["Cột SĐT", None, "Ghi chú\n(gõ thử để thấy mất số 0)"]
+    rows[7] = ["Hệ số:", None, None]
+    starter = _save(tmp_path / "de.xlsx", rows)
+    book = load_workbook(starter)
+    sheet = book["Du_lieu"]
+    for row in (2, 3):
+        sheet.cell(row, 1, f"090{row}").number_format = "@"
+        sheet.cell(row, 3, f"gc {row}")
+    for row in (9, 10):
+        sheet.cell(row, 1, row / 4).number_format = "0.00"
+    book.save(tmp_path / "dap-an.xlsx")
+    result = suggest_steps_from_files(starter, tmp_path / "dap-an.xlsx")
+    assert [(step.task, step.step["title"]) for step in result.steps] == [
+        (Task.TYPE, "Định dạng kiểu Text (dòng 2–3)"),
+        (Task.DATA, "Nhập dữ liệu (dòng 2–3)"),
+        (Task.TYPE, "Định dạng kiểu Number (dòng 9–10)"),
+        (Task.DATA, "Nhập dữ liệu (dòng 9–10)"),
+    ]
+    assert result.steps[0].step["blocks"][0]["text"] == (
+        "Định dạng cột SĐT kiểu Text trước khi nhập (ô Text giữ nguyên số 0 ở đầu, không đổi thành số)."
+    )
+    assert result.steps[1].step["blocks"][0]["text"] == "Nhập dữ liệu vào cột SĐT, cột Ghi chú như đáp án."
+    assert result.steps[2].step["blocks"][0]["text"] == "Định dạng cột Hệ số kiểu Number trước khi nhập."
+    # Số có 0 ở đầu: phản hồi khi giá trị sai nhắc định dạng Text trước khi gõ
+    feedback = {item["code"]: item["message"] for item in result.steps[1].step["feedback"]}
+    assert "số 0 ở đầu bị mất" in feedback["wrong_value"]
+    assert compile_authoring(result.doc("Bài thử", "Du_lieu"), "bai-thu").ok
+
+
+def test_labels_cover_several_columns_and_skip_answer_cells_above(tmp_path: Path):
+    """Nhãn vùng nhiều cột theo tiêu đề đầu/cuối; ô ngay trên cũng là ô học viên làm thì tìm tiêu đề cao hơn,
+    và vùng cùng cột nằm liền nhau gộp thành một lần chọn."""
+    rows: list[list[object]] = [["Mã NV", "Họ tên", "Số ĐT", "Kết luận"], *([None] * 4 for _ in range(4))]
+    rows[1][3] = "?"  # D2 có sẵn chữ mẫu: diff tách D2 (chữ → chữ) khỏi D3:D4 (trống → chữ)
+    starter = _save(tmp_path / "de.xlsx", rows)
+    book = load_workbook(starter)
+    sheet = book["Du_lieu"]
+    for row in (2, 3, 4):
+        for col in (1, 2, 3):
+            sheet.cell(row, col, f"x{row}{col}")
+    sheet.cell(2, 4, "Dấu phẩy")
+    sheet.cell(3, 4, "Dấu phẩy")
+    sheet.cell(4, 4, "Dấu phẩy")
+    book.save(tmp_path / "dap-an.xlsx")
+    result = suggest_steps_from_files(starter, tmp_path / "dap-an.xlsx")
+    data = next(step for step in result.steps if step.task == Task.DATA)
+    ranges = [(b["range"], b.get("label")) for b in data.step["blocks"] if b["kind"] == "range"]
+    assert ranges == [("A2:C4", "cột Mã NV đến Số ĐT"), ("D2:D4", "cột Kết luận")]
+
+
+def test_alignment_and_row_height_steps_guide_through_the_ribbon(tmp_path: Path):
+    """Chỉ bấm nút căn lề cho thuộc tính khác đề (bấm lại nút đang bật sẽ tắt nó); đổi chiều cao dòng qua
+    Home → Format → Row Height, số đo trong lời không bị rà là số liệu bịa."""
+    from openpyxl.styles import Alignment
+
+    rows: list[list[object]] = [["Tên", "Ghi chú"], ["An", "a"], ["Bình", "b"]]
+    starter = _save(tmp_path / "de.xlsx", rows)
+    book = load_workbook(starter)
+    sheet = book["Du_lieu"]
+    for row in (2, 3):
+        sheet.cell(row, 2).alignment = Alignment(horizontal="center", vertical="bottom", wrap_text=True)
+    sheet.row_dimensions[1].height = 30.5
+    book.save(tmp_path / "dap-an.xlsx")
+    result = suggest_steps_from_files(starter, tmp_path / "dap-an.xlsx")
+    align, height = result.steps
+    assert [(b["kind"], b.get("control")) for b in align.step["blocks"][1:-1]] == [
+        ("range", None),
+        ("ribbon", "AlignCenter"),
+        ("ribbon", "WrapText"),
+    ]
+    assert height.step["title"] == "Đổi chiều cao dòng"
+    assert [b.get("control") for b in height.step["blocks"][1:-1]] == [None, "FormatCellsMenu", "RowHeight"]
+    assert height.step["blocks"][3]["instruction"] == "Chọn Row Height, gõ 30.5 rồi bấm OK."
+    doc = result.doc("Bài thử", "Du_lieu")
+    report = draft_self_check(doc, "bai-thu", tmp_path / "de.xlsx", tmp_path / "dap-an.xlsx")
+    assert report.compiled and [f.message for f in report.findings if f.level == "error"] == []
+    assert not [f for f in report.findings if "30.5" in f.message]
+
+
+def test_hidden_columns_are_suggested_when_the_table_does_not_start_at_a1(tmp_path: Path):
+    """Vùng đang dùng bắt đầu từ B2 (như bài 08): ẩn cột vẫn có điều kiện chấm ở dòng 1."""
+    book = Workbook()
+    sheet = book.active
+    assert sheet is not None
+    sheet.title = "Du_lieu"
+    for row in range(2, 6):
+        for col in range(2, 6):
+            sheet.cell(row, col, f"{row}-{col}")
+    book.save(tmp_path / "de.xlsx")
+    sheet.column_dimensions["D"].hidden = True
+    book.save(tmp_path / "dap-an.xlsx")
+    result = suggest_steps_from_files(tmp_path / "de.xlsx", tmp_path / "dap-an.xlsx")
+    assert result.skipped == ()
+    (step,) = result.steps
+    assert step.task == Task.LAYOUT
+    assert step.step["title"] == "Ẩn, hiện dòng/cột"
+    assert [check["type"] for check in step.step["blocks"][-1]["criteria"]] == ["row_col_hidden"]
+    assert step.step["blocks"][0]["text"] == "Ẩn cột D."  # một cột ghi "D", không ghi "D:D"

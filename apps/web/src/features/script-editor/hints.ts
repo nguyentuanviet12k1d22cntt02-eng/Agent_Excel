@@ -114,15 +114,23 @@ function targetUi(step: AuthoringStep): UiTarget[] {
 export function autoHighlight(step: AuthoringStep): HintMark[] {
   const cells = targetCells(step);
   const targets = cells.filter((cell) => cell.role === "target");
-  return [
+  return uniqueMarks([
     ...(targets.length > 0 ? targets : cells.slice(0, 1)).map((cells) => ({ cells })),
     ...targetUi(step).map((ui) => ({ ui })),
-  ];
+  ]);
+}
+
+/** Bỏ vị trí trùng (cùng nút bấm hai lần trong luồng, ví dụ mở Format Cells cho hai vùng): khoanh một lần. */
+function uniqueMarks(marks: HintMark[]): HintMark[] {
+  return marks.filter((mark, index) => marks.findIndex((other) => sameMark(other, mark)) === index);
 }
 
 /** Mọi vị trí giảng viên có thể chọn để khoanh khi tự soạn cấp 3 (phải thuộc vùng mục tiêu của bước). */
 export function highlightCandidates(step: AuthoringStep): HintMark[] {
-  return [...targetCells(step).map((cells) => ({ cells })), ...targetUi(step).map((ui) => ({ ui }))];
+  return uniqueMarks([
+    ...targetCells(step).map((cells) => ({ cells })),
+    ...targetUi(step).map((ui) => ({ ui })),
+  ]);
 }
 
 /** Câu dẫn từng thao tác trong luồng của bước (như `guide[].text` khi biên dịch). */

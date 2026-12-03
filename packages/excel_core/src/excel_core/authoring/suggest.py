@@ -1,9 +1,11 @@
 """Gợi ý bước từ chỗ khác nhau giữa file đề và file đáp án (GĐ9 bước 9.3), không cần LLM.
 
-Mỗi thay đổi của `diff_workbooks` được xếp vào một loại việc (nhập dữ liệu, công thức, sắp xếp, định dạng,
-dòng/cột, lọc, biểu đồ, trang in, thêm trang tính). Mỗi loại việc trên một trang tính thành một bước của tài
-liệu soạn (công thức: mỗi vùng một bước): khối Yêu cầu bước, vùng làm bài, khối Nhập công thức và Sao chép
-công thức khi có, khối Kiểm chứng chứa điều kiện của `suggest_checks` (đạt trên đáp án, chưa đạt trên đề).
+Mỗi thay đổi của `diff_workbooks` được xếp vào một loại việc (kiểu dữ liệu, nhập dữ liệu, công thức, định
+dạng, sắp xếp, dòng/cột, lọc, biểu đồ, trang in, thêm trang tính). Việc theo vùng ô được gom theo từng bảng
+(dải dòng liền nhau) của trang tính, theo thứ tự kiểu dữ liệu → nhập → công thức → định dạng; mỗi loại
+việc của một bảng thành một bước của tài liệu soạn (công thức: mỗi vùng một bước): khối Yêu cầu bước, vùng
+làm bài, khối Nhập công thức và Sao chép công thức khi có, khối Kiểm chứng chứa điều kiện của
+`suggest_checks` (đạt trên đáp án, chưa đạt trên đề).
 Gợi ý cấp 1–2 để trống cho giảng viên viết; cấp 3–4 bộ biên dịch tự sinh từ khối.
 
 Thay đổi không suy ra được điều kiện, chèn/xóa dòng/cột (cần khối Thao tác cấu trúc) và mọi thay đổi khác
@@ -11,8 +13,10 @@ trên trang tính đó (tọa độ đã dời) được trả về trong `skipp
 """
 
 import json
+import re
 from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
+from datetime import datetime
 from enum import StrEnum
 from pathlib import Path
 from typing import Any
@@ -25,11 +29,13 @@ from excel_core.address import (
     parse_range,
     split_sheet_reference,
 )
+from excel_core.authoring.compile import MAX_CHECKPOINTS
 from excel_core.authoring.decompile import formula_fields
 from excel_core.authoring.schema import FORMAT
 from excel_core.checks import CheckContext, CheckStatus, run_check
 from excel_core.diff import LAYOUT_KINDS, Change, ChangeKind, diff_workbooks, pair_request
 from excel_core.readers import read_workbook
+from excel_core.script.cross_reference import COMMAND_ONLY_CHECKS
 from excel_core.script.suggestions import suggest_checks
 from excel_core.snapshot import SnapshotMissingError, WorkbookSnapshot
 
@@ -40,28 +46,71 @@ RANGES_PER_STEP = 10  # mỗi vùng một thao tác "Chọn vùng"; luồng củ
 
 
 class Task(StrEnum):
-    """Loại việc của bước gợi ý, theo thứ tự làm trên một trang tính."""
+    """Loại việc của bước gợi ý."""
 
     SHEET = "sheet"
+    TYPE = "type"  # định dạng kiểu dữ liệu (Text, Date, Number…), làm trước khi nhập
     DATA = "data"
     FORMULA = "formula"
-    SORT = "sort"
     FORMAT = "format"
+    SORT = "sort"
     LAYOUT = "layout"
     FILTER = "filter"
     CHART = "chart"
     PAGE = "page"
 
 
-ORDER = list(Task)
+# Trên một trang tính: các việc theo vùng ô được gom theo từng dải dòng liền nhau (mỗi bảng một cụm bước, theo
+# thứ tự kiểu dữ liệu → nhập → công thức → định dạng), sau đó tới các việc của cả trang tính
+BAND_TASKS = (Task.TYPE, Task.DATA, Task.FORMULA, Task.FORMAT)
+SHEET_TASKS = (Task.SORT, Task.LAYOUT, Task.FILTER, Task.CHART, Task.PAGE)
 FORMAT_KINDS = {
     ChangeKind.FONT: "phông chữ",
     ChangeKind.FILL: "màu nền",
     ChangeKind.BORDER: "đường viền",
     ChangeKind.ALIGNMENT: "căn lề",
-    ChangeKind.NUMBER_FORMAT: "định dạng số",
     ChangeKind.MERGED: "gộp ô",
 }
+CATEGORY_NAMES = {
+    "text": "Text",
+    "date": "Date",
+    "time": "Time",
+    "number": "Number",
+    "percent": "Percentage",
+    "currency": "Currency",
+    "accounting": "Accounting",
+    "scientific": "Scientific",
+    "fraction": "Fraction",
+    "general": "General",
+}
+MAX_LABEL = 40
+GUIDED_ACTIONS = 10  # gợi ý cấp 4 liệt kê tối đa 10 thao tác: luồng của bước gợi ý không vượt quá
+DIALOG_CATEGORIES = {
+    "general": "category_general",
+    "number": "category_number",
+    "currency": "category_currency",
+    "accounting": "category_accounting",
+    "date": "category_date",
+    "time": "category_time",
+    "percent": "category_percentage",
+    "fraction": "category_fraction",
+    "scientific": "category_scientific",
+    "text": "category_text",
+}
+TYPE_REASONS = {
+    "text": " (ô Text giữ nguyên số 0 ở đầu, không đổi thành số)",
+    "date": " (Excel hiểu đúng ngày và tự căn phải)",
+}
+ALIGN_BUTTONS = {
+    ("h", "left"): ("AlignLeft", "Căn trái (Align Left)"),
+    ("h", "center"): ("AlignCenter", "Căn giữa (Center)"),
+    ("h", "right"): ("AlignRight", "Căn phải (Align Right)"),
+    ("v", "top"): ("AlignTopExcel", "Căn trên (Top Align)"),
+    ("v", "center"): ("AlignMiddleExcel", "Căn giữa theo chiều dọc (Middle Align)"),
+    ("v", "bottom"): ("AlignBottomExcel", "Căn dưới (Bottom Align)"),
+    "wrap": ("WrapText", "Xuống dòng (Wrap Text)"),
+}
+LEADING_ZERO = re.compile(r"^0\d+$")
 CHART_NAMES = {
     "column": "cột",
     "bar": "thanh",
@@ -162,19 +211,54 @@ def suggest_steps(starter: WorkbookSnapshot, solution: WorkbookSnapshot) -> Step
     steps: list[StepSuggestion] = []
     ids = _Ids()
     for sheet in sheets:
-        for task in ORDER:
-            items = buckets.get((sheet, task))
-            if items:
-                steps += _build(task, sheet, items, sorts, solution, ids)
+        if items := buckets.get((sheet, Task.SHEET)):
+            steps += _build(Task.SHEET, sheet, items, sorts, starter, solution, ids)
+        banded = {task: buckets.get((sheet, task), []) for task in BAND_TASKS}
+        bands = _bands([_rows(change) for items in banded.values() for change, _ in items])
+        for first, last in bands:
+            for task in BAND_TASKS:
+                members = [item for item in banded[task] if first <= _rows(item[0])[0] <= last]
+                if not members:
+                    continue
+                built = _build(task, sheet, members, sorts, starter, solution, ids)
+                if len(bands) > 1:  # nhiều bảng trên một trang tính: ghi dải dòng vào tên bước
+                    where = f" (dòng {first}–{last})" if first != last else f" (dòng {first})"
+                    for item in built:
+                        item.step["title"] = (item.step["title"] + where)[:120]
+                steps += built
+        for task in SHEET_TASKS:
+            if items := buckets.get((sheet, task)):
+                steps += _build(task, sheet, items, sorts, starter, solution, ids)
     for extra in steps[MAX_STEPS:]:
         skipped += [SkippedChange(change, TOO_MANY_SKIP) for change in extra.changes]
     return StepSuggestions(tuple(steps[:MAX_STEPS]), tuple(skipped), len(diff.changes))
+
+
+def _rows(change: Change) -> tuple[int, int]:
+    try:
+        area = parse_area(change.range or "")
+    except AddressError:
+        return (1, 1)
+    return (area.min_row, area.max_row)
+
+
+def _bands(spans: list[tuple[int, int]]) -> list[tuple[int, int]]:
+    """Gộp các dải dòng chồng, kề nhau hoặc cách một dòng trống thành dải của từng bảng."""
+    bands: list[tuple[int, int]] = []
+    for first, last in sorted(spans):
+        if bands and first <= bands[-1][1] + 2:
+            bands[-1] = (bands[-1][0], max(bands[-1][1], last))
+        else:
+            bands.append((first, last))
+    return bands
 
 
 def _task_of(change: Change, solution: WorkbookSnapshot) -> Task:
     kind = change.kind
     if kind == ChangeKind.FORMULA:
         return Task.FORMULA
+    if kind == ChangeKind.NUMBER_FORMAT:
+        return Task.TYPE
     if kind in FORMAT_KINDS:
         return Task.FORMAT
     if kind == ChangeKind.AUTOFILTER:
@@ -250,12 +334,50 @@ def _range_block(
     }
 
 
-def _column_label(solution: WorkbookSnapshot, sheet: str | None, area: CellRange) -> str:
-    """Nhãn “cột Thành tiền” theo tiêu đề ngay trên vùng một cột; không có tiêu đề chữ thì để trống."""
-    if sheet not in solution.sheets or area.width != 1 or area.min_row < 2:
+def _column_label(
+    solution: WorkbookSnapshot, sheet: str | None, area: CellRange, starter: WorkbookSnapshot | None = None
+) -> str:
+    """Nhãn theo tiêu đề ngay trên vùng: “cột Thành tiền”, hai cột “cột Số ĐT và Số CCCD”, nhiều cột
+    “cột Mã NV đến Số CCCD”. Thiếu tiêu đề chữ ở cột nào thì để trống (lời dùng địa chỉ vùng)."""
+    if sheet not in solution.sheets or area.min_row < 2:
         return ""
-    header = solution.sheets[sheet].cell(cell_address(area.min_col, area.min_row - 1)).value
-    return f"cột {header.strip()}" if isinstance(header, str) and header.strip() else ""
+    row = area.min_row - 1
+    # Ô ngay trên cũng là ô học viên làm (khác giữa đề và đáp án) thì chưa phải tiêu đề: tìm tiếp lên trên
+    while row > 1 and starter is not None and _changed(starter, solution, sheet, area, row):
+        row -= 1
+    names = [_header(solution, sheet, col, row) for col in range(area.min_col, area.max_col + 1)]
+    if not all(names):
+        return ""
+    if len(names) == 1:
+        name = names[0]
+        return name[0].lower() + name[1:] if name.casefold().startswith("cột ") else f"cột {name}"
+    first, last = (_strip_column(name) for name in (names[0], names[-1]))
+    return f"cột {first} và {last}" if len(names) == 2 else f"cột {first} đến {last}"
+
+
+def _changed(
+    starter: WorkbookSnapshot, solution: WorkbookSnapshot, sheet: str, area: CellRange, row: int
+) -> bool:
+    if sheet not in starter.sheets:
+        return False
+    return any(
+        starter.sheets[sheet].cell(cell_address(col, row)).value
+        != solution.sheets[sheet].cell(cell_address(col, row)).value
+        for col in range(area.min_col, area.max_col + 1)
+    )
+
+
+def _header(solution: WorkbookSnapshot, sheet: str, col: int, row: int) -> str:
+    # Tiêu đề nhiều dòng (dòng sau là lời dặn trong ngoặc): chỉ lấy dòng đầu; quá dài thì bỏ
+    header = solution.sheets[sheet].cell(cell_address(col, row)).value
+    if not isinstance(header, str) or not header.strip():
+        return ""
+    name = " ".join(header.strip().splitlines()[0].split()).rstrip(":").strip()
+    return name if len(name) <= MAX_LABEL else ""
+
+
+def _strip_column(name: str) -> str:
+    return name[4:] if name.casefold().startswith("cột ") else name
 
 
 def _list(items: Iterable[str]) -> str:
@@ -267,6 +389,7 @@ def _build(
     sheet: str | None,
     items: list[tuple[Change, list[Json]]],
     sorts: dict[str, Json],
+    starter: WorkbookSnapshot,
     solution: WorkbookSnapshot,
     ids: _Ids,
 ) -> list[StepSuggestion]:
@@ -277,8 +400,8 @@ def _build(
         return [one([change], _formula_step(ids, change, checks, solution)) for change, checks in items]
     if task == Task.SORT and sheet is not None:
         return [one([change for change, _ in items], _sort_step(ids, sheet, sorts[sheet]))]
-    if task in {Task.DATA, Task.FORMAT, Task.LAYOUT}:
-        ranged = _ranged_steps(task, sheet, items, solution, ids)
+    if task in {Task.TYPE, Task.DATA, Task.FORMAT, Task.LAYOUT}:
+        ranged = _ranged_steps(task, sheet, items, starter, solution, ids)
         return [one(changes, step) for changes, step in ranged]
     changes = [change for change, _ in items]
     checks = [check for _, found in items for check in found]
@@ -296,56 +419,351 @@ def _build(
     return [one(changes, step)]
 
 
+@dataclass
+class _Unit:
+    """Một vùng của bước theo vùng ô: khối Chọn vùng, các thao tác dẫn sau nó, điều kiện và câu báo đạt."""
+
+    address: str
+    target: str
+    label: str
+    changes: list[Change]
+    checks: list[Json]
+    actions: list[Json]
+    done: str
+
+    @property
+    def name(self) -> str:
+        return self.label or self.address
+
+
 def _ranged_steps(
     task: Task,
     sheet: str | None,
     items: list[tuple[Change, list[Json]]],
+    starter: WorkbookSnapshot,
     solution: WorkbookSnapshot,
     ids: _Ids,
 ) -> list[tuple[list[Change], Json]]:
-    """Nhập dữ liệu, định dạng, dòng/cột: mỗi vùng một khối Chọn vùng; nhiều vùng thì chia nhiều bước."""
+    """Kiểu dữ liệu, nhập dữ liệu, định dạng, dòng/cột: mỗi vùng một khối Chọn vùng kèm thao tác dẫn (Format
+    Cells, nút căn lề, Format → Row Height); giữa hai vùng có Red Flag kiểm vùng trước. Kiểu dữ liệu tách mỗi
+    loại (Text, Date…) một bước. Luồng tối đa GUIDED_ACTIONS thao tác (gợi ý cấp 4 liệt kê đủ), vùng sau đó
+    chỉ vào vùng mục tiêu; quá RANGES_PER_STEP vùng thì chia nhiều bước."""
     by_range: dict[str, list[tuple[Change, list[Json]]]] = {}
     for change, checks in items:
         by_range.setdefault(change.range or "A1", []).append((change, checks))
-    parts = list(_chunks(list(by_range.items()), RANGES_PER_STEP))
+    groups = list(by_range.items()) if task == Task.LAYOUT else _merge_columns(list(by_range.items()))
+    units = [_unit(task, sheet, address, members, starter, solution) for address, members in groups]
+    kinds: dict[str, list[_Unit]] = {}
+    for unit in units:
+        kinds.setdefault(_category(unit.checks) if task == Task.TYPE else "", []).append(unit)
     out = []
-    for n, part in enumerate(parts, start=1):
-        suffix = f" ({n}/{len(parts)})" if len(parts) > 1 else ""
-        blocks: list[Json] = []
-        checks: list[Json] = []
-        changes: list[Change] = []
-        labels: list[str] = []
-        for address, members in part:
-            target, label = _target(address, members[0][0].kind, solution, sheet)
-            blocks.append(_range_block(ids, sheet, target, label, in_guide=not blocks))
-            labels.append(label or address)
-            changes += [change for change, _ in members]
-            checks += [check for _, found in members for check in found]
-        if task == Task.DATA:
-            title, text = "Nhập dữ liệu", f"Nhập dữ liệu vào {_list(labels)} như đáp án."
-        elif task == Task.FORMAT:
-            aspects = list(dict.fromkeys(FORMAT_KINDS[change.kind] for change in changes))
-            title = "Định dạng " + _list(aspects)
-            text = f"Định dạng {_list(labels)} như đáp án: {_list(aspects)}."
-        else:
-            title, text = "Ẩn, đổi kích thước dòng/cột", _layout_text(changes)
-        out.append((changes, _step(ids, task, title + suffix, text, blocks, checks)))
+    for kind, members in kinds.items():
+        parts = list(_chunks(members, RANGES_PER_STEP))
+        for n, part in enumerate(parts, start=1):
+            suffix = f" ({n}/{len(parts)})" if len(parts) > 1 else ""
+            title, text = _ranged_text(task, kind, part)
+            blocks, verify = _guided_blocks(ids, sheet, part)
+            step = _step(ids, task, title + suffix, text, blocks, verify)
+            feedback = _feedback(task, sheet, part, solution)
+            if feedback:
+                step["feedback"] = feedback
+            out.append(([change for unit in part for change in unit.changes], step))
     return out
 
 
-def _target(address: str, kind: ChangeKind, solution: WorkbookSnapshot, sheet: str | None) -> tuple[str, str]:
+def _merge_columns[T](groups: list[tuple[str, list[T]]]) -> list[tuple[str, list[T]]]:
+    """Gộp vùng cùng các cột, nằm liền nhau theo chiều dọc (H15 và H16:H17 → H15:H17): một lần chọn vùng."""
+    out: list[tuple[str, list[T], CellRange | None]] = []
+    for address, members in groups:
+        try:
+            area: CellRange | None = parse_range(address)
+        except AddressError:
+            area = None
+        for i, (_, others, other) in enumerate(out):
+            if (
+                area is not None
+                and other is not None
+                and (other.min_col, other.max_col) == (area.min_col, area.max_col)
+                and (area.min_row == other.max_row + 1 or other.min_row == area.max_row + 1)
+            ):
+                merged = CellRange(
+                    area.min_col,
+                    min(area.min_row, other.min_row),
+                    area.max_col,
+                    max(area.max_row, other.max_row),
+                )
+                out[i] = (str(merged), [*others, *members], merged)
+                break
+        else:
+            out.append((address, members, area))
+    return [(address, members) for address, members, _ in out]
+
+
+def _unit(
+    task: Task,
+    sheet: str | None,
+    address: str,
+    members: list[tuple[Change, list[Json]]],
+    starter: WorkbookSnapshot,
+    solution: WorkbookSnapshot,
+) -> _Unit:
+    changes = [change for change, _ in members]
+    checks = [check for _, found in members for check in found]
+    target, label = _target(address, changes[0].kind, solution, sheet, starter)
+    name = label or address
+    if task == Task.TYPE:
+        category = _category(checks)
+        actions = _type_actions(checks)
+        done = f"Đã định dạng {name} kiểu {CATEGORY_NAMES.get(category, category)}"
+    elif task == Task.FORMAT:
+        actions = _alignment_actions(changes, starter, solution)
+        done = f"Đã định dạng {name}"
+    elif task == Task.LAYOUT:
+        actions = _layout_actions(changes)
+        done = f"Đã đổi {name}"
+    else:
+        actions = []
+        done = f"Đã nhập xong {name}"
+    # Nhãn theo tiêu đề có thể đã kết thúc bằng dấu câu ("Quan sát cách nào căn lề bên PHẢI?")
+    done += "" if done[-1] in ".?!" else "."
+    return _Unit(address, target, label, changes, checks, actions, done)
+
+
+def _guided_blocks(ids: _Ids, sheet: str | None, units: list[_Unit]) -> tuple[list[Json], list[Json]]:
+    """Khối của bước và điều kiện của khối Kiểm chứng. Vùng thứ hai trở đi trong luồng cần Red Flag kiểm vùng
+    trước (điều kiện vùng đó nằm ở cờ, không lặp ở Kiểm chứng). Vùng trước chỉ có lệnh Ribbon mới làm được
+    (viền, nền…) mà chưa có nút dẫn thì không đặt cờ sau nó được: các vùng sau chỉ vào vùng mục tiêu."""
+    blocks: list[Json] = []
+    verify: list[Json] = []
+    used = 0
+    guided = True
+    for i, unit in enumerate(units):
+        cost = 1 + len(unit.actions)
+        gated = i > 0 and _can_gate(units[i - 1]) and i <= MAX_CHECKPOINTS
+        guided = guided and used + cost <= GUIDED_ACTIONS and (i == 0 or gated)
+        if guided and i > 0:
+            previous = units[i - 1]
+            blocks.append(
+                {
+                    "id": ids.block(),
+                    "kind": "checkpoint",
+                    "criteria": _dedupe(previous.checks),
+                    "pass_message": previous.done,
+                }
+            )
+        elif i > 0:
+            verify += units[i - 1].checks
+        blocks.append(_range_block(ids, sheet, unit.target, unit.label, in_guide=guided))
+        if guided:
+            blocks += [{"id": ids.block(), **action} for action in unit.actions]
+            used += cost
+    verify += units[-1].checks
+    return blocks, verify
+
+
+def _can_gate(unit: _Unit) -> bool:
+    return bool(unit.actions) or not any(check["type"] in COMMAND_ONLY_CHECKS for check in unit.checks)
+
+
+def _ranged_text(task: Task, kind: str, units: list[_Unit]) -> tuple[str, str]:
+    names = _list(unit.name for unit in units)
+    if task == Task.TYPE:
+        category = CATEGORY_NAMES.get(kind, kind)
+        why = TYPE_REASONS.get(kind, "")
+        return f"Định dạng kiểu {category}", f"Định dạng {names} kiểu {category} trước khi nhập{why}."
+    if task == Task.DATA:
+        return "Nhập dữ liệu", f"Nhập dữ liệu vào {names} như đáp án."
+    changes = [change for unit in units for change in unit.changes]
+    if task == Task.FORMAT:
+        aspects = list(dict.fromkeys(FORMAT_KINDS[change.kind] for change in changes))
+        return "Định dạng ô: " + _list(aspects), f"Định dạng {names} như đáp án: {_list(aspects)}."
+    return _layout_title(changes), _layout_text(changes)
+
+
+def _category(checks: list[Json]) -> str:
+    return next((c["categories"][0] for c in checks if c.get("categories")), "general")
+
+
+def _type_actions(checks: list[Json]) -> list[Json]:
+    """Thẻ Home → nút mở rộng nhóm Number → Format Cells: chọn loại, số thập phân hoặc kiểu ngày, OK."""
+    check = next((c for c in checks if c.get("categories")), {})
+    category = _category(checks)
+    actions: list[Json] = [
+        {
+            "kind": "ribbon",
+            "tab": "TabHome",
+            "control": "FormatCellsNumberDialog",
+            "label": "nút mở rộng ở góc nhóm Number",
+            "instruction": "Thẻ Home, bấm nút mở rộng ở góc nhóm Number để mở hộp thoại Format Cells.",
+        },
+        {
+            "kind": "dialog",
+            "dialog": "FormatCells",
+            "control": DIALOG_CATEGORIES.get(category, "category_custom"),
+        },
+    ]
+    if "decimals" in check and category in {"number", "currency", "accounting", "percent", "scientific"}:
+        actions.append(
+            {
+                "kind": "dialog",
+                "dialog": "FormatCells",
+                "control": "decimal_places",
+                "instruction": f"Trong hộp thoại Format Cells, đặt Decimal places là {check['decimals']}.",
+            }
+        )
+    if category == "date" and check.get("date_pattern"):
+        pattern = check["date_pattern"]
+        what = (
+            "kiểu ngày ngắn (dòng có dấu * đầu danh sách)" if pattern == "short_date" else f"kiểu {pattern}"
+        )
+        actions.append(
+            {
+                "kind": "dialog",
+                "dialog": "FormatCells",
+                "control": "date_type",
+                "instruction": f"Trong danh sách Type, chọn {what}.",
+            }
+        )
+    actions.append({"kind": "dialog", "dialog": "FormatCells", "control": "ok"})
+    return actions
+
+
+def _alignment_actions(
+    changes: list[Change], starter: WorkbookSnapshot, solution: WorkbookSnapshot
+) -> list[Json]:
+    """Nút căn lề ở thẻ Home cho thuộc tính khác đề (bấm lại nút đang bật sẽ tắt nó, nên chỉ dẫn khi khác)."""
+    change = next((c for c in changes if c.kind == ChangeKind.ALIGNMENT), None)
+    if change is None or change.sheet not in solution.sheets or change.sheet not in starter.sheets:
+        return []
+    try:
+        first = parse_range(change.range or "").top_left
+    except AddressError:
+        return []
+    before = starter.sheets[change.sheet].cell(first).alignment
+    after = solution.sheets[change.sheet].cell(first).alignment
+    if after is None:
+        return []
+    wanted = [
+        ALIGN_BUTTONS.get(("h", after.horizontal))
+        if before is None or before.horizontal != after.horizontal
+        else None,
+        ALIGN_BUTTONS.get(("v", after.vertical))
+        if before is None or before.vertical != after.vertical
+        else None,
+        ALIGN_BUTTONS["wrap"] if after.wrap_text and (before is None or not before.wrap_text) else None,
+    ]
+    return [
+        {
+            "kind": "ribbon",
+            "tab": "TabHome",
+            "control": control,
+            "label": label,
+            "instruction": f"Thẻ Home, nhóm Alignment: bấm {label}.",
+        }
+        for control, label in (item for item in wanted if item is not None)
+    ]
+
+
+def _layout_actions(changes: list[Change]) -> list[Json]:
+    """Đổi chiều cao dòng / độ rộng cột: thẻ Home → Format → Row Height / Column Width, gõ số đo."""
+    change = changes[0]
+    if change.kind not in {ChangeKind.ROW_HEIGHT, ChangeKind.COL_WIDTH}:
+        return []
+    row = change.kind == ChangeKind.ROW_HEIGHT
+    control, name = ("RowHeight", "Row Height") if row else ("ColumnWidth", "Column Width")
+    return [
+        {
+            "kind": "ribbon",
+            "tab": "TabHome",
+            "control": "FormatCellsMenu",
+            "label": "nút Format ở nhóm Cells",
+            "instruction": "Thẻ Home, nhóm Cells: bấm Format.",
+        },
+        {
+            "kind": "ribbon",
+            "tab": "TabHome",
+            "control": control,
+            "label": name,
+            "instruction": f"Chọn {name}, gõ {change.after} rồi bấm OK.",
+        },
+    ]
+
+
+def _feedback(task: Task, sheet: str | None, units: list[_Unit], solution: WorkbookSnapshot) -> list[Json]:
+    """Phản hồi theo mã lỗi cho lỗi hay gặp của bài nhập liệu: lỡ gõ trước khi định dạng, mất số 0 đầu, ngày
+    gõ sai thứ tự ngày/tháng của máy."""
+    if task == Task.TYPE:
+        return [
+            {
+                "code": "wrong_category",
+                "message": "Chưa đúng loại định dạng: mở lại Format Cells và chọn đúng loại. "
+                "Nếu đã lỡ gõ dữ liệu "
+                "trước khi định dạng, xóa các ô đó (phím Delete), định dạng xong rồi mới gõ.",
+            }
+        ]
+    if task != Task.DATA or sheet not in solution.sheets:
+        return []
+    values = []
+    for unit in units:
+        try:
+            values += [solution.sheets[sheet].cell(a).value for a in parse_range(unit.address).cells()]
+        except AddressError:
+            continue
+    tips = []
+    if any(isinstance(v, str) and LEADING_ZERO.match(v) for v in values):
+        tips.append(
+            "Nếu số 0 ở đầu bị mất, ô chưa được định dạng Text trước khi gõ: "
+            "xóa ô, định dạng Text rồi gõ lại."
+        )
+    if any(isinstance(v, datetime) for v in values):
+        tips.append(
+            "Ngày gõ đúng thứ tự ngày/tháng của máy sẽ tự căn phải; nằm bên trái là Excel hiểu thành chữ."
+        )
+    message = " ".join(["Giá trị chưa khớp ở các ô được báo.", *tips])
+    out = [{"code": "wrong_value", "message": message}]
+    if tips:
+        out.append(
+            {"code": "stored_as_text", "message": " ".join(["Số hoặc ngày đang lưu dạng chữ.", *tips])}
+        )
+    return out
+
+
+def _target(
+    address: str,
+    kind: ChangeKind,
+    solution: WorkbookSnapshot,
+    sheet: str | None,
+    starter: WorkbookSnapshot | None = None,
+) -> tuple[str, str]:
     """Ô làm bài và nhãn của một thay đổi: dải dòng "4:7" → "A4:A7" (“dòng 4:7”), dải cột "D:E" → "D1:E1"
     (“cột D:E”), vùng một cột có tiêu đề → nhãn “cột Thành tiền”."""
     if kind in {ChangeKind.ROW_HIDDEN, ChangeKind.ROW_HEIGHT}:
         first, _, last = address.partition(":")
-        return f"A{first}:A{last or first}", f"dòng {address}"
+        return f"A{first}:A{last or first}", f"dòng {_span(address)}"
     if kind in {ChangeKind.COL_HIDDEN, ChangeKind.COL_WIDTH}:
         first, _, last = address.partition(":")
-        return f"{first}1:{last or first}1", f"cột {address}"
+        return f"{first}1:{last or first}1", f"cột {_span(address)}"
     try:
-        return address, _column_label(solution, sheet, parse_range(address))
+        return address, _column_label(solution, sheet, parse_range(address), starter)
     except AddressError:
         return address, ""
+
+
+def _span(address: str) -> str:
+    """Dải dòng/cột để ghi vào lời: "6:6" → "6", "B:AE" giữ nguyên."""
+    first, _, last = address.partition(":")
+    return first if last in ("", first) else address
+
+
+def _layout_title(changes: list[Change]) -> str:
+    kinds = {change.kind for change in changes}
+    if kinds == {ChangeKind.ROW_HEIGHT}:
+        return "Đổi chiều cao dòng"
+    if kinds == {ChangeKind.COL_WIDTH}:
+        return "Đổi độ rộng cột"
+    if kinds <= {ChangeKind.ROW_HIDDEN, ChangeKind.COL_HIDDEN}:
+        return "Ẩn, hiện dòng/cột"
+    return "Ẩn, đổi kích thước dòng/cột"
 
 
 def _layout_text(changes: list[Change]) -> str:
@@ -353,10 +771,10 @@ def _layout_text(changes: list[Change]) -> str:
     for change in changes:
         axis = "dòng" if change.kind in {ChangeKind.ROW_HIDDEN, ChangeKind.ROW_HEIGHT} else "cột"
         if change.kind in {ChangeKind.ROW_HIDDEN, ChangeKind.COL_HIDDEN}:
-            parts.append(f"{'ẩn' if change.after == 'ẩn' else 'hiện'} {axis} {change.range}")
+            parts.append(f"{'ẩn' if change.after == 'ẩn' else 'hiện'} {axis} {_span(change.range or '')}")
         else:
             size = "chiều cao" if axis == "dòng" else "độ rộng"
-            parts.append(f"đổi {size} {axis} {change.range} thành {change.after}")
+            parts.append(f"đổi {size} {axis} {_span(change.range or '')} thành {change.after}")
     text = "; ".join(parts)
     return text[:1].upper() + text[1:] + "."
 

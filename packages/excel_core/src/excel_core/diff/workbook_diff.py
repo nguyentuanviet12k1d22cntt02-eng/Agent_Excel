@@ -387,6 +387,11 @@ def pair_request(starter_path: Path | str, solution_path: Path | str) -> ReadReq
         if ws.title in starter.sheetnames:
             rng = rng.union(parse_range(used_range(starter[ws.title])))
         ranges.append(RangeRequest(ws.title, str(rng), CELL_GROUPS))
+        # Ẩn/kích thước dòng, cột được kiểm ở dòng 1 và cột A (`line_range` của điều kiện dòng/cột): đọc thêm
+        # nhóm cấu trúc ở đó khi vùng đang dùng không bắt đầu từ A1, để gợi ý điều kiện chấm được
+        for edge in (CellRange(rng.min_col, 1, rng.max_col, 1), CellRange(1, rng.min_row, 1, rng.max_row)):
+            if not rng.contains(edge):
+                ranges.append(RangeRequest(ws.title, str(edge), frozenset({PropertyGroup.STRUCTURE})))
         sheets.append(SheetRequest(ws.title, SHEET_GROUPS))
     return ReadRequest(tuple(ranges), tuple(sheets))
 
