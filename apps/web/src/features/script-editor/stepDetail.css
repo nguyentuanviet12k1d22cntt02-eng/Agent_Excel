@@ -1941,3 +1941,18 @@ details.node-config__gate-rules[open] > summary {
   padding-left: 20px;
   font-size: 0.875rem;
 }
+
+/* Chạy thử trên Excel (GĐ8 bước 8.3) */
+.preview-runs {
+  display: grid;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.preview-runs__list {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding-left: 20px;
+  font-size: 0.875rem;
+}

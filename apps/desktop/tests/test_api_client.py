@@ -34,6 +34,8 @@ class FakeBackend:
             return httpx.Response(200, json={"email": "gv@tdmu.edu.vn", "role": "teacher"})
         if path == "/exercises/e1/original-starter-file":
             return httpx.Response(200, content=b"PK-file-de")
+        if path == "/scripts/v1/preview-runs" and request.method == "POST":
+            return httpx.Response(201, json={"id": "r1", **json.loads(request.content)})
         if path == "/scripts/v1/preview-bundle":
             return httpx.Response(200, json={"version_id": "v1", "content": {}, "references": {}})
         return httpx.Response(404, json={"code": "not_found", "message": "Không tìm thấy"})
@@ -82,3 +84,19 @@ def test_network_error_is_explained():
     api = ApiClient("http://may-chu:8000", transport=httpx.MockTransport(refuse))
     with pytest.raises(ApiError, match="Không kết nối được máy chủ http://may-chu:8000"):
         api.login("gv@tdmu.edu.vn", "matkhau123")
+
+
+def test_record_preview_run_posts_the_payload():
+    backend = FakeBackend()
+    api = client(backend)
+    api.login("gv@tdmu.edu.vn", "matkhau123")
+    payload = {
+        "started_at": "2026-12-02T08:00:00+00:00",
+        "finished_at": "2026-12-02T08:10:00+00:00",
+        "results": {"finished": True, "steps": [], "global_checks": []},
+    }
+    saved = api.record_preview_run("v1", payload)
+    assert saved["id"] == "r1"
+    sent = backend.requests[-1]
+    assert (sent.method, sent.url.path) == ("POST", "/api/v1/scripts/v1/preview-runs")
+    assert json.loads(sent.content) == payload

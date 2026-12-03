@@ -96,6 +96,10 @@ class ApiClient:
     def preview_bundle(self, version_id: str) -> Mapping[str, Any]:
         return self.get(f"/scripts/{version_id}/preview-bundle")
 
+    def record_preview_run(self, version_id: str, payload: Mapping[str, Any]) -> Mapping[str, Any]:
+        """Gửi kết quả một lần chạy thử (GĐ8 bước 8.3) để Web biết khối nào đã được kiểm trên Excel."""
+        return self._send("POST", f"/scripts/{version_id}/preview-runs", json=dict(payload)).json()
+
     def download_original_starter(self, exercise_id: str, target: Path) -> Path:
         response = self._send("GET", f"/exercises/{exercise_id}/original-starter-file")
         target.parent.mkdir(parents=True, exist_ok=True)

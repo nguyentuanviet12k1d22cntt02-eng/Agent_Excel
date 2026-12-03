@@ -100,6 +100,48 @@ class DraftSelfCheckOut(BaseModel):
     counts: dict[str, int] = Field(default_factory=dict, description="Số điều kiện theo trạng thái")
 
 
+class PreviewCheckResult(BaseModel):
+    index: int = Field(ge=0)
+    type: str = Field(max_length=40)
+    status: Literal["passed", "failed", "not_evaluable", "not_reached"] = Field(
+        description="passed: đã đạt trên Excel ít nhất một lần; not_reached: chưa chấm tới"
+    )
+    path: str | None = Field(None, description="Chỉ khi đọc: vị trí trong tài liệu soạn của phiên bản")
+    block_id: str | None = Field(None, description="Chỉ khi đọc: khối sinh ra điều kiện")
+
+
+class PreviewStepResult(BaseModel):
+    step_id: str = Field(max_length=40)
+    status: Literal["passed", "failed", "not_reached"]
+    checks: list[PreviewCheckResult] = Field(default_factory=list, max_length=100)
+    path: str | None = Field(None, description="Chỉ khi đọc: vị trí bước trong tài liệu soạn")
+
+
+class PreviewRunResults(BaseModel):
+    finished: bool = Field(description="Đã làm hết các bước")
+    steps: list[PreviewStepResult] = Field(max_length=60)
+    global_checks: list[PreviewCheckResult] = Field(default_factory=list, max_length=40)
+
+
+class PreviewRunCreate(BaseModel):
+    started_at: datetime
+    finished_at: datetime
+    excel_build: str | None = Field(None, max_length=40)
+    ui_language: str | None = Field(None, max_length=20)
+    results: PreviewRunResults
+
+
+class PreviewRunOut(ApiModel):
+    id: uuid.UUID
+    version_id: uuid.UUID
+    user_id: uuid.UUID | None = None
+    started_at: datetime
+    finished_at: datetime
+    excel_build: str | None = None
+    ui_language: str | None = None
+    results: PreviewRunResults
+
+
 class ScriptDraftFromVersion(BaseModel):
     replace: bool = Field(False, description="Thay bản đang soạn hiện có (nếu có) bằng bản mở từ phiên bản.")
 

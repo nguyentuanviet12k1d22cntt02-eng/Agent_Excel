@@ -78,7 +78,14 @@ def run_preview(app: QApplication, version_id: str | None) -> int:
     session = PreviewSession(bundle["content"], bundle["references"], layout_starter(path, bundle["content"]))
     watcher = ExcelWatcher(path, show_excel=True)
     watcher.set_request(session.read_request())
-    window = PreviewWindow(session, bundle, watcher, OverlayManager(app), settings=settings)
+    window = PreviewWindow(
+        session,
+        bundle,
+        watcher,
+        OverlayManager(app),
+        settings=settings,
+        on_finish=lambda payload: client.record_preview_run(version_id, payload),
+    )
     window.show()
     watcher.start()
     return app.exec()

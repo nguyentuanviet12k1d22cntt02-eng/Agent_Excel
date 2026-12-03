@@ -1651,6 +1651,78 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/scripts/{version_id}/preview-runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                version_id: components["parameters"]["VersionId"];
+            };
+            cookie?: never;
+        };
+        /** Các lần chạy thử phiên bản này trên Excel (mới nhất trước), gắn vào khối của tài liệu soạn */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    version_id: components["parameters"]["VersionId"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Tối đa 50 lần gần nhất; mỗi điều kiện có thêm `path`, `block_id` trong tài liệu soạn */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PreviewRun"][];
+                    };
+                };
+                404: components["responses"]["NotFound"];
+            };
+        };
+        put?: never;
+        /**
+         * Desktop ghi kết quả một lần chạy thử phiên bản này trên Excel
+         * @description GĐ8 bước 8.3. Desktop gửi khi giảng viên đóng cửa sổ gia sư: điều kiện nào đã đạt trên Excel thật, bước nào đã qua, bản Excel và ngôn ngữ giao diện. Bước và điều kiện ghi theo kịch bản chạy (mã bước, vị trí điều kiện).
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    version_id: components["parameters"]["VersionId"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["PreviewRunCreate"];
+                };
+            };
+            responses: {
+                /** @description Đã ghi */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PreviewRun"];
+                    };
+                };
+                404: components["responses"]["NotFound"];
+                422: components["responses"]["Invalid"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/scripts/{version_id}/self-check": {
         parameters: {
             query?: never;
@@ -2675,6 +2747,56 @@ export interface components {
                     severity?: "error" | "info";
                 }[];
             }[];
+        };
+        PreviewCheckResult: {
+            /** @description Vị trí điều kiện trong bước (hoặc trong global_checks) */
+            index: number;
+            type: string;
+            /**
+             * @description passed: đã đạt trên Excel ít nhất một lần; not_reached: chưa chấm tới
+             * @enum {unknown}
+             */
+            status: "passed" | "failed" | "not_evaluable" | "not_reached";
+            /** @description Chỉ khi đọc - vị trí trong tài liệu soạn của phiên bản */
+            path?: string | null;
+            /** @description Chỉ khi đọc - khối sinh ra điều kiện */
+            block_id?: string | null;
+        };
+        PreviewRunResults: {
+            /** @description Đã làm hết các bước */
+            finished: boolean;
+            steps: {
+                step_id: string;
+                /** @enum {unknown} */
+                status: "passed" | "failed" | "not_reached";
+                checks?: components["schemas"]["PreviewCheckResult"][];
+                /** @description Chỉ khi đọc - vị trí bước trong tài liệu soạn */
+                path?: string | null;
+            }[];
+            global_checks?: components["schemas"]["PreviewCheckResult"][];
+        };
+        PreviewRunCreate: {
+            /** Format: date-time */
+            started_at: string;
+            /** Format: date-time */
+            finished_at: string;
+            /** @description Ví dụ 16.0.20326 */
+            excel_build?: string | null;
+            /** @description Ngôn ngữ giao diện Excel, ví dụ en-US, vi-VN */
+            ui_language?: string | null;
+            results: components["schemas"]["PreviewRunResults"];
+        };
+        PreviewRun: {
+            id: components["schemas"]["Id"];
+            version_id: components["schemas"]["Id"];
+            user_id?: components["schemas"]["Id"] | null;
+            /** Format: date-time */
+            started_at: string;
+            /** Format: date-time */
+            finished_at: string;
+            excel_build?: string | null;
+            ui_language?: string | null;
+            results: components["schemas"]["PreviewRunResults"];
         };
         /** @description Chấm thử file bài làm theo bản đang soạn (GĐ8 bước 8.2) */
         DraftTryOut: {

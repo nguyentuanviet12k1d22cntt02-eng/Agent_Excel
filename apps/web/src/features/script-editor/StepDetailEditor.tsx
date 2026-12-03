@@ -89,6 +89,7 @@ export function StepDetailEditor({
   nodes,
   focus,
   checkResults,
+  checkLabel = "Tự kiểm",
   onChangeNodes,
   onDeleteStep,
   diagramHost,
@@ -111,6 +112,8 @@ export function StepDetailEditor({
   issues?: AuthoringIssue[];
   /** Kết quả "Kiểm trên đề và đáp án" theo khối (GĐ8 bước 8.1). */
   checkResults?: Map<string, CheckResult[]>;
+  /** Tiền tố của nhãn kết quả trên thẻ khối ("Tự kiểm", "Trên Excel"). */
+  checkLabel?: string;
   /** Các khối của bước theo thứ tự trên sơ đồ (khối của tài liệu soạn). */
   nodes: StepContentNode[];
   onChangeNodes?: (nodes: StepContentNode[]) => void;
@@ -336,7 +339,7 @@ export function StepDetailEditor({
                                 {problemNodes.has(node.id) && (
                                   <span className="step-process__problem">⚠ Cần sửa</span>
                                 )}
-                                <BlockCheckBadge results={checkResults?.get(node.id)} />
+                                <BlockCheckBadge results={checkResults?.get(node.id)} label={checkLabel} />
                               </>
                             }
                             selected={activeNode?.id === node.id}
@@ -611,7 +614,7 @@ function AddNodeKindDialog({
 }
 
 /** Nhãn kết quả tự kiểm trên thẻ khối: trạng thái nặng nhất và số điều kiện theo trạng thái. */
-function BlockCheckBadge({ results }: { results?: CheckResult[] }) {
+function BlockCheckBadge({ results, label }: { results?: CheckResult[]; label: string }) {
   const state = results ? worstState(results) : undefined;
   if (!results || !state) return null;
   return (
@@ -620,7 +623,7 @@ function BlockCheckBadge({ results }: { results?: CheckResult[] }) {
       data-state={state}
       title={results.map((result) => result.message).join(" · ")}
     >
-      Tự kiểm: {describeCounts(results)}
+      {label}: {describeCounts(results)}
     </span>
   );
 }

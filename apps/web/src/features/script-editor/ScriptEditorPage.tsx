@@ -47,6 +47,7 @@ import {
   selfCheckDraft,
   tryOutDraft,
   useAuthoringDraftQuery,
+  usePreviewRuns,
   useDraftFromVersion,
   useScriptVersion,
   useSheetPreview,
@@ -71,6 +72,8 @@ import { withStepSkills } from "./wholeExercise";
 import { ReferencesPanel } from "./ReferencesPanel";
 import { type DraftSelfCheck, resultsByBlock } from "./selfCheck";
 import { SelfCheckPanel } from "./SelfCheckPanel";
+import { PreviewRunsPanel } from "./PreviewRunsPanel";
+import { excelResults } from "./previewRuns";
 import { type DraftTryOut, TryOutPanel } from "./TryOutPanel";
 import { docReferences, withHintReferences, withStepReferences } from "./references";
 import { useDraftSync } from "./useDraftSync";
@@ -199,7 +202,7 @@ function AuthoringEditor({ exercise, initial }: { exercise: Exercise; initial: A
     ...new Set([doc.exercise.sheet ?? exercise.sheet_name, ...groups.map(({ sheet }) => sheet)]),
   ];
   const errors = issues.filter((issue) => issue.level === "error");
-  const checkResults = useMemo(() => resultsByBlock(selfCheck?.report ?? null), [selfCheck]);
+  const checkResults = useMemo(() => resultsByBlock(selfCheck?.report.results ?? []), [selfCheck]);
   const errorCounts = useMemo(() => errorCountByStep(doc, issues), [doc, issues]);
   const withoutAutoCheck = useMemo(() => stepsWithoutAutoCheck(doc), [doc]);
   const unsaved = status === "dirty" || status === "saving" || status === "error";
@@ -834,6 +837,11 @@ function VersionDiagram({
   const [runningInExcel, setRunningInExcel] = useState(false);
   const [askReplace, setAskReplace] = useState(false);
   const fromVersion = useDraftFromVersion(exercise.id);
+  const runs = usePreviewRuns(version.id);
+  const excelChecks = useMemo(() => resultsByBlock(excelResults(runs.data ?? [])), [runs.data]);
+  const totalChecks =
+    (version.content.global_checks?.length ?? 0) +
+    version.content.steps.reduce((n, step) => n + step.checks.length, 0);
   const activeIndex = script.steps.findIndex(({ id }) => id === selectedId);
   const activeStep = activeIndex >= 0 ? (script.steps[activeIndex] ?? null) : null;
   const preview = useSheetPreview(activeStep ? exercise.id : undefined, "starter", script.exercise.sheet);
@@ -900,6 +908,12 @@ function VersionDiagram({
         {savedRevision !== undefined && <Alert kind="success">Đã lưu thành bản {savedRevision}.</Alert>}
         {!existsError && <ErrorAlert error={fromVersion.error} />}
       </BlockCanvas>
+      <PreviewRunsPanel
+        runs={runs.data}
+        totalChecks={totalChecks}
+        loading={runs.isLoading}
+        error={runs.error}
+      />
       {activeStep && (
         <StepDetailEditor
           exerciseId={exercise.id}
@@ -909,6 +923,8 @@ function VersionDiagram({
           sheets={sheets}
           readOnly
           nodes={nodes}
+          checkResults={excelChecks}
+          checkLabel="Trên Excel"
           onClose={() => setSelectedId(null)}
           diagramHost={detailHost}
         />
