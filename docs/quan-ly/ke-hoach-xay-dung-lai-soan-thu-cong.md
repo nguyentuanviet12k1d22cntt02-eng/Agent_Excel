@@ -228,6 +228,8 @@ Biên dịch tất định: cùng tài liệu ra cùng JSON (sắp khóa ổn đ
 | **9.2** | Sao chép phiên bản sang bài khác; nhập/xuất tài liệu soạn (JSON). Dùng `script-transfer-preview` có sẵn để rà trang tính/vùng lệch, sửa từng chỗ trước khi áp dụng | Fixture: kịch bản của bài A nhập vào bài B lệch trang tính → báo đúng chỗ | — |
 | **9.3** | Gợi ý bước từ diff đề/đáp án (dùng `/script-suggestions` có sẵn) thành khối | Test trên fixtures 0.3 | Tạo được bài từ mẫu và từ diff khi không có LLM |
 
+**Tiến độ GĐ9 (03/12/2026):** 9.1 bảng `script_templates` (migration `0005`: loại `steps`/`script`, tên, mô tả, kỹ năng, tài liệu soạn, số bước, người tạo, lưu trữ) và `GET/POST /script-templates`, `GET/PATCH /script-templates/{id}` (giảng viên nào cũng thấy và dùng được; người tạo hoặc quản trị viên mới sửa, lưu trữ; chỉ kiểm cấu trúc authoring và kích thước, không biên dịch). Trang soạn có **Lưu thành mẫu** (bước đang chọn kèm nguồn bước dùng, hoặc cả bài) và **Dùng mẫu** (tìm theo tên, mô tả, lọc loại; mẫu bước chèn bản sao vào cuối nhóm trang tính đang chọn với mã bước, khối, điều kiện mới, chuyển ô sang trang tính của nhóm, gộp nguồn trùng; mẫu cả bài thay bản đang soạn sau khi hỏi lại, tên và trang tính mặc định theo bài). Hàm `copyStep` dùng chung với Nhân bản bước. Test API (tạo, tìm, lọc, sai cấu trúc báo đúng đường dẫn, quyền sửa, lưu trữ, áp dụng vào bản đang soạn không đổi mẫu), Vitest logic và trang soạn (`feature/T6.11-mau-kich-ban`).
+
 ### Giai đoạn 10 — Nghiệm thu (T8.6, ≈ 5 ngày)
 
 | Bước | Việc | Kiểm thử ngay | Xong khi |

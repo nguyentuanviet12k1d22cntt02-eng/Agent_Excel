@@ -11,6 +11,13 @@ class Role(StrEnum):
     STUDENT = "student"
 
 
+class TemplateKind(StrEnum):
+    """Loại mẫu kịch bản (GĐ9 bước 9.1): một hay vài bước chèn vào bài, hoặc cả bài."""
+
+    STEPS = "steps"
+    SCRIPT = "script"
+
+
 class StudyGroup(StrEnum):
     EXPERIMENTAL = "experimental"
     CONTROL = "control"

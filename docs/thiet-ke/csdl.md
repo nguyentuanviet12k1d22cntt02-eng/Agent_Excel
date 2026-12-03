@@ -21,6 +21,7 @@ erDiagram
     exercises ||--o{ script_drafts : "có bản đang soạn"
     users ||--o{ script_drafts : "soạn"
     script_versions ||--o{ script_preview_runs : "được chạy thử"
+    users ||--o{ script_templates : "tạo mẫu"
     generation_jobs |o--o| script_versions : "tạo ra"
     script_versions |o--o{ script_versions : "sửa từ"
     users ||--o{ practice_sessions : "thực hành"
@@ -102,6 +103,18 @@ erDiagram
         varchar excel_build
         varchar ui_language
         jsonb results
+    }
+    script_templates {
+        uuid id PK
+        varchar kind
+        varchar title
+        text description
+        jsonb skills
+        jsonb authoring
+        int step_count
+        uuid created_by FK
+        timestamptz created_at
+        timestamptz archived_at
     }
     script_drafts {
         uuid exercise_id PK,FK
@@ -203,6 +216,7 @@ Sơ đồ lược bớt một số trường thời gian. `script_drafts` ghi th
 | `script_versions` | **Mỗi revision là một dòng, không sửa đè** | `content` là toàn bộ kịch bản JSON (đã qua lược đồ). `parent_version_id`: revision được sửa từ revision nào → so được AI sinh với giảng viên sửa. `self_check_report`: kết quả tự kiểm 3 tầng |
 | `script_drafts` | Một bản đang soạn cho mỗi cặp bài và giảng viên | `content` chấp nhận nội dung chưa hoàn chỉnh. `edit_token` phát hiện thay đổi từ tab khác và dùng để trả lại cùng revision khi gửi lại yêu cầu tạo phiên bản |
 | `script_preview_runs` | Một lần giảng viên chạy thử một phiên bản trên Excel (GĐ8 bước 8.3) | Desktop ghi khi đóng cửa sổ gia sư: `results` theo kịch bản chạy (bước đã qua, điều kiện đã đạt trên Excel ít nhất một lần), `excel_build`, `ui_language`. Web gắn vào khối khi đọc; bước 8.4 dùng làm bằng chứng gửi duyệt. Xóa theo phiên bản |
+| `script_templates` | Mẫu kịch bản dùng lại giữa các bài (GĐ9 bước 9.1) | `kind`: `steps` (vài bước, chèn bản sao vào bản đang soạn) hoặc `script` (cả bài); `authoring` là tài liệu soạn authoring/1, chỉ kiểm cấu trúc, không biên dịch. Áp dụng mẫu làm trên Web, luôn chép với mã mới nên mẫu gốc không đổi. Không xóa hẳn: `archived_at` ẩn mẫu khỏi danh sách. Người tạo hoặc quản trị viên mới sửa được |
 
 Ràng buộc của `script_versions`:
 - `UNIQUE (exercise_id, revision)`; `revision` tăng dần theo bài.
@@ -240,4 +254,5 @@ Một đợt thực nghiệm: ~60 học viên × ~10 bài × ~150 sự kiện nh
 | `script_versions` | `models/script_version.py` | `services/script_service.py`, `services/publish_service.py` |
 | `script_drafts` | `models/script_draft.py` | `services/script_draft_service.py` |
 | `script_preview_runs` | `models/script_preview_run.py` | `services/preview_run_service.py` |
+| `script_templates` | `models/script_template.py` | `services/template_service.py` |
 | `practice_sessions`, `step_progress`, `event_logs`, `skill_states`, `survey_responses` | `models/practice.py`… | `services/progress_service.py`, `services/report_service.py` |

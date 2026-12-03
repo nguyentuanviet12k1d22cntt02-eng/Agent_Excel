@@ -12,6 +12,8 @@ export const queryKeys = {
   previewRuns: (versionId: string) => ["scripts", versionId, "preview-runs"] as const,
   submissionCheck: (versionId: string) => ["scripts", versionId, "submission-check"] as const,
   scriptDraft: (exerciseId: string) => ["script-drafts", exerciseId] as const,
+  templates: ["script-templates"] as const,
+  templateList: (kind: string, q: string) => ["script-templates", "list", kind, q] as const,
   users: ["users"] as const,
   classes: ["classes"] as const,
 };

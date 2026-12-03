@@ -713,6 +713,73 @@ paths:
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
         "422": { $ref: "#/components/responses/Invalid" }
+  /script-templates:
+    get:
+      tags: [scripts]
+      summary: Danh sách mẫu kịch bản (không kèm nội dung), mới nhất trước
+      description: GĐ9 bước 9.1. Giảng viên nào cũng thấy mọi mẫu; mẫu đã lưu trữ chỉ hiện khi `include_archived`.
+      x-roles: [admin, teacher]
+      parameters:
+        - { name: kind, in: query, schema: { type: string, enum: [steps, script] } }
+        - { name: q, in: query, schema: { type: string, maxLength: 200 }, description: Tìm trong tên và mô tả }
+        - { name: include_archived, in: query, schema: { type: boolean, default: false } }
+      responses:
+        "200":
+          description: Các mẫu
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/ScriptTemplateSummary" } }
+    post:
+      tags: [scripts]
+      summary: Lưu một hay vài bước, hoặc cả bài, thành mẫu
+      description: >-
+        Mẫu là tài liệu soạn authoring/1, chỉ kiểm cấu trúc và kích thước (tối đa 1 MB), không biên dịch: trang
+        tính, vùng ô có thể chưa khớp bài sẽ dùng. Mẫu bước cần ít nhất một bước.
+      x-roles: [admin, teacher]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ScriptTemplateCreate" }
+      responses:
+        "201":
+          description: Đã lưu
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ScriptTemplate" }
+        "422": { $ref: "#/components/responses/Invalid" }
+  /script-templates/{template_id}:
+    parameters:
+      - { name: template_id, in: path, required: true, schema: { $ref: "#/components/schemas/Id" } }
+    get:
+      tags: [scripts]
+      summary: Một mẫu, kèm tài liệu soạn
+      x-roles: [admin, teacher]
+      responses:
+        "200":
+          description: Mẫu
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ScriptTemplate" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    patch:
+      tags: [scripts]
+      summary: Đổi tên, mô tả, kỹ năng; lưu trữ hoặc dùng lại
+      description: Chỉ người tạo mẫu hoặc quản trị viên (403 `template_forbidden`).
+      x-roles: [admin, teacher]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ScriptTemplateUpdate" }
+      responses:
+        "200":
+          description: Mẫu sau khi sửa
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ScriptTemplate" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
   /scripts/{version_id}:
     parameters: [{ $ref: "#/components/parameters/VersionId" }]
     get:
@@ -1583,6 +1650,47 @@ components:
           oneOf:
             - { $ref: "#/components/schemas/SubmissionRecord" }
             - { type: "null" }
+    ScriptTemplateSummary:
+      type: object
+      description: Mẫu kịch bản (GĐ9 bước 9.1), không kèm nội dung
+      required: [id, kind, title, skills, step_count, created_at]
+      properties:
+        id: { $ref: "#/components/schemas/Id" }
+        kind:
+          type: string
+          enum: [steps, script]
+          description: "steps: chèn bản sao các bước vào bản đang soạn; script: bản đang soạn thành bản sao cả bài"
+        title: { type: string }
+        description: { type: [string, "null"] }
+        skills: { type: array, items: { type: string } }
+        step_count: { type: integer }
+        created_by: { oneOf: [{ $ref: "#/components/schemas/Id" }, { type: "null" }] }
+        created_by_name: { type: [string, "null"] }
+        created_at: { type: string, format: date-time }
+        archived_at: { type: [string, "null"], format: date-time }
+    ScriptTemplate:
+      allOf:
+        - { $ref: "#/components/schemas/ScriptTemplateSummary" }
+        - type: object
+          required: [authoring]
+          properties:
+            authoring: { type: object, additionalProperties: true, description: Tài liệu soạn authoring/1 }
+    ScriptTemplateCreate:
+      type: object
+      required: [kind, title, authoring]
+      properties:
+        kind: { type: string, enum: [steps, script] }
+        title: { type: string, minLength: 1, maxLength: 200 }
+        description: { type: [string, "null"], maxLength: 2000 }
+        skills: { type: array, maxItems: 20, items: { type: string, minLength: 1, maxLength: 60 } }
+        authoring: { type: object, additionalProperties: true, description: Tài liệu soạn authoring/1 }
+    ScriptTemplateUpdate:
+      type: object
+      properties:
+        title: { type: string, minLength: 1, maxLength: 200 }
+        description: { type: [string, "null"], maxLength: 2000 }
+        skills: { type: array, maxItems: 20, items: { type: string, minLength: 1, maxLength: 60 } }
+        archived: { type: boolean, description: "true: lưu trữ (ẩn khỏi danh sách); false: dùng lại" }
     PreviewBundle:
       type: object
       required: [version_id, exercise_id, exercise_code, exercise_title, revision, status, content, references]

@@ -1428,3 +1428,102 @@ test("trang phiên bản: các lần chạy thử trên Excel và khối nào đ
     ),
   ).toBeInTheDocument();
 });
+
+// ---------------------------------------------------------------- mẫu kịch bản (GĐ9 bước 9.1)
+
+const TEMPLATE_ID = "77777777-7777-4777-8777-777777777777";
+
+function templateOf(kind: "steps" | "script", title: string, authoring: AuthoringDoc) {
+  return {
+    id: TEMPLATE_ID,
+    kind,
+    title,
+    description: null,
+    skills: [],
+    step_count: flatSteps(authoring).length,
+    created_by: null,
+    created_by_name: "Giảng Viên B",
+    created_at: "2026-12-03T03:00:00Z",
+    archived_at: null,
+    authoring,
+  };
+}
+
+test("lưu bước đang chọn thành mẫu: chỉ bước đó và nguồn bước dùng, tên lấy theo bước", async () => {
+  const { api } = setup();
+  api.on("POST", "/script-templates", (_req, _params, body) =>
+    json(
+      { ...templateOf("steps", "", (body as { authoring: AuthoringDoc }).authoring), ...(body as object) },
+      201,
+    ),
+  );
+  renderApp(COMPOSE);
+  const diagram = await canvas();
+  const user = userEvent.setup();
+  await openStep(diagram, /^1\. Tổng tiền/, 1);
+  await user.click(screen.getByRole("button", { name: "Lưu thành mẫu" }));
+  const dialog = screen.getByRole("dialog", { name: "Lưu thành mẫu" });
+  expect(within(dialog).getByLabelText("Tên mẫu")).toHaveValue("Tổng tiền ngày đầu tiên");
+  await user.click(within(dialog).getByRole("button", { name: "Lưu mẫu" }));
+  expect(await screen.findByText("Đã lưu mẫu “Tổng tiền ngày đầu tiên”.")).toBeInTheDocument();
+  const body = api.callsTo("POST", "/script-templates")[0]?.body as {
+    kind: string;
+    skills: string[];
+    authoring: AuthoringDoc;
+  };
+  expect(body.kind).toBe("steps");
+  expect(stepIds(body.authoring)).toEqual(["s1_first_total"]);
+  expect(body.authoring.references?.map((ref) => ref.id)).toEqual(["ref_task"]);
+  expect(body.skills).toEqual(["formula_basics", "function_math_stat"]);
+});
+
+test("dùng mẫu bước: chèn bản sao vào cuối nhóm với mã mới, mẫu gốc không đổi", async () => {
+  const { api, server } = setup();
+  const source = draftDoc();
+  const authoring: AuthoringDoc = {
+    format: "authoring/1",
+    exercise: { sheet: "Bài 01" },
+    groups: [{ id: "g1", sheet: "Bài 01", steps: [structuredClone(flatSteps(source)[2]!.step)] }],
+  };
+  const template = templateOf("steps", "Dòng tổng cộng", authoring);
+  const original = structuredClone(template);
+  api.on("GET", "/script-templates", [template]);
+  api.on("GET", "/script-templates/:id", () => json(template));
+  renderApp(COMPOSE);
+  await canvas();
+  const user = userEvent.setup();
+  await user.click(screen.getByRole("button", { name: "Dùng mẫu" }));
+  const dialog = screen.getByRole("dialog", { name: "Dùng mẫu" });
+  expect(await within(dialog).findByText("Dòng tổng cộng")).toBeInTheDocument();
+  expect(dialog).toHaveTextContent("1 bước · Giảng Viên B");
+  await user.click(within(dialog).getByRole("button", { name: "Dùng mẫu Dòng tổng cộng" }));
+  expect(await screen.findByText("Đã thêm 1 bước từ mẫu “Dòng tổng cộng”.")).toBeInTheDocument();
+  await saveNow(server, user);
+  const ids = stepIds(server.doc);
+  expect(ids).toEqual(["s1_first_total", "s2_copy_down", "s3_grand_total", "s3_grand_total_2"]);
+  const blocks = flatSteps(server.doc as AuthoringDoc).flatMap(({ step }) => step.blocks.map((b) => b.id));
+  expect(new Set(blocks).size).toBe(blocks.length);
+  expect(template).toEqual(original);
+});
+
+test("dùng mẫu cả bài khi đã có bước: hỏi lại, đồng ý thì bản đang soạn thành bản sao của mẫu", async () => {
+  const { api, server } = setup();
+  const authoring = draftDoc();
+  authoring.groups[0]!.steps = authoring.groups[0]!.steps.slice(0, 1);
+  delete authoring.exercise.title;
+  api.on("GET", "/script-templates", [templateOf("script", "Khung bài SUM", authoring)]);
+  api.on("GET", "/script-templates/:id", () => json(templateOf("script", "Khung bài SUM", authoring)));
+  renderApp(COMPOSE);
+  await canvas();
+  const user = userEvent.setup();
+  await user.click(screen.getByRole("button", { name: "Dùng mẫu" }));
+  await user.click(await screen.findByRole("button", { name: "Dùng mẫu Khung bài SUM" }));
+  const confirm = await screen.findByRole("dialog", { name: "Thay bản đang soạn bằng mẫu?" });
+  await user.click(within(confirm).getByRole("button", { name: "Thay bằng mẫu" }));
+  expect(
+    await screen.findByText("Bản đang soạn đã thành bản sao của mẫu “Khung bài SUM”."),
+  ).toBeInTheDocument();
+  await saveNow(server, user);
+  expect(stepIds(server.doc)).toEqual(["s1_first_total"]);
+  expect(server.doc?.exercise.title).toBe(exercise().title);
+});

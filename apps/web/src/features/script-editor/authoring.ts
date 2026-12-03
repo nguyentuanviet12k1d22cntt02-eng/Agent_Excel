@@ -742,29 +742,38 @@ function uniqueId(base: string, taken: Set<string>, max = 40): string {
   return id;
 }
 
+/** Mã đã dùng trong một tài liệu: chép bước vào đó thì sinh mã mới không trùng. */
+export interface TakenIds {
+  steps: Set<string>;
+  blocks: string[];
+  checks: Set<string>;
+}
+
+export function takenIds(doc: AuthoringDoc): TakenIds {
+  return {
+    steps: new Set(flatSteps(doc).map(({ step }) => step.id)),
+    blocks: allBlockIds(doc),
+    checks: explicitCheckIds(doc),
+  };
+}
+
 /**
- * Nhân bản bước ngay sau bước gốc (cùng nhóm): mã bước, mã khối, mã điều kiện đều mới; Red Flag của bản sao
- * trỏ tới điều kiện của chính bản sao.
+ * Bản sao một bước với mã bước, mã khối, mã điều kiện mới (ghi thêm vào `taken`); Red Flag của bản sao trỏ tới
+ * điều kiện của chính bản sao. Dùng cho Nhân bản và áp dụng mẫu (GĐ9 bước 9.1).
  */
-export function duplicateStep(doc: AuthoringDoc, index: number): { doc: AuthoringDoc; stepId: string } {
-  const steps = flatSteps(doc);
-  const at = steps[index];
-  if (!at || steps.length >= MAX_STEPS) return { doc, stepId: "" };
-  const stepIds = new Set(steps.map(({ step }) => step.id));
-  const checkIds = explicitCheckIds(doc);
-  const blockIds = allBlockIds(doc);
+export function copyStep(step: AuthoringStep, taken: TakenIds): AuthoringStep {
   const renamed = new Map<string, string>(); // mã điều kiện cũ → mới
   const blockMap = new Map<string, string>(); // mã khối cũ → mới
-  for (const block of at.step.blocks) {
-    const id = newBlockId(blockIds);
-    blockIds.push(id);
+  for (const block of step.blocks) {
+    const id = newBlockId(taken.blocks);
+    taken.blocks.push(id);
     blockMap.set(block.id, id);
   }
   const rename = (id: unknown) => {
     if (typeof id !== "string") return id;
     const known = renamed.get(id);
     if (known) return known;
-    const next = uniqueId(id, checkIds);
+    const next = uniqueId(id, taken.checks);
     renamed.set(id, next);
     return next;
   };
@@ -774,7 +783,7 @@ export function duplicateStep(doc: AuthoringDoc, index: number): { doc: Authorin
           typeof check.id === "string" ? { ...check, id: rename(check.id) } : { ...check },
         )
       : list;
-  const blocks = at.step.blocks.map((block) => {
+  const blocks = step.blocks.map((block) => {
     const copy: Record<string, unknown> = { ...structuredClone(block), id: blockMap.get(block.id) };
     if ("criteria" in copy) copy.criteria = withIds(copy.criteria);
     if ("checks" in copy) copy.checks = withIds(copy.checks);
@@ -792,11 +801,19 @@ export function duplicateStep(doc: AuthoringDoc, index: number): { doc: Authorin
   for (const block of blocks) {
     if (block.kind === "checkpoint" && block.uses) block.uses = block.uses.map(retarget);
   }
+  const id = taken.steps.has(step.id) ? uniqueId(step.id, taken.steps) : step.id;
+  taken.steps.add(id);
+  return { ...structuredClone(step), id, blocks };
+}
+
+/** Nhân bản bước ngay sau bước gốc (cùng nhóm), mọi mã đều mới. */
+export function duplicateStep(doc: AuthoringDoc, index: number): { doc: AuthoringDoc; stepId: string } {
+  const steps = flatSteps(doc);
+  const at = steps[index];
+  if (!at || steps.length >= MAX_STEPS) return { doc, stepId: "" };
   const copy: AuthoringStep = {
-    ...structuredClone(at.step),
-    id: uniqueId(at.step.id, stepIds),
+    ...copyStep(at.step, takenIds(doc)),
     title: `${at.step.title ?? ""} (bản sao)`.trim(),
-    blocks,
   };
   const groups = doc.groups.map((group, g) =>
     g === at.group

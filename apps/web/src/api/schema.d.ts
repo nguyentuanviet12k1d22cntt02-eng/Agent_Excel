@@ -1452,6 +1452,150 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/script-templates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Danh sách mẫu kịch bản (không kèm nội dung), mới nhất trước
+         * @description GĐ9 bước 9.1. Giảng viên nào cũng thấy mọi mẫu; mẫu đã lưu trữ chỉ hiện khi `include_archived`.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    kind?: "steps" | "script";
+                    /** @description Tìm trong tên và mô tả */
+                    q?: string;
+                    include_archived?: boolean;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Các mẫu */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ScriptTemplateSummary"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Lưu một hay vài bước, hoặc cả bài, thành mẫu
+         * @description Mẫu là tài liệu soạn authoring/1, chỉ kiểm cấu trúc và kích thước (tối đa 1 MB), không biên dịch: trang tính, vùng ô có thể chưa khớp bài sẽ dùng. Mẫu bước cần ít nhất một bước.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ScriptTemplateCreate"];
+                };
+            };
+            responses: {
+                /** @description Đã lưu */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ScriptTemplate"];
+                    };
+                };
+                422: components["responses"]["Invalid"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/script-templates/{template_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                template_id: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        /** Một mẫu, kèm tài liệu soạn */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    template_id: components["schemas"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Mẫu */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ScriptTemplate"];
+                    };
+                };
+                404: components["responses"]["NotFound"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Đổi tên, mô tả, kỹ năng; lưu trữ hoặc dùng lại
+         * @description Chỉ người tạo mẫu hoặc quản trị viên (403 `template_forbidden`).
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    template_id: components["schemas"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ScriptTemplateUpdate"];
+                };
+            };
+            responses: {
+                /** @description Mẫu sau khi sửa */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ScriptTemplate"];
+                    };
+                };
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+            };
+        };
+        trace?: never;
+    };
     "/scripts/{version_id}": {
         parameters: {
             query?: never;
@@ -2809,6 +2953,49 @@ export interface components {
             /** @description Số lần đã chạy thử phiên bản này trên Excel */
             preview_runs: number;
             submission?: components["schemas"]["SubmissionRecord"] | null;
+        };
+        /** @description Mẫu kịch bản (GĐ9 bước 9.1), không kèm nội dung */
+        ScriptTemplateSummary: {
+            id: components["schemas"]["Id"];
+            /**
+             * @description steps: chèn bản sao các bước vào bản đang soạn; script: bản đang soạn thành bản sao cả bài
+             * @enum {string}
+             */
+            kind: "steps" | "script";
+            title: string;
+            description?: string | null;
+            skills: string[];
+            step_count: number;
+            created_by?: components["schemas"]["Id"] | null;
+            created_by_name?: string | null;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            archived_at?: string | null;
+        };
+        ScriptTemplate: components["schemas"]["ScriptTemplateSummary"] & {
+            /** @description Tài liệu soạn authoring/1 */
+            authoring: {
+                [key: string]: unknown;
+            };
+        };
+        ScriptTemplateCreate: {
+            /** @enum {string} */
+            kind: "steps" | "script";
+            title: string;
+            description?: string | null;
+            skills?: string[];
+            /** @description Tài liệu soạn authoring/1 */
+            authoring: {
+                [key: string]: unknown;
+            };
+        };
+        ScriptTemplateUpdate: {
+            title?: string;
+            description?: string | null;
+            skills?: string[];
+            /** @description true: lưu trữ (ẩn khỏi danh sách); false: dùng lại */
+            archived?: boolean;
         };
         PreviewBundle: {
             version_id: components["schemas"]["Id"];
