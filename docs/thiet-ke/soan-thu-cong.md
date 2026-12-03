@@ -160,7 +160,14 @@ Thêm `authoring` (JSON null). Phiên bản tạo từ trình soạn mới luôn
 
 ### 5.3. Bảng mới ở các giai đoạn sau
 
-`script_preview_runs` (GĐ8) và `script_templates` (GĐ9) theo bảng 2.3 của kế hoạch; thiết kế chi tiết bổ sung vào đây khi tới giai đoạn đó.
+`script_preview_runs` (GĐ8 bước 8.3): xem [csdl.md](csdl.md).
+
+`script_templates` (GĐ9 bước 9.1): mẫu là tài liệu soạn authoring/1, hai loại:
+
+- **Mẫu bước** (`steps`): bước đang chọn trong nhóm trang tính của nó, kèm các nguồn trích dẫn bước dùng (ở bước và ở các cấp gợi ý). Áp dụng: chèn bản sao vào cuối nhóm trang tính đang chọn (chưa chọn thì nhóm của trang tính mặc định, chưa có thì mở nhóm mới); mã bước, mã khối, mã điều kiện đều mới, Red Flag trỏ tới điều kiện của chính bản sao (cùng hàm `copyStep` với Nhân bản bước); ô ở trang tính của mẫu chuyển sang trang tính của nhóm nhận; nguồn trùng mã và trùng nội dung thì dùng chung, trùng mã khác nội dung thì thêm với mã mới. Không chèn quá 30 bước.
+- **Mẫu cả bài** (`script`): toàn bộ bản đang soạn trừ tên bài. Áp dụng: bản đang soạn thành bản sao của mẫu (hỏi lại nếu đã có bước, hoàn tác được), tên bài theo bài đang soạn, khối và điều kiện toàn bài ở trang tính mặc định của mẫu chuyển sang trang tính mặc định của bài.
+
+Backend chỉ kiểm cấu trúc (lược đồ authoring) và kích thước (1 MB), không biên dịch: mẫu tách khỏi bài gốc nên trang tính, vùng ô có thể chưa khớp bài dùng; bộ biên dịch báo lỗi sau khi áp dụng như với mọi bản đang soạn. Rà trang tính, vùng lệch khi đưa kịch bản sang bài khác là bước 9.2. API: `GET/POST /script-templates`, `GET/PATCH /script-templates/{id}` ([openapi.yaml](openapi.yaml)).
 
 ## 6. API
 

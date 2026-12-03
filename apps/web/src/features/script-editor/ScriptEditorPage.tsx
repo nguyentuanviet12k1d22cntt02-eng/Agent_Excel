@@ -74,6 +74,8 @@ import { ReferencesPanel } from "./ReferencesPanel";
 import { type DraftSelfCheck, resultsByBlock } from "./selfCheck";
 import { SelfCheckPanel } from "./SelfCheckPanel";
 import { PreviewRunsPanel } from "./PreviewRunsPanel";
+import { SaveTemplateDialog, UseTemplateDialog } from "./TemplateDialogs";
+import { docFromScriptTemplate, insertTemplateSteps, type Template } from "./templates";
 import { excelResults } from "./previewRuns";
 import { type DraftTryOut, TryOutPanel } from "./TryOutPanel";
 import { docReferences, withHintReferences, withStepReferences } from "./references";
@@ -188,6 +190,9 @@ function AuthoringEditor({ exercise, initial }: { exercise: Exercise; initial: A
   const [tryOut, setTryOut] = useState<{ result: DraftTryOut; doc: AuthoringDoc } | null>(null);
   const [tryingOut, setTryingOut] = useState(false);
   const [tryOutError, setTryOutError] = useState<unknown>(null);
+  // Mẫu kịch bản (GĐ9 bước 9.1)
+  const [templateDialog, setTemplateDialog] = useState<"save" | "use" | null>(null);
+  const [templateNotice, setTemplateNotice] = useState<string | null>(null);
   const problemsRef = useRef<HTMLDivElement | null>(null);
   const leaving = useRef(false);
 
@@ -245,6 +250,33 @@ function AuthoringEditor({ exercise, initial }: { exercise: Exercise; initial: A
       return result.doc;
     });
     if (created) setSelectedId(created);
+  }
+
+  function applyTemplate(template: Template): string | null {
+    if (template.kind === "script") {
+      const next = docFromScriptTemplate(template.authoring, {
+        title: exercise.title,
+        sheet: exercise.sheet_name,
+      });
+      update(() => next);
+      setSelectedId(null);
+      setTemplateNotice(`Bản đang soạn đã thành bản sao của mẫu “${template.title}”.`);
+    } else {
+      const group = activeGroup >= 0 ? activeGroup : undefined;
+      const check = insertTemplateSteps(doc, template.authoring, group);
+      if ("error" in check) return check.error;
+      let created: string[] = [];
+      update((current) => {
+        const result = insertTemplateSteps(current, template.authoring, group);
+        if ("error" in result) return current;
+        created = result.stepIds;
+        return result.doc;
+      });
+      setSelectedId(created[0] ?? null);
+      setTemplateNotice(`Đã thêm ${String(created.length)} bước từ mẫu “${template.title}”.`);
+    }
+    setTemplateDialog(null);
+    return null;
   }
 
   function showProblems() {
@@ -434,6 +466,24 @@ function AuthoringEditor({ exercise, initial }: { exercise: Exercise; initial: A
             </button>
             <button
               type="button"
+              className="btn"
+              disabled={busy || status === "conflict"}
+              onClick={() => setTemplateDialog("use")}
+              title="Thêm bước từ mẫu, hoặc bắt đầu bài từ mẫu cả bài"
+            >
+              Dùng mẫu
+            </button>
+            <button
+              type="button"
+              className="btn"
+              disabled={busy || noSteps}
+              onClick={() => setTemplateDialog("save")}
+              title="Lưu bước đang chọn hoặc cả bài thành mẫu để dùng lại ở bài khác"
+            >
+              Lưu thành mẫu
+            </button>
+            <button
+              type="button"
               className="btn btn--danger"
               disabled={busy || (initial === null && noSteps)}
               onClick={() => setDiscarding(true)}
@@ -489,6 +539,8 @@ function AuthoringEditor({ exercise, initial }: { exercise: Exercise; initial: A
           </Alert>
         )}
         <ErrorAlert error={actionError} />
+        {/* Không dùng Alert (role="status"): trang đã có dòng trạng thái lưu */}
+        {templateNotice && <div className="alert alert--success">{templateNotice}</div>}
         {adding && <ErrorAlert error={preview.error} />}
         <NoAutoCheckNotice
           steps={withoutAutoCheck}
@@ -673,6 +725,25 @@ function AuthoringEditor({ exercise, initial }: { exercise: Exercise; initial: A
         issues={issues.filter((issue) => issue.path.startsWith("/completion"))}
         onChange={update}
       />
+      {templateDialog === "save" && (
+        <SaveTemplateDialog
+          doc={doc}
+          stepIndex={activeIndex}
+          onClose={() => setTemplateDialog(null)}
+          onSaved={(title) => {
+            setTemplateDialog(null);
+            setTemplateNotice(`Đã lưu mẫu “${title}”.`);
+          }}
+        />
+      )}
+      {templateDialog === "use" && (
+        <UseTemplateDialog
+          hasSteps={!noSteps}
+          target={`nhóm trang tính “${groups[activeGroup]?.sheet ?? doc.exercise.sheet ?? exercise.sheet_name}”`}
+          onApply={applyTemplate}
+          onClose={() => setTemplateDialog(null)}
+        />
+      )}
       {adding && (
         <AddStepDialog
           groups={groups}

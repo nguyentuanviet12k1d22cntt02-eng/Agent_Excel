@@ -21,6 +21,7 @@ ERD_TABLES = {
     "script_versions",
     "script_drafts",
     "script_preview_runs",
+    "script_templates",
     "practice_sessions",
     "step_progress",
     "event_logs",

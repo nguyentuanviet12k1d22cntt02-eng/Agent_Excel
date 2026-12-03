@@ -9,10 +9,11 @@ from tutor_backend.api.v1 import (
     exercises,
     scripts,
     sessions,
+    templates,
     textbooks,
     users,
 )
 
 api_router = APIRouter()
-for module in (auth, users, classes, textbooks, exercises, scripts, desktop, sessions):
+for module in (auth, users, classes, textbooks, exercises, scripts, templates, desktop, sessions):
     api_router.include_router(module.router)
