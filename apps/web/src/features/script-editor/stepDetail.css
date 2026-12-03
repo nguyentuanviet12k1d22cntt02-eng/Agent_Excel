@@ -2112,3 +2112,21 @@ details.node-config__gate-rules[open] > summary {
 .transfer-item--warning {
   border-left-color: var(--color-warning);
 }
+
+/* Gợi ý bước từ đề và đáp án (GĐ9 bước 9.3) */
+.suggest-step {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  cursor: pointer;
+}
+
+.suggest-step__changes {
+  display: block;
+  margin-top: 2px;
+  overflow-wrap: anywhere;
+}
+
+.suggest-skipped {
+  margin-top: 12px;
+}

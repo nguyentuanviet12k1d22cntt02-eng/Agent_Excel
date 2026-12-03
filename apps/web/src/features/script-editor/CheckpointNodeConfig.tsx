@@ -21,6 +21,7 @@ import {
 import { ArgumentsField } from "./ArgumentsField";
 import type { NodeField } from "./saveReadiness";
 import { useWorkbookSuggestions } from "./scriptApi";
+import { CHANGE_LABELS } from "./stepSuggestions";
 import {
   type CheckpointNode,
   type VerifyNode,
@@ -847,30 +848,6 @@ function ListField({
     </Field>
   );
 }
-
-const CHANGE_LABELS: Record<string, string> = {
-  value: "Giá trị",
-  formula: "Công thức",
-  number_format: "Định dạng số",
-  font: "Phông chữ",
-  fill: "Màu nền",
-  border: "Viền",
-  alignment: "Căn lề",
-  merged: "Gộp ô",
-  row_hidden: "Ẩn/hiện dòng",
-  col_hidden: "Ẩn/hiện cột",
-  row_height: "Chiều cao dòng",
-  col_width: "Độ rộng cột",
-  autofilter: "Bộ lọc",
-  page_setup: "Trang in",
-  chart: "Biểu đồ",
-  sheet_added: "Thêm trang tính",
-  sheet_removed: "Xóa trang tính",
-  col_inserted: "Chèn cột",
-  col_deleted: "Xóa cột",
-  row_inserted: "Chèn dòng",
-  row_deleted: "Xóa dòng",
-};
 
 /** "Lấy từ đáp án": so file đề với file đáp án trong vùng của cờ, đề xuất tiêu chí đã kiểm trên hai file. */
 function SolutionSuggestions({

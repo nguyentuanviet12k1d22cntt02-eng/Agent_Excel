@@ -23,6 +23,34 @@ class WorkbookSuggestions(BaseModel):
     changes: list[WorkbookChange]
 
 
+class SuggestedChange(BaseModel):
+    sheet: str
+    kind: str
+    range: str | None
+    before: str
+    after: str
+
+
+class StepSuggestion(BaseModel):
+    """Một bước gợi ý từ chỗ khác nhau giữa đề và đáp án (GĐ9 bước 9.3)."""
+
+    sheet: str | None = Field(description="Trang tính của bước; null = trang tính mặc định của bài")
+    task: Literal["sheet", "data", "formula", "sort", "format", "layout", "filter", "chart", "page"]
+    title: str
+    changes: list[SuggestedChange]
+    step: dict[str, Any] = Field(description="Bước của tài liệu soạn authoring/1")
+
+
+class SkippedChange(SuggestedChange):
+    reason: str
+
+
+class StepSuggestions(BaseModel):
+    total_changes: int
+    steps: list[StepSuggestion]
+    skipped: list[SkippedChange]
+
+
 class OperationInput(BaseModel):
     sheet: str = Field(min_length=1, max_length=31)
     operation: dict[str, Any]

@@ -32,6 +32,7 @@ from tutor_backend.schemas.script_authoring import (
     OperationPreviewRequest,
     ScriptTransferPreview,
     ScriptTransferRequest,
+    StepSuggestions,
     WorkbookSuggestions,
 )
 from tutor_backend.services import (
@@ -78,6 +79,14 @@ def script_suggestions(
     return script_authoring_service.workbook_suggestions(
         store, get_exercise(db, exercise_id), sheet=sheet, offset=offset, cell_range=cell_range
     )
+
+
+@router.get(
+    "/exercises/{exercise_id}/step-suggestions",
+    summary="Gợi ý bước của tài liệu soạn từ chênh lệch đề và đáp án (không gọi LLM)",
+)
+def step_suggestions(exercise_id: uuid.UUID, db: DbSession, store: Store, _: Staff) -> StepSuggestions:
+    return script_authoring_service.step_suggestions(store, get_exercise(db, exercise_id))
 
 
 @router.post(

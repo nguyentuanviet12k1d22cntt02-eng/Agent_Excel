@@ -1051,6 +1051,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/exercises/{exercise_id}/step-suggestions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                exercise_id: components["parameters"]["ExerciseId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Gợi ý bước của tài liệu soạn từ chênh lệch đề và đáp án (không gọi LLM)
+         * @description GĐ9 bước 9.3. Mỗi loại việc trên một trang tính thành một bước authoring/1 (công thức: mỗi vùng một bước): Yêu cầu bước, vùng làm bài, Nhập công thức và Sao chép công thức khi có, Kiểm chứng gồm các điều kiện đạt trên đáp án và chưa đạt trên đề. Gợi ý cấp 1–2 để trống. Chèn/xóa dòng/cột, thay đổi trên trang tính đã dời tọa độ và thay đổi không suy ra được điều kiện nằm trong `skipped` kèm lý do.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    exercise_id: components["parameters"]["ExerciseId"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Các bước gợi ý và thay đổi bỏ qua */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["StepSuggestions"];
+                    };
+                };
+                404: components["responses"]["NotFound"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/exercises/{exercise_id}/operation-preview": {
         parameters: {
             query?: never;
@@ -2849,6 +2893,31 @@ export interface components {
                 after: string;
                 checks: components["schemas"]["check"][];
             }[];
+        };
+        SuggestedChange: {
+            sheet: string;
+            kind: string;
+            range: string | null;
+            before: string;
+            after: string;
+        };
+        StepSuggestions: {
+            total_changes: number;
+            steps: {
+                /** @description Trang tính của bước; null = trang tính mặc định của bài */
+                sheet: string | null;
+                /** @enum {string} */
+                task: "sheet" | "data" | "formula" | "sort" | "format" | "layout" | "filter" | "chart" | "page";
+                title: string;
+                changes: components["schemas"]["SuggestedChange"][];
+                /** @description Bước của tài liệu soạn authoring/1 */
+                step: {
+                    [key: string]: unknown;
+                };
+            }[];
+            skipped: (components["schemas"]["SuggestedChange"] & {
+                reason: string;
+            })[];
         };
         ScriptTransferRequest: {
             content: {

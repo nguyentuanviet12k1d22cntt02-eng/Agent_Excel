@@ -511,6 +511,25 @@ paths:
               schema: { $ref: "#/components/schemas/WorkbookSuggestions" }
         "404": { $ref: "#/components/responses/NotFound" }
 
+  /exercises/{exercise_id}/step-suggestions:
+    parameters: [{ $ref: "#/components/parameters/ExerciseId" }]
+    get:
+      tags: [scripts]
+      summary: Gợi ý bước của tài liệu soạn từ chênh lệch đề và đáp án (không gọi LLM)
+      description: >-
+        GĐ9 bước 9.3. Mỗi loại việc trên một trang tính thành một bước authoring/1 (công thức: mỗi vùng một
+        bước): Yêu cầu bước, vùng làm bài, Nhập công thức và Sao chép công thức khi có, Kiểm chứng gồm các điều
+        kiện đạt trên đáp án và chưa đạt trên đề. Gợi ý cấp 1–2 để trống. Chèn/xóa dòng/cột, thay đổi trên
+        trang tính đã dời tọa độ và thay đổi không suy ra được điều kiện nằm trong `skipped` kèm lý do.
+      x-roles: [admin, teacher]
+      responses:
+        "200":
+          description: Các bước gợi ý và thay đổi bỏ qua
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StepSuggestions" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
   /exercises/{exercise_id}/operation-preview:
     parameters: [{ $ref: "#/components/parameters/ExerciseId" }]
     post:
@@ -1503,6 +1522,47 @@ components:
               checks:
                 type: array
                 items: { $ref: "../../schemas/tutor-script/v1/tutor-script.schema.json#/$defs/check" }
+    SuggestedChange:
+      type: object
+      required: [sheet, kind, range, before, after]
+      properties:
+        sheet: { type: string }
+        kind: { type: string }
+        range: { type: [string, "null"] }
+        before: { type: string }
+        after: { type: string }
+    StepSuggestions:
+      type: object
+      required: [total_changes, steps, skipped]
+      properties:
+        total_changes: { type: integer }
+        steps:
+          type: array
+          items:
+            type: object
+            required: [sheet, task, title, changes, step]
+            properties:
+              sheet:
+                type: [string, "null"]
+                description: Trang tính của bước; null = trang tính mặc định của bài
+              task:
+                type: string
+                enum: [sheet, data, formula, sort, format, layout, filter, chart, page]
+              title: { type: string }
+              changes: { type: array, items: { $ref: "#/components/schemas/SuggestedChange" } }
+              step:
+                type: object
+                additionalProperties: true
+                description: Bước của tài liệu soạn authoring/1
+        skipped:
+          type: array
+          items:
+            allOf:
+              - { $ref: "#/components/schemas/SuggestedChange" }
+              - type: object
+                required: [reason]
+                properties:
+                  reason: { type: string }
     ScriptTransferRequest:
       type: object
       required: [content]

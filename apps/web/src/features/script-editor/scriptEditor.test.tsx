@@ -1710,3 +1710,77 @@ test("sao chép phiên bản sang bài khác: chọn bài, trang soạn của b�
   // Đã bỏ state khỏi lịch sử: tải lại trang không mở lại hộp thoại
   await waitFor(() => expect(router.state.location.state).toBeNull());
 });
+
+// ------------------------------------------------ gợi ý bước từ đề và đáp án (GĐ9 bước 9.3)
+
+function suggestedStep(id: string, sheet: string | null, title: string) {
+  return {
+    sheet,
+    task: "data",
+    title,
+    changes: [{ sheet: sheet ?? "Bài 01", kind: "value", range: "C4:C6", before: "trống", after: "số" }],
+    step: {
+      id,
+      title,
+      blocks: [
+        { id: "b000001", kind: "task", text: `${title}.` },
+        { id: "b000002", kind: "range", range: "C4:C6" },
+        {
+          id: "b000003",
+          kind: "verify",
+          criteria: [{ type: "value_equals", range: "C4:C6", expected: { from: "solution" } }],
+        },
+      ],
+    },
+  };
+}
+
+test("gợi ý từ đề/đáp án: bỏ chọn bước không cần, thêm phần còn lại vào đúng nhóm trang tính", async () => {
+  const { api, server } = setup({ draft: null });
+  api.on("GET", "/exercises/:id/step-suggestions", {
+    total_changes: 4,
+    steps: [
+      suggestedStep("s1_data", null, "Nhập số lượng"),
+      suggestedStep("s2_format", "Bài 01", "Tô màu tiêu đề"),
+      suggestedStep("s3_data", "Bài 02", "Nhập bảng giá"),
+    ],
+    skipped: [
+      {
+        sheet: "Bài 02",
+        kind: "row_inserted",
+        range: "5:5",
+        before: "",
+        after: "chèn dòng",
+        reason: "Chèn, xóa dòng/cột: thêm bằng khối Thao tác cấu trúc.",
+      },
+    ],
+  });
+  renderApp(COMPOSE);
+  await canvas();
+  const user = userEvent.setup();
+  await user.click(screen.getByRole("button", { name: "Gợi ý từ đề/đáp án" }));
+  const dialog = within(screen.getByRole("dialog", { name: "Gợi ý bước từ đề và đáp án" }));
+  const list = within(await dialog.findByRole("list", { name: "Bước gợi ý" }));
+  expect(list.getAllByRole("checkbox")).toHaveLength(3);
+  expect(list.getByText("Nhập số lượng").closest("li")).toHaveTextContent("trang “Bài 01” · 1 điều kiện");
+  expect(dialog.getByText("1 thay đổi chưa thành bước")).toBeInTheDocument();
+  await user.click(list.getByRole("checkbox", { name: /Tô màu tiêu đề/ }));
+  await user.click(dialog.getByRole("button", { name: "Thêm 2 bước" }));
+  expect(await screen.findByText(/Đã thêm 2 bước gợi ý từ đề và đáp án/)).toBeInTheDocument();
+  await saveNow(server, user);
+  expect(server.doc?.groups.map((group) => [group.sheet, group.steps.map((step) => step.title)])).toEqual([
+    ["Bài 01", ["Nhập số lượng"]],
+    ["Bài 02", ["Nhập bảng giá"]],
+  ]);
+});
+
+test("đề và đáp án giống nhau thì không có gì để thêm", async () => {
+  const { api } = setup();
+  api.on("GET", "/exercises/:id/step-suggestions", { total_changes: 0, steps: [], skipped: [] });
+  renderApp(COMPOSE);
+  await canvas();
+  await userEvent.setup().click(screen.getByRole("button", { name: "Gợi ý từ đề/đáp án" }));
+  const dialog = within(screen.getByRole("dialog", { name: "Gợi ý bước từ đề và đáp án" }));
+  expect(await dialog.findByText(/không khác nhau/)).toBeInTheDocument();
+  expect(dialog.getByRole("button", { name: "Thêm 0 bước" })).toBeDisabled();
+});

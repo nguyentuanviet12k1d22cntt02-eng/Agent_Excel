@@ -76,6 +76,8 @@ import { type DraftSelfCheck, resultsByBlock } from "./selfCheck";
 import { SelfCheckPanel } from "./SelfCheckPanel";
 import { PreviewRunsPanel } from "./PreviewRunsPanel";
 import { SaveTemplateDialog, UseTemplateDialog } from "./TemplateDialogs";
+import { SuggestStepsDialog } from "./SuggestStepsDialog";
+import { insertSuggestedSteps, type StepSuggestion } from "./stepSuggestions";
 import { CopyToExerciseDialog, TransferDialog } from "./TransferDialogs";
 import { exportFile, parseImport, type TransferSource } from "./transfer";
 import { docFromScriptTemplate, insertTemplateSteps, type Template } from "./templates";
@@ -196,6 +198,8 @@ function AuthoringEditor({ exercise, initial }: { exercise: Exercise; initial: A
   // Mẫu kịch bản (GĐ9 bước 9.1)
   const [templateDialog, setTemplateDialog] = useState<"save" | "use" | null>(null);
   const [templateNotice, setTemplateNotice] = useState<string | null>(null);
+  // Gợi ý bước từ đề và đáp án (GĐ9 bước 9.3)
+  const [suggesting, setSuggesting] = useState(false);
   // Sao chép từ bài khác, nhập/xuất JSON (GĐ9 bước 9.2): trang phiên bản chuyển sang kèm `state.transfer`
   const location = useLocation();
   const [transfer, setTransfer] = useState<TransferSource | null>(
@@ -313,6 +317,24 @@ function AuthoringEditor({ exercise, initial }: { exercise: Exercise; initial: A
     setSelectedId(null);
     setTransfer(null);
     setTemplateNotice(`Bản đang soạn đã thành tài liệu soạn từ ${label}.`);
+  }
+
+  function applySuggestions(items: StepSuggestion[]): string | null {
+    const check = insertSuggestedSteps(doc, items);
+    if ("error" in check) return check.error;
+    let created: string[] = [];
+    update((current) => {
+      const result = insertSuggestedSteps(current, items);
+      if ("error" in result) return current;
+      created = result.stepIds;
+      return result.doc;
+    });
+    setSelectedId(created[0] ?? null);
+    setSuggesting(false);
+    setTemplateNotice(
+      `Đã thêm ${String(created.length)} bước gợi ý từ đề và đáp án. Viết gợi ý cấp 1–2 và sửa lời yêu cầu cho hợp bài.`,
+    );
+    return null;
   }
 
   function showProblems() {
@@ -508,6 +530,15 @@ function AuthoringEditor({ exercise, initial }: { exercise: Exercise; initial: A
               title="Thêm bước từ mẫu, hoặc bắt đầu bài từ mẫu cả bài"
             >
               Dùng mẫu
+            </button>
+            <button
+              type="button"
+              className="btn"
+              disabled={busy || status === "conflict"}
+              onClick={() => setSuggesting(true)}
+              title="Dựng bước từ chỗ khác nhau giữa file đề và file đáp án (không dùng AI)"
+            >
+              Gợi ý từ đề/đáp án
             </button>
             <button
               type="button"
@@ -809,6 +840,14 @@ function AuthoringEditor({ exercise, initial }: { exercise: Exercise; initial: A
           target={`nhóm trang tính “${groups[activeGroup]?.sheet ?? doc.exercise.sheet ?? exercise.sheet_name}”`}
           onApply={applyTemplate}
           onClose={() => setTemplateDialog(null)}
+        />
+      )}
+      {suggesting && (
+        <SuggestStepsDialog
+          exerciseId={exercise.id}
+          defaultSheet={doc.exercise.sheet ?? exercise.sheet_name}
+          onApply={applySuggestions}
+          onClose={() => setSuggesting(false)}
         />
       )}
       {transfer && (

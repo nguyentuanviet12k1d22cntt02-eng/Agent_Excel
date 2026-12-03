@@ -8,6 +8,7 @@ import type { Script, ScriptVersion } from "@/api/types";
 
 import type { AuthoringDoc } from "./authoring";
 import type { DraftSelfCheck } from "./selfCheck";
+import type { StepSuggestion } from "./stepSuggestions";
 import type { TransferPreview as AuthoringTransferPreview } from "./transfer";
 import type { DraftTryOut } from "./TryOutPanel";
 
@@ -43,6 +44,7 @@ export type TransferPreview = Omit<components["schemas"]["ScriptTransferPreview"
   content: Script;
 };
 export type TransferInput = components["schemas"]["ScriptTransferRequest"];
+type SkippedChange = components["schemas"]["StepSuggestions"]["skipped"][number];
 
 export function useWorkbookSuggestions(
   exerciseId: string | undefined,
@@ -65,6 +67,20 @@ export function useWorkbookSuggestions(
     enabled: !!exerciseId,
     staleTime: Infinity,
     placeholderData: keepPreviousData,
+  });
+}
+
+/** Gợi ý bước từ chỗ khác nhau giữa đề và đáp án (GĐ9 bước 9.3); file đề, đáp án không đổi nên giữ mãi. */
+export function useStepSuggestions(exerciseId: string) {
+  return useQuery({
+    queryKey: [...queryKeys.exercise(exerciseId), "step-suggestions"],
+    queryFn: async () =>
+      (await unwrap(
+        api.GET("/exercises/{exercise_id}/step-suggestions", {
+          params: { path: { exercise_id: exerciseId } },
+        }),
+      )) as unknown as { total_changes: number; steps: StepSuggestion[]; skipped: SkippedChange[] },
+    staleTime: Infinity,
   });
 }
 
