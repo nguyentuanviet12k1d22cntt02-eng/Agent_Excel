@@ -535,6 +535,29 @@ paths:
         "404": { $ref: "#/components/responses/NotFound" }
         "422": { $ref: "#/components/responses/Invalid" }
 
+  /exercises/{exercise_id}/authoring-transfer-preview:
+    parameters: [{ $ref: "#/components/parameters/ExerciseId" }]
+    post:
+      tags: [scripts]
+      summary: Rà tài liệu soạn của bài khác (sao chép phiên bản, nhập JSON) trên workbook của bài này
+      description: >-
+        GĐ9 bước 9.2. Không lưu gì: đổi trang tính theo `sheet_map`, sửa từng địa chỉ theo `range_map` (vị trí trong
+        tài liệu soạn), đặt tên bài theo bài này, rồi báo mọi chỗ lệch với file đề, đáp án (trang tính không có,
+        vùng ngoài vùng dữ liệu) tại đúng trường, kèm kết quả biên dịch cho bài này.
+      x-roles: [admin, teacher]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AuthoringTransferRequest" }
+      responses:
+        "200":
+          description: Tài liệu soạn sau khi đổi, các chỗ lệch
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AuthoringTransferPreview" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/Invalid" }
   /exercises/{exercise_id}/script-transfer-preview:
     parameters: [{ $ref: "#/components/parameters/ExerciseId" }]
     post:
@@ -1381,6 +1404,40 @@ components:
           type: object
           description: Số điều kiện theo trạng thái
           additionalProperties: { type: integer }
+    AuthoringTransferRequest:
+      type: object
+      required: [content]
+      properties:
+        content: { type: object, additionalProperties: true, description: Tài liệu soạn authoring/1 của bài nguồn }
+        sheet_map:
+          type: object
+          additionalProperties: { type: string }
+          description: Trang tính của bài nguồn → trang tính của bài này
+        range_map:
+          type: object
+          additionalProperties: { type: string }
+          description: Vị trí địa chỉ trong tài liệu soạn (JSON pointer, như TransferLocation.path) → địa chỉ mới
+    TransferLocation:
+      type: object
+      required: [path, sheet, level, message]
+      properties:
+        path: { type: string, description: Vị trí trường trong tài liệu soạn }
+        block_id: { type: [string, "null"] }
+        sheet: { type: string }
+        range: { type: [string, "null"] }
+        level: { type: string, enum: [error, warning] }
+        message: { type: string }
+    AuthoringTransferPreview:
+      type: object
+      required: [content, source_sheets, starter_sheets, solution_sheets, locations, compiled_ok, issues]
+      properties:
+        content: { type: object, additionalProperties: true, description: Tài liệu soạn sau khi đổi theo bài này }
+        source_sheets: { type: array, items: { type: string } }
+        starter_sheets: { type: array, items: { type: string } }
+        solution_sheets: { type: array, items: { type: string } }
+        locations: { type: array, items: { $ref: "#/components/schemas/TransferLocation" } }
+        compiled_ok: { type: boolean }
+        issues: { type: array, items: { $ref: "#/components/schemas/AuthoringIssue" } }
     AuthoringIssue:
       type: object
       description: Lỗi (chặn lưu thành phiên bản) hoặc cảnh báo của tài liệu soạn, gắn vị trí trong tài liệu.

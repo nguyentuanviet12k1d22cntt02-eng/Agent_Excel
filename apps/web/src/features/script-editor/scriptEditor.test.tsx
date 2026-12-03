@@ -1527,3 +1527,186 @@ test("dùng mẫu cả bài khi đã có bước: hỏi lại, đồng ý thì b
   expect(stepIds(server.doc)).toEqual(["s1_first_total"]);
   expect(server.doc?.exercise.title).toBe(exercise().title);
 });
+
+// ------------------------------------------- sao chép sang bài khác, nhập/xuất JSON (GĐ9 bước 9.2)
+
+const OTHER_ID = "66666666-6666-4666-8666-666666666666";
+const SHEET_B = "2. Bang_Ke_Ban_Hang";
+const MOVED = "/groups/0/steps/0/blocks/1/range";
+
+interface TransferBody {
+  content: AuthoringDoc;
+  sheet_map: Record<string, string>;
+  range_map: Record<string, string>;
+}
+
+/**
+ * Backend rà giả cho bài B (hai trang tính, không có "Bài 01"): chưa đổi trang tính thì lỗi ở trang mở đầu, nhóm
+ * và vùng của khối; đổi rồi thì còn vùng ngoài vùng dữ liệu cho tới khi sửa địa chỉ.
+ */
+function transferServer(api: ReturnType<typeof setup>["api"]) {
+  api.on("POST", "/exercises/:id/authoring-transfer-preview", (_req, _params, raw) => {
+    const body = raw as TransferBody;
+    const target = body.sheet_map["Bài 01"];
+    const content = JSON.parse(
+      target
+        ? JSON.stringify(body.content).replaceAll('"Bài 01"', JSON.stringify(target))
+        : JSON.stringify(body.content),
+    ) as AuthoringDoc;
+    content.exercise.title = "Bài B";
+    const fixed = body.range_map[MOVED];
+    if (fixed) (content.groups[0]!.steps[0]!.blocks[1] as { range: string }).range = fixed;
+    const missing = (path: string, range: string | null) => ({
+      path,
+      sheet: "Bài 01",
+      range,
+      level: "error",
+      message: "Trang tính “Bài 01” không có trong file đề, đáp án của bài này.",
+    });
+    const locations = !target
+      ? [missing("/exercise/sheet", null), missing("/groups/0/sheet", null), missing(MOVED, "F9")]
+      : fixed
+        ? []
+        : [
+            {
+              path: MOVED,
+              sheet: target,
+              range: "F9",
+              level: "warning",
+              message: "F9 ngoài vùng dữ liệu B2:I22.",
+            },
+          ];
+    return {
+      content,
+      source_sheets: ["Bài 01"],
+      starter_sheets: ["1. Thuc_Hanh_Tung_Buoc", SHEET_B],
+      solution_sheets: ["1. Thuc_Hanh_Tung_Buoc", SHEET_B],
+      locations,
+      compiled_ok: true,
+      issues: [],
+    };
+  });
+}
+
+test("nhập JSON của bài khác lệch trang tính: báo đúng từng chỗ, đổi trang tính và sửa địa chỉ rồi mới áp dụng", async () => {
+  const { api, server } = setup();
+  transferServer(api);
+  renderApp(COMPOSE);
+  await canvas();
+  const user = userEvent.setup();
+  const source = draftDoc();
+  await user.upload(
+    screen.getByLabelText("File JSON tài liệu soạn"),
+    new File([JSON.stringify(source)], "bai-a.json", { type: "application/json" }),
+  );
+  const dialog = within(await screen.findByRole("dialog", { name: "Rà trước khi đưa vào bài này" }));
+  expect(dialog.getByText("Nguồn: file “bai-a.json”.", { exact: false })).toBeInTheDocument();
+  const list = within(await dialog.findByRole("list", { name: "Chỗ lệch" }));
+  expect(list.getByText("Trang tính mở đầu của bài")).toBeInTheDocument();
+  expect(list.getByText("Nhóm trang tính 1")).toBeInTheDocument();
+  expect(list.getByText("Bước 1 “Tổng tiền ngày đầu tiên” · khối 2 · vùng")).toBeInTheDocument();
+  expect(dialog.getByText(/3 lỗi, 0 cảnh báo/)).toBeInTheDocument();
+  const apply = dialog.getByRole("button", { name: "Áp dụng vào bản đang soạn" });
+  expect(apply).toBeDisabled();
+
+  // Đổi trang tính: rà lại ngay, còn cảnh báo vùng ngoài vùng dữ liệu
+  await user.selectOptions(dialog.getByLabelText("“Bài 01” của nguồn thành"), SHEET_B);
+  expect(await dialog.findByText(/0 lỗi, 1 cảnh báo/)).toBeInTheDocument();
+  expect(
+    api.callsTo("POST", `/exercises/${EXERCISE_ID}/authoring-transfer-preview`).at(-1)?.body,
+  ).toMatchObject({
+    sheet_map: { "Bài 01": SHEET_B },
+    range_map: {},
+  });
+
+  // Sửa địa chỉ tại chỗ: phải "Kiểm lại" mới áp dụng được
+  const range = dialog.getByLabelText(`Địa chỉ mới (trang “${SHEET_B}”)`);
+  await user.clear(range);
+  await user.type(range, "F12");
+  expect(apply).toBeDisabled();
+  await user.click(dialog.getByRole("button", { name: "Kiểm lại" }));
+  expect(await dialog.findByText("Không còn chỗ lệch", { exact: false })).toBeInTheDocument();
+  expect(
+    api.callsTo("POST", `/exercises/${EXERCISE_ID}/authoring-transfer-preview`).at(-1)?.body,
+  ).toMatchObject({
+    range_map: { [MOVED]: "F12" },
+  });
+
+  await waitFor(() => expect(apply).toBeEnabled());
+  await user.click(apply);
+  const confirm = await screen.findByRole("dialog", { name: "Thay bản đang soạn?" });
+  await user.click(within(confirm).getByRole("button", { name: "Thay bản đang soạn" }));
+  expect(
+    await screen.findByText("Bản đang soạn đã thành tài liệu soạn từ file “bai-a.json”."),
+  ).toBeInTheDocument();
+  await saveNow(server, user);
+  expect(server.doc?.exercise).toMatchObject({ title: "Bài B", sheet: SHEET_B });
+  expect((server.doc?.groups[0]?.steps[0]?.blocks[1] as { range: string }).range).toBe("F12");
+});
+
+test("nhập file không phải tài liệu soạn thì báo lỗi, không mở hộp thoại", async () => {
+  setup();
+  renderApp(COMPOSE);
+  await canvas();
+  const user = userEvent.setup();
+  await user.upload(
+    screen.getByLabelText("File JSON tài liệu soạn"),
+    new File([JSON.stringify(b22)], "kich-ban.json", { type: "application/json" }),
+  );
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    /Không nhập được “kich-ban.json”: Đây là kịch bản chạy/,
+  );
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+});
+
+test("xuất JSON bản đang soạn và bản đã lưu", async () => {
+  setup();
+  const saved = vi.fn<(blob: Blob) => string>(() => "blob:tai-lieu-soan");
+  vi.stubGlobal("URL", Object.assign(URL, { createObjectURL: saved, revokeObjectURL: vi.fn() }));
+  const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => undefined);
+  const view = renderApp(COMPOSE);
+  await canvas();
+  const user = userEvent.setup();
+  await user.click(screen.getByRole("button", { name: "Xuất JSON" }));
+  expect((click.mock.contexts[0] as HTMLAnchorElement).download).toBe("b22-ham-tinh-tong-tai-lieu-soan.json");
+  expect(JSON.parse(await saved.mock.calls[0]![0].text())).toEqual(draftDoc());
+  view.unmount();
+
+  renderApp(`/scripts/${VERSION_ID}`);
+  await user.click(await screen.findByRole("button", { name: "Xuất JSON" }));
+  expect((click.mock.contexts[1] as HTMLAnchorElement).download).toBe(
+    "b22-ham-tinh-tong-ban-1-tai-lieu-soan.json",
+  );
+  click.mockRestore();
+});
+
+test("sao chép phiên bản sang bài khác: chọn bài, trang soạn của bài đó rà tài liệu soạn của phiên bản", async () => {
+  const { api } = setup();
+  transferServer(api);
+  api.on("GET", "/exercises", [
+    exercise(),
+    exercise({ id: OTHER_ID, code: "b09", title: "Bài B", sheet_name: SHEET_B }),
+  ]);
+  api.on("GET", "/exercises/:id", (_req, params) =>
+    params.id === OTHER_ID
+      ? exercise({ id: OTHER_ID, code: "b09", title: "Bài B", sheet_name: SHEET_B })
+      : exercise(),
+  );
+  api.on("GET", "/exercises/:id/script-draft", () => json(null));
+  const { router } = renderApp(`/scripts/${VERSION_ID}`);
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole("button", { name: "Sao chép sang bài khác" }));
+  const picker = within(screen.getByRole("dialog", { name: "Sao chép sang bài khác" }));
+  expect(await picker.findByText("Bài B")).toBeInTheDocument();
+  expect(picker.queryByText(exercise().title)).not.toBeInTheDocument();
+  await user.click(picker.getByRole("button", { name: "Sao chép sang Bài B" }));
+
+  await waitFor(() => expect(router.state.location.pathname).toBe(`/exercises/${OTHER_ID}/compose`));
+  const dialog = within(await screen.findByRole("dialog", { name: "Rà trước khi đưa vào bài này" }));
+  expect(dialog.getByText(/Nguồn: bản 1 của bài “Hàm tính tổng SUM”/)).toBeInTheDocument();
+  expect(await dialog.findByText(/3 lỗi/)).toBeInTheDocument();
+  const call = api.callsTo("POST", `/exercises/${OTHER_ID}/authoring-transfer-preview`)[0];
+  expect((call?.body as TransferBody).content).toEqual(b22Doc);
+  // Đã bỏ state khỏi lịch sử: tải lại trang không mở lại hộp thoại
+  await waitFor(() => expect(router.state.location.state).toBeNull());
+});

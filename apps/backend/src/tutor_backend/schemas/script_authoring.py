@@ -71,3 +71,40 @@ class ScriptTransferPreview(BaseModel):
     solution_sheets: list[str]
     locations: list[WorkbookLocation]
     reference_errors: list[dict[str, str]]
+
+
+class AuthoringTransferRequest(BaseModel):
+    """Đưa tài liệu soạn của bài khác (sao chép phiên bản, nhập file JSON) vào bài này (GĐ9 bước 9.2)."""
+
+    content: dict[str, Any] = Field(description="Tài liệu soạn authoring/1 của bài nguồn")
+    sheet_map: dict[str, str] = Field(
+        default_factory=dict, max_length=200, description="Trang tính của bài nguồn → trang tính của bài này"
+    )
+    range_map: dict[str, str] = Field(
+        default_factory=dict,
+        max_length=2000,
+        description="Sửa từng chỗ: vị trí trong tài liệu soạn (JSON pointer) → địa chỉ mới",
+    )
+
+
+class TransferLocation(BaseModel):
+    path: str = Field(description="Vị trí trường trong tài liệu soạn (sửa bằng range_map nếu là địa chỉ)")
+    block_id: str | None = None
+    sheet: str
+    range: str | None = None
+    level: Literal["error", "warning"]
+    message: str
+
+
+class AuthoringTransferPreview(BaseModel):
+    content: dict[str, Any] = Field(
+        description="Tài liệu soạn đã đổi trang tính, vùng ô, tên bài theo bài này"
+    )
+    source_sheets: list[str]
+    starter_sheets: list[str]
+    solution_sheets: list[str]
+    locations: list[TransferLocation] = Field(description="Chỗ lệch với workbook của bài này")
+    compiled_ok: bool
+    issues: list[dict[str, Any]] = Field(
+        description="Lỗi, cảnh báo khi biên dịch cho bài này (AuthoringIssue)"
+    )

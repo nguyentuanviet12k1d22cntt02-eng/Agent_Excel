@@ -1100,6 +1100,55 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/exercises/{exercise_id}/authoring-transfer-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                exercise_id: components["parameters"]["ExerciseId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Rà tài liệu soạn của bài khác (sao chép phiên bản, nhập JSON) trên workbook của bài này
+         * @description GĐ9 bước 9.2. Không lưu gì: đổi trang tính theo `sheet_map`, sửa từng địa chỉ theo `range_map` (vị trí trong tài liệu soạn), đặt tên bài theo bài này, rồi báo mọi chỗ lệch với file đề, đáp án (trang tính không có, vùng ngoài vùng dữ liệu) tại đúng trường, kèm kết quả biên dịch cho bài này.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    exercise_id: components["parameters"]["ExerciseId"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["AuthoringTransferRequest"];
+                };
+            };
+            responses: {
+                /** @description Tài liệu soạn sau khi đổi, các chỗ lệch */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AuthoringTransferPreview"];
+                    };
+                };
+                404: components["responses"]["NotFound"];
+                422: components["responses"]["Invalid"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/exercises/{exercise_id}/script-transfer-preview": {
         parameters: {
             query?: never;
@@ -2712,6 +2761,42 @@ export interface components {
             counts: {
                 [key: string]: number;
             };
+        };
+        AuthoringTransferRequest: {
+            /** @description Tài liệu soạn authoring/1 của bài nguồn */
+            content: {
+                [key: string]: unknown;
+            };
+            /** @description Trang tính của bài nguồn → trang tính của bài này */
+            sheet_map?: {
+                [key: string]: string;
+            };
+            /** @description Vị trí địa chỉ trong tài liệu soạn (JSON pointer, như TransferLocation.path) → địa chỉ mới */
+            range_map?: {
+                [key: string]: string;
+            };
+        };
+        TransferLocation: {
+            /** @description Vị trí trường trong tài liệu soạn */
+            path: string;
+            block_id?: string | null;
+            sheet: string;
+            range?: string | null;
+            /** @enum {string} */
+            level: "error" | "warning";
+            message: string;
+        };
+        AuthoringTransferPreview: {
+            /** @description Tài liệu soạn sau khi đổi theo bài này */
+            content: {
+                [key: string]: unknown;
+            };
+            source_sheets: string[];
+            starter_sheets: string[];
+            solution_sheets: string[];
+            locations: components["schemas"]["TransferLocation"][];
+            compiled_ok: boolean;
+            issues: components["schemas"]["AuthoringIssue"][];
         };
         /** @description Lỗi (chặn lưu thành phiên bản) hoặc cảnh báo của tài liệu soạn, gắn vị trí trong tài liệu. */
         AuthoringIssue: {
