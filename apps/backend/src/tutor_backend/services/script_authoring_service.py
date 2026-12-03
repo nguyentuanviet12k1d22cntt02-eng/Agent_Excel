@@ -19,6 +19,7 @@ from excel_core.address import (
 )
 from excel_core.authoring import FORMAT, authoring_schema_issues, compile_authoring
 from excel_core.authoring.compile import block_at
+from excel_core.authoring.suggest import suggest_steps_from_files
 from excel_core.diff import LAYOUT_KINDS, Change, ChangeKind, diff_workbooks, pair_request
 from excel_core.procedure import ProcedureError
 from excel_core.readers import full_request, read_workbook
@@ -35,6 +36,10 @@ from tutor_backend.schemas.script_authoring import (
     OperationPreviewRequest,
     ScriptTransferPreview,
     ScriptTransferRequest,
+    SkippedChange,
+    StepSuggestion,
+    StepSuggestions,
+    SuggestedChange,
     TransferLocation,
     WorkbookChange,
     WorkbookLocation,
@@ -124,6 +129,37 @@ def workbook_suggestions(
         sheets=list(dict.fromkeys(change.sheet for change in diff)),
         next_offset=next_offset if next_offset < len(matches) else None,
         changes=rows,
+    )
+
+
+def _change_out(change: Change) -> dict[str, Any]:
+    return {
+        "sheet": change.sheet,
+        "kind": change.kind,
+        "range": change.range,
+        "before": change.before[:250],
+        "after": change.after[:250],
+    }
+
+
+def step_suggestions(store: FileStore, exercise: Exercise) -> StepSuggestions:
+    """Gợi ý bước của tài liệu soạn từ chỗ khác nhau giữa đề và đáp án (GĐ9 bước 9.3), không gọi LLM."""
+    result = suggest_steps_from_files(
+        store.path(exercise.starter_file_path), store.path(exercise.solution_file_path)
+    )
+    return StepSuggestions(
+        total_changes=result.total_changes,
+        steps=[
+            StepSuggestion(
+                sheet=item.sheet,
+                task=item.task.value,
+                title=item.step["title"],
+                changes=[SuggestedChange(**_change_out(change)) for change in item.changes],
+                step=item.step,
+            )
+            for item in result.steps
+        ],
+        skipped=[SkippedChange(**_change_out(item.change), reason=item.reason) for item in result.skipped],
     )
 
 

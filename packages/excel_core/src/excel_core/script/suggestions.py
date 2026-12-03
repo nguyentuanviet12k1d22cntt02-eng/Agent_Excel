@@ -29,6 +29,12 @@ def _candidates(change: Change, solution: WorkbookSnapshot) -> list[Check]:
         ] or [base]
     if kind == ChangeKind.PAGE_SETUP and sheet.page_setup:
         data = sheet.page_setup
+        # Đầu/cuối trang (ví dụ số trang "&P" ở giữa chân trang): mỗi vị trí có chữ một điều kiện
+        texts = [
+            {"type": "header_footer", "position": position, "contains": text[:100]}
+            for position, text in data.header_footer.items()
+            if text.strip()
+        ]
         return [
             {
                 "type": "page_setup",
@@ -47,6 +53,7 @@ def _candidates(change: Change, solution: WorkbookSnapshot) -> list[Check]:
                     if value is not None and value > 0
                 ),
             },
+            *texts,
         ]
     if kind == ChangeKind.CHART:
         return [

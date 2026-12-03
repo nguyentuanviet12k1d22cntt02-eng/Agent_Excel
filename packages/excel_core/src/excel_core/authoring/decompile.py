@@ -248,24 +248,30 @@ def _flow(step: Mapping[str, Any], ids: _BlockIds) -> list[Json]:
 
 
 def _formula_block(block_id: str, item: Mapping[str, Any]) -> Json:
-    """Khối Nhập công thức: tách thành hàm + tham số (vùng, giá trị, biểu thức, hàm con) khi công thức đúng là
-    một lời gọi hàm và dựng lại ra đúng nguyên văn; còn lại giữ nguyên văn `formula`."""
-    block: Json = {"id": block_id, "kind": "formula", "range": item["range"]}
-    formula = item["formula"]
+    block: Json = {
+        "id": block_id,
+        "kind": "formula",
+        "range": item["range"],
+        **formula_fields(item["formula"]),
+    }
+    block["instruction"] = item["text"]
+    return block
+
+
+def formula_fields(formula: str) -> Json:
+    """Phần công thức của khối Nhập công thức: hàm + tham số (vùng, giá trị, biểu thức, hàm con) khi công thức
+    đúng là một lời gọi hàm và dựng lại ra đúng nguyên văn; còn lại giữ nguyên văn `formula`."""
     try:
         calls = function_calls(formula)
     except FormulaError:
         calls = ()
-    split = None
     if len(calls) == 1 and calls[0].complete and formula == f"={calls[0].text}":
         arguments = [_argument_block(argument) for argument in calls[0].arguments]
         if all(argument is not None for argument in arguments):
             candidate = {"function": calls[0].name, "arguments": arguments}
             if f"={call_text(candidate)}" == formula:
-                split = candidate
-    block.update(split or {"formula": formula})
-    block["instruction"] = item["text"]
-    return block
+                return candidate
+    return {"formula": formula}
 
 
 def _argument_block(argument: Any) -> Json | None:
