@@ -36,6 +36,14 @@ def test_format_failure_names_every_category_and_marks_more_cells() -> None:
     assert set(pt.FORMAT_NAMES) >= {"general", "number", "date", "time", "text", "percent", "currency"}
 
 
+def test_value_failure_names_wrong_cells_without_the_answer() -> None:
+    state: Any = SimpleNamespace(
+        result=SimpleNamespace(code="wrong_value", cells=["F7", "F8"], status=CheckStatus.FAILED),
+        check={"type": "value_equals", "range": "F7:F10"},
+    )
+    assert pt.value_failure(state) == "Giá trị chưa đúng ở F7, F8."
+
+
 def test_format_failure_falls_back_to_check_range_without_cells() -> None:
     state: Any = SimpleNamespace(
         result=SimpleNamespace(code="khong_biet", cells=[], status=CheckStatus.FAILED),
@@ -62,3 +70,26 @@ def test_violation_and_feedback_are_none_without_evaluation() -> None:
 def test_hint_button_text_names_next_level_until_the_last() -> None:
     assert pt.hint_button_text(0) == "Xin gợi ý (cấp 1)"
     assert pt.hint_button_text(4) == "Đang hướng dẫn cấp 4"
+
+
+def test_status_lists_wrong_value_cells_but_not_empty_cells() -> None:
+    """Bài 08: gõ SĐT khi ô chưa định dạng Text thì mất số 0 đầu, gia sư nêu ô sai; ô chưa gõ không bị kể."""
+    session: Any = SimpleNamespace(finished=False, question=None, gate=None, changes_in_step=1)
+    wrong: Any = SimpleNamespace(
+        result=SimpleNamespace(code="wrong_value", cells=["F7", "F8"], status=CheckStatus.FAILED),
+        check={"type": "value_equals", "range": "F7:F10"},
+        status=CheckStatus.FAILED,
+    )
+    empty: Any = SimpleNamespace(
+        result=SimpleNamespace(code="empty", cells=["H7"], status=CheckStatus.FAILED),
+        check={"type": "value_equals", "range": "H7:H10"},
+        status=CheckStatus.FAILED,
+    )
+    evaluation: Any = SimpleNamespace(advanced=False, status=CheckStatus.FAILED, checks=[wrong, empty])
+    html = pt.status_html(session, evaluation, "", confirm_shown=False)
+    assert html == "Chưa đạt: gia sư chờ bạn làm tiếp.<br>Giá trị chưa đúng ở F7, F8."
+    # Vừa sang bước, chưa sửa ô nào: ô đề có sẵn chữ mẫu không bị báo sai
+    session.changes_in_step = 0
+    assert (
+        pt.status_html(session, evaluation, "", confirm_shown=False) == "Chưa đạt: gia sư chờ bạn làm tiếp."
+    )

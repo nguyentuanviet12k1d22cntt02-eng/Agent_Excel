@@ -45,6 +45,13 @@ FORMAT_NAMES = {
     "fraction": "Phân số (Fraction)",
 }
 SHOWN_CELLS = 4  # liệt kê tối đa từng này ô chưa đạt, còn lại ghi "và N ô khác"
+# Lỗi giá trị nêu ô sai (không nêu đáp án). Ô còn trống không liệt kê: đó là việc chưa làm, không phải lỗi
+VALUE_FAILURES = {
+    "wrong_value": "Giá trị chưa đúng",
+    "stored_as_text": "Số hoặc ngày đang lưu dạng chữ (nằm bên trái ô)",
+    "wrong_type": "Kiểu dữ liệu chưa đúng",
+}
+VALUE_CHECKS = frozenset({"value_equals", "value_type"})
 
 
 def mascot_order(mark: MarkRect) -> int:
@@ -63,11 +70,19 @@ def format_failure(state: CheckState) -> str:
         expected = ", ".join(FORMAT_NAMES.get(kind, kind) for kind in state.check.get("categories", ()))
         if expected:
             requirement = f"{requirement} ({expected})"
+    return f"{requirement} ở {_cells(state)}."
+
+
+def value_failure(state: CheckState) -> str:
+    """Câu báo ô có giá trị sai cho một điều kiện giá trị chưa đạt."""
+    return f"{VALUE_FAILURES[state.result.code or '']} ở {_cells(state)}."
+
+
+def _cells(state: CheckState) -> str:
     shown = list(state.result.cells[:SHOWN_CELLS])
     rest = len(state.result.cells) - len(shown)
     more = f" và {rest} ô khác" if rest > 0 else ""
-    cells = ", ".join(shown) + more if shown else state.check["range"]
-    return f"{requirement} ở {cells}."
+    return ", ".join(shown) + more if shown else state.check["range"]
 
 
 def revision_text(bundle: Mapping[str, Any], file_name: str | None = None) -> str:
@@ -130,6 +145,13 @@ def status_html(
             if state.check["type"] == "range_selected"
         )
         lines.extend(format_failure(state) for state in failed if state.check["type"] == "number_format")
+        # Chỉ khi học viên đã sửa ô trong bước: ô đề có sẵn chữ mẫu (khác đáp án) chưa phải lỗi của học viên
+        if session.changes_in_step > 0:
+            lines.extend(
+                value_failure(state)
+                for state in failed
+                if state.check["type"] in VALUE_CHECKS and state.result.code in VALUE_FAILURES
+            )
     return "<br>".join(escape(line) for line in lines)
 
 

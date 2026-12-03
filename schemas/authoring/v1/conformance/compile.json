@@ -252,6 +252,141 @@
    }
   },
   {
+   "name": "cung-nut-bam-hai-lan-chi-khoanh-mot-lan",
+   "doc": {
+    "format": "authoring/1",
+    "exercise": {
+     "title": "T",
+     "sheet": "S"
+    },
+    "groups": [
+     {
+      "id": "g1",
+      "sheet": "S",
+      "steps": [
+       {
+        "id": "s1",
+        "title": "Bước 1",
+        "blocks": [
+         {
+          "id": "b000001",
+          "kind": "task",
+          "text": "Làm."
+         },
+         {
+          "id": "b000002",
+          "kind": "range",
+          "range": "A1"
+         },
+         {
+          "id": "b000003",
+          "kind": "ribbon",
+          "control": "Bold",
+          "tab": "TabHome",
+          "label": "In đậm"
+         },
+         {
+          "id": "b000004",
+          "kind": "checkpoint",
+          "criteria": [
+           {
+            "type": "font",
+            "range": "A1",
+            "bold": true
+           }
+          ],
+          "pass_message": "Đã đậm A1."
+         },
+         {
+          "id": "b000005",
+          "kind": "range",
+          "range": "B1"
+         },
+         {
+          "id": "b000006",
+          "kind": "ribbon",
+          "control": "Bold",
+          "tab": "TabHome",
+          "label": "In đậm"
+         },
+         {
+          "id": "b000007",
+          "kind": "verify",
+          "criteria": [
+           {
+            "type": "font",
+            "range": "B1",
+            "bold": true
+           }
+          ]
+         }
+        ],
+        "hints": {
+         "1": {
+          "text": "h1"
+         },
+         "2": {
+          "text": "h2"
+         }
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "expect": {
+    "errors": [],
+    "warnings": [],
+    "values": {
+     "/steps/0/targets": {
+      "cells": [
+       {
+        "range": "A1",
+        "role": "target"
+       },
+       {
+        "range": "B1",
+        "role": "target"
+       }
+      ],
+      "ui": [
+       {
+        "tab": "TabHome",
+        "control": "Bold",
+        "label": "In đậm"
+       }
+      ]
+     },
+     "/steps/0/hints/2/highlight": [
+      {
+       "cells": {
+        "range": "A1",
+        "role": "target"
+       }
+      },
+      {
+       "cells": {
+        "range": "B1",
+        "role": "target"
+       }
+      },
+      {
+       "ui": {
+        "tab": "TabHome",
+        "control": "Bold"
+       }
+      }
+     ],
+     "/steps/0/hints/3/actions": [
+      "Chọn vùng A1.",
+      "Bấm In đậm.",
+      "Chọn vùng B1.",
+      "Bấm In đậm."
+     ]
+    }
+   }
+  },
+  {
    "name": "red-flag-truoc-thao-tac",
    "doc": {
     "format": "authoring/1",

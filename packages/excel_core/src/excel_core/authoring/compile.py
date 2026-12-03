@@ -558,7 +558,8 @@ class _StepCompiler:
             self.parent.error(Code.CONTROL_INVALID, f"{path}/tab", f"Mã thẻ {tab!r} không hợp lệ.")
             return
         label = _text(block.get("label"))
-        if in_targets:
+        # Cùng một nút bấm nhiều lần trong luồng (mở Format Cells cho từng vùng): mục tiêu chỉ cần một lần
+        if in_targets and not any(ui["control"] == control and ui.get("tab", "") == tab for ui in self.ui):
             target: Json = {
                 **({"tab": tab} if tab else {}),
                 "control": control,
