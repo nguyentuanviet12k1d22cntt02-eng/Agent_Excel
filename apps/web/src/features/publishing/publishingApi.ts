@@ -6,6 +6,8 @@ import { queryKeys } from "@/api/queryKeys";
 import type { ScriptVersion, ScriptVersionSummary } from "@/api/types";
 import { saveBlob } from "@/lib/download";
 
+import type { SubmissionCheck } from "./submission";
+
 export function useScriptVersions(exerciseId: string) {
   return useQuery({
     queryKey: queryKeys.scriptVersions(exerciseId),
@@ -15,13 +17,26 @@ export function useScriptVersions(exerciseId: string) {
   });
 }
 
-export type ReviewAction = "submit" | "approve" | "reject" | "publish";
+/** Điều kiện gửi duyệt và bằng chứng cho người duyệt (GĐ8 bước 8.4); chỉ đọc, chạy tầng 3 trên file. */
+export function useSubmissionCheck(versionId: string, enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.submissionCheck(versionId),
+    queryFn: (): Promise<SubmissionCheck> =>
+      unwrap(
+        api.GET("/scripts/{version_id}/submission-check", { params: { path: { version_id: versionId } } }),
+      ),
+    enabled: !!versionId && enabled,
+  });
+}
 
-function callAction(versionId: string, action: ReviewAction, note: string | undefined) {
+export type ReviewAction = "submit" | "approve" | "reject" | "publish";
+export type Waiver = { key: string; note: string };
+
+function callAction(versionId: string, action: ReviewAction, note: string | undefined, waivers?: Waiver[]) {
   const params = { path: { version_id: versionId } };
   switch (action) {
     case "submit":
-      return unwrap(api.POST("/scripts/{version_id}/submit", { params }));
+      return unwrap(api.POST("/scripts/{version_id}/submit", { params, body: { waivers: waivers ?? [] } }));
     case "approve":
       return unwrap(api.POST("/scripts/{version_id}/approve", { params }));
     case "reject":
@@ -35,8 +50,8 @@ function callAction(versionId: string, action: ReviewAction, note: string | unde
 export function useReviewAction(version: { id: string; exercise_id: string }) {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: ({ action, note }: { action: ReviewAction; note?: string }) =>
-      callAction(version.id, action, note),
+    mutationFn: ({ action, note, waivers }: { action: ReviewAction; note?: string; waivers?: Waiver[] }) =>
+      callAction(version.id, action, note, waivers),
     onSuccess: (summary: ScriptVersionSummary) => {
       client.setQueryData<ScriptVersion>(queryKeys.script(version.id), (current) =>
         current ? { ...current, ...summary } : current,
@@ -45,7 +60,7 @@ export function useReviewAction(version: { id: string; exercise_id: string }) {
       void client.invalidateQueries({ queryKey: ["scripts"] });
       return client.invalidateQueries({ queryKey: queryKeys.exercise(version.exercise_id) });
     },
-    // Gửi duyệt bị chặn vì tự kiểm thì Backend đã lưu báo cáo mới: lấy lại để hiện đúng lỗi
+    // Gửi duyệt bị chặn thì Backend đã lưu báo cáo mới: lấy lại phiên bản và điều kiện gửi duyệt
     onError: () => client.invalidateQueries({ queryKey: queryKeys.script(version.id) }),
   });
 }

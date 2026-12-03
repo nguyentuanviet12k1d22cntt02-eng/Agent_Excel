@@ -12,6 +12,7 @@ import { Loading } from "@/components/Loading";
 import { Modal } from "@/components/Modal";
 import { useExercise } from "@/features/materials/materialsApi";
 import { ReviewActions } from "@/features/publishing/ReviewActions";
+import { SubmissionEvidence } from "@/features/publishing/SubmissionEvidence";
 import { clearLegacyEditorStorage } from "@/lib/legacyEditorStorage";
 
 import { AddStepDialog } from "./AddStepDialog";
@@ -842,6 +843,7 @@ function VersionDiagram({
   const totalChecks =
     (version.content.global_checks?.length ?? 0) +
     version.content.steps.reduce((n, step) => n + step.checks.length, 0);
+  const stepRefs = useMemo(() => script.steps.map(({ id, title }) => ({ id, title })), [script.steps]);
   const activeIndex = script.steps.findIndex(({ id }) => id === selectedId);
   const activeStep = activeIndex >= 0 ? (script.steps[activeIndex] ?? null) : null;
   const preview = useSheetPreview(activeStep ? exercise.id : undefined, "starter", script.exercise.sheet);
@@ -889,6 +891,8 @@ function VersionDiagram({
               version={version}
               exercise={exercise}
               withoutAutoCheck={stepsWithoutAutoCheck(authoring)}
+              steps={stepRefs}
+              onOpenStep={setSelectedId}
             />
             <button
               type="button"
@@ -908,6 +912,9 @@ function VersionDiagram({
         {savedRevision !== undefined && <Alert kind="success">Đã lưu thành bản {savedRevision}.</Alert>}
         {!existsError && <ErrorAlert error={fromVersion.error} />}
       </BlockCanvas>
+      {version.status !== "draft" && (
+        <SubmissionEvidence versionId={version.id} steps={stepRefs} onOpenStep={setSelectedId} />
+      )}
       <PreviewRunsPanel
         runs={runs.data}
         totalChecks={totalChecks}

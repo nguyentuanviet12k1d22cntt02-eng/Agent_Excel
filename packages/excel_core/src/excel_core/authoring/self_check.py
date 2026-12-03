@@ -98,7 +98,19 @@ _STEP = re.compile(r"^bước (\S+?):")
 FILE_ERRORS = (SheetNotFoundError, SnapshotMissingError, InvalidFileException, zipfile.BadZipFile, OSError)
 
 
-def _state(outcome: CheckOutcome) -> tuple[CheckState, str]:
+def general_messages(messages: tuple[str, ...]) -> list[str]:
+    """Lỗi, cảnh báo tầng 3 không thuộc riêng một điều kiện (bước đạt sẵn trên đề, Red Flag, quy trình…)."""
+    return [message for message in messages if not _PER_CHECK.match(message)]
+
+
+def step_of(message: str) -> str | None:
+    """Mã bước mà một lỗi, cảnh báo tầng 3 nhắc tới ("bước s1: …"), None nếu nói về cả bài."""
+    match = _STEP.match(message)
+    return match.group(1) if match else None
+
+
+def check_state(outcome: CheckOutcome) -> tuple[CheckState, str]:
+    """Trạng thái tự kiểm một điều kiện kèm lời giải thích (dùng cả khi gửi duyệt, GĐ8 bước 8.4)."""
     solution, starter = outcome.on_solution, outcome.on_starter
     if outcome.type in LIVE_ONLY_TYPES:
         return CheckState.NEEDS_EXCEL, "Chỉ chấm được khi chạy thử trên Excel (Desktop)."
@@ -128,22 +140,19 @@ def _views(
             else f"/steps/{step_index[outcome.step_id]}/checks/{outcome.check_index}"
         )
         path = compiled.authoring_path(v1)
-        state, message = _state(outcome)
+        state, message = check_state(outcome)
         results.append(
             CheckResultView(path, block_at(doc, path), outcome.step_id, outcome.type, state, message)
         )
 
     def step_path(message: str) -> str:
-        match = _STEP.match(message)
-        if match and match.group(1) in step_index:
-            return compiled.authoring_path(f"/steps/{step_index[match.group(1)]}")
-        return ""
+        step = step_of(message)
+        return compiled.authoring_path(f"/steps/{step_index[step]}") if step in step_index else ""
 
     findings = [
         Finding(level, step_path(message), message)
         for level, messages in (("error", report.errors), ("warning", report.warnings))
-        for message in messages
-        if not _PER_CHECK.match(message)
+        for message in general_messages(messages)
     ]
     return results, findings
 

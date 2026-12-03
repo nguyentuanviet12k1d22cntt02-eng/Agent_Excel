@@ -10,6 +10,7 @@ export const queryKeys = {
     ["exercises", "detail", exerciseId, "preview", file, sheet] as const,
   script: (versionId: string) => ["scripts", versionId] as const,
   previewRuns: (versionId: string) => ["scripts", versionId, "preview-runs"] as const,
+  submissionCheck: (versionId: string) => ["scripts", versionId, "submission-check"] as const,
   scriptDraft: (exerciseId: string) => ["script-drafts", exerciseId] as const,
   users: ["users"] as const,
   classes: ["classes"] as const,

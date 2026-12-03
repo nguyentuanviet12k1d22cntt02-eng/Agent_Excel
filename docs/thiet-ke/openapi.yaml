@@ -831,12 +831,39 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/SelfCheckReport" }
+  /scripts/{version_id}/submission-check:
+    parameters: [{ $ref: "#/components/parameters/VersionId" }]
+    get:
+      tags: [scripts]
+      summary: Điều kiện gửi duyệt và bằng chứng cho người duyệt
+      description: >-
+        GĐ8 bước 8.4. Không đổi gì: kiểm tầng 1–2, chạy tầng 3 trên file đề và đáp án, đối chiếu kết quả chạy thử
+        trên Excel của đúng phiên bản này và ghi chú miễn trừ đã lưu ở lần gửi duyệt gần nhất. Mỗi điều kiện,
+        mỗi lỗi tầng 3 không thuộc riêng điều kiện nào là một mục, gắn vào khối của tài liệu soạn.
+      x-roles: [admin, teacher]
+      responses:
+        "200":
+          description: Kết quả kiểm
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SubmissionCheck" }
+        "404": { $ref: "#/components/responses/NotFound" }
   /scripts/{version_id}/submit:
     parameters: [{ $ref: "#/components/parameters/VersionId" }]
     post:
       tags: [scripts]
-      summary: Gửi duyệt (draft → pending_review)
+      summary: Gửi duyệt (draft → pending_review), kèm ghi chú miễn trừ
+      description: >-
+        Chặn (409) khi còn lỗi tầng 1–2 (`self_check_failed`), hoặc còn mục cần ghi chú miễn trừ hay cần chạy thử
+        đạt trên Excel (`submission_blocked`; `errors[].path` là `SubmissionItem.key`). Không gửi `waivers` thì dùng
+        ghi chú đã lưu; gửi rồi thì thay toàn bộ. Gửi được thì lưu báo cáo 3 tầng và ghi chú vào
+        `self_check_report.submission`.
       x-roles: [admin, teacher]
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SubmitRequest" }
       responses:
         "200": { $ref: "#/components/responses/VersionOk" }
         "409": { $ref: "#/components/responses/Conflict" }
@@ -1486,6 +1513,76 @@ components:
                 operations: { type: integer }
                 attempts: { type: integer }
                 issues: { type: array, items: { type: string } }
+        submission: { $ref: "#/components/schemas/SubmissionRecord" }
+    SubmissionRecord:
+      type: object
+      description: Lần gửi duyệt gần nhất (GĐ8 bước 8.4)
+      required: [submitted_at, waivers]
+      properties:
+        submitted_at: { type: string, format: date-time }
+        waivers:
+          type: object
+          description: Khóa mục (SubmissionItem.key) → ghi chú miễn trừ
+          additionalProperties: { type: string }
+    Waiver:
+      type: object
+      required: [key, note]
+      properties:
+        key: { type: string, minLength: 1, maxLength: 600, description: SubmissionItem.key }
+        note: { type: string, maxLength: 1000, description: Lý do vẫn gửi duyệt dù chưa đạt; rỗng là không miễn trừ }
+    SubmitRequest:
+      type: object
+      properties:
+        waivers: { type: array, maxItems: 300, items: { $ref: "#/components/schemas/Waiver" } }
+    SubmissionItem:
+      type: object
+      description: >-
+        Một điều kiện của kịch bản (`check`) hoặc một lỗi tầng 3 không thuộc riêng điều kiện nào (`finding`: bước
+        đạt sẵn trên đề, Red Flag, quy trình).
+      required: [key, kind, path, excel, requirement, message]
+      properties:
+        key:
+          type: string
+          description: Vị trí trong kịch bản chạy (`/steps/0/checks/1`, `/global_checks/0`) hoặc `finding:<lời báo>`
+        kind: { type: string, enum: [check, finding] }
+        path: { type: string, description: Vị trí trong tài liệu soạn; rỗng nếu không gắn được }
+        block_id: { type: [string, "null"] }
+        step_id: { type: [string, "null"] }
+        type: { type: [string, "null"], description: Loại điều kiện }
+        self_check:
+          type: [string, "null"]
+          enum: [passed, failed, needs_excel, no_data, null]
+          description: Trạng thái tầng 3 trên file đề và đáp án
+        excel:
+          type: string
+          enum: [passed, failed, not_run]
+          description: "passed: đạt ở một lần chạy thử bất kỳ của phiên bản này; failed: đã chấm tới mà chưa đạt"
+        requirement:
+          type: string
+          enum: [ok, waived, needs_waiver, needs_preview]
+          description: >-
+            needs_waiver: cần sửa hoặc ghi chú miễn trừ (tầng 3 chưa đạt, không chấm được trên file và chưa đạt trên
+            Excel); needs_preview: chỉ chấm được trên Desktop, cần một lần chạy thử đạt, không miễn trừ được
+        message: { type: string }
+        waiver: { type: [string, "null"] }
+    SubmissionCheck:
+      type: object
+      required: [version_id, ready, schema_ok, blocking, items, warnings, preview_runs]
+      properties:
+        version_id: { $ref: "#/components/schemas/Id" }
+        ready: { type: boolean, description: Đủ điều kiện gửi duyệt với các ghi chú miễn trừ đã lưu }
+        schema_ok: { type: boolean }
+        blocking:
+          type: array
+          items: { type: string }
+          description: Lỗi tầng 1–2 (lược đồ, tham chiếu chéo); phải sửa, không miễn trừ
+        items: { type: array, items: { $ref: "#/components/schemas/SubmissionItem" } }
+        warnings: { type: array, items: { type: string }, description: Nhận xét tầng 3 không chặn }
+        preview_runs: { type: integer, description: Số lần đã chạy thử phiên bản này trên Excel }
+        submission:
+          oneOf:
+            - { $ref: "#/components/schemas/SubmissionRecord" }
+            - { type: "null" }
     PreviewBundle:
       type: object
       required: [version_id, exercise_id, exercise_code, exercise_title, revision, status, content, references]

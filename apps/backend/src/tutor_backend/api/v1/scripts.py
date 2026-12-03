@@ -22,6 +22,8 @@ from tutor_backend.schemas.script import (
     ScriptDraftSelfCheck,
     ScriptVersionOut,
     ScriptVersionSummary,
+    SubmissionCheckOut,
+    SubmitRequest,
 )
 from tutor_backend.schemas.script_authoring import (
     OperationPreviewOut,
@@ -36,6 +38,7 @@ from tutor_backend.services import (
     script_authoring_service,
     script_draft_service,
     script_service,
+    submission_service,
 )
 from tutor_backend.services.exercise_service import get_exercise
 from tutor_backend.services.uploads import read_limited
@@ -276,9 +279,23 @@ def try_out(
     return script_service.try_out(db, store, script_service.get_version(db, version_id), data)
 
 
-@router.post("/scripts/{version_id}/submit", summary="Gửi duyệt (draft → pending_review)")
-def submit(version_id: uuid.UUID, db: DbSession, store: Store, _: Staff) -> ScriptVersionSummary:
-    version = script_service.submit(db, store, script_service.get_version(db, version_id))
+@router.get(
+    "/scripts/{version_id}/submission-check",
+    summary="Điều kiện gửi duyệt và bằng chứng: tầng 1–3, kết quả chạy thử trên Excel, ghi chú miễn trừ",
+)
+def submission_check(version_id: uuid.UUID, db: DbSession, store: Store, _: Staff) -> SubmissionCheckOut:
+    version = script_service.get_version(db, version_id)
+    return SubmissionCheckOut.model_validate(submission_service.submission_check(db, store, version))
+
+
+@router.post(
+    "/scripts/{version_id}/submit", summary="Gửi duyệt (draft → pending_review), kèm ghi chú miễn trừ"
+)
+def submit(
+    version_id: uuid.UUID, db: DbSession, store: Store, _: Staff, body: SubmitRequest | None = None
+) -> ScriptVersionSummary:
+    waivers = body.waiver_map() if body is not None else None
+    version = submission_service.submit(db, store, script_service.get_version(db, version_id), waivers)
     return ScriptVersionSummary.model_validate(version)
 
 

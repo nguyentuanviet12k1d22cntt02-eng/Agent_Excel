@@ -224,7 +224,7 @@ Tầng 1 và 2 chạy ở **cả Backend (trước khi lưu) và Desktop (sau kh
 stateDiagram-v2
     [*] --> draft: AI sinh / giảng viên tạo
     draft --> draft: giảng viên sửa (lưu revision mới)
-    draft --> pending_review: gửi duyệt (đã qua tầng 1–3)
+    draft --> pending_review: gửi duyệt (tầng 1–2; tầng 3 hoặc miễn trừ; chạy thử trên Excel)
     pending_review --> draft: từ chối (kèm góp ý)
     pending_review --> approved: duyệt
     approved --> published: phát hành
@@ -233,6 +233,7 @@ stateDiagram-v2
 ```
 
 - **Mỗi lần lưu là một `revision` mới, không sửa đè.** Giữ được lịch sử "AI sinh gì, giảng viên sửa gì", là dữ liệu cho đánh giá chất lượng kịch bản AI so với giảng viên (đề cương 5.2: tỉ lệ bước phải chỉnh sửa).
+- **Điều kiện gửi duyệt** (GĐ8 bước 8.4, `services/submission_service.py`): qua tầng 1–2; tầng 3 trên file đề và đáp án đạt, hoặc mỗi chỗ chưa đạt (điều kiện không đạt, điều kiện không chấm được trên file mà chưa đạt khi chạy thử, lỗi tầng 3 như bước đạt sẵn trên đề hay Red Flag) có **ghi chú miễn trừ**; điều kiện chỉ chấm được trên Desktop (`range_selected`, `learner_answer`, `printed_to_pdf`, `observation_only`) phải **đạt trên Excel ở một lần chạy thử đúng phiên bản đó** (`script_preview_runs`), không miễn trừ được. Ghi chú lưu ở `self_check_report.submission`; người duyệt xem đủ bằng chứng qua `GET /scripts/{id}/submission-check` trên trang phiên bản.
 - **Mỗi bài tại một thời điểm có tối đa một bản `published`.** Phát hành bản mới thì bản cũ chuyển `archived`.
 - **Phát hành** = Backend nhúng `tutor_exercise_id` vào file đề (openpyxl, thuộc tính tùy chỉnh, T2.3) và mở cho Desktop tải.
 - Desktop lưu bản đã tải kèm `revision`; khi có mạng thì hỏi Backend bản mới nhất (ETag). Phiên học đang dở **giữ nguyên revision cũ** tới khi xong, để nhật ký không bị trộn hai phiên bản.
