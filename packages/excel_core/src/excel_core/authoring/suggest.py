@@ -1,9 +1,11 @@
 """Gợi ý bước từ chỗ khác nhau giữa file đề và file đáp án (GĐ9 bước 9.3), không cần LLM.
 
-Mỗi thay đổi của `diff_workbooks` được xếp vào một loại việc (nhập dữ liệu, công thức, sắp xếp, định dạng,
-dòng/cột, lọc, biểu đồ, trang in, thêm trang tính). Mỗi loại việc trên một trang tính thành một bước của tài
-liệu soạn (công thức: mỗi vùng một bước): khối Yêu cầu bước, vùng làm bài, khối Nhập công thức và Sao chép
-công thức khi có, khối Kiểm chứng chứa điều kiện của `suggest_checks` (đạt trên đáp án, chưa đạt trên đề).
+Mỗi thay đổi của `diff_workbooks` được xếp vào một loại việc (kiểu dữ liệu, nhập dữ liệu, công thức, định
+dạng, sắp xếp, dòng/cột, lọc, biểu đồ, trang in, thêm trang tính). Việc theo vùng ô được gom theo từng bảng
+(dải dòng liền nhau) của trang tính, theo thứ tự kiểu dữ liệu → nhập → công thức → định dạng; mỗi loại
+việc của một bảng thành một bước của tài liệu soạn (công thức: mỗi vùng một bước): khối Yêu cầu bước, vùng
+làm bài, khối Nhập công thức và Sao chép công thức khi có, khối Kiểm chứng chứa điều kiện của
+`suggest_checks` (đạt trên đáp án, chưa đạt trên đề).
 Gợi ý cấp 1–2 để trống cho giảng viên viết; cấp 3–4 bộ biên dịch tự sinh từ khối.
 
 Thay đổi không suy ra được điều kiện, chèn/xóa dòng/cột (cần khối Thao tác cấu trúc) và mọi thay đổi khác
@@ -40,28 +42,44 @@ RANGES_PER_STEP = 10  # mỗi vùng một thao tác "Chọn vùng"; luồng củ
 
 
 class Task(StrEnum):
-    """Loại việc của bước gợi ý, theo thứ tự làm trên một trang tính."""
+    """Loại việc của bước gợi ý."""
 
     SHEET = "sheet"
+    TYPE = "type"  # định dạng kiểu dữ liệu (Text, Date, Number…), làm trước khi nhập
     DATA = "data"
     FORMULA = "formula"
-    SORT = "sort"
     FORMAT = "format"
+    SORT = "sort"
     LAYOUT = "layout"
     FILTER = "filter"
     CHART = "chart"
     PAGE = "page"
 
 
-ORDER = list(Task)
+# Trên một trang tính: các việc theo vùng ô được gom theo từng dải dòng liền nhau (mỗi bảng một cụm bước, theo
+# thứ tự kiểu dữ liệu → nhập → công thức → định dạng), sau đó tới các việc của cả trang tính
+BAND_TASKS = (Task.TYPE, Task.DATA, Task.FORMULA, Task.FORMAT)
+SHEET_TASKS = (Task.SORT, Task.LAYOUT, Task.FILTER, Task.CHART, Task.PAGE)
 FORMAT_KINDS = {
     ChangeKind.FONT: "phông chữ",
     ChangeKind.FILL: "màu nền",
     ChangeKind.BORDER: "đường viền",
     ChangeKind.ALIGNMENT: "căn lề",
-    ChangeKind.NUMBER_FORMAT: "định dạng số",
     ChangeKind.MERGED: "gộp ô",
 }
+CATEGORY_NAMES = {
+    "text": "Text",
+    "date": "Date",
+    "time": "Time",
+    "number": "Number",
+    "percent": "Percentage",
+    "currency": "Currency",
+    "accounting": "Accounting",
+    "scientific": "Scientific",
+    "fraction": "Fraction",
+    "general": "General",
+}
+MAX_LABEL = 40
 CHART_NAMES = {
     "column": "cột",
     "bar": "thanh",
@@ -162,19 +180,54 @@ def suggest_steps(starter: WorkbookSnapshot, solution: WorkbookSnapshot) -> Step
     steps: list[StepSuggestion] = []
     ids = _Ids()
     for sheet in sheets:
-        for task in ORDER:
-            items = buckets.get((sheet, task))
-            if items:
+        if items := buckets.get((sheet, Task.SHEET)):
+            steps += _build(Task.SHEET, sheet, items, sorts, solution, ids)
+        banded = {task: buckets.get((sheet, task), []) for task in BAND_TASKS}
+        bands = _bands([_rows(change) for items in banded.values() for change, _ in items])
+        for first, last in bands:
+            for task in BAND_TASKS:
+                members = [item for item in banded[task] if first <= _rows(item[0])[0] <= last]
+                if not members:
+                    continue
+                built = _build(task, sheet, members, sorts, solution, ids)
+                if len(bands) > 1:  # nhiều bảng trên một trang tính: ghi dải dòng vào tên bước
+                    where = f" (dòng {first}–{last})" if first != last else f" (dòng {first})"
+                    for item in built:
+                        item.step["title"] = (item.step["title"] + where)[:120]
+                steps += built
+        for task in SHEET_TASKS:
+            if items := buckets.get((sheet, task)):
                 steps += _build(task, sheet, items, sorts, solution, ids)
     for extra in steps[MAX_STEPS:]:
         skipped += [SkippedChange(change, TOO_MANY_SKIP) for change in extra.changes]
     return StepSuggestions(tuple(steps[:MAX_STEPS]), tuple(skipped), len(diff.changes))
 
 
+def _rows(change: Change) -> tuple[int, int]:
+    try:
+        area = parse_area(change.range or "")
+    except AddressError:
+        return (1, 1)
+    return (area.min_row, area.max_row)
+
+
+def _bands(spans: list[tuple[int, int]]) -> list[tuple[int, int]]:
+    """Gộp các dải dòng chồng, kề nhau hoặc cách một dòng trống thành dải của từng bảng."""
+    bands: list[tuple[int, int]] = []
+    for first, last in sorted(spans):
+        if bands and first <= bands[-1][1] + 2:
+            bands[-1] = (bands[-1][0], max(bands[-1][1], last))
+        else:
+            bands.append((first, last))
+    return bands
+
+
 def _task_of(change: Change, solution: WorkbookSnapshot) -> Task:
     kind = change.kind
     if kind == ChangeKind.FORMULA:
         return Task.FORMULA
+    if kind == ChangeKind.NUMBER_FORMAT:
+        return Task.TYPE
     if kind in FORMAT_KINDS:
         return Task.FORMAT
     if kind == ChangeKind.AUTOFILTER:
@@ -255,7 +308,13 @@ def _column_label(solution: WorkbookSnapshot, sheet: str | None, area: CellRange
     if sheet not in solution.sheets or area.width != 1 or area.min_row < 2:
         return ""
     header = solution.sheets[sheet].cell(cell_address(area.min_col, area.min_row - 1)).value
-    return f"cột {header.strip()}" if isinstance(header, str) and header.strip() else ""
+    if not isinstance(header, str):
+        return ""
+    # Tiêu đề nhiều dòng (dòng sau là lời dặn trong ngoặc): chỉ lấy dòng đầu; quá dài thì dùng địa chỉ
+    name = " ".join(header.strip().splitlines()[0].split()).rstrip(":").strip() if header.strip() else ""
+    if not name or len(name) > MAX_LABEL:
+        return ""
+    return name[0].lower() + name[1:] if name.casefold().startswith("cột ") else f"cột {name}"
 
 
 def _list(items: Iterable[str]) -> str:
@@ -277,7 +336,7 @@ def _build(
         return [one([change], _formula_step(ids, change, checks, solution)) for change, checks in items]
     if task == Task.SORT and sheet is not None:
         return [one([change for change, _ in items], _sort_step(ids, sheet, sorts[sheet]))]
-    if task in {Task.DATA, Task.FORMAT, Task.LAYOUT}:
+    if task in {Task.TYPE, Task.DATA, Task.FORMAT, Task.LAYOUT}:
         ranged = _ranged_steps(task, sheet, items, solution, ids)
         return [one(changes, step) for changes, step in ranged]
     changes = [change for change, _ in items]
@@ -315,17 +374,25 @@ def _ranged_steps(
         checks: list[Json] = []
         changes: list[Change] = []
         labels: list[str] = []
+        types: list[str] = []
         for address, members in part:
             target, label = _target(address, members[0][0].kind, solution, sheet)
             blocks.append(_range_block(ids, sheet, target, label, in_guide=not blocks))
             labels.append(label or address)
             changes += [change for change, _ in members]
-            checks += [check for _, found in members for check in found]
-        if task == Task.DATA:
+            found = [check for _, more in members for check in more]
+            checks += found
+            categories = [c for check in found for c in check.get("categories", [])]
+            if categories:
+                types.append(f"{label or address} → {CATEGORY_NAMES.get(categories[0], categories[0])}")
+        if task == Task.TYPE:
+            title = "Định dạng kiểu dữ liệu"
+            text = f"Định dạng kiểu dữ liệu trước khi nhập: {'; '.join(types or labels)}."
+        elif task == Task.DATA:
             title, text = "Nhập dữ liệu", f"Nhập dữ liệu vào {_list(labels)} như đáp án."
         elif task == Task.FORMAT:
             aspects = list(dict.fromkeys(FORMAT_KINDS[change.kind] for change in changes))
-            title = "Định dạng " + _list(aspects)
+            title = "Định dạng ô: " + _list(aspects)
             text = f"Định dạng {_list(labels)} như đáp án: {_list(aspects)}."
         else:
             title, text = "Ẩn, đổi kích thước dòng/cột", _layout_text(changes)

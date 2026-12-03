@@ -8,7 +8,7 @@ import json
 from pathlib import Path
 
 import pytest
-from openpyxl import Workbook
+from openpyxl import Workbook, load_workbook
 
 from excel_core.authoring import CheckState, compile_authoring, draft_self_check, draft_try_out
 from excel_core.authoring.suggest import (
@@ -29,7 +29,7 @@ EXPECTED = {
     "cau-truc": [("Cau_truc", Task.LAYOUT)],
     "cong-thuc": [("Bang_luong", Task.FORMULA)] * 3,
     "dia-chi-nhieu-trang": [("Ban_hang", Task.FORMAT), ("Danh_muc", Task.DATA)],
-    "nhap-lieu-dinh-dang": [("Nhap_lieu", Task.DATA), ("Nhap_lieu", Task.FORMAT)],
+    "nhap-lieu-dinh-dang": [("Nhap_lieu", Task.TYPE), ("Nhap_lieu", Task.DATA), ("Nhap_lieu", Task.FORMAT)],
     "quan-sat-tuong-tac": [],
     "sap-xep-loc": [("Nhan_vien", Task.SORT), ("Nhan_vien", Task.FILTER)],
     "trang-in": [("Bao_cao", Task.PAGE)],
@@ -133,10 +133,23 @@ def test_page_setup_changes_become_one_step_with_header_footer():
 
 def test_only_first_range_of_a_step_goes_into_the_flow():
     _, steps = suggested("nhap-lieu-dinh-dang")
-    ranges = [block for block in steps[1].step["blocks"] if block["kind"] == "range"]
-    assert len(ranges) == 5
+    ranges = [block for block in steps[0].step["blocks"] if block["kind"] == "range"]
+    assert [block["range"] for block in ranges] == ["C4:C6", "D4:D6", "E4:E6"]
     assert "in_guide" not in ranges[0]
     assert all(block["in_guide"] is False for block in ranges[1:])
+
+
+def test_data_type_is_formatted_before_entering_data():
+    _, steps = suggested("nhap-lieu-dinh-dang")
+    assert [step.step["title"] for step in steps] == [
+        "Định dạng kiểu dữ liệu",
+        "Nhập dữ liệu",
+        "Định dạng ô: phông chữ, màu nền, đường viền",
+    ]
+    assert steps[0].step["blocks"][0]["text"] == (
+        "Định dạng kiểu dữ liệu trước khi nhập: cột Ngày nhập → Date; cột Số lượng → Number; "
+        "cột Tỉ lệ hao hụt → Percentage."
+    )
 
 
 def _save(path: Path, rows: list[list[object]], *, extra_sheet: str | None = None) -> Path:
@@ -180,3 +193,52 @@ def test_added_sheet_and_many_ranges_are_split(tmp_path: Path):
     doc = result.doc("Bài thử", "Du_lieu")
     assert [group["sheet"] for group in doc["groups"]] == ["Du_lieu"]
     assert compile_authoring(doc, "bai-thu").ok
+
+
+def test_each_table_on_a_sheet_gets_its_own_steps(tmp_path: Path):
+    """Hai bảng cách xa nhau trên một trang tính: mỗi bảng đủ cụm kiểu dữ liệu → nhập, tên bước ghi dải dòng;
+    tiêu đề nhiều dòng chỉ lấy dòng đầu, tiêu đề bắt đầu bằng “Cột” không lặp chữ."""
+    rows: list[list[object]] = [[None] * 3 for _ in range(12)]
+    rows[0] = ["Cột SĐT", None, "Ghi chú\n(gõ thử để thấy mất số 0)"]
+    rows[7] = ["Hệ số:", None, None]
+    starter = _save(tmp_path / "de.xlsx", rows)
+    book = load_workbook(starter)
+    sheet = book["Du_lieu"]
+    for row in (2, 3):
+        sheet.cell(row, 1, f"090{row}").number_format = "@"
+        sheet.cell(row, 3, f"gc {row}")
+    for row in (9, 10):
+        sheet.cell(row, 1, row / 4).number_format = "0.00"
+    book.save(tmp_path / "dap-an.xlsx")
+    result = suggest_steps_from_files(starter, tmp_path / "dap-an.xlsx")
+    assert [(step.task, step.step["title"]) for step in result.steps] == [
+        (Task.TYPE, "Định dạng kiểu dữ liệu (dòng 2–3)"),
+        (Task.DATA, "Nhập dữ liệu (dòng 2–3)"),
+        (Task.TYPE, "Định dạng kiểu dữ liệu (dòng 9–10)"),
+        (Task.DATA, "Nhập dữ liệu (dòng 9–10)"),
+    ]
+    assert result.steps[1].step["blocks"][0]["text"] == "Nhập dữ liệu vào cột SĐT, cột Ghi chú như đáp án."
+    assert (
+        result.steps[2].step["blocks"][0]["text"]
+        == "Định dạng kiểu dữ liệu trước khi nhập: cột Hệ số → Number."
+    )
+    assert compile_authoring(result.doc("Bài thử", "Du_lieu"), "bai-thu").ok
+
+
+def test_hidden_columns_are_suggested_when_the_table_does_not_start_at_a1(tmp_path: Path):
+    """Vùng đang dùng bắt đầu từ B2 (như bài 08): ẩn cột vẫn có điều kiện chấm ở dòng 1."""
+    book = Workbook()
+    sheet = book.active
+    assert sheet is not None
+    sheet.title = "Du_lieu"
+    for row in range(2, 6):
+        for col in range(2, 6):
+            sheet.cell(row, col, f"{row}-{col}")
+    book.save(tmp_path / "de.xlsx")
+    sheet.column_dimensions["D"].hidden = True
+    book.save(tmp_path / "dap-an.xlsx")
+    result = suggest_steps_from_files(tmp_path / "de.xlsx", tmp_path / "dap-an.xlsx")
+    assert result.skipped == ()
+    (step,) = result.steps
+    assert step.task == Task.LAYOUT
+    assert [check["type"] for check in step.step["blocks"][-1]["criteria"]] == ["row_col_hidden"]

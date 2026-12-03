@@ -35,7 +35,7 @@ class StepSuggestion(BaseModel):
     """Một bước gợi ý từ chỗ khác nhau giữa đề và đáp án (GĐ9 bước 9.3)."""
 
     sheet: str | None = Field(description="Trang tính của bước; null = trang tính mặc định của bài")
-    task: Literal["sheet", "data", "formula", "sort", "format", "layout", "filter", "chart", "page"]
+    task: Literal["sheet", "type", "data", "formula", "sort", "format", "layout", "filter", "chart", "page"]
     title: str
     changes: list[SuggestedChange]
     step: dict[str, Any] = Field(description="Bước của tài liệu soạn authoring/1")

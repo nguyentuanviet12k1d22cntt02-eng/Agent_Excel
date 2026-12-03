@@ -62,9 +62,9 @@ export function SuggestStepsDialog({
       }
     >
       <p className="small muted">
-        So file đề với file đáp án của bài: mỗi loại việc trên một trang tính thành một bước, điều kiện kiểm
-        chứng đã thử đạt trên đáp án và chưa đạt trên đề. Bước được thêm vào cuối nhóm trang tính của nó; sau
-        đó viết gợi ý cấp 1–2 và sửa lời yêu cầu cho hợp bài.
+        So file đề với file đáp án của bài: mỗi loại việc của từng bảng thành một bước (định dạng kiểu dữ liệu
+        trước khi nhập), điều kiện kiểm chứng đã thử đạt trên đáp án và chưa đạt trên đề. Bước được thêm vào
+        cuối nhóm trang tính của nó; sau đó viết gợi ý cấp 1–2 và sửa lời yêu cầu cho hợp bài.
       </p>
       <ErrorAlert error={suggestions.error} title="Chưa lấy được gợi ý" />
       {error && <Alert kind="error">{error}</Alert>}

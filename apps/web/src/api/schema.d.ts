@@ -2907,7 +2907,7 @@ export interface components {
                 /** @description Trang tính của bước; null = trang tính mặc định của bài */
                 sheet: string | null;
                 /** @enum {string} */
-                task: "sheet" | "data" | "formula" | "sort" | "format" | "layout" | "filter" | "chart" | "page";
+                task: "sheet" | "type" | "data" | "formula" | "sort" | "format" | "layout" | "filter" | "chart" | "page";
                 title: string;
                 changes: components["schemas"]["SuggestedChange"][];
                 /** @description Bước của tài liệu soạn authoring/1 */
