@@ -170,3 +170,46 @@ class PreviewBundle(BaseModel):
 
 class RejectRequest(BaseModel):
     note: str = Field(min_length=1, max_length=2000)
+
+
+class Waiver(BaseModel):
+    key: str = Field(
+        min_length=1, max_length=600, description="Khóa của mục cần miễn trừ (SubmissionItem.key)"
+    )
+    note: str = Field(max_length=1000, description="Lý do vẫn gửi duyệt dù chưa đạt; rỗng là không miễn trừ")
+
+
+class SubmitRequest(BaseModel):
+    waivers: list[Waiver] = Field(default_factory=list, max_length=300)
+
+    def waiver_map(self) -> dict[str, str]:
+        return {w.key: w.note.strip() for w in self.waivers if w.note.strip()}
+
+
+class SubmissionItemOut(BaseModel):
+    key: str = Field(description="Vị trí trong kịch bản chạy (/steps/0/checks/1), hoặc finding:<lời báo>")
+    kind: Literal["check", "finding"]
+    path: str = Field(description="Vị trí trong tài liệu soạn; rỗng nếu không gắn được")
+    block_id: str | None = None
+    step_id: str | None = None
+    type: str | None = None
+    self_check: Literal["passed", "failed", "needs_excel", "no_data"] | None = None
+    excel: Literal["passed", "failed", "not_run"]
+    requirement: Literal["ok", "waived", "needs_waiver", "needs_preview"]
+    message: str
+    waiver: str | None = None
+
+
+class SubmissionCheckOut(BaseModel):
+    version_id: uuid.UUID
+    ready: bool = Field(description="Đủ điều kiện gửi duyệt với các ghi chú miễn trừ đã lưu")
+    schema_ok: bool
+    blocking: list[str] = Field(
+        description="Lỗi tầng 1–2 (lược đồ, tham chiếu chéo): phải sửa, không miễn trừ"
+    )
+    items: list[SubmissionItemOut]
+    warnings: list[str] = Field(description="Nhận xét tầng 3 không chặn (độ phủ diff, chữ gợi ý…)")
+    preview_runs: int = Field(description="Số lần đã chạy thử phiên bản này trên Excel")
+    submission: dict[str, Any] | None = Field(
+        None, description="Lần gửi duyệt gần nhất: submitted_at, waivers (khóa → ghi chú)"
+    )

@@ -2,8 +2,9 @@
 
 - Mỗi lần lưu là một revision mới, không sửa đè; nội dung bản đã duyệt/phát hành không bao giờ đổi.
 - Trạng thái: draft → pending_review → approved → published → archived; từ chối: pending_review → draft.
-- Gửi duyệt chỉ cần qua tầng 1–2 (lược đồ, tham chiếu chéo). Web chỉ soạn quy trình; tự kiểm trên file
-  (tầng 3) không chạy khi lưu hay gửi duyệt, chỉ chạy khi gọi tay `/self-check`.
+- Lưu chỉ cần qua tầng 1–2 (lược đồ, tham chiếu chéo); tự kiểm trên file (tầng 3) không chạy khi lưu.
+- Gửi duyệt (GĐ8 bước 8.4) cần thêm tầng 3 đạt hoặc có ghi chú miễn trừ, và điều kiện chỉ chấm được trên
+  Desktop đã đạt khi chạy thử trên Excel: xem `submission_service`.
 """
 
 import tempfile
@@ -116,7 +117,7 @@ def full_report(content: dict[str, Any], starter: Path, solution: Path) -> tuple
     return report, blocking
 
 
-def _exercise_files(store: FileStore, exercise: Exercise) -> tuple[Path, Path]:
+def exercise_files(store: FileStore, exercise: Exercise) -> tuple[Path, Path]:
     return store.path(exercise.starter_file_path), store.path(exercise.solution_file_path)
 
 
@@ -180,7 +181,7 @@ def try_out(db: Session, store: FileStore, version: ScriptVersion, data: bytes) 
         current = Path(folder) / "bai-lam.xlsx"
         current.write_bytes(data)
         try:
-            report = grade_files(version.content, current, *_exercise_files(store, exercise))
+            report = grade_files(version.content, current, *exercise_files(store, exercise))
         except (InvalidFileException, zipfile.BadZipFile, KeyError, ValueError) as exc:
             raise InvalidError(
                 "Không đọc được file bài làm",
@@ -213,7 +214,10 @@ def refresh_report(db: Session, store: FileStore, version: ScriptVersion) -> dic
     exercise = db.get(Exercise, version.exercise_id)
     if exercise is None:
         raise NotFoundError("Không tìm thấy bài tập", code="exercise_not_found")
-    report, _ = full_report(version.content, *_exercise_files(store, exercise))
+    report, _ = full_report(version.content, *exercise_files(store, exercise))
+    submission = (version.self_check_report or {}).get("submission")
+    if submission is not None:
+        report["submission"] = submission  # giữ ghi chú miễn trừ của lần gửi duyệt
     version.self_check_report = report
     db.commit()
     return report
@@ -227,21 +231,6 @@ def transition(version: ScriptVersion, action: str) -> ScriptStatus:
             code="invalid_transition",
         )
     return target
-
-
-def submit(db: Session, store: FileStore, version: ScriptVersion) -> ScriptVersion:
-    target = transition(version, "submit")
-    report, blocking = validation_report(version.content)
-    version.self_check_report = report
-    if blocking:
-        db.commit()
-        errors = [{"path": "/self_check", "message": message} for message in blocking]
-        raise ConflictError(
-            "Kịch bản chưa qua tự kiểm, sửa rồi gửi duyệt lại", code="self_check_failed", errors=errors
-        )
-    version.status = target
-    db.commit()
-    return version
 
 
 def review(

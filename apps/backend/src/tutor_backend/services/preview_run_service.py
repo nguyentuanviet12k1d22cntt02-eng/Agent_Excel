@@ -66,7 +66,7 @@ def record_run(db: Session, version: ScriptVersion, user: User, body: PreviewRun
     return run
 
 
-def _locator(db: Session, version: ScriptVersion) -> tuple[Any, Any]:
+def locator(db: Session, version: ScriptVersion) -> tuple[Any, Any]:
     """Hàm đổi vị trí trong kịch bản chạy sang tài liệu soạn ("" khi không biên dịch được), kèm tài liệu."""
     doc = script_service.authoring_of(version)
     exercise = db.get(Exercise, version.exercise_id)
@@ -84,7 +84,7 @@ def list_runs(db: Session, version: ScriptVersion) -> list[Json]:
         .order_by(ScriptPreviewRun.finished_at.desc())
         .limit(MAX_RUNS)
     ).all()
-    locate, doc = _locator(db, version)
+    locate, doc = locator(db, version)
     index = {step["id"]: s for s, step in enumerate(version.content.get("steps", []))}
 
     def located(check: Json, v1: str) -> Json:
@@ -128,3 +128,30 @@ def list_runs(db: Session, version: ScriptVersion) -> list[Json]:
 
 def get_version_runs(db: Session, version_id: uuid.UUID) -> list[Json]:
     return list_runs(db, script_service.get_version(db, version_id))
+
+
+_RANK = {"passed": 2, "failed": 1, "not_evaluable": 1}
+
+
+def excel_statuses(db: Session, version: ScriptVersion) -> dict[str, str]:
+    """Kết quả trên Excel của từng điều kiện qua mọi lần chạy thử phiên bản, theo vị trí trong kịch bản chạy
+    (`/steps/<i>/checks/<j>`, `/global_checks/<j>`): `passed` nếu đạt ở một lần bất kỳ, `failed` nếu đã chấm
+    tới mà chưa lần nào đạt. Điều kiện chưa chấm tới không có trong kết quả."""
+    index = {step["id"]: s for s, step in enumerate(version.content.get("steps", []))}
+    out: dict[str, str] = {}
+
+    def note(path: str, status: str) -> None:
+        if _RANK.get(status, 0) > _RANK.get(out.get(path, ""), 0):
+            out[path] = "passed" if status == "passed" else "failed"
+
+    for results in db.scalars(
+        select(ScriptPreviewRun.results).where(ScriptPreviewRun.version_id == version.id)
+    ):
+        for check in results.get("global_checks", []):
+            note(f"/global_checks/{check['index']}", check["status"])
+        for step in results.get("steps", []):
+            s = index.get(step["step_id"])
+            if s is not None:
+                for check in step.get("checks", []):
+                    note(f"/steps/{s}/checks/{check['index']}", check["status"])
+    return out

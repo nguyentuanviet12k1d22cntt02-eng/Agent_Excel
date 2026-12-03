@@ -7,29 +7,35 @@ import { ErrorAlert } from "@/components/ErrorAlert";
 import { Field } from "@/components/Field";
 import { Modal } from "@/components/Modal";
 
-import { NoAutoCheckNotice } from "@/features/script-editor/NoAutoCheckNotice";
-
 import { DownloadStarterButton } from "./DownloadStarterButton";
 import { useReviewAction } from "./publishingApi";
+import { SubmitDialog, type StepRef } from "./SubmitDialog";
 
 const MAX_NOTE = 2000;
 
 /**
  * Nút chuyển trạng thái theo vòng đời kịch bản (FR-W10, FR-W11): nháp → gửi duyệt → duyệt (hoặc từ chối
- * kèm góp ý) → phát hành. Không có đường nào phát hành mà bỏ qua bước duyệt (NFR-13). Gửi duyệt bản còn bước
- * chỉ dựa vào nút Đã xong thì hỏi lại kèm danh sách bước (GĐ3 bước 3.5).
+ * kèm góp ý) → phát hành. Không có đường nào phát hành mà bỏ qua bước duyệt (NFR-13). Gửi duyệt luôn qua hộp
+ * thoại kiểm điều kiện (GĐ8 bước 8.4): chỗ cần chạy thử trên Excel, ghi chú miễn trừ, bước chỉ dựa vào nút
+ * Đã xong (GĐ3 bước 3.5).
  */
 export function ReviewActions({
   version,
   exercise,
   dirty = false,
   withoutAutoCheck = [],
+  steps = [],
+  onOpenStep,
 }: {
   version: ScriptVersion;
   exercise: Exercise;
   dirty?: boolean;
   /** Các bước chỉ dựa vào nút Đã xong (`stepsWithoutAutoCheck`). */
   withoutAutoCheck?: { index: number; title: string }[];
+  /** Các bước của kịch bản (mã, tên) để ghi vị trí từng mục khi gửi duyệt. */
+  steps?: readonly StepRef[];
+  /** Mở một bước trên sơ đồ (từ hộp thoại gửi duyệt). */
+  onOpenStep?: (stepId: string) => void;
 }) {
   const review = useReviewAction(version);
   const [dialog, setDialog] = useState<"submit" | "reject" | "publish" | null>(null);
@@ -51,9 +57,7 @@ export function ReviewActions({
           className="btn btn--primary"
           disabled={blocked}
           title={hint}
-          onClick={() =>
-            withoutAutoCheck.length > 0 ? setDialog("submit") : review.mutate({ action: "submit" })
-          }
+          onClick={() => setDialog("submit")}
         >
           Gửi duyệt
         </button>
@@ -100,16 +104,13 @@ export function ReviewActions({
       )}
 
       {dialog === "submit" && (
-        <ConfirmDialog
-          title={`Gửi duyệt bản ${String(version.revision)}?`}
-          confirmLabel="Vẫn gửi duyệt"
-          busy={review.isPending}
-          error={review.error ? errorMessage(review.error) : null}
-          onCancel={close}
-          onConfirm={() => review.mutate({ action: "submit" }, { onSuccess: close })}
-        >
-          <NoAutoCheckNotice steps={withoutAutoCheck} />
-        </ConfirmDialog>
+        <SubmitDialog
+          version={version}
+          steps={steps}
+          withoutAutoCheck={withoutAutoCheck}
+          onOpenStep={onOpenStep}
+          onClose={close}
+        />
       )}
       {dialog === "reject" && (
         <Modal

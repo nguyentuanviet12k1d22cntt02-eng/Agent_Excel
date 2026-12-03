@@ -1763,6 +1763,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/scripts/{version_id}/submission-check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                version_id: components["parameters"]["VersionId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Điều kiện gửi duyệt và bằng chứng cho người duyệt
+         * @description GĐ8 bước 8.4. Không đổi gì: kiểm tầng 1–2, chạy tầng 3 trên file đề và đáp án, đối chiếu kết quả chạy thử trên Excel của đúng phiên bản này và ghi chú miễn trừ đã lưu ở lần gửi duyệt gần nhất. Mỗi điều kiện, mỗi lỗi tầng 3 không thuộc riêng điều kiện nào là một mục, gắn vào khối của tài liệu soạn.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    version_id: components["parameters"]["VersionId"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Kết quả kiểm */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SubmissionCheck"];
+                    };
+                };
+                404: components["responses"]["NotFound"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/scripts/{version_id}/submit": {
         parameters: {
             query?: never;
@@ -1774,7 +1818,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Gửi duyệt (draft → pending_review) */
+        /**
+         * Gửi duyệt (draft → pending_review), kèm ghi chú miễn trừ
+         * @description Chặn (409) khi còn lỗi tầng 1–2 (`self_check_failed`), hoặc còn mục cần ghi chú miễn trừ hay cần chạy thử đạt trên Excel (`submission_blocked`; `errors[].path` là `SubmissionItem.key`). Không gửi `waivers` thì dùng ghi chú đã lưu; gửi rồi thì thay toàn bộ. Gửi được thì lưu báo cáo 3 tầng và ghi chú vào `self_check_report.submission`.
+         */
         post: {
             parameters: {
                 query?: never;
@@ -1784,7 +1831,11 @@ export interface paths {
                 };
                 cookie?: never;
             };
-            requestBody?: never;
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["SubmitRequest"];
+                };
+            };
             responses: {
                 200: components["responses"]["VersionOk"];
                 409: components["responses"]["Conflict"];
@@ -2695,6 +2746,69 @@ export interface components {
                     issues?: string[];
                 };
             };
+            submission?: components["schemas"]["SubmissionRecord"];
+        };
+        /** @description Lần gửi duyệt gần nhất (GĐ8 bước 8.4) */
+        SubmissionRecord: {
+            /** Format: date-time */
+            submitted_at: string;
+            /** @description Khóa mục (SubmissionItem.key) → ghi chú miễn trừ */
+            waivers: {
+                [key: string]: string;
+            };
+        };
+        Waiver: {
+            /** @description SubmissionItem.key */
+            key: string;
+            /** @description Lý do vẫn gửi duyệt dù chưa đạt; rỗng là không miễn trừ */
+            note: string;
+        };
+        SubmitRequest: {
+            waivers?: components["schemas"]["Waiver"][];
+        };
+        /** @description Một điều kiện của kịch bản (`check`) hoặc một lỗi tầng 3 không thuộc riêng điều kiện nào (`finding`: bước đạt sẵn trên đề, Red Flag, quy trình). */
+        SubmissionItem: {
+            /** @description Vị trí trong kịch bản chạy (`/steps/0/checks/1`, `/global_checks/0`) hoặc `finding:<lời báo>` */
+            key: string;
+            /** @enum {string} */
+            kind: "check" | "finding";
+            /** @description Vị trí trong tài liệu soạn; rỗng nếu không gắn được */
+            path: string;
+            block_id?: string | null;
+            step_id?: string | null;
+            /** @description Loại điều kiện */
+            type?: string | null;
+            /**
+             * @description Trạng thái tầng 3 trên file đề và đáp án
+             * @enum {string|null}
+             */
+            self_check?: "passed" | "failed" | "needs_excel" | "no_data" | null;
+            /**
+             * @description passed: đạt ở một lần chạy thử bất kỳ của phiên bản này; failed: đã chấm tới mà chưa đạt
+             * @enum {string}
+             */
+            excel: "passed" | "failed" | "not_run";
+            /**
+             * @description needs_waiver: cần sửa hoặc ghi chú miễn trừ (tầng 3 chưa đạt, không chấm được trên file và chưa đạt trên Excel); needs_preview: chỉ chấm được trên Desktop, cần một lần chạy thử đạt, không miễn trừ được
+             * @enum {string}
+             */
+            requirement: "ok" | "waived" | "needs_waiver" | "needs_preview";
+            message: string;
+            waiver?: string | null;
+        };
+        SubmissionCheck: {
+            version_id: components["schemas"]["Id"];
+            /** @description Đủ điều kiện gửi duyệt với các ghi chú miễn trừ đã lưu */
+            ready: boolean;
+            schema_ok: boolean;
+            /** @description Lỗi tầng 1–2 (lược đồ, tham chiếu chéo); phải sửa, không miễn trừ */
+            blocking: string[];
+            items: components["schemas"]["SubmissionItem"][];
+            /** @description Nhận xét tầng 3 không chặn */
+            warnings: string[];
+            /** @description Số lần đã chạy thử phiên bản này trên Excel */
+            preview_runs: number;
+            submission?: components["schemas"]["SubmissionRecord"] | null;
         };
         PreviewBundle: {
             version_id: components["schemas"]["Id"];

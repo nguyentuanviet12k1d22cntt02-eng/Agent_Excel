@@ -122,16 +122,6 @@ def test_script_for_another_exercise_is_rejected(client: TestClient, setup, b22_
     assert save(client, setup, other).json()["code"] == "exercise_mismatch"
 
 
-def test_save_and_submit_do_not_grade_on_files(client: TestClient, setup, b22_script: dict):
-    wrong = copy.deepcopy(b22_script)
-    # Hợp lệ lược đồ nhưng sai trên file đáp án: Web chỉ soạn quy trình nên vẫn lưu, gửi duyệt được
-    wrong["steps"][0]["checks"][1]["functions"] = ["AVERAGE"]
-    version = save(client, setup, wrong).json()
-    assert "errors" not in version["self_check_report"]
-    response = act(client, setup, version["id"], "submit")
-    assert (response.status_code, response.json()["status"]) == (200, "pending_review")
-
-
 def test_invalid_transitions_and_reject(client: TestClient, setup, b22_script: dict):
     version = save(client, setup, b22_script).json()
     skipped = act(client, setup, version["id"], "approve")

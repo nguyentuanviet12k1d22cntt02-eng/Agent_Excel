@@ -48,6 +48,16 @@ function renderReview(withoutAutoCheck: { index: number; title: string }[]) {
   const api = installFakeApi();
   signIn();
   api.on("POST", "/scripts/:id/submit", versionSummary({ status: "pending_review" }));
+  api.on("GET", "/scripts/:id/submission-check", {
+    version_id: VERSION_ID,
+    ready: true,
+    schema_ok: true,
+    blocking: [],
+    items: [],
+    warnings: [],
+    preview_runs: 0,
+    submission: null,
+  });
   const version = { ...versionSummary({ status: "draft" }), script: {} } as unknown as ScriptVersion;
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
@@ -61,21 +71,14 @@ function renderReview(withoutAutoCheck: { index: number; title: string }[]) {
 const submits = (api: ReturnType<typeof installFakeApi>) =>
   api.callsTo("POST", `/scripts/${VERSION_ID}/submit`);
 
-test("gửi duyệt bản còn bước chỉ dựa vào Đã xong: hỏi lại kèm danh sách, đồng ý mới gửi", async () => {
+test("gửi duyệt bản còn bước chỉ dựa vào Đã xong: hộp thoại gửi duyệt kèm danh sách, đồng ý mới gửi", async () => {
   const user = userEvent.setup();
   const api = renderReview([{ index: 0, title: "Đọc đề" }]);
   await user.click(screen.getByRole("button", { name: "Gửi duyệt" }));
-  const dialog = screen.getByRole("dialog", { name: "Gửi duyệt bản 1?" });
+  const dialog = screen.getByRole("dialog", { name: "Gửi duyệt bản 1" });
   expect(dialog).toHaveTextContent("Bước 1 “Đọc đề”");
+  await within(dialog).findByText("Đủ điều kiện gửi duyệt.");
   expect(submits(api)).toHaveLength(0);
-  await user.click(within(dialog).getByRole("button", { name: "Vẫn gửi duyệt" }));
-  await vi.waitFor(() => expect(submits(api)).toHaveLength(1));
-});
-
-test("bước nào cũng tự kiểm được thì gửi duyệt ngay", async () => {
-  const user = userEvent.setup();
-  const api = renderReview([]);
-  await user.click(screen.getByRole("button", { name: "Gửi duyệt" }));
-  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  await user.click(within(dialog).getByRole("button", { name: "Gửi duyệt" }));
   await vi.waitFor(() => expect(submits(api)).toHaveLength(1));
 });
