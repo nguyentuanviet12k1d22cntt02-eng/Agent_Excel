@@ -17,6 +17,8 @@ from excel_core.address import (
     parse_range,
     parse_rows,
 )
+from excel_core.authoring import FORMAT, authoring_schema_issues, compile_authoring
+from excel_core.authoring.compile import block_at
 from excel_core.diff import LAYOUT_KINDS, Change, ChangeKind, diff_workbooks, pair_request
 from excel_core.procedure import ProcedureError
 from excel_core.readers import full_request, read_workbook
@@ -26,11 +28,14 @@ from excel_core.script.suggestions import suggest_checks
 from tutor_backend.core.errors import InvalidError
 from tutor_backend.models import Exercise
 from tutor_backend.schemas.script_authoring import (
+    AuthoringTransferPreview,
+    AuthoringTransferRequest,
     OperationChange,
     OperationPreviewOut,
     OperationPreviewRequest,
     ScriptTransferPreview,
     ScriptTransferRequest,
+    TransferLocation,
     WorkbookChange,
     WorkbookLocation,
     WorkbookSuggestions,
@@ -355,4 +360,144 @@ def preview_transfer(
         reference_errors=[
             {"path": issue.path, "message": issue.message} for issue in validation.cross_reference_issues
         ],
+    )
+
+
+# ---------------------------------------------------------------- tài liệu soạn sang bài khác (GĐ9 bước 9.2)
+
+_UNCHECKED = frozenset({"arguments"})  # tham số công thức: bộ biên dịch kiểm, có thể kèm $ và tên trang
+
+
+def _own_sheet(node: Content) -> str | None:
+    sheet = node.get("sheet")
+    return sheet if isinstance(sheet, str) and sheet else None
+
+
+def _doc_uses(doc: Content) -> Iterator[tuple[_RangeUse | None, str, Content, str]]:
+    """Mọi địa chỉ ô trong tài liệu soạn kèm trang tính áp dụng (khối → nhóm → trang mặc định của bài), và
+    mọi nút ghi trang tính mà không có địa chỉ (để kiểm trang tính có trong bài).
+
+    Phần tử: (dùng địa chỉ hoặc None, vị trí, nút, trang tính).
+    """
+
+    def walk(
+        node: Any, path: str, sheet: str, scope: str
+    ) -> Iterator[tuple[_RangeUse | None, str, Content, str]]:
+        if isinstance(node, list):
+            for i, item in enumerate(node):
+                yield from walk(item, f"{path}/{i}", sheet, scope)
+            return
+        if not isinstance(node, dict):
+            return
+        sheet = _own_sheet(node) or sheet
+        expected = node.get("expected")
+        here = "solution" if isinstance(expected, dict) and expected.get("from") == "solution" else scope
+        has_address = any(isinstance(node.get(key), str) for key in CELL_FIELDS) or (
+            "axis" in node and isinstance(node.get("lines"), list)
+        )
+        if has_address:
+            for use in _ranges(node, path, sheet, here):
+                yield use, use.path, node, use.sheet
+        if node.get("kind") == "fill" and isinstance(node.get("from"), str):
+            yield _RangeUse(f"{path}/from", node, "from", sheet, here), f"{path}/from", node, sheet
+        if _own_sheet(node) and not has_address:
+            yield None, f"{path}/sheet", node, sheet
+        for key, value in node.items():
+            if key not in _UNCHECKED and key != "expected" and isinstance(value, dict | list):
+                yield from walk(value, f"{path}/{key}", sheet, scope)
+
+    default = doc.get("exercise", {}).get("sheet") or ""
+    for i, check in enumerate(doc.get("global_checks", [])):
+        yield from walk(check, f"/global_checks/{i}", default, "both")
+    for g, group in enumerate(doc.get("groups", [])):
+        yield from walk(group, f"/groups/{g}", default, "either")
+
+
+def _set_pointer(doc: Content, pointer: str, value: str) -> None:
+    parts = [part.replace("~1", "/").replace("~0", "~") for part in pointer.split("/")[1:]]
+    node: Any = doc
+    try:
+        for part in parts[:-1]:
+            node = node[int(part)] if isinstance(node, list) else node[part]
+        key: Any = int(parts[-1]) if isinstance(node, list) else parts[-1]
+        if not parts or not isinstance(node[key], str):
+            raise KeyError(pointer)
+    except (KeyError, IndexError, ValueError, TypeError) as exc:
+        raise InvalidError(
+            "Không sửa được chỗ này",
+            code="transfer_path_invalid",
+            errors=[{"path": f"/range_map{pointer}", "message": "không phải địa chỉ ô trong tài liệu soạn"}],
+        ) from exc
+    node[key] = value
+
+
+def preview_authoring_transfer(
+    store: FileStore, exercise: Exercise, body: AuthoringTransferRequest
+) -> AuthoringTransferPreview:
+    """Đổi trang tính (`sheet_map`), sửa từng địa chỉ (`range_map`), đặt tên bài theo bài này rồi rà mọi chỗ
+    lệch với file đề, đáp án của bài; kèm kết quả biên dịch cho bài này. Không lưu gì."""
+    content = deepcopy(body.content)
+    if content.get("format") != FORMAT:
+        raise InvalidError(
+            "Chỉ nhận tài liệu soạn authoring/1 (file xuất từ trang soạn)",
+            code="transfer_invalid",
+            errors=[{"path": "/content/format", "message": f"phải là {FORMAT}"}],
+        )
+    if issues := authoring_schema_issues(content):
+        errors = [{"path": f"/content{issue.path}", "message": issue.message} for issue in issues[:20]]
+        raise InvalidError("Tài liệu soạn sai cấu trúc", code="transfer_invalid", errors=errors)
+    source_sheets = list(dict.fromkeys(sheet for _, _, _, sheet in _doc_uses(content) if sheet))
+    for node in _sheet_fields(content):
+        node["sheet"] = body.sheet_map.get(node["sheet"], node["sheet"])
+    for pointer, address in body.range_map.items():
+        _set_pointer(content, pointer, address)
+    content["exercise"]["title"] = exercise.title
+    starter = _dimensions(store.path(exercise.starter_file_path))
+    solution = _dimensions(store.path(exercise.solution_file_path))
+    locations: list[TransferLocation] = []
+    opening = content["exercise"].get("sheet")
+    if opening and opening not in starter:
+        locations.append(
+            TransferLocation(
+                path="/exercise/sheet",
+                sheet=opening,
+                level="error",
+                message="Trang tính mở đầu phải có trong file đề của bài này.",
+            )
+        )
+    for use, path, _, sheet in _doc_uses(content):
+        if use is None:
+            if sheet not in starter and sheet not in solution:
+                message = "Trang tính không có trong hai workbook của bài này."
+                locations.append(
+                    TransferLocation(
+                        path=path,
+                        block_id=block_at(content, path),
+                        sheet=sheet,
+                        level="error",
+                        message=message,
+                    )
+                )
+            continue
+        found = _location(use, starter, solution)
+        if found.level and found.message:
+            locations.append(
+                TransferLocation(
+                    path=found.path,
+                    block_id=block_at(content, found.path),
+                    sheet=found.sheet,
+                    range=found.range,
+                    level=found.level,
+                    message=found.message,
+                )
+            )
+    compiled = compile_authoring(content, exercise.code)
+    return AuthoringTransferPreview(
+        content=content,
+        source_sheets=source_sheets,
+        starter_sheets=list(starter),
+        solution_sheets=list(solution),
+        locations=locations,
+        compiled_ok=compiled.ok,
+        issues=[issue.to_dict() for issue in compiled.issues],
     )

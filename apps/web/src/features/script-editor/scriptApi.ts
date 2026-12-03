@@ -8,6 +8,7 @@ import type { Script, ScriptVersion } from "@/api/types";
 
 import type { AuthoringDoc } from "./authoring";
 import type { DraftSelfCheck } from "./selfCheck";
+import type { TransferPreview as AuthoringTransferPreview } from "./transfer";
 import type { DraftTryOut } from "./TryOutPanel";
 
 // Kiểu trả về của openapi-fetch đi qua bộ biến đổi Readable (bộ 4 cấp gợi ý thành mảng thường) và kiểu
@@ -76,6 +77,26 @@ export function useTransferPreview(exerciseId: string) {
           body,
         }),
       )) as unknown as TransferPreview,
+  });
+}
+
+/**
+ * Rà tài liệu soạn của bài khác trên workbook của bài này (GĐ9 bước 9.2): không lưu gì, trả tài liệu đã đổi trang
+ * tính, sửa địa chỉ và các chỗ lệch.
+ */
+export function useAuthoringTransferPreview(exerciseId: string) {
+  return useMutation({
+    mutationFn: async (body: {
+      content: AuthoringDoc;
+      sheet_map: Record<string, string>;
+      range_map: Record<string, string>;
+    }) =>
+      (await unwrap(
+        api.POST("/exercises/{exercise_id}/authoring-transfer-preview", {
+          params: { path: { exercise_id: exerciseId } },
+          body: { ...body, content: { ...body.content } },
+        }),
+      )) as unknown as AuthoringTransferPreview,
   });
 }
 

@@ -26,6 +26,8 @@ from tutor_backend.schemas.script import (
     SubmitRequest,
 )
 from tutor_backend.schemas.script_authoring import (
+    AuthoringTransferPreview,
+    AuthoringTransferRequest,
     OperationPreviewOut,
     OperationPreviewRequest,
     ScriptTransferPreview,
@@ -86,6 +88,16 @@ def operation_preview(
     exercise_id: uuid.UUID, body: OperationPreviewRequest, db: DbSession, store: Store, _: Staff
 ) -> OperationPreviewOut:
     return script_authoring_service.operation_preview(store, get_exercise(db, exercise_id), body)
+
+
+@router.post(
+    "/exercises/{exercise_id}/authoring-transfer-preview",
+    summary="Rà tài liệu soạn của bài khác (sao chép, nhập JSON) trên workbook của bài này",
+)
+def authoring_transfer_preview(
+    exercise_id: uuid.UUID, body: AuthoringTransferRequest, db: DbSession, store: Store, _: Staff
+) -> AuthoringTransferPreview:
+    return script_authoring_service.preview_authoring_transfer(store, get_exercise(db, exercise_id), body)
 
 
 @router.post("/exercises/{exercise_id}/script-transfer-preview", summary="Kiểm ánh xạ kịch bản vào bài đích")

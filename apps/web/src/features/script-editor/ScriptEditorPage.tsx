@@ -13,6 +13,7 @@ import { Modal } from "@/components/Modal";
 import { useExercise } from "@/features/materials/materialsApi";
 import { ReviewActions } from "@/features/publishing/ReviewActions";
 import { SubmissionEvidence } from "@/features/publishing/SubmissionEvidence";
+import { saveBlob } from "@/lib/download";
 import { clearLegacyEditorStorage } from "@/lib/legacyEditorStorage";
 
 import { AddStepDialog } from "./AddStepDialog";
@@ -75,6 +76,8 @@ import { type DraftSelfCheck, resultsByBlock } from "./selfCheck";
 import { SelfCheckPanel } from "./SelfCheckPanel";
 import { PreviewRunsPanel } from "./PreviewRunsPanel";
 import { SaveTemplateDialog, UseTemplateDialog } from "./TemplateDialogs";
+import { CopyToExerciseDialog, TransferDialog } from "./TransferDialogs";
+import { exportFile, parseImport, type TransferSource } from "./transfer";
 import { docFromScriptTemplate, insertTemplateSteps, type Template } from "./templates";
 import { excelResults } from "./previewRuns";
 import { type DraftTryOut, TryOutPanel } from "./TryOutPanel";
@@ -193,6 +196,13 @@ function AuthoringEditor({ exercise, initial }: { exercise: Exercise; initial: A
   // Mẫu kịch bản (GĐ9 bước 9.1)
   const [templateDialog, setTemplateDialog] = useState<"save" | "use" | null>(null);
   const [templateNotice, setTemplateNotice] = useState<string | null>(null);
+  // Sao chép từ bài khác, nhập/xuất JSON (GĐ9 bước 9.2): trang phiên bản chuyển sang kèm `state.transfer`
+  const location = useLocation();
+  const [transfer, setTransfer] = useState<TransferSource | null>(
+    () => (location.state as { transfer?: TransferSource } | null)?.transfer ?? null,
+  );
+  const [importError, setImportError] = useState<string | null>(null);
+  const importRef = useRef<HTMLInputElement | null>(null);
   const problemsRef = useRef<HTMLDivElement | null>(null);
   const leaving = useRef(false);
 
@@ -277,6 +287,32 @@ function AuthoringEditor({ exercise, initial }: { exercise: Exercise; initial: A
     }
     setTemplateDialog(null);
     return null;
+  }
+
+  // Bỏ `state.transfer` khỏi lịch sử để tải lại trang không mở lại hộp thoại
+  useEffect(() => {
+    if ((location.state as { transfer?: unknown } | null)?.transfer)
+      void navigate(location.pathname, { replace: true, state: null });
+  }, [location, navigate]);
+
+  async function importJson(file: File) {
+    setImportError(null);
+    const parsed = parseImport(await file.text());
+    if (typeof parsed === "string") setImportError(`Không nhập được “${file.name}”: ${parsed}`);
+    else setTransfer({ doc: parsed, label: `file “${file.name}”` });
+  }
+
+  function exportJson() {
+    const { name, text } = exportFile(doc, exercise.code);
+    saveBlob(new Blob([text], { type: "application/json" }), name);
+  }
+
+  function applyTransfer(next: AuthoringDoc) {
+    const label = transfer?.label ?? "";
+    update(() => next);
+    setSelectedId(null);
+    setTransfer(null);
+    setTemplateNotice(`Bản đang soạn đã thành tài liệu soạn từ ${label}.`);
   }
 
   function showProblems() {
@@ -484,6 +520,36 @@ function AuthoringEditor({ exercise, initial }: { exercise: Exercise; initial: A
             </button>
             <button
               type="button"
+              className="btn"
+              disabled={busy || status === "conflict"}
+              onClick={() => importRef.current?.click()}
+              title="Nhập tài liệu soạn (file JSON xuất từ bài khác); rà trên file đề, đáp án của bài này trước khi áp dụng"
+            >
+              Nhập JSON
+            </button>
+            <input
+              ref={importRef}
+              type="file"
+              accept=".json,application/json"
+              hidden
+              aria-label="File JSON tài liệu soạn"
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                e.target.value = "";
+                if (file) void importJson(file);
+              }}
+            />
+            <button
+              type="button"
+              className="btn"
+              disabled={noSteps}
+              onClick={exportJson}
+              title="Tải tài liệu soạn về máy (file JSON) để nhập vào bài khác"
+            >
+              Xuất JSON
+            </button>
+            <button
+              type="button"
               className="btn btn--danger"
               disabled={busy || (initial === null && noSteps)}
               onClick={() => setDiscarding(true)}
@@ -541,6 +607,7 @@ function AuthoringEditor({ exercise, initial }: { exercise: Exercise; initial: A
         <ErrorAlert error={actionError} />
         {/* Không dùng Alert (role="status"): trang đã có dòng trạng thái lưu */}
         {templateNotice && <div className="alert alert--success">{templateNotice}</div>}
+        {importError && <Alert kind="error">{importError}</Alert>}
         {adding && <ErrorAlert error={preview.error} />}
         <NoAutoCheckNotice
           steps={withoutAutoCheck}
@@ -744,6 +811,15 @@ function AuthoringEditor({ exercise, initial }: { exercise: Exercise; initial: A
           onClose={() => setTemplateDialog(null)}
         />
       )}
+      {transfer && (
+        <TransferDialog
+          exerciseId={exercise.id}
+          source={transfer}
+          hasSteps={!noSteps}
+          onApply={applyTransfer}
+          onClose={() => setTransfer(null)}
+        />
+      )}
       {adding && (
         <AddStepDialog
           groups={groups}
@@ -908,6 +984,7 @@ function VersionDiagram({
   const [detailHost, setDetailHost] = useState<HTMLDivElement | null>(null);
   const [runningInExcel, setRunningInExcel] = useState(false);
   const [askReplace, setAskReplace] = useState(false);
+  const [copying, setCopying] = useState(false);
   const fromVersion = useDraftFromVersion(exercise.id);
   const runs = usePreviewRuns(version.id);
   const excelChecks = useMemo(() => resultsByBlock(excelResults(runs.data ?? [])), [runs.data]);
@@ -974,6 +1051,29 @@ function VersionDiagram({
             >
               Sửa bản này
             </button>
+            <button
+              type="button"
+              className="btn"
+              onClick={() => setCopying(true)}
+              title="Dùng tài liệu soạn của bản này cho bài khác; trang tính, địa chỉ được rà trên workbook của bài đó"
+            >
+              Sao chép sang bài khác
+            </button>
+            <button
+              type="button"
+              className="btn"
+              onClick={() => {
+                const { name, text } = exportFile(
+                  authoring,
+                  exercise.code,
+                  `-ban-${String(version.revision)}`,
+                );
+                saveBlob(new Blob([text], { type: "application/json" }), name);
+              }}
+              title="Tải tài liệu soạn của bản này về máy (file JSON)"
+            >
+              Xuất JSON
+            </button>
           </>
         }
       >
@@ -983,6 +1083,13 @@ function VersionDiagram({
         {savedRevision !== undefined && <Alert kind="success">Đã lưu thành bản {savedRevision}.</Alert>}
         {!existsError && <ErrorAlert error={fromVersion.error} />}
       </BlockCanvas>
+      {copying && (
+        <CopyToExerciseDialog
+          source={{ doc: authoring, label: `bản ${String(version.revision)} của bài “${exercise.title}”` }}
+          currentExerciseId={exercise.id}
+          onClose={() => setCopying(false)}
+        />
+      )}
       {version.status !== "draft" && (
         <SubmissionEvidence versionId={version.id} steps={stepRefs} onOpenStep={setSelectedId} />
       )}
