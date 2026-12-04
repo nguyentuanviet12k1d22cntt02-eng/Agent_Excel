@@ -87,3 +87,17 @@ def test_tier_2_is_skipped_when_tier_1_fails(b09: dict):
     result = validate_script(mutated(b09, lambda s: s.update(schema_version="2")))
     assert not result.schema_ok
     assert result.cross_reference_issues == ()
+
+
+def test_one_exercise_holds_up_to_60_steps(b09):
+    """Mỗi bài Excel soạn trọn trong một bài: THVP02 Bài 14 (4 bảng trên 4 trang mới) cần 38 bước."""
+
+    def with_steps(count: int) -> dict:
+        def change(script: dict) -> None:
+            first = script["steps"][0]
+            script["steps"] = [{**copy.deepcopy(first), "id": f"s{n}"} for n in range(count)]
+
+        return mutated(b09, change)
+
+    assert not [i for i in schema_issues(with_steps(60)) if "steps" in i.path]
+    assert any("steps" in i.path for i in schema_issues(with_steps(61)))

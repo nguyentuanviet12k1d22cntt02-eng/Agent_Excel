@@ -32,7 +32,7 @@
       "description": "Các bước theo thứ tự học viên nên làm.",
       "type": "array",
       "minItems": 1,
-      "maxItems": 30,
+      "maxItems": 60,
       "items": { "$ref": "#/$defs/step" }
     },
     "sheet_groups": {

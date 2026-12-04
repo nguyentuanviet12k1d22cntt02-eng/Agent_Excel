@@ -26,7 +26,7 @@ kịch bản
 ├─ meta            nguồn gốc: ai / teacher / ai_edited, mô hình, thời điểm sinh
 ├─ references[]    trích dẫn: giáo trình (RAG), hướng dẫn trong file bài, ghi chú giảng viên
 ├─ global_checks[] điều kiện toàn bài (bảo vệ dữ liệu) → tín hiệu destructive_change
-├─ steps[]         1–30 bước
+├─ steps[]         1–60 bước
 │  ├─ id, title
 │  ├─ task         THẺ YÊU CẦU: phải đạt gì, không nói cách làm (luôn hiện)
 │  ├─ task_anchor  (tùy chọn) ô/vùng mà gia sư đứng cạnh khi hiện Thẻ yêu cầu

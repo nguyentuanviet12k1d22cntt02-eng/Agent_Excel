@@ -59,6 +59,9 @@ FLAG_CELL_LIMIT = 12  # Red Flag khoanh tối đa bấy nhiêu ô sai cùng lúc
 GATE_FAILED_MESSAGE = "Kết quả chưa đúng ở các ô khoanh đỏ. Sửa đúng những ô đó, không cần làm lại từ đầu."
 GATE_UNVERIFIED_MESSAGE = "Gia sư chưa kiểm chứng được kết quả trên Excel đang mở nên chưa tính là đạt."
 GATE_VIOLATION_MESSAGE = "Bài đang có thay đổi không được phép: bấm Ctrl+Z để hoàn tác trước khi kiểm tra."
+# Mỗi lượt đọc chỉ đọc lại chừng này điều kiện của bước đã xong (xoay vòng): đọc định dạng qua COM chậm, đọc
+# hết mọi bước đã xong thì bài dài (THVP02 Bài 14, 38 bước) mất tới 20 s mỗi lượt ở cuối bài
+GUARD_BATCH = 8
 NOTICE_LABEL_LIMIT = 60  # nhãn thông báo trên Excel: dài hơn thì rút gọn, câu đủ vẫn ở cửa sổ gia sư
 # Điều kiện dựa vào thao tác trong phiên (bấm Đã xong, trả lời, chọn vùng, in): không chấm lại được trên file
 # nên không dùng để phát hiện bước đã xong bị phá.
@@ -182,6 +185,7 @@ class PreviewSession:
         self.done: set[str] = set()
         self.changes_in_step = 0
         self.printed_to_pdf = False
+        self._guard_turn = 0  # vị trí bắt đầu của phần điều kiện bước đã xong được đọc lượt này
         self.confirmed = False
         self.ready_to_confirm = False
         self._number_format_ready = False
@@ -265,7 +269,7 @@ class PreviewSession:
     def read_request(self) -> ReadRequest:
         """Phần cần đọc trên Excel đang mở: điều kiện toàn bài và điều kiện của bước hiện tại; bước quy trình
         đọc thêm giá trị và cấu trúc cả bảng để so với trạng thái mong đợi."""
-        guarded = [check for _, check in self._guarded_checks()]
+        guarded = [check for _, check in self._guard_window()]
         request = read_requests([*self._checks(), *guarded], self.sheet).get("current") or ReadRequest()
         if self.layout_boxes and self._procedural(self.current_step):
             groups = frozenset({PropertyGroup.VALUES, PropertyGroup.STRUCTURE})
@@ -409,6 +413,7 @@ class PreviewSession:
         )
         violations = tuple(s for s in global_states if s.status == CheckStatus.FAILED)
         broken = self._broken_step(ctx)
+        self._guard_turn += GUARD_BATCH
         if broken is not None:
             # Kết quả của một bước đã xong vừa bị phá: quay lại bước đó để dẫn làm lại
             index = self.index
@@ -503,6 +508,20 @@ class PreviewSession:
                 if check["type"] not in SESSION_CHECKS and not self._changed_later(check, later)
             ]
         return guarded
+
+    def _guard_window(self) -> list[tuple[int, Mapping[str, Any]]]:
+        """Phần điều kiện bước đã xong được đọc lượt này: tối đa GUARD_BATCH điều kiện, xoay vòng qua các lượt
+        để thời gian đọc không tăng theo số bước đã làm; bước cũ bị phá vẫn được phát hiện sau vài lượt."""
+        guarded = self._guarded_checks()
+        if len(guarded) <= GUARD_BATCH:
+            return guarded
+        start = self._guard_turn % len(guarded)
+        return [*guarded, *guarded][start : start + GUARD_BATCH]
+
+    @property
+    def guard_rotates(self) -> bool:
+        """Còn điều kiện bước đã xong chưa đọc ở lượt này: cửa sổ đặt lại yêu cầu đọc sau mỗi lượt chấm."""
+        return len(self._guarded_checks()) > GUARD_BATCH
 
     def _changed_later(self, check: Mapping[str, Any], later: Sequence[Mapping[str, Any]]) -> bool:
         """Bước sau có điều kiện trên cùng vùng (cùng trang tính): vùng đó còn được đổi tiếp theo bài."""

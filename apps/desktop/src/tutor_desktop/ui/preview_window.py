@@ -272,6 +272,9 @@ class PreviewWindow(QWidget):
         previous_entry_index = self.session.entry_guide_index
         evaluation = self.session.evaluate(snapshot)
         self.last = evaluation
+        if self.session.guard_rotates and not evaluation.advanced:
+            # Lượt sau đọc phần điều kiện bước đã xong kế tiếp (xoay vòng), không ép đọc ngay
+            self.watcher.set_request(self.session.read_request(), read_now=False)
         self.recorder.note(evaluation)
         if evaluation.advanced:
             self._last_mascot_alert = ()

@@ -193,7 +193,7 @@
         },
         "steps": {
           "type": "array",
-          "maxItems": 30,
+          "maxItems": 60,
           "items": {
             "$ref": "#/$defs/step"
           }

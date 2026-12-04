@@ -141,10 +141,12 @@ class ExcelWatcher(QThread):
         self._dialog_visited: set[int] = set()
 
     # ------------------------------------------------------------ gọi từ luồng giao diện
-    def set_request(self, request: ReadRequest) -> None:
+    def set_request(self, request: ReadRequest, *, read_now: bool = True) -> None:
+        """Đổi yêu cầu đọc; `read_now=False`: chỉ dùng từ lượt đọc kế tiếp (sự kiện hoặc định kỳ)."""
         with self._lock:
             self._request = request
-            self._read_now = True
+            if read_now:
+                self._read_now = True
 
     def set_visuals(
         self,

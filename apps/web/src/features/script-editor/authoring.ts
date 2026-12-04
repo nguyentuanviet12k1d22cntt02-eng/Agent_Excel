@@ -38,7 +38,7 @@ export interface SheetStepGroup {
 }
 
 export const AUTHORING_FORMAT = "authoring/1";
-export const MAX_STEPS = 30;
+export const MAX_STEPS = 60;
 
 export type AuthoringIssue = components["schemas"]["AuthoringIssue"];
 

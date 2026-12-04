@@ -481,3 +481,31 @@ def test_work_sheets_start_with_the_steps_own_sheet():
     assert preview.work_sheets == ("Bài 02", "Bài 01")
     preview.go_to(3)
     assert preview.work_sheets == ()
+
+
+def test_finished_steps_are_reread_in_turns_so_each_read_stays_small(monkeypatch):
+    """Bài dài (THVP02 Bài 14, 38 bước): đọc lại mọi bước đã xong mỗi lượt mất tới 20 s. Mỗi lượt chỉ đọc một
+    phần điều kiện của bước đã xong, xoay vòng; sau vài lượt mọi điều kiện đều được đọc lại, bước bị phá vẫn
+    bị phát hiện."""
+    from tutor_desktop.agent import preview_session as module
+
+    monkeypatch.setattr(module, "GUARD_BATCH", 2)
+    preview = session()
+    solution, starter = read("dap-an.xlsx"), read("de.xlsx")
+    while not preview.finished:
+        assert preview.evaluate(solution).advanced
+    guarded = preview._guarded_checks()
+    assert len(guarded) > 2 and preview.guard_rotates
+
+    full = len(module.read_requests([c for _, c in guarded], preview.sheet)["current"].ranges)
+    seen = []
+    for _ in range(len(guarded)):
+        window = preview._guard_window()
+        assert len(window) == 2
+        assert len(preview.read_request().ranges) <= full
+        seen += [check for _, check in window]
+        preview.evaluate(solution)
+    assert all(any(check is other for other in seen) for _, check in guarded)
+
+    broken = preview.evaluate(with_cells(solution, starter, ("F12",)))
+    assert broken.rewound_to == 1 and broken.regressed

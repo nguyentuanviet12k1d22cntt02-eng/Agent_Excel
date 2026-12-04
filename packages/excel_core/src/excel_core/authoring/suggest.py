@@ -45,7 +45,7 @@ from excel_core.snapshot.number_format import parse_number_format
 
 type Json = dict[str, Any]
 
-MAX_STEPS = 30
+MAX_STEPS = 60  # như `steps.maxItems` của lược đồ v1: bài dài nhất của THVP02 (Bài 14, 4 bảng) cần 38 bước
 RANGES_PER_STEP = 10  # mỗi vùng một thao tác "Chọn vùng"; luồng của một bước tối đa 20 thao tác
 
 

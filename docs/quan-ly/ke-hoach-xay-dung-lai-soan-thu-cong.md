@@ -278,6 +278,14 @@ Biên dịch tất định: cùng tài liệu ra cùng JSON (sắp khóa ổn đ
   - số seri đổi sang ngày là đổi định dạng.
 - Bằng chứng: `docs/task/t8-6-nghiem-thu-bai-that.md` (`feature/T8.6-nghiem-thu-bai-that`).
 
+**Mỗi bài Excel một bài soạn (04/12/2026, quyết định Q4):**
+
+- Giới hạn nâng từ 30 lên 60 bước mỗi bài, ở lược đồ v1, `authoring/1`, gợi ý từ diff và Web.
+- Bài 14 soạn trọn trong một bài: 35 bước, 245 điều kiện; mở file lời giải trên Desktop đi hết 35/35.
+- Desktop mỗi lượt chấm chỉ đọc lại 8 điều kiện của bước đã xong, xoay vòng. Đọc COM ở cuối bài dài từ 20 s xuống 0,2–6 s.
+- Phông của ô trống không thành điều kiện (Excel lấy phông theo dòng/cột, openpyxl đọc phông mặc định).
+- Nhánh `feature/T8.6-mot-bai-mot-giao-dien`.
+
 ## 5. Thứ tự, phụ thuộc và lịch dự kiến
 
 ```

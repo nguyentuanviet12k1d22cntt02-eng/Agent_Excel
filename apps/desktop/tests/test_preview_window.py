@@ -55,7 +55,7 @@ class FakeWatcher(QObject):
         self.reads = 0
         self.selection_watch: tuple[int, tuple[str, ...]] = (0, ())
 
-    def set_request(self, request: Any) -> None:
+    def set_request(self, request: Any, *, read_now: bool = True) -> None:
         self.requests.append(request)
 
     def set_visuals(self, highlights: list[Any], guide: Any, focus: Any, sheets: tuple[str, ...] = ()) -> int:
