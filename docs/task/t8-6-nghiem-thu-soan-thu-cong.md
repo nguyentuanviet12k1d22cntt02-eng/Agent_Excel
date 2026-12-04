@@ -1,4 +1,4 @@
-# T8.6 — Nghiệm thu soạn thủ công theo ma trận dạng bài (GĐ10 bước 10.1–10.2)
+# T8.6 — Nghiệm thu soạn thủ công theo ma trận dạng bài (GĐ10 bước 10.1–10.3)
 
 **Ngày:** 04/12/2026 · **Môi trường thử:** Windows 10 Pro, định dạng vùng vi-VN, Microsoft 365 Excel 16.0 build 20326 (giao diện tiếng Anh), Python 3.14, Playwright 1.65 (Microsoft Edge), Backend và Web dev của repo.
 **Phạm vi:** bước 10.1 của [kế hoạch xây dựng lại](../quan-ly/ke-hoach-xay-dung-lai-soan-thu-cong.md). Ma trận ở [mục 7](../quan-ly/ke-hoach-soan-bai-thu-cong.md#7-ma-trận-nghiệm-thu), dữ liệu thử là bộ 0.3 ([`authoring_cases.json`](../../packages/excel_core/tests/fixtures/authoring_cases.json), file trong `packages/excel_core/tests/fixtures/authoring/<nhóm>/`).
@@ -62,7 +62,7 @@ Các lần trượt khác khi chạy thử đều do script thao tác sai, khôn
 
 - Với nhóm cấu trúc, sắp xếp/lọc, trang in và biểu đồ, Desktop báo đúng là chưa đạt nhưng chưa nói lý do. Lý do có trong mã lỗi khi chấm thử trên Web. Giảng viên thêm phản hồi theo mã lỗi ở bước để gia sư nói lý do. Phần gợi ý từ diff mới tự sinh phản hồi cho kiểu dữ liệu, nhập liệu và công thức.
 - Phần in ra PDF của nhóm trang in (sự kiện in, điều kiện `printed_to_pdf`) không thuộc bộ dữ liệu thử 0.3 và chưa chạy ở bước này. Phần này sẽ ghi riêng khi nghiệm thu đầu cuối.
-- Số đo LLM và thời gian soạn (bước 10.3) làm ở bước sau.
+- Số đo LLM và thời gian soạn: mục 7.
 
 ## 6. Bước 10.2 — tình huống khó
 
@@ -77,3 +77,65 @@ Các lần trượt khác khi chạy thử đều do script thao tác sai, khôn
 | Nhập kịch bản của workbook khác | Playwright `tinh-huong-kho.e2e.ts` (mới) | Xuất JSON từ bài b22 (trang “Bài 01”), nhập vào bài b09 (hai trang tính khác tên, đã có một bước riêng): báo lỗi lệch trang tính, nút áp dụng bị khóa; Hủy thì bước riêng giữ nguyên. Nhập lại, đổi trang tính nguồn: hết lệch; áp dụng sau khi xác nhận “Thay bản đang soạn”; Hoàn tác thì bước riêng quay lại và được lưu, Làm lại thì về bản đã nhập; trang tính trong bản lưu là trang của bài b09 |
 
 Spec mới chạy lặp 3 lần đều đạt. Toàn bộ 16 spec Playwright đạt.
+
+## 7. Bước 10.3 — số đo cho báo cáo mục 5.2
+
+### 7.1. Số lần gọi LLM của luồng thủ công = 0
+
+Mã gọi LLM đã bị gỡ (T5.5), nên không còn nhà cung cấp nào để gắn bộ đếm giả. Bằng chứng là 2 test trong `apps/backend/tests/integration/test_no_llm.py`, chạy trên CI:
+
+- **`test_manual_authoring_flow_runs_with_outbound_network_blocked`.** Test chặn mọi kết nối ra ngoài máy ở mức socket (`connect`, `connect_ex`, tra tên miền). Trong lúc đó, test chạy cả luồng soạn qua API thật trên bài công thức của bộ dữ liệu 0.3:
+  - tạo bài, gợi ý bước, “Lấy từ đáp án”;
+  - lưu dở, tự kiểm, chấm thử bài làm đúng và sai, rà nhập JSON;
+  - lưu thành bản, lấy gói chạy thử Desktop.
+
+  Mọi bước đều chạy được và số lần thử kết nối ra ngoài bằng 0. Thử ngược: gọi `example.com` hoặc một IP ngoài máy thì bị chặn và được ghi nhận.
+- **`test_repo_declares_and_imports_no_llm_library`.** Kiểm các file khai báo thư viện (`requirements-dev.txt`, `pyproject.toml` của 3 phần Python, `package.json` của Web) và toàn bộ mã nguồn Python, TypeScript. Không có thư viện LLM nào (`openai`, `anthropic`, `google-genai`, `mistralai`, `cohere`, `ollama`, `langchain`, `litellm`…), không có câu `import` thư viện đó, không có địa chỉ API của Inception Labs.
+
+Key Inception Labs (`mercury-3`, chọn ở T0.4) vẫn nằm trong `apps/backend/.env` của máy phát triển nhưng không còn mã nào đọc tới.
+
+### 7.2. Luồng mới so với luồng AI cũ (T5.8)
+
+Script `scripts/measure_manual_authoring.py` đo luồng mới bằng đúng các chỉ số của [T5.8](t5-8-danh-gia-sinh-kich-ban.md), trên cùng 4 bài:
+- luồng mới: dựng bài bằng “Gợi ý từ đề/đáp án”, rồi tự kiểm 3 tầng;
+- thời gian là trung vị của 5 lần chạy, đo trên máy thử ở đầu tài liệu.
+
+| Bài | Hợp lệ (3 tầng) | Gọi LLM | Gợi ý bước (ms) | Tự kiểm (ms) | Số bước | Điều kiện | Độ phủ diff | Lỗi chữ gợi ý | Bước đúng | Điều kiện trùng |
+|---|---|---|---|---|---|---|---|---|---|---|
+| b09 định dạng dữ liệu số | ✅ | 0 | 38 | 57 | 4 | 6 | 100% | 0 | 50% | 62% |
+| b22 hàm SUM | ✅ | 0 | 37 | 43 | 2 | 8 | 100% | 0 | 67% | 100% |
+| b14 tạo bảng tính | ✅ | 0 | 30 | 41 | 2 | 8 | 100% | 0 | — | — |
+| b16 sắp xếp dữ liệu | ✅ | 0 | 22 | 23 | 1 | 1 | 100% | 0 | — | — |
+
+| Chỉ số | Luồng AI cũ (T5.8, `mercury-3`, 12 lần) | Luồng thủ công mới |
+|---|---|---|
+| Gọi LLM mỗi bài | 1,08 lần, ~5.000 token vào + ~5.000 token ra | **0** |
+| Thời gian máy dựng bản nháp | 8,6 s (tối đa 15,7 s) | **22–38 ms** gợi ý bước, cộng 23–57 ms tự kiểm |
+| Kết quả giống nhau giữa các lần | Không (LLM khác nhau mỗi lần, phải báo trung bình) | Có (tất định) |
+| Hợp lệ 3 tầng | 12/12 | 4/4 |
+| Độ phủ diff | 100% | 100% |
+| Lỗi chữ gợi ý | 0 | 0 (gợi ý cấp 1–2 để giảng viên viết; cấp 3–4 sinh từ khối) |
+| Bước đúng so với kịch bản tay | b22 67%; b09 chưa đo riêng | b22 67%, b09 50% |
+| Điều kiện trùng so với kịch bản tay | b09 87%, b22 100% | b09 62%, b22 100% |
+
+**Đọc kết quả**
+
+- Bản nháp được dựng nhanh hơn hơn 200 lần (dưới 40 ms so với 8,6 s), không tốn token, và lần nào chạy cũng cho cùng một kết quả.
+- Chỗ thấp hơn ở b09 do cách chia bước, không phải điều kiện sai:
+  - Gợi ý gom theo loại việc (định dạng kiểu dữ liệu trước rồi mới nhập, như Bài 08); kịch bản tay chia theo từng cột.
+  - Có 5 điều kiện của kịch bản tay mà luồng mới không có:
+    - 3 điều kiện `value_type`: `value_equals` của gợi ý đã bắt lỗi số lưu dạng chữ (mã `stored_as_text`, thấy ở nghiệm thu nhóm nhập liệu);
+    - 2 điều kiện ở cột Thành tiền: cột này có công thức sẵn trong đề nên không nằm trong diff. Luồng AI cũng không kiểm 2 điều kiện này.
+  - Giảng viên thêm được các điều kiện này bằng biểu mẫu.
+
+### 7.3. Thao tác của giảng viên
+
+Chưa đo được thời gian người thật soạn. T5.8 cũng chưa đo thời gian giảng viên rà, sửa bản AI (mục 4 của T5.8). Số liệu dưới đây là số thao tác giao diện tối thiểu, đếm từ spec nghiệm thu `nghiem-thu.e2e.ts`. Không tính việc viết gợi ý cấp 1–2 và chấm thử, là những việc tùy chọn.
+
+| Loại bài | Thao tác | Thời gian chạy tự động (Edge, không có thời gian suy nghĩ) |
+|---|---|---|
+| Có chênh lệch đề/đáp án, dùng gợi ý (6 nhóm) | 11: tạo bài 6, mở trang soạn 1, gợi ý 2, tự kiểm 1, lưu thành bản 1 | 4–6 s mỗi bài, kể cả chấm thử các bài làm |
+| Công thức, đề yêu cầu phương pháp | 23: như trên, thêm 6 thao tác “Lấy từ đáp án” mức 3 cho mỗi hàm | 6,6 s |
+| Quan sát, tương tác (soạn tay) | 32: 2 bước, khối Đã xong, câu hỏi 4 ô, điều kiện toàn bài | 5,8 s |
+
+Để có số liệu thời gian thật cho báo cáo, cần giảng viên soạn có bấm giờ trên các bài này. Khi đó dùng các ô trên làm mốc số thao tác.
