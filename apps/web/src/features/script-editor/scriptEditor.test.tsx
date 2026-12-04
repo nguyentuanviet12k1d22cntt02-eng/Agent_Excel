@@ -1774,6 +1774,65 @@ test("gợi ý từ đề/đáp án: bỏ chọn bước không cần, thêm ph�
   ]);
 });
 
+test("viết lời bằng AI: cùng khung, lời mới, ghi chú chỗ giữ lời gợi ý; quay lại lời gốc được", async () => {
+  const { api, server } = setup({ draft: null });
+  const plain = [
+    suggestedStep("s1_data", null, "Nhập số lượng"),
+    suggestedStep("s2_data", "Bài 02", "Nhập giá"),
+  ];
+  api.on("GET", "/exercises/:id/step-suggestions", { total_changes: 2, steps: plain, skipped: [] });
+  api.on("GET", "/ai/status", { available: true, model: "mo-hinh-thu" });
+  const written = plain.map((item, index) => {
+    const title = index === 0 ? "Nhập số lượng hàng bán" : item.title;
+    const blocks = item.step.blocks.map((block) =>
+      block.kind === "task" && index === 0 ? { ...block, text: "Bạn nhập số lượng vào C4:C6." } : block,
+    );
+    const hints =
+      index === 0 ? { "1": { text: "Số lượng là số đơn vị đã bán." }, "2": { text: "Gõ số." } } : undefined;
+    return { ...item, title, step: { ...item.step, title, blocks, ...(hints ? { hints } : {}) } };
+  });
+  api.on("POST", "/exercises/:id/step-suggestions/ai", {
+    total_changes: 2,
+    steps: written,
+    skipped: [],
+    ai: {
+      model: "mo-hinh-thu",
+      written: 1,
+      notes: ["Bước “Nhập giá”: yêu cầu bước nhắc tới ô ngoài vùng của bước (Z9), giữ lời gợi ý."],
+      calls: 1,
+      duration_ms: 4200,
+      prompt_tokens: 900,
+      completion_tokens: 300,
+    },
+  });
+  renderApp(COMPOSE);
+  await canvas();
+  const user = userEvent.setup();
+  await user.click(screen.getByRole("button", { name: "Gợi ý từ đề/đáp án" }));
+  const dialog = within(screen.getByRole("dialog", { name: "Gợi ý bước từ đề và đáp án" }));
+  await dialog.findByRole("list", { name: "Bước gợi ý" });
+  await user.click(await dialog.findByRole("button", { name: "Viết lời bằng AI" }));
+  expect(
+    await dialog.findByText(/AI \(mo-hinh-thu\) đã viết lời cho 1\/2 bước trong 4 giây/),
+  ).toBeInTheDocument();
+  expect(dialog.getByText("1 chỗ giữ lời gợi ý")).toBeInTheDocument();
+  const list = within(dialog.getByRole("list", { name: "Bước gợi ý" }));
+  expect(list.getByText("Nhập số lượng hàng bán").closest("li")).toHaveTextContent(
+    "Bạn nhập số lượng vào C4:C6.",
+  );
+
+  await user.click(dialog.getByRole("button", { name: "Dùng lời gợi ý gốc" }));
+  expect(list.getByText("Nhập số lượng")).toBeInTheDocument();
+  await user.click(dialog.getByRole("button", { name: "Viết lời bằng AI" }));
+  await dialog.findByText(/đã viết lời cho 1\/2 bước/);
+  await user.click(dialog.getByRole("button", { name: "Thêm 2 bước" }));
+  await saveNow(server, user);
+  const first = server.doc?.groups[0]?.steps[0];
+  expect(first?.title).toBe("Nhập số lượng hàng bán");
+  expect(first?.hints?.["1"]).toEqual({ text: "Số lượng là số đơn vị đã bán." });
+  expect(api.callsTo("POST", `/exercises/${EXERCISE_ID}/step-suggestions/ai`)).toHaveLength(2);
+});
+
 test("đề và đáp án giống nhau thì không có gì để thêm", async () => {
   const { api } = setup();
   api.on("GET", "/exercises/:id/step-suggestions", { total_changes: 0, steps: [], skipped: [] });

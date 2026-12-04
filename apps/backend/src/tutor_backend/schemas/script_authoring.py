@@ -51,6 +51,29 @@ class StepSuggestions(BaseModel):
     skipped: list[SkippedChange]
 
 
+class AiWriting(BaseModel):
+    """AI viết lời cho các bước gợi ý (T5.5): mô hình, số bước đã viết, trường giữ lời gợi ý và lý do."""
+
+    model: str
+    written: int = Field(description="Số bước có ít nhất một trường do AI viết")
+    notes: list[str] = Field(description="Trường giữ lời gợi ý (AI thiếu, quá dài, nhắc ô ngoài vùng…)")
+    calls: int
+    duration_ms: int
+    prompt_tokens: int
+    completion_tokens: int
+
+
+class AiStepSuggestions(StepSuggestions):
+    ai: AiWriting
+
+
+class AiStatus(BaseModel):
+    available: bool = Field(
+        description="Máy chủ đã cấu hình dịch vụ AI (LLM_BASE_URL, LLM_MODEL, LLM_API_KEY)"
+    )
+    model: str | None
+
+
 class OperationInput(BaseModel):
     sheet: str = Field(min_length=1, max_length=31)
     operation: dict[str, Any]

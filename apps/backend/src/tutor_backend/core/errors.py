@@ -62,6 +62,20 @@ class InvalidError(AppError):
     code = "invalid"
 
 
+class UpstreamError(AppError):
+    """Dịch vụ bên ngoài (AI) lỗi hoặc trả lời không dùng được."""
+
+    status_code = HTTPStatus.BAD_GATEWAY
+    code = "upstream_failed"
+
+
+class UnavailableError(AppError):
+    """Tính năng chưa bật trên máy chủ này (ví dụ AI chưa cấu hình)."""
+
+    status_code = HTTPStatus.SERVICE_UNAVAILABLE
+    code = "unavailable"
+
+
 def problem(
     status: int,
     code: str,

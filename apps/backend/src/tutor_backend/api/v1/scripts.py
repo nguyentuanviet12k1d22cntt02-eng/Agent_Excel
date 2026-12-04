@@ -6,7 +6,7 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Form, Query, Response, UploadFile, status
 from fastapi.responses import FileResponse
 
-from tutor_backend.api.deps import AnyRole, AppSettings, DbSession, Staff, Store
+from tutor_backend.api.deps import AnyRole, AppSettings, DbSession, Llm, Staff, Store
 from tutor_backend.models import ScriptVersion
 from tutor_backend.schemas.script import (
     DraftSelfCheckOut,
@@ -26,6 +26,8 @@ from tutor_backend.schemas.script import (
     SubmitRequest,
 )
 from tutor_backend.schemas.script_authoring import (
+    AiStatus,
+    AiStepSuggestions,
     AuthoringTransferPreview,
     AuthoringTransferRequest,
     OperationPreviewOut,
@@ -36,6 +38,7 @@ from tutor_backend.schemas.script_authoring import (
     WorkbookSuggestions,
 )
 from tutor_backend.services import (
+    ai_writing_service,
     preview_run_service,
     publish_service,
     script_authoring_service,
@@ -87,6 +90,21 @@ def script_suggestions(
 )
 def step_suggestions(exercise_id: uuid.UUID, db: DbSession, store: Store, _: Staff) -> StepSuggestions:
     return script_authoring_service.step_suggestions(store, get_exercise(db, exercise_id))
+
+
+@router.post(
+    "/exercises/{exercise_id}/step-suggestions/ai",
+    summary="Gợi ý bước từ đề và đáp án, AI viết tên bước, yêu cầu và gợi ý cấp 1–2",
+)
+def ai_step_suggestions(
+    exercise_id: uuid.UUID, db: DbSession, store: Store, llm: Llm, _: Staff
+) -> AiStepSuggestions:
+    return ai_writing_service.ai_step_suggestions(store, get_exercise(db, exercise_id), llm)
+
+
+@router.get("/ai/status", summary="Máy chủ đã cấu hình dịch vụ AI viết lời chưa")
+def ai_status(llm: Llm, _: Staff) -> AiStatus:
+    return AiStatus(available=llm is not None, model=llm.model if llm is not None else None)
 
 
 @router.post(

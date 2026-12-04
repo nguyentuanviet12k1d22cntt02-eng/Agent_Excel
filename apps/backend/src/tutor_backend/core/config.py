@@ -39,7 +39,19 @@ class Settings(BaseSettings):
     # ----- Tiến trình nền (lập chỉ mục giáo trình) -----
     job_workers: int = 2
 
-    @field_validator("jwt_secret", mode="before")
+    # ----- AI viết lời cho quy trình (T5.5): API tương thích OpenAI (/chat/completions) -----
+    # Thiếu một trong ba giá trị thì tính năng tắt; luồng soạn thủ công không bao giờ gọi tới đây.
+    llm_base_url: str = ""
+    llm_model: str = ""
+    llm_api_key: SecretStr | None = None
+    llm_timeout_seconds: float = 120.0
+    llm_max_tokens: int = 12000
+
+    @property
+    def llm_ready(self) -> bool:
+        return bool(self.llm_base_url.strip() and self.llm_model.strip() and self.llm_api_key)
+
+    @field_validator("jwt_secret", "llm_api_key", mode="before")
     @classmethod
     def _blank_secret_is_none(cls, value: object) -> object:
         return None if value in ("", None) else value

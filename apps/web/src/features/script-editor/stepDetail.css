@@ -2141,3 +2141,17 @@ details.node-config__gate-rules[open] > summary {
 .suggest-skipped {
   margin-top: 12px;
 }
+
+/* AI viết lời cho bước gợi ý (T5.5) */
+.suggest-ai {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 8px 0 12px;
+}
+
+.suggest-step__task {
+  display: block;
+  margin-top: 2px;
+}

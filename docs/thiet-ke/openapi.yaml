@@ -530,6 +530,45 @@ paths:
               schema: { $ref: "#/components/schemas/StepSuggestions" }
         "404": { $ref: "#/components/responses/NotFound" }
 
+  /exercises/{exercise_id}/step-suggestions/ai:
+    parameters: [{ $ref: "#/components/parameters/ExerciseId" }]
+    post:
+      tags: [scripts]
+      summary: Gợi ý bước từ đề và đáp án, AI viết tên bước, yêu cầu và gợi ý cấp 1–2
+      description: >-
+        T5.5. Khung lấy nguyên từ `GET /exercises/{exercise_id}/step-suggestions` (bước, vùng, khối, điều kiện
+        đạt trên đáp án và chưa đạt trên đề, không gọi LLM). AI chỉ viết lời: tên bước, khối Yêu cầu bước, gợi ý
+        cấp 1–2; không thêm, bớt, đổi thứ tự bước hay điều kiện. Trường AI viết thiếu, quá dài hoặc nhắc tới ô
+        ngoài vùng của bước thì giữ lời gợi ý và ghi vào `ai.notes`. Bài dài chia nhiều lần gọi (20 bước một
+        lần). Máy chủ chưa cấu hình AI trả 503 `ai_unavailable`; dịch vụ AI lỗi trả 502 `ai_failed`.
+      x-roles: [admin, teacher]
+      responses:
+        "200":
+          description: Các bước gợi ý đã được AI viết lời, kèm thống kê lần gọi
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AiStepSuggestions" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "502":
+          description: Dịch vụ AI lỗi hoặc trả lời không dùng được (`ai_failed`)
+          content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } }
+        "503":
+          description: Máy chủ chưa cấu hình dịch vụ AI (`ai_unavailable`)
+          content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } }
+
+  /ai/status:
+    get:
+      tags: [scripts]
+      summary: Máy chủ đã cấu hình dịch vụ AI viết lời chưa
+      description: Web dùng để hiện hoặc ẩn nút "Viết lời bằng AI". Không gọi tới dịch vụ AI.
+      x-roles: [admin, teacher]
+      responses:
+        "200":
+          description: Trạng thái AI
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AiStatus" }
+
   /exercises/{exercise_id}/operation-preview:
     parameters: [{ $ref: "#/components/parameters/ExerciseId" }]
     post:
@@ -1531,6 +1570,34 @@ components:
         range: { type: [string, "null"] }
         before: { type: string }
         after: { type: string }
+    AiStatus:
+      type: object
+      required: [available, model]
+      properties:
+        available:
+          type: boolean
+          description: Đã cấu hình LLM_BASE_URL, LLM_MODEL, LLM_API_KEY
+        model: { type: [string, "null"] }
+    AiStepSuggestions:
+      allOf:
+        - { $ref: "#/components/schemas/StepSuggestions" }
+        - type: object
+          required: [ai]
+          properties:
+            ai:
+              type: object
+              required: [model, written, notes, calls, duration_ms, prompt_tokens, completion_tokens]
+              properties:
+                model: { type: string }
+                written: { type: integer, description: Số bước có ít nhất một trường do AI viết }
+                notes:
+                  type: array
+                  items: { type: string }
+                  description: Trường giữ lời gợi ý và lý do (AI thiếu, quá dài, nhắc ô ngoài vùng…)
+                calls: { type: integer }
+                duration_ms: { type: integer }
+                prompt_tokens: { type: integer }
+                completion_tokens: { type: integer }
     StepSuggestions:
       type: object
       required: [total_changes, steps, skipped]

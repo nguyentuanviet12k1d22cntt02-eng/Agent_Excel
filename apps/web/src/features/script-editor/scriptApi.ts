@@ -84,6 +84,38 @@ export function useStepSuggestions(exerciseId: string) {
   });
 }
 
+/** Thống kê lần AI viết lời (T5.5): mô hình, số bước đã viết, trường giữ lời gợi ý và lý do. */
+export type AiWriting = components["schemas"]["AiStepSuggestions"]["ai"];
+
+/** Máy chủ đã cấu hình dịch vụ AI chưa: chưa thì không hiện nút "Viết lời bằng AI". */
+export function useAiStatus() {
+  return useQuery({
+    queryKey: ["ai-status"],
+    queryFn: async () => await unwrap(api.GET("/ai/status")),
+    staleTime: Infinity,
+  });
+}
+
+/**
+ * Gợi ý bước từ đề/đáp án rồi AI viết tên bước, yêu cầu, gợi ý cấp 1–2 (T5.5). Khung (khối, điều kiện) giống hệt
+ * gợi ý không dùng AI; gọi lâu (vài chục giây với bài dài) nên là thao tác bấm, không tự chạy.
+ */
+export function useAiStepSuggestions(exerciseId: string) {
+  return useMutation({
+    mutationFn: async () =>
+      (await unwrap(
+        api.POST("/exercises/{exercise_id}/step-suggestions/ai", {
+          params: { path: { exercise_id: exerciseId } },
+        }),
+      )) as unknown as {
+        total_changes: number;
+        steps: StepSuggestion[];
+        skipped: SkippedChange[];
+        ai: AiWriting;
+      },
+  });
+}
+
 export function useTransferPreview(exerciseId: string) {
   return useMutation({
     mutationFn: async (body: TransferInput) =>

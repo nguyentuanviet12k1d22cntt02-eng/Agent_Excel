@@ -1,11 +1,12 @@
 """Luồng soạn thủ công không gọi LLM (GĐ10 bước 10.3, T8.6): số lần gọi LLM = 0.
 
-Mã gọi nhà cung cấp LLM đã gỡ (T5.5), nên không còn chỗ gắn "nhà cung cấp giả" để đếm. Thay vào đó:
+AI chỉ có ở một API riêng, khi giảng viên bấm "Viết lời bằng AI" (`POST .../step-suggestions/ai`, T5.5), gọi
+qua httpx tới địa chỉ trong `.env`. Luồng thủ công không đi qua đó. Kiểm như sau:
 
 1. Chạy cả luồng soạn qua API thật (tạo bài, gợi ý bước, "Lấy từ đáp án", lưu dở, tự kiểm, chấm thử, rà nhập
    JSON, lưu thành bản, gói chạy thử Desktop) trong khi mọi kết nối mạng ra ngoài máy bị chặn ở mức socket:
    số lần thử kết nối ra ngoài phải bằng 0 và mọi bước vẫn chạy được.
-2. Repo không khai báo, không import thư viện LLM nào và không ghi địa chỉ API của nhà cung cấp đã dùng.
+2. Repo không khai báo, không import SDK LLM nào và không ghi địa chỉ API của nhà cung cấp đã dùng.
 """
 
 import re
