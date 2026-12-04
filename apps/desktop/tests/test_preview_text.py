@@ -93,3 +93,25 @@ def test_status_lists_wrong_value_cells_but_not_empty_cells() -> None:
     assert (
         pt.status_html(session, evaluation, "", confirm_shown=False) == "Chưa đạt: gia sư chờ bạn làm tiếp."
     )
+
+
+def test_violation_without_description_names_error_and_cells_in_vietnamese() -> None:
+    """Điều kiện toàn bài soạn trên Web không bắt buộc mô tả: không được hiện tên loại "data_unchanged"."""
+
+    def violation(check: dict[str, Any], code: str, cells: list[str]) -> Any:
+        return SimpleNamespace(
+            check=check, result=SimpleNamespace(code=code, cells=cells, status=CheckStatus.FAILED)
+        )
+
+    plain = violation({"type": "data_unchanged", "range": "A4:B7"}, "source_modified", ["B5"])
+    evaluation: Any = SimpleNamespace(global_violations=(plain,), deviation=())
+    assert pt.violation_html(evaluation) == (
+        "⚠ Gia sư nhắc ngay: Dữ liệu gốc của đề bị sửa ở B5. Bấm Ctrl+Z để hoàn tác."
+    )
+    described = violation(
+        {"type": "data_unchanged", "range": "A4:B7", "description": "Giữ bảng số liệu."},
+        "source_modified",
+        [],
+    )
+    evaluation = SimpleNamespace(global_violations=(described,), deviation=())
+    assert pt.violation_html(evaluation) == "⚠ Gia sư nhắc ngay: Giữ bảng số liệu. Bấm Ctrl+Z để hoàn tác."

@@ -110,6 +110,29 @@ def test_formula_steps_enter_once_then_copy_with_level_1_2_checks():
     assert all("description" not in criterion for criterion in verify["criteria"])
 
 
+def test_formula_steps_explain_method_mistakes_by_error_code():
+    """Desktop chỉ nêu lỗi cách làm công thức (gõ cứng, cộng từng ô) qua phản hồi theo mã lỗi của bước."""
+    doc, steps = suggested("cong-thuc")
+    codes = [[item["code"] for item in s.step["feedback"]] for s in steps]
+    assert codes == [
+        ["hardcoded_value", "missing_function", "inconsistent_formula", "absolute_reference"],
+        ["hardcoded_value", "missing_function", "used_operator_instead", "inconsistent_formula"],
+        ["hardcoded_value", "missing_function", "inconsistent_formula"],
+    ]
+    base = folder("cong-thuc")
+
+    def said(attempt: str) -> list[str]:
+        report = draft_try_out(
+            doc, "bai-thu", base / f"{attempt}.xlsx", base / "de.xlsx", base / "dap-an.xlsx"
+        ).report
+        assert report is not None
+        return [item["code"] for step in report["steps"] for item in step["feedback"]]
+
+    assert "hardcoded_value" in said("sai-go-cung")
+    assert said("sai-cong-tung-o") == ["used_operator_instead"]
+    assert said("dung") == []
+
+
 def test_sort_is_recognised_from_rows_that_only_moved():
     _, steps = suggested("sap-xep-loc")
     (sort,) = steps[0].step["blocks"][-1]["criteria"]
