@@ -246,6 +246,14 @@ Biên dịch tất định: cùng tài liệu ra cùng JSON (sắp khóa ổn đ
 - Hai chỗ đã sửa: bước công thức gợi ý từ diff có phản hồi theo mã lỗi (gõ cứng, cộng từng ô, sai hàm, sao chép lệch), để Desktop nêu được lỗi cách làm; cảnh báo điều kiện toàn bài không có mô tả hiện mô tả tiếng Việt của mã lỗi thay vì tên loại.
 - Bằng chứng: `docs/task/t8-6-nghiem-thu-soan-thu-cong.md` (`feature/T8.6-nghiem-thu-8-nhom`).
 
+10.2 đủ 5 tình huống, không mất dữ liệu:
+
+- Mở lại ở trình duyệt khác, hai tab cùng sửa: Playwright `soan-thu-cong.e2e.ts` có sẵn.
+- Mất mạng lúc lưu: Playwright `tinh-huong-kho.e2e.ts` mới. Báo đang thử lại, hỏi khi rời trang, nối mạng thì tự lưu đủ, trình duyệt khác thấy đủ.
+- Nhập kịch bản của workbook khác: Playwright `tinh-huong-kho.e2e.ts` mới. Báo lệch và khóa áp dụng, Hủy giữ nguyên, đổi trang tính rồi áp dụng, hoàn tác được.
+- Người không có quyền: pytest `test_role_matrix.py` gọi thật cả 65 thao tác của `openapi.yaml`. Không đăng nhập thì 401, học viên gọi 54 API của giảng viên/quản trị thì 403.
+- Nhánh `feature/T8.6-tinh-huong-kho`.
+
 ## 5. Thứ tự, phụ thuộc và lịch dự kiến
 
 ```
