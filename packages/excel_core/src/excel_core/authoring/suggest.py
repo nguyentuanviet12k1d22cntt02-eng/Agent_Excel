@@ -494,10 +494,15 @@ def _build(
     if task == Task.PAGE:
         return [one(changes, _page_step(ids, sheet, checks))]
     names = _list(change.sheet for change in changes)
-    blocks = [_range_block(ids, None, "A1")]
-    step = _step(
-        ids, task, f"Thêm trang tính {names}", f"Thêm trang tính {names} như đáp án.", blocks, checks
+    # Trang tính mới chưa có ô nào để chọn: vùng A1 chỉ là vùng mục tiêu bắt buộc, không vào luồng (trước đây
+    # gia sư dẫn "Chọn vùng A1" làm học viên tưởng bước kiểm ô A1). Cách làm nằm ở yêu cầu bước, cũng là gợi ý
+    # cấp 4 khi luồng trống.
+    blocks = [_range_block(ids, None, "A1", in_guide=False)]
+    text = (
+        "Bấm nút + cạnh các tab ở đáy cửa sổ Excel để thêm trang mới, "
+        f"nhấp đúp vào tab rồi gõ đúng tên: {names}."
     )
+    step = _step(ids, task, f"Thêm trang tính {names}", text, blocks, checks)
     return [one(changes, step)]
 
 
