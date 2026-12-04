@@ -238,6 +238,14 @@ Biên dịch tất định: cùng tài liệu ra cùng JSON (sắp khóa ổn đ
 | **10.2** | Tình huống khó: mở lại ở trình duyệt khác, mất mạng lúc lưu, hai tab cùng sửa, người không có quyền gọi API, nhập kịch bản của workbook khác | Bộ Playwright + pytest API | Không mất dữ liệu ở mọi tình huống |
 | **10.3** | Đo: số lần gọi LLM của luồng thủ công = 0; thời gian soạn một bài so với trước khi làm lại | Đếm cuộc gọi qua nhà cung cấp giả | Có số liệu cho báo cáo mục 5.2 |
 
+**Tiến độ GĐ10 (04/12/2026):** 10.1 spec Playwright `apps/web/e2e/nghiem-thu.e2e.ts` soạn bằng giao diện một bài cho mỗi nhóm của ma trận trên bộ dữ liệu thử 0.3:
+
+- Các bước soạn: tạo bài qua biểu mẫu; dùng **Gợi ý từ đề/đáp án**; nhóm công thức thêm mức 3 bằng **Lấy từ đáp án**; nhóm quan sát soạn tay bước Đã xong, câu hỏi và điều kiện toàn bài giữ dữ liệu gốc.
+- Kết quả trên Web: **Kiểm trên đề và đáp án** không còn điều kiện chưa đạt. **Chấm thử file bài làm**: 8 bài làm đúng đạt, 22 bài làm sai trượt đúng mã lỗi. Bài được lưu thành bản.
+- Desktop: chạy thử 8 bản trên Excel thật, học viên giả lập qua COM, có làm sai rồi sửa. Cả 8 bài hoàn thành.
+- Hai chỗ đã sửa: bước công thức gợi ý từ diff có phản hồi theo mã lỗi (gõ cứng, cộng từng ô, sai hàm, sao chép lệch), để Desktop nêu được lỗi cách làm; cảnh báo điều kiện toàn bài không có mô tả hiện mô tả tiếng Việt của mã lỗi thay vì tên loại.
+- Bằng chứng: `docs/task/t8-6-nghiem-thu-soan-thu-cong.md` (`feature/T8.6-nghiem-thu-8-nhom`).
+
 ## 5. Thứ tự, phụ thuộc và lịch dự kiến
 
 ```
