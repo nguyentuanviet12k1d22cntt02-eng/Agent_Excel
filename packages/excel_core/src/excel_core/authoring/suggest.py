@@ -14,8 +14,9 @@ trên trang tính đó (tọa độ đã dời) được trả về trong `skipp
 
 import json
 import re
+from collections import Counter
 from collections.abc import Iterable, Iterator
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime
 from enum import StrEnum
 from pathlib import Path
@@ -34,11 +35,13 @@ from excel_core.authoring.decompile import formula_fields
 from excel_core.authoring.schema import FORMAT
 from excel_core.checks import CheckContext, CheckStatus, run_check
 from excel_core.checks.formula_uses_function import AGGREGATE_FUNCTIONS
-from excel_core.diff import LAYOUT_KINDS, Change, ChangeKind, diff_workbooks, pair_request
-from excel_core.readers import read_workbook
+from excel_core.diff import LAYOUT_KINDS, Change, ChangeKind, WorkbookDiff, diff_workbooks
+from excel_core.diff.workbook_diff import read_pair
 from excel_core.script.cross_reference import COMMAND_ONLY_CHECKS
 from excel_core.script.suggestions import suggest_checks
-from excel_core.snapshot import SnapshotMissingError, WorkbookSnapshot
+from excel_core.snapshot import SheetSnapshot, SnapshotMissingError, WorkbookSnapshot
+from excel_core.snapshot.model import AlignmentInfo, BorderInfo, CellSnapshot, FillInfo
+from excel_core.snapshot.number_format import parse_number_format
 
 type Json = dict[str, Any]
 
@@ -126,6 +129,12 @@ LAYOUT_SKIP = "Chèn, xóa dòng/cột: thêm bằng khối Thao tác cấu trú
 MOVED_SKIP = "Trang tính có chèn, xóa dòng/cột nên tọa độ đã dời: soạn tay sau bước thao tác cấu trúc."
 REMOVED_SKIP = "Xóa trang tính chưa có điều kiện tự kiểm: soạn tay nếu cần."
 TOO_MANY_SKIP = f"Một bài tối đa {MAX_STEPS} bước: thêm phần còn lại sau khi gộp bớt bước."
+NOISE_SKIP = (
+    "Chiều cao dòng lệch nhỏ (≤ 2 pt), thường do file lưu trên máy khác (phông, độ phân giải), không phải"
+    " việc của học viên: soạn tay nếu bài thật sự yêu cầu."
+)
+# File đề và đáp án lưu trên hai máy khác nhau thì chiều cao dòng tự động lệch 0,5–1,75 pt (13,8 ↔ 15…)
+ROW_HEIGHT_NOISE = 2.0
 
 
 @dataclass(frozen=True)
@@ -151,23 +160,32 @@ class StepSuggestions:
     total_changes: int
 
     def doc(self, title: str, sheet: str) -> Json:
-        """Tài liệu soạn chỉ gồm các bước gợi ý; bước liền nhau cùng trang tính chung một nhóm."""
+        """Tài liệu soạn chỉ gồm các bước gợi ý, mỗi trang tính một nhóm (như Web: bước vào cuối nhóm trang
+        tính của nó). Bước không gắn trang tính (thêm trang tính) thuộc trang mặc định."""
         groups: list[Json] = []
         for suggestion in self.steps:
             where = suggestion.sheet or sheet
-            if not groups or groups[-1]["sheet"] != where:
-                groups.append({"id": f"g{len(groups) + 1}", "sheet": where, "steps": []})
-            groups[-1]["steps"].append(suggestion.step)
+            group = next((g for g in groups if g["sheet"] == where), None)
+            if group is None:
+                group = {"id": f"g{len(groups) + 1}", "sheet": where, "steps": []}
+                groups.append(group)
+            group["steps"].append(suggestion.step)
         return {"format": FORMAT, "exercise": {"title": title, "sheet": sheet}, "groups": groups}
 
 
 def suggest_steps_from_files(starter_path: Path, solution_path: Path) -> StepSuggestions:
-    request = pair_request(starter_path, solution_path)
-    return suggest_steps(read_workbook(starter_path, request), read_workbook(solution_path, request))
+    return suggest_steps(*read_pair(starter_path, solution_path))
 
 
 def suggest_steps(starter: WorkbookSnapshot, solution: WorkbookSnapshot) -> StepSuggestions:
     diff = diff_workbooks(starter, solution)
+    original = starter
+    added = [c.sheet for c in diff if c.kind == ChangeKind.SHEET_ADDED and c.sheet in solution.sheets]
+    if added:
+        # Trang tính học viên thêm rồi dựng nội dung (bài tạo bảng): so với trang trống để gợi ý cả nội dung
+        starter = _with_blank_sheets(starter, solution, added)
+        extra = [c for c in diff_workbooks(starter, solution) if c.sheet in added]
+        diff = WorkbookDiff((*diff.changes, *extra))
     moved = {change.sheet for change in diff if change.kind in LAYOUT_KINDS}
     skipped: list[SkippedChange] = []
     # (trang tính, loại việc) → thay đổi kèm điều kiện, theo thứ tự xuất hiện
@@ -188,6 +206,8 @@ def suggest_steps(starter: WorkbookSnapshot, solution: WorkbookSnapshot) -> Step
             skipped.append(SkippedChange(change, MOVED_SKIP))
         elif change.kind == ChangeKind.SHEET_REMOVED:
             skipped.append(SkippedChange(change, REMOVED_SKIP))
+        elif _height_noise(change):
+            skipped.append(SkippedChange(change, NOISE_SKIP))
         elif change.kind == ChangeKind.VALUE:
             values.setdefault(change.sheet, []).append(change)
     for sheet, changes in values.items():
@@ -195,12 +215,18 @@ def suggest_steps(starter: WorkbookSnapshot, solution: WorkbookSnapshot) -> Step
             sorts[sheet] = check
 
     for change in diff:
-        if change.kind in LAYOUT_KINDS or change.sheet in moved or change.kind == ChangeKind.SHEET_REMOVED:
+        if (
+            change.kind in LAYOUT_KINDS
+            or change.sheet in moved
+            or change.kind == ChangeKind.SHEET_REMOVED
+            or _height_noise(change)
+        ):
             continue
         if change.kind == ChangeKind.VALUE and change.sheet in sorts:
             put(change.sheet, Task.SORT, change, [])
             continue
-        checks = [_clean(check) for check in suggest_checks(change, starter, solution)]
+        base = original if change.kind == ChangeKind.SHEET_ADDED else starter
+        checks = [_clean(check) for check in suggest_checks(change, base, solution)]
         if not checks:
             skipped.append(SkippedChange(change, NO_CHECK))
             continue
@@ -211,6 +237,8 @@ def suggest_steps(starter: WorkbookSnapshot, solution: WorkbookSnapshot) -> Step
 
     steps: list[StepSuggestion] = []
     ids = _Ids()
+    # Thêm trang tính trước mọi việc khác: bước sau có thể làm trên trang mới
+    sheets.sort(key=lambda sheet: sheet is not None)
     for sheet in sheets:
         if items := buckets.get((sheet, Task.SHEET)):
             steps += _build(Task.SHEET, sheet, items, sorts, starter, solution, ids)
@@ -233,6 +261,59 @@ def suggest_steps(starter: WorkbookSnapshot, solution: WorkbookSnapshot) -> Step
     for extra in steps[MAX_STEPS:]:
         skipped += [SkippedChange(change, TOO_MANY_SKIP) for change in extra.changes]
     return StepSuggestions(tuple(steps[:MAX_STEPS]), tuple(skipped), len(diff.changes))
+
+
+def _with_blank_sheets(
+    starter: WorkbookSnapshot, solution: WorkbookSnapshot, names: list[str]
+) -> WorkbookSnapshot:
+    """Đề kèm các trang tính trống (đã đọc như đáp án) mang tên các trang đáp án thêm vào.
+
+    Ô của trang trống mang định dạng của ô mới (General, không tô, không viền, căn mặc định) để diff thấy cả
+    định dạng học viên phải làm; phông mặc định là phông hay gặp nhất của trang (như kiểu Normal).
+    """
+    blank = {}
+    for name in names:
+        sheet = solution.sheets[name]
+        fonts = Counter(cell.font for cell in sheet.cells.values() if cell.font is not None)
+        empty = CellSnapshot(
+            number_format=parse_number_format("General"),
+            font=fonts.most_common(1)[0][0] if fonts else None,
+            fill=FillInfo(None),
+            border=BorderInfo(),
+            alignment=AlignmentInfo("general", "bottom", False),
+        )
+        # Trang mới của Excel: giấy dọc, không vùng in, không ép số trang, không đầu/chân trang; lề, khổ giấy
+        # theo máy in nên lấy như đáp án (không phải việc học viên làm)
+        page = sheet.page_setup and replace(
+            sheet.page_setup,
+            orientation="portrait",
+            fit_to_pages=(None, None),
+            center_horizontally=False,
+            print_area=None,
+            header_footer={},
+        )
+        blank[name] = SheetSnapshot(
+            name=name,
+            cells=dict.fromkeys(sheet.cells, empty),
+            read_ranges=sheet.read_ranges,
+            sheet_groups=sheet.sheet_groups,
+            page_setup=page,
+        )
+    return replace(
+        starter,
+        sheet_names=(*starter.sheet_names, *names),
+        sheets={**starter.sheets, **blank},
+    )
+
+
+def _height_noise(change: Change) -> bool:
+    """Chiều cao dòng chỉ lệch vài pt: chiều cao tự động của máy lưu file, không phải thao tác của bài."""
+    if change.kind != ChangeKind.ROW_HEIGHT:
+        return False
+    try:
+        return abs(float(change.after or 0) - float(change.before or 0)) <= ROW_HEIGHT_NOISE
+    except ValueError:
+        return False
 
 
 def _rows(change: Change) -> tuple[int, int]:

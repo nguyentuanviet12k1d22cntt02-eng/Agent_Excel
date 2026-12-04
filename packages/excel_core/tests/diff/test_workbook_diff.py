@@ -7,8 +7,10 @@ from excel_core.snapshot import (
     CELL_GROUPS,
     SHEET_GROUPS,
     AutoFilterInfo,
+    BorderInfo,
     CellSnapshot,
     ChartInfo,
+    FontInfo,
     PageSetupInfo,
     PropertyGroup,
     RangeRead,
@@ -178,3 +180,57 @@ def test_number_format_chosen_by_author_is_kept():
     )
     kinds = {c.kind for c in diff_workbooks(workbook(before), workbook(after))}
     assert kinds == {ChangeKind.FORMULA, ChangeKind.NUMBER_FORMAT}
+
+
+def test_hidden_cells_of_a_merge_only_count_their_borders():
+    """THVP02 Bài 07: ô bị gộp (B17 trong B16:B17) của đáp án còn lưu phông mặc định; Excel hiện phông ô đầu
+    nên đó không phải thay đổi học viên làm. Viền của ô bị gộp là khung ngoài vùng gộp: vẫn tính."""
+
+    bold = FontInfo("Times New Roman", 12, True, False, False, "#000000")
+    plain = FontInfo("Aptos Narrow", 11, False, False, False, "#000000")
+    before = sheet(
+        {
+            "B16": CellSnapshot(font=plain, border=BorderInfo()),
+            "B17": CellSnapshot(font=bold, border=BorderInfo()),
+        }
+    )
+    after = sheet(
+        {
+            "B16": CellSnapshot(value="Mã", value_kind="text", font=bold, border=BorderInfo(top="thin")),
+            "B17": CellSnapshot(font=plain, border=BorderInfo(bottom="thin")),
+        },
+        merged=("B16:B17",),
+    )
+    found = kinds_and_ranges(diff_workbooks(workbook(before), workbook(after)))
+    assert found == {
+        (ChangeKind.VALUE, "B16"),
+        (ChangeKind.FONT, "B16"),
+        (ChangeKind.BORDER, "B16"),
+        (ChangeKind.BORDER, "B17"),
+        (ChangeKind.MERGED, "B16:B17"),
+    }
+
+
+def test_serial_number_shown_as_date_is_a_format_change_only():
+    """THVP02 Bài 10: số seri 45658 đổi sang Short Date: chỉ đổi định dạng, giá trị giữ nguyên."""
+    before = sheet(
+        {"E7": CellSnapshot(value=45658.0, value_kind="number", number_format=parse_number_format(None))}
+    )
+    after = sheet(
+        {
+            "E7": CellSnapshot(
+                value=datetime(2025, 1, 1), value_kind="date", number_format=parse_number_format("mm-dd-yy")
+            )
+        }
+    )
+    assert kinds_and_ranges(diff_workbooks(workbook(before), workbook(after))) == {
+        (ChangeKind.NUMBER_FORMAT, "E7")
+    }
+    other_day = sheet(
+        {
+            "E7": CellSnapshot(
+                value=datetime(2025, 1, 2), value_kind="date", number_format=parse_number_format("mm-dd-yy")
+            )
+        }
+    )
+    assert (ChangeKind.VALUE, "E7") in kinds_and_ranges(diff_workbooks(workbook(before), workbook(other_day)))

@@ -5,12 +5,13 @@ tác tử sinh kịch bản (T5.5, "xương sống" của kịch bản, kiến t
 """
 
 from collections.abc import Callable, Iterator, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from enum import StrEnum
 from pathlib import Path
 from typing import Any
 
 import openpyxl
+from openpyxl.workbook.workbook import Workbook
 
 from excel_core.address import (
     AddressError,
@@ -22,6 +23,7 @@ from excel_core.address import (
     parse_range,
     split_sheet_reference,
 )
+from excel_core.checks.values import values_equal
 from excel_core.diff.alignment import IDENTITY, AxisMap, align_sheets
 from excel_core.diff.describe import (
     describe_alignment,
@@ -32,7 +34,7 @@ from excel_core.diff.describe import (
     object_changes,
 )
 from excel_core.formula import FormulaError, parse_formula
-from excel_core.readers import read_workbook, used_range
+from excel_core.readers import content_range, read_workbook
 from excel_core.snapshot import (
     CELL_GROUPS,
     EMPTY_CELL,
@@ -143,6 +145,11 @@ def _value_change(before: CellSnapshot, after: CellSnapshot) -> tuple[str, str, 
         return old, new, key
     if before.value == after.value and before.value_kind == after.value_kind:
         return None
+    if {before.value_kind, after.value_kind} == {"number", "date"} and values_equal(
+        after.value, before.value
+    ):
+        # Cùng số seri, chỉ đổi định dạng số (Short Date…): đã có thay đổi định dạng số, giá trị không đổi
+        return None
     return describe_value(before), describe_value(after), f"value|{before.value_kind}|{after.value_kind}"
 
 
@@ -232,11 +239,18 @@ def _cell_diff(
 ) -> list[tuple[CellRange, Change]]:
     # Khóa gom nhóm → mô tả của từng ô; vùng gom được thì lấy mô tả của ô góc trên trái
     buckets: dict[tuple[ChangeKind, str], dict[tuple[int, int], tuple[str, str]]] = {}
+    hidden = _merged_followers(after)
+    inner = _merged_inner_sides(after)
     for col, row in _compared_addresses(before, after):
         address = cell_address(col, row)
         source = layout.starter_cell(before, col, row)
-        for kind, old, new, key in _cell_field_changes(source, after.cell(address)):
+        target = after.cell(address)
+        if (col, row) in inner:  # cạnh bên trong vùng gộp: Excel không vẽ, không so
+            source, target = _without_sides(source, inner[col, row]), _without_sides(target, inner[col, row])
+        for kind, old, new, key in _cell_field_changes(source, target):
             if kind == ChangeKind.NUMBER_FORMAT and _is_auto_format(source, after, address):
+                continue
+            if (col, row) in hidden and kind != ChangeKind.BORDER:
                 continue
             buckets.setdefault((kind, key), {})[(col, row)] = (old, new)
     found = []
@@ -246,6 +260,45 @@ def _cell_diff(
             found.append((rng, Change(name, kind, str(rng), old, new)))
     order = list(ChangeKind)
     return sorted(found, key=lambda item: (item[0].min_row, item[0].min_col, order.index(item[1].kind)))
+
+
+def _merged_followers(sheet: SheetSnapshot) -> set[tuple[int, int]]:
+    """Ô bị gộp (không phải ô đầu vùng gộp) của đáp án: Excel hiện giá trị, định dạng của ô đầu, nên giá trị,
+    phông, nền, căn lề, định dạng số lưu ở các ô này không phải thứ học viên thấy hay làm được (THVP02 Bài 07:
+    ô gộp còn phông mặc định). Viền vẫn tính: viền các ô này là khung ngoài của vùng gộp."""
+    followers = set()
+    for merged in sheet.merged:
+        rng = parse_range(merged)
+        followers |= {(col, row) for row in rng.rows() for col in rng.cols()} - {(rng.min_col, rng.min_row)}
+    return followers
+
+
+def _merged_inner_sides(sheet: SheetSnapshot) -> dict[tuple[int, int], frozenset[str]]:
+    """Ô trong vùng gộp → các cạnh nằm bên trong vùng gộp (không phải khung ngoài)."""
+    sides: dict[tuple[int, int], frozenset[str]] = {}
+    for merged in sheet.merged:
+        rng = parse_range(merged)
+        for row in rng.rows():
+            for col in rng.cols():
+                inside = {
+                    side
+                    for side, edge in (
+                        ("top", row > rng.min_row),
+                        ("bottom", row < rng.max_row),
+                        ("left", col > rng.min_col),
+                        ("right", col < rng.max_col),
+                    )
+                    if edge
+                }
+                if inside:
+                    sides[col, row] = frozenset(inside)
+    return sides
+
+
+def _without_sides(cell: CellSnapshot, sides: frozenset[str]) -> CellSnapshot:
+    if cell.border is None:
+        return cell
+    return replace(cell, border=replace(cell.border, **dict.fromkeys(sides)))
 
 
 def _line_ranges(items: set[int]) -> list[tuple[int, int]]:
@@ -377,15 +430,19 @@ def diff_workbooks(starter: WorkbookSnapshot, solution: WorkbookSnapshot) -> Wor
     return WorkbookDiff(tuple(changes))
 
 
-def pair_request(starter_path: Path | str, solution_path: Path | str) -> ReadRequest:
-    """Yêu cầu đọc chung cho hai file: vùng đang dùng gộp của từng sheet có ở cả hai."""
-    starter = openpyxl.load_workbook(starter_path)
-    solution = openpyxl.load_workbook(solution_path)
+def _opened(workbook: Workbook | Path | str) -> Workbook:
+    return workbook if isinstance(workbook, Workbook) else openpyxl.load_workbook(workbook)
+
+
+def pair_request(starter_path: Workbook | Path | str, solution_path: Workbook | Path | str) -> ReadRequest:
+    """Yêu cầu đọc chung cho hai file: vùng có nội dung (`content_range`) gộp của từng sheet có ở cả hai."""
+    starter = _opened(starter_path)
+    solution = _opened(solution_path)
     ranges, sheets = [], []
     for ws in solution.worksheets:
-        rng = parse_range(used_range(ws))
+        rng = parse_range(content_range(ws))
         if ws.title in starter.sheetnames:
-            rng = rng.union(parse_range(used_range(starter[ws.title])))
+            rng = rng.union(parse_range(content_range(starter[ws.title])))
         ranges.append(RangeRequest(ws.title, str(rng), CELL_GROUPS))
         # Ẩn/kích thước dòng, cột được kiểm ở dòng 1 và cột A (`line_range` của điều kiện dòng/cột): đọc thêm
         # nhóm cấu trúc ở đó khi vùng đang dùng không bắt đầu từ A1, để gợi ý điều kiện chấm được
@@ -398,5 +455,16 @@ def pair_request(starter_path: Path | str, solution_path: Path | str) -> ReadReq
 
 def diff_files(starter_path: Path | str, solution_path: Path | str) -> WorkbookDiff:
     """Đọc file đề và file đáp án với cùng một yêu cầu đọc rồi so sánh."""
-    request = pair_request(starter_path, solution_path)
-    return diff_workbooks(read_workbook(starter_path, request), read_workbook(solution_path, request))
+    return diff_workbooks(*read_pair(starter_path, solution_path))
+
+
+def read_pair(
+    starter_path: Path | str, solution_path: Path | str
+) -> tuple[WorkbookSnapshot, WorkbookSnapshot]:
+    """Đọc file đề và file đáp án với cùng yêu cầu đọc (`pair_request`), mỗi file chỉ mở công thức một lần."""
+    starter, solution = openpyxl.load_workbook(starter_path), openpyxl.load_workbook(solution_path)
+    request = pair_request(starter, solution)
+    return (
+        read_workbook(starter_path, request, loaded=starter),
+        read_workbook(solution_path, request, loaded=solution),
+    )

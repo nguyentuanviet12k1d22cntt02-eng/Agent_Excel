@@ -5,6 +5,7 @@
 
 from excel_core.readers.openpyxl_reader import (
     EXERCISE_ID_PROPERTY,
+    content_range,
     display_column_width,
     find_uncalculated_formulas,
     full_request,
@@ -15,6 +16,7 @@ from excel_core.readers.openpyxl_reader import (
 
 __all__ = [
     "EXERCISE_ID_PROPERTY",
+    "content_range",
     "display_column_width",
     "find_uncalculated_formulas",
     "full_request",

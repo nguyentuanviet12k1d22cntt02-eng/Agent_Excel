@@ -17,6 +17,9 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+import openpyxl
+from openpyxl.workbook.workbook import Workbook
+
 from excel_core.address import CellRange, parse_range
 from excel_core.checks import (
     LIVE_ONLY_TYPES,
@@ -296,7 +299,9 @@ def self_check(script: Script, starter: WorkbookSnapshot, solution: WorkbookSnap
     return SelfCheckReport(tuple(outcomes), coverage, uncovered, hint_issues, tuple(errors), tuple(warnings))
 
 
-def self_check_request(script: Script, starter_path: Path | str, solution_path: Path | str) -> ReadRequest:
+def self_check_request(
+    script: Script, starter_path: Workbook | Path | str, solution_path: Workbook | Path | str
+) -> ReadRequest:
     """Một yêu cầu đọc dùng cho cả hai file: vùng đang dùng (để diff) + mọi vùng các điều kiện cần.
 
     Kịch bản theo quy trình: điều kiện ghi địa chỉ theo trạng thái giữa chừng (cột mới chèn, cột đã dời), nên
@@ -319,5 +324,10 @@ def self_check_request(script: Script, starter_path: Path | str, solution_path: 
 
 def self_check_files(script: Script, starter_path: Path | str, solution_path: Path | str) -> SelfCheckReport:
     """Tầng 3 trên hai file .xlsx (file đáp án phải được Excel lưu để có giá trị công thức)."""
-    request = self_check_request(script, starter_path, solution_path)
-    return self_check(script, read_workbook(starter_path, request), read_workbook(solution_path, request))
+    starter, solution = openpyxl.load_workbook(starter_path), openpyxl.load_workbook(solution_path)
+    request = self_check_request(script, starter, solution)
+    return self_check(
+        script,
+        read_workbook(starter_path, request, loaded=starter),
+        read_workbook(solution_path, request, loaded=solution),
+    )
