@@ -33,6 +33,7 @@ from excel_core.authoring.compile import MAX_CHECKPOINTS
 from excel_core.authoring.decompile import formula_fields
 from excel_core.authoring.schema import FORMAT
 from excel_core.checks import CheckContext, CheckStatus, run_check
+from excel_core.checks.formula_uses_function import AGGREGATE_FUNCTIONS
 from excel_core.diff import LAYOUT_KINDS, Change, ChangeKind, diff_workbooks, pair_request
 from excel_core.readers import read_workbook
 from excel_core.script.cross_reference import COMMAND_ONLY_CHECKS
@@ -812,7 +813,61 @@ def _formula_step(ids: _Ids, change: Change, checks: list[Json], solution: Workb
         text = f"Tính {where}{using}: nhập công thức cho từng ô như đáp án."
     else:
         text = f"Tính {where}{using}."
-    return _step(ids, Task.FORMULA, title, text, blocks, criteria)
+    step = _step(ids, Task.FORMULA, title, text, blocks, criteria)
+    feedback = _formula_feedback(criteria, name, formula)
+    if feedback:
+        step["feedback"] = feedback
+    return step
+
+
+def _formula_feedback(criteria: list[Json], name: str | None, formula: str) -> list[Json]:
+    """Phản hồi theo mã lỗi cho lỗi cách làm hay gặp ở bước công thức: gõ cứng kết quả, cộng từng ô thay vì
+    dùng hàm, không dùng hàm yêu cầu, sao chép lệch (thiếu $). Desktop chỉ nêu các lỗi này qua phản hồi."""
+    types = {check["type"] for check in criteria}
+    # Cộng từng ô bằng dấu + chỉ là cách làm thay cho hàm tổng hợp (SUM, AVERAGE...), như điều kiện chấm
+    operator_banned = name in AGGREGATE_FUNCTIONS and any(
+        check.get("forbid_operator_only", True)
+        for check in criteria
+        if check["type"] == "formula_uses_function"
+    )
+    out: list[Json] = []
+    if "is_formula" in types:
+        using = f" dùng hàm {name}" if name else ""
+        out.append(
+            {
+                "code": "hardcoded_value",
+                "message": f"Ô đang chứa số gõ tay: xóa đi rồi nhập công thức (bắt đầu bằng dấu =){using}.",
+            }
+        )
+    if name and "formula_uses_function" in types:
+        out.append(
+            {
+                "code": "missing_function",
+                "message": f"Công thức chưa dùng hàm {name}: nhập lại bằng hàm {name}.",
+            }
+        )
+        if operator_banned:
+            out.append(
+                {
+                    "code": "used_operator_instead",
+                    "message": f"Đề yêu cầu dùng hàm {name}, không cộng từng ô bằng dấu +.",
+                }
+            )
+    if "formula_consistent" in types:
+        out.append(
+            {
+                "code": "inconsistent_formula",
+                "message": "Các ô chưa cùng một công thức: sửa ô đầu cho đúng rồi sao chép xuống cả vùng.",
+            }
+        )
+        if "$" in formula:
+            out.append(
+                {
+                    "code": "absolute_reference",
+                    "message": "Vùng cố định cần dấu $ (bấm F4 khi chọn vùng) để sao chép không bị lệch.",
+                }
+            )
+    return out
 
 
 def _rest(area: CellRange) -> str:

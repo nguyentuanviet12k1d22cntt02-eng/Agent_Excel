@@ -7,7 +7,7 @@ from collections.abc import Mapping, Sequence
 from html import escape
 from typing import Any
 
-from excel_core.checks import CheckStatus
+from excel_core.checks import CheckStatus, code_descriptions
 from tutor_desktop.agent.preview_session import (
     LOCATION_LEVEL,
     MAX_HINT_LEVEL,
@@ -76,6 +76,12 @@ def format_failure(state: CheckState) -> str:
 def value_failure(state: CheckState) -> str:
     """Câu báo ô có giá trị sai cho một điều kiện giá trị chưa đạt."""
     return f"{VALUE_FAILURES[state.result.code or '']} ở {_cells(state)}."
+
+
+def _violation_text(state: CheckState) -> str:
+    """Điều kiện toàn bài không có mô tả: nói mã lỗi bằng tiếng Việt và ô bị đổi, không lộ tên loại."""
+    text = code_descriptions().get(state.result.code or "", "Dữ liệu cần giữ nguyên đã bị thay đổi")
+    return f"{text} ở {_cells(state)}" if state.result.cells else text
 
 
 def _cells(state: CheckState) -> str:
@@ -165,8 +171,8 @@ def violation_html(evaluation: Evaluation | None) -> str | None:
             "Bấm Ctrl+Z (Undo) để hoàn tác rồi làm lại theo từng thao tác bên dưới."
         )
     if violations:
-        text = "; ".join(v.check.get("description") or v.check["type"] for v in violations)
-        return f"⚠ Gia sư nhắc ngay: {escape(text)} Bấm Ctrl+Z để hoàn tác."
+        text = "; ".join(v.check.get("description") or _violation_text(v) for v in violations).rstrip(".")
+        return f"⚠ Gia sư nhắc ngay: {escape(text)}. Bấm Ctrl+Z để hoàn tác."
     return None
 
 
