@@ -35,11 +35,16 @@ export interface NoticeNode {
   anchor?: string;
 }
 
-/** Mở trang tính: gia sư khoanh tab trang tính ở đáy cửa sổ Excel (lưu thành thao tác `select_sheet`). */
+/**
+ * Mở trang tính: gia sư khoanh tab trang tính ở đáy cửa sổ Excel (lưu thành thao tác `select_sheet`). `add`:
+ * học viên thêm trang mới tên `sheet` (thao tác `add_sheet`): gia sư khoanh nút + rồi khoanh tab vừa thêm để
+ * nhắc nhấp đúp đổi tên.
+ */
 export interface SheetNode {
   id: string;
   kind: "sheet";
   sheet: string;
+  add?: boolean;
   instruction: string;
 }
 
@@ -534,6 +539,13 @@ export function summarizeNode(node: StepContentNode): { tag: string; title: stri
     };
   }
   if (node.kind === "sheet") {
+    if (node.add) {
+      return {
+        tag: "Thêm trang tính",
+        title: node.sheet.trim() || "(Chưa nhập tên trang mới)",
+        meta: "Bấm + ở đáy cửa sổ Excel rồi đổi tên tab",
+      };
+    }
     return {
       tag: "Chọn trang tính",
       title: node.sheet.trim() || "(Chưa chọn trang tính)",

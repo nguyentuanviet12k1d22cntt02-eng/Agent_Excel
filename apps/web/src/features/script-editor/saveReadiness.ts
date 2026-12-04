@@ -46,7 +46,9 @@ export function nodeProblems(node: StepContentNode): NodeProblem[] {
     return problems;
   }
   if (node.kind === "sheet") {
-    return node.sheet.trim() ? [] : [{ field: "sheet", message: "Chưa chọn trang tính cần mở." }];
+    if (node.sheet.trim()) return [];
+    const message = node.add ? "Chưa nhập tên trang tính cần thêm." : "Chưa chọn trang tính cần mở.";
+    return [{ field: "sheet", message }];
   }
   if (node.kind === "range") {
     return parseRange(node.range.trim().toUpperCase())

@@ -27,10 +27,13 @@ from excel_core.ribbon_catalog import ribbon_locator
 from excel_core.snapshot import ReadRequest
 from tutor_desktop.agent.formula_typing import typing_problem
 from tutor_desktop.agent.guide import (
+    ADD_SHEET,
     DIALOG,
     UNSUPPORTED,
     Guide,
     GuideItem,
+    fresh_sheet,
+    has_sheet,
     line_blocks,
     position,
     selection_matches,
@@ -126,6 +129,8 @@ class ExcelWatcher(QThread):
         self._guide: Guide | None = None
         self._guide_index = -1
         self._last_selection: str | None = None
+        # Tên các trang lúc bắt đầu dẫn chuỗi có "thêm trang tính": trang ngoài danh sách là trang vừa thêm
+        self._sheet_baseline: tuple[tuple[GuideItem, ...], frozenset[str]] | None = None
         self._visual_revision = 0
         self._focus: Highlight | None = None
         self._origin_focus: Highlight | None = None  # vùng làm bài của bước: cuộn lại khi quay về trang đúng
@@ -141,10 +146,12 @@ class ExcelWatcher(QThread):
         self._dialog_visited: set[int] = set()
 
     # ------------------------------------------------------------ gọi từ luồng giao diện
-    def set_request(self, request: ReadRequest) -> None:
+    def set_request(self, request: ReadRequest, *, read_now: bool = True) -> None:
+        """Đổi yêu cầu đọc; `read_now=False`: chỉ dùng từ lượt đọc kế tiếp (sự kiện hoặc định kỳ)."""
         with self._lock:
             self._request = request
-            self._read_now = True
+            if read_now:
+                self._read_now = True
 
     def set_visuals(
         self,
@@ -356,10 +363,22 @@ class ExcelWatcher(QThread):
             # Dòng khuất trong danh sách đang mở vẫn tính là đã tới bước đó (chỉ cần cuộn)
             return target is not None and target[1] in {"control", "scroll"}
 
+        names: list[str] | None = None
+
+        def sheet_names() -> list[str]:
+            nonlocal names
+            if names is None:
+                names = []
+                with contextlib.suppress(pywintypes.com_error, AttributeError):
+                    names = link.sheet_names()
+            return names
+
         def done(index: int) -> bool:
             item = items[index]
             if item.action == DIALOG:
                 return self._dialog_done(index, dialog_state(index))
+            if item.action == ADD_SHEET:
+                return has_sheet(sheet_names(), item.sheet or "")
             # Nhập/sao chép công thức xong khi ô (vùng đích) đã có công thức
             with contextlib.suppress(pywintypes.com_error, AttributeError):
                 return link.has_formula(item.range or "", sheet)
@@ -381,6 +400,8 @@ class ExcelWatcher(QThread):
             return []
         if item.action == DIALOG:
             return self._dialog_marks(link, item, f"{index + 1}/{total}", dialog_state(index))
+        if item.action == ADD_SHEET:
+            return self._add_sheet_marks(link, guide, item, f"{index + 1}/{total}", sheet_names())
         if any(i.action == DIALOG for i in items):
             # Đang không ở thao tác trong hộp thoại (đã đóng hoặc chưa mở): lần mở sau tính lại từ đầu
             self._dialog_unfocused.clear()
@@ -423,6 +444,27 @@ class ExcelWatcher(QThread):
         locator = ribbon_locator(item.control or "", item.tab)
         role = "menu" if locator and locator.kind in {"menu_item", "dialog"} else "location"
         return [MarkRect(rect, label, role)]
+
+    def _add_sheet_marks(
+        self, link: ExcelLink, guide: Guide, item: GuideItem, number: str, names: list[str]
+    ) -> list[MarkRect]:
+        """Thêm trang tính: chưa có trang mới thì khoanh nút + cạnh các tab; có trang vừa thêm (chưa đặt tên
+        cần có) thì khoanh tab đó, nhắc nhấp đúp rồi gõ tên. Đã có trang đúng tên: chờ điều kiện của bước."""
+        sheet = item.sheet or ""
+        if has_sheet(names, sheet):
+            return []
+        if self._sheet_baseline is None or self._sheet_baseline[0] != guide.items:
+            self._sheet_baseline = (guide.items, frozenset(names))
+        wanted = [i.sheet or "" for i in guide.items if i.action == ADD_SHEET]
+        fresh = fresh_sheet(names, self._sheet_baseline[1], wanted)
+        if fresh is not None:
+            rect = link.sheet_tab_rect(fresh)
+            if rect is not None:
+                return [MarkRect(rect, f"{number}. Nhấp đúp tab {fresh} rồi gõ tên: {sheet}", "location")]
+        rect = link.add_sheet_rect()
+        if rect is None:
+            return []
+        return [MarkRect(rect, f"{number}. Bấm + để thêm trang mới, đặt tên {sheet}", "location")]
 
     def _dialog_done(self, index: int, state: DialogState | None) -> bool:
         if state is None:

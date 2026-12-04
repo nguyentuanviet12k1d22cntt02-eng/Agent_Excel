@@ -1,4 +1,4 @@
-/** Gợi ý bước từ đề và đáp án (GĐ9 bước 9.3): chèn bản sao vào đúng nhóm trang tính, mã mới, không quá 30 bước. */
+/** Gợi ý bước từ đề và đáp án (GĐ9 bước 9.3): chèn bản sao vào đúng nhóm trang tính, mã mới, không quá 60 bước. */
 import b22Doc from "@schemas/authoring/v1/examples/b22-chuyen-nguoc.json";
 
 import { type AuthoringDoc, emptyDoc, flatSteps, MAX_STEPS } from "./authoring";
@@ -71,13 +71,13 @@ test("bài đã có bước: chèn cuối nhóm cùng trang tính, mã bước v
   expect(item).toEqual(before);
 });
 
-test("không chọn bước nào hoặc quá 30 bước thì báo lỗi", () => {
+test("không chọn bước nào hoặc quá 60 bước thì báo lỗi", () => {
   expect(insertSuggestedSteps(b22(), [])).toEqual({ error: "Chưa chọn bước nào." });
   const many = Array.from({ length: MAX_STEPS }, (_, i) =>
     formulaStep("Bài 01", `s${String(i + 1)}_formula`),
   );
   const result = insertSuggestedSteps(b22(), many);
-  expect("error" in result && result.error).toMatch(/vượt quá 30 bước/);
+  expect("error" in result && result.error).toMatch(/vượt quá 60 bước/);
 });
 
 test("ghi thay đổi thành chữ", () => {

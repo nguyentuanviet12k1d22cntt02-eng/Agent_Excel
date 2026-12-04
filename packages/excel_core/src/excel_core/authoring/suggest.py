@@ -45,7 +45,7 @@ from excel_core.snapshot.number_format import parse_number_format
 
 type Json = dict[str, Any]
 
-MAX_STEPS = 30
+MAX_STEPS = 60  # như `steps.maxItems` của lược đồ v1: bài dài nhất của THVP02 (Bài 14, 4 bảng) cần 38 bước
 RANGES_PER_STEP = 10  # mỗi vùng một thao tác "Chọn vùng"; luồng của một bước tối đa 20 thao tác
 
 
@@ -493,11 +493,19 @@ def _build(
         return [one([change], _chart_step(ids, sheet, found, solution)) for change, found in items]
     if task == Task.PAGE:
         return [one(changes, _page_step(ids, sheet, checks))]
-    names = _list(change.sheet for change in changes)
-    blocks = [_range_block(ids, None, "A1")]
-    step = _step(
-        ids, task, f"Thêm trang tính {names}", f"Thêm trang tính {names} như đáp án.", blocks, checks
+    added = [change.sheet for change in changes if change.sheet]
+    names = _list(added)
+    # Mỗi trang một khối Thêm trang tính mới: Desktop khoanh nút + rồi khoanh tab vừa thêm, nhắc đổi tên.
+    # Trang mới chưa có ô nào để chọn: vùng A1 chỉ là vùng mục tiêu bắt buộc, không vào luồng (trước đây
+    # gia sư dẫn "Chọn vùng A1" làm học viên tưởng bước kiểm ô A1).
+    blocks = [
+        _range_block(ids, None, "A1", in_guide=False),
+        *({"id": ids.block(), "kind": "sheet", "sheet": name, "add": True} for name in added),
+    ]
+    text = (
+        f"Thêm {len(added)} trang tính mới bằng nút + cạnh các tab ở đáy cửa sổ Excel rồi đặt tên: {names}."
     )
+    step = _step(ids, task, f"Thêm trang tính {names}", text, blocks, checks)
     return [one(changes, step)]
 
 

@@ -66,6 +66,11 @@ function address(value: unknown): string | null {
   return text && parseRange(text) && V1_RANGE.test(text) ? text : null;
 }
 
+/** Lời dẫn mặc định của thao tác thêm trang tính (như bộ biên dịch excel_core khi ô Lời dẫn để trống). */
+export function addSheetText(sheet: string): string {
+  return `Bấm nút + cạnh các tab ở đáy cửa sổ Excel, nhấp đúp vào tab mới rồi gõ tên ${sheet}.`;
+}
+
 export function stepHint(step: AuthoringStep, level: HintLevel): AuthoringHint {
   const hint: AuthoringHint = step.hints?.[String(level)] ?? {};
   return hint;
@@ -140,6 +145,7 @@ export function guideTexts(step: AuthoringStep): string[] {
       case "sheet": {
         const sheet = clean(block.sheet);
         if (!sheet) return [];
+        if (block.add) return [clean(block.instruction) || addSheetText(sheet)];
         return [clean(block.instruction) || `Bấm vào trang tính ${sheet} ở đáy cửa sổ Excel.`];
       }
       case "range": {

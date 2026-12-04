@@ -413,6 +413,27 @@
         ]
       ],
       "expect": ["/steps/0/guide/0"]
+    },
+    {
+      "name": "thêm trang tính thiếu điều kiện Trang tính tồn tại",
+      "set": [
+        [
+          "/steps/0/guide",
+          [{ "action": "add_sheet", "sheet": "Tổng hợp", "text": "Thêm trang Tổng hợp." }]
+        ]
+      ],
+      "expect": ["/steps/0/guide/0"]
+    },
+    {
+      "name": "thêm trang tính có điều kiện Trang tính tồn tại (mẫu không phân biệt hoa thường)",
+      "set": [
+        [
+          "/steps/0/guide",
+          [{ "action": "add_sheet", "sheet": "Tổng hợp", "text": "Thêm trang Tổng hợp." }]
+        ],
+        ["/steps/0/checks/-", { "type": "sheet_exists", "name_pattern": "tổng hợp" }]
+      ],
+      "expect": []
     }
   ]
 }

@@ -32,7 +32,7 @@
       "description": "Các bước theo thứ tự học viên nên làm.",
       "type": "array",
       "minItems": 1,
-      "maxItems": 30,
+      "maxItems": 60,
       "items": { "$ref": "#/$defs/step" }
     },
     "sheet_groups": {
@@ -245,6 +245,19 @@
             "action": {
               "const": "select_sheet",
               "description": "Mở trang tính (bấm tab ở đáy cửa sổ Excel). Đặt ở đầu chuỗi hoặc ngay sau một Red Flag."
+            },
+            "sheet": { "$ref": "#/$defs/sheet_name" },
+            "text": { "$ref": "#/$defs/message" }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["action", "sheet", "text"],
+          "properties": {
+            "action": {
+              "const": "add_sheet",
+              "description": "Thêm trang tính mới tên sheet: Desktop khoanh nút + cạnh các tab, có trang mới (tên mặc định) thì khoanh tab đó và nhắc nhấp đúp đổi tên; xong khi có trang tên sheet. Bước cần điều kiện sheet_exists cho trang này."
             },
             "sheet": { "$ref": "#/$defs/sheet_name" },
             "text": { "$ref": "#/$defs/message" }

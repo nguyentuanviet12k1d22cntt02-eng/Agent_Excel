@@ -25,7 +25,7 @@ from PyQt6.QtWidgets import (
 )
 
 from excel_core.snapshot import WorkbookSnapshot
-from tutor_desktop.agent.guide import Guide
+from tutor_desktop.agent.guide import ADD_SHEET, Guide
 from tutor_desktop.agent.preview_record import RunRecorder
 from tutor_desktop.agent.preview_session import (
     LOCATION_LEVEL,
@@ -272,6 +272,9 @@ class PreviewWindow(QWidget):
         previous_entry_index = self.session.entry_guide_index
         evaluation = self.session.evaluate(snapshot)
         self.last = evaluation
+        if self.session.guard_rotates and not evaluation.advanced:
+            # Lượt sau đọc phần điều kiện bước đã xong kế tiếp (xoay vòng), không ép đọc ngay
+            self.watcher.set_request(self.session.read_request(), read_now=False)
         self.recorder.note(evaluation)
         if evaluation.advanced:
             self._last_mascot_alert = ()
@@ -564,9 +567,14 @@ class PreviewWindow(QWidget):
         """Trang tính học viên được đứng khi làm bước (trang đầu: trang gia sư chỉ về khi họ mở trang khác).
 
         Đang dẫn từng thao tác: trang của chuỗi thao tác (chuỗi mở đầu bằng "mở trang tính" thì luồng
-        giám sát tự chỉ tab của thao tác đó). Không dẫn: trang các vùng của bước, ô sai của Red Flag trước."""
+        giám sát tự chỉ tab của thao tác đó; chuỗi có "thêm trang tính" thì Excel tự mở trang vừa thêm, không
+        chỉ về trang cũ). Không dẫn: trang các vùng của bước, ô sai của Red Flag trước."""
         if guide is not None:
-            return () if guide.items[0].action == "select_sheet" else (guide.sheet,)
+            if guide.items[0].action == "select_sheet" or any(
+                item.action == ADD_SHEET for item in guide.items
+            ):
+                return ()
+            return (guide.sheet,)
         return tuple(
             dict.fromkeys([*(mark.sheet for mark in flagged if mark.sheet), *self.session.work_sheets])
         )

@@ -206,3 +206,14 @@ def test_the_watcher_stops_after_repeated_failures(app: QApplication):
         assert watcher._read(link, ReadRequest()) is False  # type: ignore[arg-type]
     with pytest.raises(pywintypes.com_error):
         watcher._read(link, ReadRequest())  # type: ignore[arg-type]
+
+
+def test_request_can_change_without_forcing_an_immediate_read(app: QApplication):
+    """Đọc xoay vòng điều kiện bước đã xong: đổi yêu cầu đọc sau mỗi lượt chấm nhưng không ép đọc ngay (không
+    thành vòng đọc liên tục); đổi bước thì vẫn đọc ngay."""
+    watcher = ExcelWatcher(Path("bai.xlsx"))
+    watcher._take()  # bỏ cờ đọc ngay lúc khởi tạo
+    watcher.set_request(ReadRequest(), read_now=False)
+    assert watcher._take()[0] is False
+    watcher.set_request(ReadRequest())
+    assert watcher._take()[0] is True

@@ -591,6 +591,32 @@ class ExcelLink:
             return None
         return r.left, r.top, r.right, r.bottom
 
+    def sheet_names(self) -> list[str]:
+        """Tên các trang của file chạy thử theo thứ tự tab (kể cả trang biểu đồ)."""
+        return [str(sheet.Name) for sheet in self.workbook.Sheets]
+
+    def add_sheet_rect(self) -> Rect | None:
+        """Nút + (Add Sheet / New sheet) cạnh các tab trang tính; None nếu không thấy.
+
+        Thanh tab (UIA ExcelBookTabControl) có các nút cuộn trái/phải và nút +, cùng AutomationId "SheetTab";
+        tên nút đổi theo ngôn ngữ Office nên lấy theo vị trí: nút + nằm sau mọi tab, là nút bên phải nhất."""
+        try:
+            bar = self._uia_window().TabControl(searchDepth=UIA_SEARCH_DEPTH, ClassName="ExcelBookTabControl")
+            if not bar.Exists(0, 0):
+                return None
+            buttons = [
+                child.BoundingRectangle
+                for child in bar.GetChildren()
+                if child.ControlTypeName == "ButtonControl" and child.AutomationId == "SheetTab"
+            ]
+        except UIA_ERRORS:
+            return None
+        shown = [r for r in buttons if r.width() > 0 and r.height() > 0]
+        if not shown:
+            return None
+        r = max(shown, key=lambda rect: rect.left)
+        return r.left, r.top, r.right, r.bottom
+
     def _uia_cell(self, address: str) -> Rect | None:
         item = self._uia_window().DataItemControl(searchDepth=UIA_SEARCH_DEPTH, Name=address)
         if not item.Exists(0, 0):

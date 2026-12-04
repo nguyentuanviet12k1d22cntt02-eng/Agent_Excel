@@ -6942,6 +6942,152 @@
     ],
     "values": {}
    }
+  },
+  {
+   "name": "them-trang-tinh-moi",
+   "doc": {
+    "format": "authoring/1",
+    "exercise": {
+     "title": "T",
+     "sheet": "S"
+    },
+    "groups": [
+     {
+      "id": "g1",
+      "sheet": "S",
+      "steps": [
+       {
+        "id": "s1",
+        "title": "Thêm trang tính",
+        "blocks": [
+         {
+          "id": "b000001",
+          "kind": "task",
+          "text": "Thêm trang Tong_hop."
+         },
+         {
+          "id": "b000002",
+          "kind": "range",
+          "range": "A1",
+          "in_guide": false
+         },
+         {
+          "id": "b000003",
+          "kind": "sheet",
+          "sheet": "Tong_hop",
+          "add": true
+         },
+         {
+          "id": "b000004",
+          "kind": "verify",
+          "criteria": [
+           {
+            "type": "sheet_exists",
+            "sheet": "Tong_hop",
+            "name_pattern": "Tong_hop"
+           }
+          ]
+         }
+        ],
+        "hints": {
+         "1": {
+          "text": "h1"
+         },
+         "2": {
+          "text": "h2"
+         }
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "expect": {
+    "errors": [],
+    "warnings": [],
+    "values": {
+     "/steps/0/guide": [
+      {
+       "action": "add_sheet",
+       "sheet": "Tong_hop",
+       "text": "Bấm nút + cạnh các tab ở đáy cửa sổ Excel, nhấp đúp vào tab mới rồi gõ tên Tong_hop."
+      }
+     ],
+     "/steps/0/hints/3/actions": [
+      "Bấm nút + cạnh các tab ở đáy cửa sổ Excel, nhấp đúp vào tab mới rồi gõ tên Tong_hop."
+     ]
+    }
+   }
+  },
+  {
+   "name": "them-trang-tinh-thieu-dieu-kien",
+   "doc": {
+    "format": "authoring/1",
+    "exercise": {
+     "title": "T",
+     "sheet": "S"
+    },
+    "groups": [
+     {
+      "id": "g1",
+      "sheet": "S",
+      "steps": [
+       {
+        "id": "s1",
+        "title": "Thêm trang tính",
+        "blocks": [
+         {
+          "id": "b000001",
+          "kind": "task",
+          "text": "Thêm trang Tong_hop."
+         },
+         {
+          "id": "b000002",
+          "kind": "range",
+          "range": "A1",
+          "in_guide": false
+         },
+         {
+          "id": "b000003",
+          "kind": "sheet",
+          "sheet": "Tong_hop",
+          "add": true
+         },
+         {
+          "id": "b000004",
+          "kind": "verify",
+          "criteria": [
+           {
+            "type": "font",
+            "range": "A1",
+            "bold": true
+           }
+          ]
+         }
+        ],
+        "hints": {
+         "1": {
+          "text": "h1"
+         },
+         "2": {
+          "text": "h2"
+         }
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "expect": {
+    "errors": [
+     [
+      "script_cross_reference",
+      "/groups/0/steps/0/blocks/2"
+     ]
+    ],
+    "warnings": [],
+    "values": {}
+   }
   }
  ]
 }

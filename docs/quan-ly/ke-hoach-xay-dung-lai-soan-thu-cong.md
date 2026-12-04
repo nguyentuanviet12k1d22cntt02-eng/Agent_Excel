@@ -58,7 +58,7 @@ kind: task | notice | sheet | range | select_lines | ribbon | observe | operatio
 | Khối | Sinh ra trong kịch bản chạy |
 |---|---|
 | `task`, `notice` | `step.task` (+ `task_anchor`), `step.notices[]` |
-| `sheet` | `guide: select_sheet` |
+| `sheet` | `guide: select_sheet`; tùy chọn Thêm trang tính mới → `guide: add_sheet` |
 | `range` (vai trò mục tiêu) | `targets.cells[]` + `guide: select_cells`; vai trò nguồn chỉ vào `targets.cells[]` |
 | `select_lines` | `guide: select` (trục cột/dòng, cho phép không liền nhau) |
 | `ribbon`, `observe` | `targets.ui[]` + `guide: click` / `observe` |
@@ -277,6 +277,14 @@ Biên dịch tất định: cùng tài liệu ra cùng JSON (sắp khóa ổn đ
   - trang in chỉ kiểm phần khác đề;
   - số seri đổi sang ngày là đổi định dạng.
 - Bằng chứng: `docs/task/t8-6-nghiem-thu-bai-that.md` (`feature/T8.6-nghiem-thu-bai-that`).
+
+**Mỗi bài Excel một bài soạn (04/12/2026, quyết định Q4):**
+
+- Giới hạn nâng từ 30 lên 60 bước mỗi bài, ở lược đồ v1, `authoring/1`, gợi ý từ diff và Web.
+- Bài 14 soạn trọn trong một bài: 35 bước, 245 điều kiện; mở file lời giải trên Desktop đi hết 35/35.
+- Desktop mỗi lượt chấm chỉ đọc lại 8 điều kiện của bước đã xong, xoay vòng. Đọc COM ở cuối bài dài từ 20 s xuống 0,2–6 s.
+- Phông của ô trống không thành điều kiện (Excel lấy phông theo dòng/cột, openpyxl đọc phông mặc định).
+- Nhánh `feature/T8.6-mot-bai-mot-giao-dien`.
 
 ## 5. Thứ tự, phụ thuộc và lịch dự kiến
 

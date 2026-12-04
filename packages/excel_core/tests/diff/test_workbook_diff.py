@@ -234,3 +234,18 @@ def test_serial_number_shown_as_date_is_a_format_change_only():
         }
     )
     assert (ChangeKind.VALUE, "E7") in kinds_and_ranges(diff_workbooks(workbook(before), workbook(other_day)))
+
+
+def test_font_of_an_empty_cell_is_not_a_change():
+    """THVP02 Bài 14: ô trống mang phông theo định dạng cả dòng (Excel thấy Times New Roman 12, openpyxl đọc
+    phông mặc định); phông ô trống không hiện gì nên không thành thay đổi. Ô có chữ thì vẫn so phông."""
+    plain = FontInfo("Aptos Narrow", 11, False, False, False, "#000000")
+    times = FontInfo("Times New Roman", 12, False, False, False, "#000000")
+    before = sheet({"H3": CellSnapshot(font=times), "G3": CellSnapshot(font=times)})
+    after = sheet(
+        {"H3": CellSnapshot(font=plain), "G3": CellSnapshot(value="Tên", value_kind="text", font=plain)}
+    )
+    assert kinds_and_ranges(diff_workbooks(workbook(before), workbook(after))) == {
+        (ChangeKind.VALUE, "G3"),
+        (ChangeKind.FONT, "G3"),
+    }

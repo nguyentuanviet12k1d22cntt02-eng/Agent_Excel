@@ -57,3 +57,25 @@ def test_structural_mistakes_are_reported_at_their_place(change, where):
     doc = copy.deepcopy(load("dang-soan.json"))
     change(doc)
     assert where in {issue.path for issue in authoring_schema_issues(doc)}
+
+
+def test_a_sheet_group_holds_up_to_60_steps():
+    """Một trang tính có thể có nhiều bước (bài tạo bảng): một nhóm tối đa 60 bước, như kịch bản v1."""
+    doc = load("b22-cong-thuc.json")
+    group = doc["groups"][0]
+    step = group["steps"][0]
+
+    def steps(count: int) -> list[dict]:
+        out = []
+        for n in range(count):
+            copied = copy.deepcopy(step)
+            copied["id"] = f"s{n}"
+            for i, block in enumerate(copied["blocks"]):
+                block["id"] = f"b{n:03d}{i:03d}"
+            out.append(copied)
+        return out
+
+    group["steps"] = steps(60)
+    assert not [i for i in authoring_schema_issues(doc) if "/steps" in i.path]
+    group["steps"] = steps(61)
+    assert any("/steps" in i.path for i in authoring_schema_issues(doc))

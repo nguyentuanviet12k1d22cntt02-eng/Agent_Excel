@@ -23,6 +23,11 @@ _COLUMN = re.compile(r"^[A-Z]{1,3}$")
 _CONTROL = re.compile(r"^[A-Za-z][A-Za-z0-9_]*$")
 _SELECT_ACTIONS = {"select", "select_cells", "select_sheet"}
 WORK_ACTIONS = {"enter_formula", "fill"}  # thao tác trên trang tính: tiến độ theo ô đã có công thức chưa
+# Thêm trang tính mới (bấm + rồi đổi tên tab): tiến độ theo đã có trang tên đó chưa
+ADD_SHEET = "add_sheet"
+_PROGRESS_ACTIONS = WORK_ACTIONS | {ADD_SHEET}
+# Tên Excel tự đặt cho trang vừa thêm (bản tiếng Anh: Sheet2, bản tiếng Việt: Trang tính2)
+_DEFAULT_SHEET_NAME = re.compile(r"^(sheet|trang[ _]?tính)\s*[0-9]+$", re.IGNORECASE)
 DIALOG = "dialog"  # thao tác trong hộp thoại: chỉ khoanh được khi hộp thoại đang mở
 _MAX_COLUMN = 16384  # XFD
 _MAX_ROW = 1048576
@@ -35,7 +40,8 @@ UNSUPPORTED_NOTE = "(gia sư chưa dẫn được thao tác này trên Excel)"
 
 @dataclass(frozen=True)
 class GuideItem:
-    # select_sheet | select | select_cells | click | observe | enter_formula | fill | dialog | unsupported
+    # select_sheet | add_sheet | select | select_cells | click | observe | enter_formula | fill | dialog |
+    # unsupported
     action: str
     text: str
     axis: str | None = None  # select: cols | rows
@@ -43,7 +49,7 @@ class GuideItem:
     control: str | None = None  # click: idMso nút Ribbon hoặc mã mục menu
     tab: str | None = None
     range: str | None = None
-    sheet: str | None = None  # select_sheet: trang tính cần mở
+    sheet: str | None = None  # select_sheet: trang tính cần mở; add_sheet: tên trang cần thêm
     formula: str | None = None  # enter_formula: mẫu công thức, đã đổi sang dấu phân cách của máy
     source: str | None = None  # fill: ô nguồn
     method: str | None = None  # fill: fill_handle | copy_paste
@@ -158,7 +164,7 @@ def _item_problem(item: Any) -> str | None:
     action, text = item.get("action"), item.get("text")
     if not isinstance(text, str) or not text.strip():
         return "thiếu lời dẫn"
-    if action == "select_sheet":
+    if action in {"select_sheet", ADD_SHEET}:
         sheet = item.get("sheet")
         return None if isinstance(sheet, str) and sheet.strip() else "thiếu trang tính"
     if action == "select_cells":
@@ -273,10 +279,11 @@ def position(
 ) -> int:
     """Chỗ đang dẫn. Chưa chọn đúng vùng: bước chọn. Đã chọn: nút/mục menu sâu nhất đang hiện trên màn hình
     (mục trong menu chỉ hiện khi menu cha đang mở). `shown(i)` hỏi mục i có đang hiện không. Nhập, sao chép
-    công thức: tới thao tác đầu chưa xong (`done(i)`: ô đã có công thức); xong hết thì đứng ở thao tác cuối
-    chờ Red Flag hoặc điều kiện của bước xác nhận. Trong hộp thoại (`dialog`, hiện khi hộp thoại đang mở):
-    tới thao tác đầu chưa xong của nhóm thao tác liền nhau trên cùng hộp thoại (`done(i)`: đã chọn mục, đã
-    đánh dấu, đã bấm vào ô nhập…); đóng hộp thoại thì quay về nút mở nó."""
+    công thức, thêm trang tính: tới thao tác đầu chưa xong (`done(i)`: ô đã có công thức, đã có trang tên
+    đó); xong hết thì đứng ở thao tác cuối chờ Red Flag hoặc điều kiện của bước xác nhận. Trong hộp thoại
+    (`dialog`, hiện khi hộp thoại đang mở): tới thao tác đầu chưa xong của nhóm thao tác liền nhau trên cùng
+    hộp thoại (`done(i)`: đã chọn mục, đã đánh dấu, đã bấm vào ô nhập…); đóng hộp thoại thì quay về nút mở
+    nó."""
     if items and items[0].action in {"select", "select_cells"} and not selection_ok:
         return 0
     # Chỉ xét cặp "chọn → bấm" đầu: các cặp sau (chọn vùng khác rồi bấm nút khác) do cờ kiểm tra đưa tới,
@@ -289,12 +296,28 @@ def position(
                 group = dialog_group(items, index)
                 return next((i for i in group if not done(i)), group[-1])
             return index
-    work = [i for i, item in enumerate(items[:end]) if item.action in WORK_ACTIONS]
+    work = [i for i, item in enumerate(items[:end]) if item.action in _PROGRESS_ACTIONS]
     undone = next((i for i in work if not done(i)), None)
     candidates = [i for i in (controls[0] if controls else None, undone) if i is not None]
     if candidates:
         return min(candidates)
     return work[-1] if work else 0
+
+
+def has_sheet(names: Sequence[str], sheet: str) -> bool:
+    """Đã có trang tính tên `sheet` (Excel không phân biệt hoa thường tên trang)."""
+    wanted = sheet.strip().casefold()
+    return any(name.strip().casefold() == wanted for name in names)
+
+
+def fresh_sheet(names: Sequence[str], baseline: frozenset[str], wanted: Sequence[str]) -> str | None:
+    """Trang vừa thêm nhưng chưa đặt tên cần có: trang không có lúc bắt đầu dẫn (`baseline`), hoặc mang tên
+    mặc định của Excel (Sheet1, Trang tính1: thêm trước khi gia sư bắt đầu dẫn), không phải trang cần thêm."""
+    targets = {name.strip().casefold() for name in wanted}
+    candidates = [name for name in names if name.strip().casefold() not in targets]
+    return next((name for name in candidates if name not in baseline), None) or next(
+        (name for name in candidates if _DEFAULT_SHEET_NAME.match(name.strip())), None
+    )
 
 
 def dialog_group(items: Sequence[GuideItem], index: int) -> list[int]:

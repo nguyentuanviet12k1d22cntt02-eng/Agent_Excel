@@ -38,7 +38,7 @@ export interface SheetStepGroup {
 }
 
 export const AUTHORING_FORMAT = "authoring/1";
-export const MAX_STEPS = 30;
+export const MAX_STEPS = 60;
 
 export type AuthoringIssue = components["schemas"]["AuthoringIssue"];
 
@@ -50,7 +50,7 @@ export interface Anchor {
 export type Block =
   | { id: string; kind: "task"; text?: string; anchor?: Anchor }
   | { id: string; kind: "notice"; text?: string; anchor?: Anchor }
-  | { id: string; kind: "sheet"; sheet?: string; instruction?: string }
+  | { id: string; kind: "sheet"; sheet?: string; add?: boolean; instruction?: string }
   | {
       id: string;
       kind: "range";
@@ -310,6 +310,7 @@ export function nodesOfStep(step: AuthoringStep): StepContentNode[] {
           id: block.id,
           kind: "sheet",
           sheet: block.sheet ?? "",
+          ...(block.add ? { add: true } : {}),
           instruction: block.instruction ?? "",
         };
       case "range":
@@ -453,7 +454,13 @@ export function blocksOfNodes(nodes: StepContentNode[]): Block[] {
         };
       }
       case "sheet":
-        return { id: node.id, kind: "sheet", sheet: node.sheet, ...opt("instruction", node.instruction) };
+        return {
+          id: node.id,
+          kind: "sheet",
+          sheet: node.sheet,
+          ...(node.add ? { add: true } : {}),
+          ...opt("instruction", node.instruction),
+        };
       case "range":
         return {
           id: node.id,

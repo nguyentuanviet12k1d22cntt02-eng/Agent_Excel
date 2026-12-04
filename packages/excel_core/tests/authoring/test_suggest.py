@@ -270,6 +270,13 @@ def test_added_sheet_and_many_ranges_are_split(tmp_path: Path):
     ]
     compiled = compile_authoring(doc, "bai-thu")
     assert compiled.ok, [issue.message for issue in compiled.issues if issue.level == "error"]
+    # Bước thêm trang tính dẫn bấm + rồi đổi tên tab (add_sheet), không dẫn "Chọn vùng A1" (học viên tưởng
+    # bước kiểm ô A1)
+    sheet_step = next(
+        step for step in compiled.script["steps"] if step["title"].startswith("Thêm trang tính")
+    )
+    assert [(item["action"], item["sheet"]) for item in sheet_step["guide"]] == [("add_sheet", "Tong_hop")]
+    assert "nút +" in sheet_step["hints"][3]["actions"][0]
     report = draft_self_check(doc, "bai-thu", starter, solution)
     assert {item.state for item in report.results} == {CheckState.PASSED}
 

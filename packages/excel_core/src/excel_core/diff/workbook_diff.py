@@ -252,6 +252,10 @@ def _cell_diff(
                 continue
             if (col, row) in hidden and kind != ChangeKind.BORDER:
                 continue
+            if kind == ChangeKind.FONT and source.value_kind == target.value_kind == "empty":
+                # Phông của ô trống không hiện gì; ô không được lưu thì openpyxl đọc phông mặc định thay vì
+                # phông của định dạng cả dòng/cột mà Excel dùng (THVP02 Bài 14): không thành điều kiện
+                continue
             buckets.setdefault((kind, key), {})[(col, row)] = (old, new)
     found = []
     for (kind, _), described in buckets.items():

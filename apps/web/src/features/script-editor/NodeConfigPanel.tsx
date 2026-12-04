@@ -21,6 +21,7 @@ import type { OperationInput } from "./authoring";
 import { LinesNodeConfig } from "./LinesNodeConfig";
 import { OperationNodeConfig } from "./OperationNodeConfig";
 import { FillNodeConfig, FormulaNodeConfig } from "./FormulaNodeConfig";
+import { addSheetText } from "./hints";
 import { SheetPicker } from "./SheetPicker";
 import type { NodeField } from "./saveReadiness";
 import type {
@@ -785,41 +786,93 @@ function SheetNodeConfig({
   onChange: (updated: SheetNode) => void;
 }) {
   const allSheets = [...new Set([...sheets, node.sheet].filter(Boolean))];
+  const add = node.add ?? false;
+  const defaultText = node.sheet
+    ? add
+      ? addSheetText(node.sheet)
+      : `Bấm vào trang tính ${node.sheet} ở đáy cửa sổ Excel.`
+    : "";
   return (
     <div className="node-config">
       <header className="node-config__header">
         <div>
-          <span className="node-config__badge node-config__badge--sheet">Chọn trang tính</span>
-          <h3>Mở đúng trang tính trước khi thao tác</h3>
+          <span className="node-config__badge node-config__badge--sheet">
+            {add ? "Thêm trang tính" : "Chọn trang tính"}
+          </span>
+          <h3>{add ? "Thêm trang tính mới và đặt đúng tên" : "Mở đúng trang tính trước khi thao tác"}</h3>
         </div>
       </header>
+      <fieldset className="node-config__modes" disabled={readOnly}>
+        <legend className="sr-only">Việc học viên làm với trang tính</legend>
+        <label>
+          <input
+            type="radio"
+            name={`sheet-mode-${node.id}`}
+            checked={!add}
+            onChange={() => onChange({ ...node, add: undefined })}
+          />{" "}
+          Mở trang tính có sẵn
+        </label>
+        <label>
+          <input
+            type="radio"
+            name={`sheet-mode-${node.id}`}
+            checked={add}
+            onChange={() => onChange({ ...node, add: true })}
+          />{" "}
+          Thêm trang tính mới (bấm + rồi đổi tên tab)
+        </label>
+      </fieldset>
       <div className="node-config__grid">
         <div className="node-config__col">
-          <Field
-            label="Trang tính cần mở"
-            hint="Trên Desktop, gia sư khoanh tab trang tính này ở đáy cửa sổ Excel cho tới khi học viên bấm vào."
-            error={errors.sheet}
-          >
-            {(props) => (
-              <select
-                {...props}
-                className="input"
-                disabled={readOnly}
-                value={node.sheet}
-                onChange={(e) => onChange({ ...node, sheet: e.target.value })}
-              >
-                <option value="">(Chọn trang tính)</option>
-                {allSheets.map((s) => (
-                  <option key={s} value={s}>
-                    {s}
-                  </option>
-                ))}
-              </select>
-            )}
-          </Field>
+          {add ? (
+            <Field
+              label="Tên trang tính cần thêm"
+              hint="Trên Desktop, gia sư khoanh nút + ở đáy cửa sổ Excel; có trang mới thì khoanh tab đó, nhắc nhấp đúp rồi gõ đúng tên này. Thêm điều kiện Trang tính tồn tại cho trang này ở khối Kiểm chứng."
+              error={errors.sheet}
+            >
+              {(props) => (
+                <input
+                  {...props}
+                  className="input"
+                  disabled={readOnly}
+                  maxLength={31}
+                  value={node.sheet}
+                  onChange={(e) => onChange({ ...node, sheet: e.target.value })}
+                  placeholder="Ví dụ: Bài làm - Bảng Báo Giá"
+                />
+              )}
+            </Field>
+          ) : (
+            <Field
+              label="Trang tính cần mở"
+              hint="Trên Desktop, gia sư khoanh tab trang tính này ở đáy cửa sổ Excel cho tới khi học viên bấm vào."
+              error={errors.sheet}
+            >
+              {(props) => (
+                <select
+                  {...props}
+                  className="input"
+                  disabled={readOnly}
+                  value={node.sheet}
+                  onChange={(e) => onChange({ ...node, sheet: e.target.value })}
+                >
+                  <option value="">(Chọn trang tính)</option>
+                  {allSheets.map((s) => (
+                    <option key={s} value={s}>
+                      {s}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </Field>
+          )}
         </div>
         <div className="node-config__col">
-          <Field label="Lời dẫn" hint="Để trống: “Bấm vào trang tính … ở đáy cửa sổ Excel.”">
+          <Field
+            label="Lời dẫn"
+            hint={`Để trống: “${add ? "Bấm nút + cạnh các tab …" : "Bấm vào trang tính … ở đáy cửa sổ Excel."}”`}
+          >
             {(props) => (
               <textarea
                 {...props}
@@ -828,7 +881,7 @@ function SheetNodeConfig({
                 disabled={readOnly}
                 value={node.instruction}
                 onChange={(e) => onChange({ ...node, instruction: e.target.value })}
-                placeholder={node.sheet ? `Bấm vào trang tính ${node.sheet} ở đáy cửa sổ Excel.` : ""}
+                placeholder={defaultText}
               />
             )}
           </Field>

@@ -107,7 +107,7 @@ test("không chèn quá số bước tối đa của một bài", () => {
   let doc = b22();
   while (flatSteps(doc).length + 3 <= MAX_STEPS) doc = inserted(doc, template).doc;
   const result = insertTemplateSteps(doc, template);
-  expect("error" in result && result.error).toMatch(/vượt quá 30 bước/);
+  expect("error" in result && result.error).toMatch(/vượt quá 60 bước/);
 });
 
 test("bài từ mẫu cả bài: tên và trang tính mặc định theo bài đang soạn", () => {
