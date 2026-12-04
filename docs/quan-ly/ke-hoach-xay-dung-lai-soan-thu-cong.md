@@ -262,6 +262,22 @@ Biên dịch tất định: cùng tài liệu ra cùng JSON (sắp khóa ổn đ
 - Thao tác giảng viên: 11 với bài dùng gợi ý, 23 với công thức mức 3, 32 với bài soạn tay. Thời gian người thật soạn cần giảng viên bấm giờ.
 - Nhánh `feature/T8.6-do-luong-thu-cong`.
 
+**Nghiệm thu trên bài thật THVP02 (04/12/2026):** dùng 23 cặp file đề/lời giải của trung tâm (không lên repo).
+
+- Rà 23 bài: 20 bài ra bước gợi ý, biên dịch được, tự kiểm đạt ngay. Bài 05, 06 (chèn/xóa dòng cột) và 12 (in PDF) soạn tay.
+- Chạy đầu cuối 8 bài (07, 10, 13, 14, 15, 16, 22, 26) phủ 7 nhóm của ma trận. Web: tự kiểm đạt, chấm thử lời giải hoàn thành, chấm thử đề dừng ở bước đầu. Desktop với Excel thật: học viên giả lập đi hết bài, kể cả bước in PDF.
+- 9 chỗ sửa ở `excel_core`, mỗi chỗ có test:
+  - chiều cao dòng lệch ≤ 2 pt là nhiễu;
+  - gợi ý nội dung học viên dựng trên trang mới;
+  - bước thêm trang tính đứng đầu và gom đúng nhóm;
+  - vùng đọc bỏ ô trống mang định dạng phủ cả trang, kèm mở file một lần (Bài 15, 26 từ 8–16 s xuống 3,2 s đo trực tiếp, 6–8 s qua API);
+  - ô bị gộp không sinh điều kiện phông, căn lề, giá trị;
+  - điều kiện viền bỏ cạnh trong vùng gộp;
+  - ngưỡng màu theme ±5 (đo 929 màu);
+  - trang in chỉ kiểm phần khác đề;
+  - số seri đổi sang ngày là đổi định dạng.
+- Bằng chứng: `docs/task/t8-6-nghiem-thu-bai-that.md` (`feature/T8.6-nghiem-thu-bai-that`).
+
 ## 5. Thứ tự, phụ thuộc và lịch dự kiến
 
 ```

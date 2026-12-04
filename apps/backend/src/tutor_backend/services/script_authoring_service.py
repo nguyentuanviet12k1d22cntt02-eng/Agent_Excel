@@ -20,7 +20,8 @@ from excel_core.address import (
 from excel_core.authoring import FORMAT, authoring_schema_issues, compile_authoring
 from excel_core.authoring.compile import block_at
 from excel_core.authoring.suggest import suggest_steps_from_files
-from excel_core.diff import LAYOUT_KINDS, Change, ChangeKind, diff_workbooks, pair_request
+from excel_core.diff import LAYOUT_KINDS, Change, ChangeKind, diff_workbooks
+from excel_core.diff.workbook_diff import read_pair
 from excel_core.procedure import ProcedureError
 from excel_core.readers import full_request, read_workbook
 from excel_core.script import validate_script
@@ -78,8 +79,7 @@ def workbook_suggestions(
     area = parse_range(cell_range) if cell_range else None
     starter_path = store.path(exercise.starter_file_path)
     solution_path = store.path(exercise.solution_file_path)
-    request = pair_request(starter_path, solution_path)
-    starter, solution = read_workbook(starter_path, request), read_workbook(solution_path, request)
+    starter, solution = read_pair(starter_path, solution_path)
     diff = diff_workbooks(starter, solution)
     moved_sheets = {change.sheet for change in diff if change.kind in LAYOUT_KINDS}
     rows = []
