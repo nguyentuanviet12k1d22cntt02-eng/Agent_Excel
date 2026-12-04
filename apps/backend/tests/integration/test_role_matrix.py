@@ -4,9 +4,11 @@
 bằng `x-roles` của thao tác đó. Thêm API mới mà quên ghi vào đặc tả, hoặc ghi sai quyền, thì test này đỏ.
 """
 
+import re
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
+from uuid import uuid4
 
 import pytest
 import yaml
@@ -86,3 +88,26 @@ def test_every_route_is_documented_with_matching_roles(app: FastAPI):
 def test_student_is_blocked_from_staff_api(client, make_user, auth, path: str):
     response = client.get(f"{API_PREFIX}{path}", headers=auth(make_user("student")))
     assert response.status_code == 403
+
+
+def test_every_protected_route_rejects_anonymous_and_wrong_role(client, app: FastAPI, make_user, auth):
+    """Gọi thật mọi route (GĐ10 bước 10.2): không đăng nhập thì 401, vai trò ngoài `x-roles` thì 403.
+
+    Kiểm vai trò chạy trước khi đọc tham số và thân yêu cầu: mã trong đường dẫn ngẫu nhiên, không gửi thân.
+    """
+    student = auth(make_user("student"))
+    routes = _api_routes(app)
+    assert len(routes) >= MIN_EXPECTED_ROUTES
+    problems = []
+    for method, path, _ in routes:
+        if (method, path) in PUBLIC:
+            continue
+        url = API_PREFIX + re.sub(r"\{[^}]+\}", str(uuid4()), path)
+        anonymous = client.request(method, url)
+        if anonymous.status_code != 401:
+            problems.append(f"{method} {path}: không đăng nhập nhận {anonymous.status_code}")
+        if "student" not in (_spec_roles(method, path) or EVERY_ROLE):
+            wrong = client.request(method, url, headers=student)
+            if wrong.status_code != 403:
+                problems.append(f"{method} {path}: học viên nhận {wrong.status_code}")
+    assert not problems, "\n".join(problems)

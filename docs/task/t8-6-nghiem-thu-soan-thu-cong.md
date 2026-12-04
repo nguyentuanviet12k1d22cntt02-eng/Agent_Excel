@@ -1,4 +1,4 @@
-# T8.6 — Nghiệm thu soạn thủ công theo ma trận dạng bài (GĐ10 bước 10.1)
+# T8.6 — Nghiệm thu soạn thủ công theo ma trận dạng bài (GĐ10 bước 10.1–10.2)
 
 **Ngày:** 04/12/2026 · **Môi trường thử:** Windows 10 Pro, định dạng vùng vi-VN, Microsoft 365 Excel 16.0 build 20326 (giao diện tiếng Anh), Python 3.14, Playwright 1.65 (Microsoft Edge), Backend và Web dev của repo.
 **Phạm vi:** bước 10.1 của [kế hoạch xây dựng lại](../quan-ly/ke-hoach-xay-dung-lai-soan-thu-cong.md). Ma trận ở [mục 7](../quan-ly/ke-hoach-soan-bai-thu-cong.md#7-ma-trận-nghiệm-thu), dữ liệu thử là bộ 0.3 ([`authoring_cases.json`](../../packages/excel_core/tests/fixtures/authoring_cases.json), file trong `packages/excel_core/tests/fixtures/authoring/<nhóm>/`).
@@ -62,4 +62,18 @@ Các lần trượt khác khi chạy thử đều do script thao tác sai, khôn
 
 - Với nhóm cấu trúc, sắp xếp/lọc, trang in và biểu đồ, Desktop báo đúng là chưa đạt nhưng chưa nói lý do. Lý do có trong mã lỗi khi chấm thử trên Web. Giảng viên thêm phản hồi theo mã lỗi ở bước để gia sư nói lý do. Phần gợi ý từ diff mới tự sinh phản hồi cho kiểu dữ liệu, nhập liệu và công thức.
 - Phần in ra PDF của nhóm trang in (sự kiện in, điều kiện `printed_to_pdf`) không thuộc bộ dữ liệu thử 0.3 và chưa chạy ở bước này. Phần này sẽ ghi riêng khi nghiệm thu đầu cuối.
-- Các tình huống khó (bước 10.2) và số đo LLM, thời gian soạn (bước 10.3) làm ở các bước sau.
+- Số đo LLM và thời gian soạn (bước 10.3) làm ở bước sau.
+
+## 6. Bước 10.2 — tình huống khó
+
+Điều kiện xong: không mất dữ liệu ở mọi tình huống. **Đạt cả 5 tình huống.**
+
+| Tình huống | Kiểm thử | Kết quả |
+|---|---|---|
+| Mở lại ở trình duyệt khác | Playwright `soan-thu-cong.e2e.ts` (có từ GĐ1) | Soạn dở, kể cả khối đang sửa, đóng trình duyệt, mở ở ngữ cảnh khác vẫn đủ. Sửa tiếp rồi lưu thành bản |
+| Mất mạng lúc lưu | Playwright `tinh-huong-kho.e2e.ts` (mới) | Ngắt mạng rồi thêm 2 bước: trang báo “Lưu chưa được (mất kết nối?), đang thử lại…”. Đóng trang khi chưa lưu thì trình duyệt hỏi lại; chọn ở lại thì nội dung còn nguyên. Nối mạng lại thì lần thử kế tiếp tự lưu (“Đã lưu trên máy chủ.”). Trình duyệt khác mở thấy đủ 3 bước |
+| Hai tab cùng sửa | Playwright `soan-thu-cong.e2e.ts` (có từ GĐ1) | Tab lưu sau được hỏi và tải bản mới nhất, không ghi đè lặng lẽ bản của tab kia |
+| Người không có quyền gọi API | pytest `test_role_matrix.py` (mới: `test_every_protected_route_rejects_anonymous_and_wrong_role`) | Gọi thật cả 65 thao tác trong `openapi.yaml`: không đăng nhập đều nhận 401; 54 thao tác không dành cho học viên đều trả 403 với học viên. Test cũ vẫn đối chiếu vai trò trong code với `x-roles` |
+| Nhập kịch bản của workbook khác | Playwright `tinh-huong-kho.e2e.ts` (mới) | Xuất JSON từ bài b22 (trang “Bài 01”), nhập vào bài b09 (hai trang tính khác tên, đã có một bước riêng): báo lỗi lệch trang tính, nút áp dụng bị khóa; Hủy thì bước riêng giữ nguyên. Nhập lại, đổi trang tính nguồn: hết lệch; áp dụng sau khi xác nhận “Thay bản đang soạn”; Hoàn tác thì bước riêng quay lại và được lưu, Làm lại thì về bản đã nhập; trang tính trong bản lưu là trang của bài b09 |
+
+Spec mới chạy lặp 3 lần đều đạt. Toàn bộ 16 spec Playwright đạt.
