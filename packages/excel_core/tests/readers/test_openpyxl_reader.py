@@ -9,10 +9,12 @@ from openpyxl.styles import Alignment, Border, Color, Font, PatternFill, Side
 
 from excel_core.readers import (
     EXERCISE_ID_PROPERTY,
+    content_range,
     display_column_width,
     find_uncalculated_formulas,
     full_request,
     read_workbook,
+    used_range,
 )
 from excel_core.snapshot import (
     CELL_GROUPS,
@@ -233,3 +235,34 @@ def test_find_uncalculated_formulas(tmp_path: Path, b22_files):
     assert find_uncalculated_formulas(build_workbook(tmp_path)) == [f"{SHEET}!E2"]
     _, solution = b22_files
     assert find_uncalculated_formulas(solution) == []
+
+
+def test_content_range_drops_blanket_formatted_empty_cells():
+    """File xuất từ Google Sheets lưu định dạng cho cả A1:Z1000 (THVP02 Bài 15, 26): chỉ đọc phần có nội dung.
+
+    Ô trống chỉ khác tên phông (cả cột) không tính; ô trống có viền, nền, định dạng số hoặc căn lề vẫn tính.
+    """
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    assert ws is not None
+    blanket = Font(name="Times New Roman", size=10)
+    for row in range(1, 301):
+        for col in range(1, 27):
+            ws.cell(row, col).font = blanket
+    for row in range(1, 301):
+        ws.cell(row, 13).font = Font(name="Aptos Narrow", size=10)  # cả cột M chỉ khác phông
+    ws["A1"], ws["C4"] = "Tiêu đề", 5
+    assert used_range(ws) == "A1:Z300"
+    assert content_range(ws) == "A1:C4"
+    ws["E9"].border = Border(bottom=Side(style="thin"))  # ô trống có viền: học viên có thể phải kẻ
+    assert content_range(ws) == "A1:E9"
+
+
+def test_content_range_keeps_used_range_of_ordinary_sheets():
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    assert ws is not None
+    ws["A1"] = "Tên"
+    ws["H40"].fill = PatternFill("solid", fgColor="FFFF00")
+    ws["J50"].font = Font(bold=True)  # ít ô: không có "nền" nào, giữ đúng vùng đang dùng
+    assert content_range(ws) == used_range(ws) == "A1:J50"

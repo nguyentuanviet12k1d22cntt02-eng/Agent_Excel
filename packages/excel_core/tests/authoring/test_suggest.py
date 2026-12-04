@@ -9,12 +9,14 @@ from pathlib import Path
 
 import pytest
 from openpyxl import Workbook, load_workbook
+from openpyxl.styles import Border, Font, PatternFill, Side
 
 from excel_core.authoring import CheckState, compile_authoring, draft_self_check, draft_try_out
 from excel_core.authoring.compile import MAX_CHECKPOINTS
 from excel_core.authoring.suggest import (
     LAYOUT_SKIP,
     MOVED_SKIP,
+    NOISE_SKIP,
     RANGES_PER_STEP,
     Task,
     suggest_steps_from_files,
@@ -150,6 +152,15 @@ def test_page_setup_changes_become_one_step_with_header_footer():
     _, (page,) = suggested("trang-in")
     criteria = page.step["blocks"][-1]["criteria"]
     assert [criterion["type"] for criterion in criteria] == ["page_setup", "header_footer"]
+    # Chỉ kiểm phần đáp án khác đề; lề, căn giữa giống đề thì không đòi (lề theo máy in, THVP02 Bài 14)
+    assert criteria[0] == {
+        "type": "page_setup",
+        "sheet": "Bao_cao",
+        "orientation": "landscape",
+        "paper_size": "A4",
+        "print_area": "A1:F20",
+        "fit_to_pages_wide": 1,
+    }
     assert criteria[1] == {
         "type": "header_footer",
         "sheet": "Bao_cao",
@@ -241,16 +252,78 @@ def test_added_sheet_and_many_ranges_are_split(tmp_path: Path):
         filled[n * 2][0] = f"Giá trị {n}"  # các ô A1, A3, A5…: mỗi ô một vùng riêng, cùng một bảng
     solution = _save(tmp_path / "dap-an.xlsx", filled, extra_sheet="Tong_hop")
     result = suggest_steps_from_files(starter, solution)
-    titles = [step.step["title"] for step in result.steps]
-    assert titles == ["Nhập dữ liệu (1/2)", "Nhập dữ liệu (2/2)", "Thêm trang tính Tong_hop"]
-    kinds = [block["kind"] for block in result.steps[0].step["blocks"]]
+    # Thêm trang tính trước; nội dung trang mới (A1 "Tổng hợp") cũng thành bước, không có bước trang in giả
+    assert [(step.sheet, step.step["title"]) for step in result.steps] == [
+        (None, "Thêm trang tính Tong_hop"),
+        ("Du_lieu", "Nhập dữ liệu (1/2)"),
+        ("Du_lieu", "Nhập dữ liệu (2/2)"),
+        ("Tong_hop", "Nhập dữ liệu"),
+    ]
+    kinds = [block["kind"] for block in result.steps[1].step["blocks"]]
     # Tối đa 8 Red Flag một bước: 9 vùng đầu vào luồng, vùng thứ 10 chỉ vào vùng mục tiêu
     assert (kinds.count("range"), kinds.count("checkpoint")) == (RANGES_PER_STEP, MAX_CHECKPOINTS)
-    assert result.steps[-1].sheet is None  # bước thêm trang tính làm trên trang tính mặc định
     doc = result.doc("Bài thử", "Du_lieu")
-    assert [group["sheet"] for group in doc["groups"]] == ["Du_lieu"]
+    # Bước thêm trang tính làm trên trang mặc định, chung nhóm với các bước của trang đó
+    assert [(group["sheet"], len(group["steps"])) for group in doc["groups"]] == [
+        ("Du_lieu", 3),
+        ("Tong_hop", 1),
+    ]
     compiled = compile_authoring(doc, "bai-thu")
     assert compiled.ok, [issue.message for issue in compiled.issues if issue.level == "error"]
+    report = draft_self_check(doc, "bai-thu", starter, solution)
+    assert {item.state for item in report.results} == {CheckState.PASSED}
+
+
+def test_table_built_on_an_added_sheet_is_suggested_with_its_formatting(tmp_path: Path):
+    """Bài tạo bảng (THVP02 Bài 14): học viên thêm trang rồi dựng bảng; gợi ý cả giá trị lẫn định dạng,
+    so với trang trống (ô General, không viền, không tô; phông nền là phông hay gặp nhất của trang)."""
+    starter = _save(tmp_path / "de.xlsx", [["Mẫu"]])
+    book = load_workbook(starter)
+    sheet = book.create_sheet("Bai_lam")
+    for row in range(1, 5):
+        for col in range(1, 4):
+            sheet.cell(row, col, f"ô {row}-{col}").font = Font(name="Times New Roman", size=11)
+    sheet["A1"].font = Font(name="Times New Roman", size=11, bold=True)
+    sheet["A1"].fill = PatternFill("solid", fgColor="FFD9E1F2")
+    thin = Side(style="thin")
+    for row in sheet["A1:C4"]:
+        for cell in row:
+            cell.border = Border(top=thin, bottom=thin, left=thin, right=thin)
+    sheet.merge_cells("A1:C1")
+    book.save(tmp_path / "dap-an.xlsx")
+    result = suggest_steps_from_files(starter, tmp_path / "dap-an.xlsx")
+    assert result.steps[0].task == Task.SHEET
+    kinds = {change.kind.value for step in result.steps[1:] for change in step.changes}
+    assert {"value", "font", "fill", "border", "merged"} <= kinds
+    assert all(step.sheet == "Bai_lam" for step in result.steps[1:])
+    doc = result.doc("Tạo bảng", "Du_lieu")
+    report = draft_self_check(doc, "bai-thu", starter, tmp_path / "dap-an.xlsx")
+    assert report.compiled and {item.state for item in report.results} == {CheckState.PASSED}
+
+
+def test_small_row_height_changes_are_noise_not_steps(tmp_path: Path):
+    """Hai file lưu trên hai máy: chiều cao dòng tự động lệch 0,5–1,75 pt (13,8 ↔ 15); đổi thật (≥ 2 pt) vẫn
+    thành bước."""
+    starter = _save(tmp_path / "de.xlsx", [["Tên"], ["An"], ["Bình"]])
+    book = load_workbook(starter)
+    sheet = book.active
+    assert sheet is not None
+    for row in (1, 2, 3):
+        sheet.row_dimensions[row].height = 13.8
+    book.save(starter)
+    book = load_workbook(starter)
+    sheet = book.active
+    assert sheet is not None
+    sheet.row_dimensions[1].height = 30
+    sheet.row_dimensions[2].height = 15
+    sheet.row_dimensions[3].height = 15
+    book.save(tmp_path / "dap-an.xlsx")
+    result = suggest_steps_from_files(starter, tmp_path / "dap-an.xlsx")
+    assert [change.range for step in result.steps for change in step.changes] == ["1:1"]
+    assert {(skip.change.range, skip.reason) for skip in result.skipped} == {
+        ("2:2", NOISE_SKIP),
+        ("3:3", NOISE_SKIP),
+    }
 
 
 def test_each_table_on_a_sheet_gets_its_own_steps(tmp_path: Path):

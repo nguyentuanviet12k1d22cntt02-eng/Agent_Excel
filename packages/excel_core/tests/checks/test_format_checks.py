@@ -2,6 +2,7 @@
 
 import pytest
 
+from excel_core.checks.colors import colors_close
 from excel_core.snapshot import (
     AlignmentInfo,
     BorderInfo,
@@ -156,3 +157,35 @@ def test_merged_requires_exact_range(kit):
 
 def test_number_format_info_parsed_once():
     assert parse_number_format(COMMA_0) is parse_number_format(COMMA_0)
+
+
+def test_theme_tint_colors_match_excel_within_tolerance():
+    """Màu theme 3 tint 0,25 (THVP02 Bài 14): openpyxl quy đổi #21609B, Excel trả #215C98 (lệch 4); màu khác
+    nhau thật vẫn bị phân biệt."""
+    assert colors_close("#215C98", "#21609B")
+    assert not colors_close("#215C98", "#2F5597")
+    assert not colors_close("#FFFFFF", None)
+
+
+def test_border_ignores_edges_inside_merged_area(kit):
+    """THVP02 Bài 14: đáp án gộp B10:B11, file còn lưu cạnh dưới B10; học viên gộp rồi kẻ viền thì Excel không
+    có cạnh giữa B10 và B11. Cạnh trong vùng gộp không chấm, cạnh ngoài vẫn chấm."""
+    thin = {"top": "thin", "bottom": "thin", "left": "thin", "right": "thin"}
+    solution = kit.book(
+        {"B10": styled(border=BorderInfo(**thin)), "B11": styled(border=BorderInfo(**{**thin, "top": None}))},
+        merged=("B10:B11",),
+    )
+    learner = kit.book(
+        {
+            "B10": styled(border=BorderInfo(**{**thin, "bottom": None})),
+            "B11": styled(border=BorderInfo(**{**thin, "top": None})),
+        },
+        merged=("B10:B11",),
+    )
+    for rng in ("B10", "B11", "B10:B11"):
+        check = {"type": "border", "range": rng, "sides": ["outline", "inside"], "match_solution": True}
+        assert kit.run(check, learner, solution=solution).passed, rng
+    # Chưa gộp: cạnh giữa hai ô là cạnh thật, thiếu thì vẫn báo
+    unmerged = kit.book({"B10": styled(border=BorderInfo(**{**thin, "bottom": None})), "B11": styled()})
+    check = {"type": "border", "range": "B10", "sides": ["bottom"], "style": "thin"}
+    assert kit.run(check, unmerged).code == "missing_border"

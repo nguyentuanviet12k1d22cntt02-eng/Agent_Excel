@@ -2,11 +2,14 @@
 
 Một đường viền giữa hai ô có thể được Excel lưu ở ô bên này hoặc ô bên kia (cạnh dưới của ô trên, hay cạnh
 trên của ô dưới), nên đọc rộng ra 1 ô quanh vùng và chấp nhận cả hai phía.
+
+Cạnh nằm giữa hai ô của cùng một vùng gộp (ở bài làm hoặc ở đáp án) không chấm: Excel không vẽ cạnh đó, bỏ nó
+khi học viên gộp ô, trong khi file đáp án vẫn có thể còn lưu (THVP02 Bài 07, 14).
 """
 
 from collections.abc import Iterator
 
-from excel_core.address import MAX_COL, MAX_ROW, CellRange, cell_address
+from excel_core.address import MAX_COL, MAX_ROW, CellRange, cell_address, parse_range
 from excel_core.checks.base import (
     CheckContext,
     CheckResult,
@@ -46,10 +49,30 @@ def _expanded(rng: CellRange) -> CellRange:
 
 def reads(check: CheckSpec, sheet: str) -> list[Read]:
     area = _expanded(check_range(check))
-    requests = [cell_read("current", sheet, area, PropertyGroup.STYLE)]
+    groups = (PropertyGroup.STYLE, PropertyGroup.STRUCTURE)  # cấu trúc: vùng gộp
+    requests = [cell_read("current", sheet, area, *groups)]
     if check.get("match_solution"):
-        requests.append(cell_read("solution", sheet, area, PropertyGroup.STYLE))
+        requests.append(cell_read("solution", sheet, area, *groups))
     return requests
+
+
+def _merge_owner(*sheets: SheetSnapshot) -> dict[tuple[int, int], tuple[int, str]]:
+    """Ô thuộc vùng gộp → (sheet thứ mấy, vùng gộp): hai ô cùng chủ là cùng một vùng gộp."""
+    owner = {}
+    for index, sheet in enumerate(sheets):
+        for merged in sheet.merged:
+            rng = parse_range(merged)
+            for row in rng.rows():
+                for col in rng.cols():
+                    owner.setdefault((col, row), (index, merged))
+    return owner
+
+
+def _inside_merge(edge: Edge, owner: dict[tuple[int, int], tuple[int, str]]) -> bool:
+    col, row, side = edge
+    dc, dr = _STEP[side]
+    here = owner.get((col, row))
+    return here is not None and here == owner.get((col + dc, row + dr))
 
 
 def _edges(rng: CellRange, side: str) -> Iterator[Edge]:
@@ -96,12 +119,17 @@ def evaluate(check: CheckSpec, ctx: CheckContext) -> CheckResult:
     sheet.require(target, PropertyGroup.STYLE)
     style = check.get("style", "any")
     expected = None
+    merged_in = [sheet]
     if check.get("match_solution"):
         solution = ctx.sheet(check, "solution")
         solution.require(target, PropertyGroup.STYLE)
         expected = border_edges(solution, target, check["sides"])
+        merged_in.append(solution)
+    owner = _merge_owner(*merged_in)
     failures = Failures(CODES)
     for edge, found in border_edges(sheet, target, check["sides"]).items():
+        if _inside_merge(edge, owner):
+            continue
         address = cell_address(edge[0], edge[1])
         if expected is not None:
             wanted = expected[edge]

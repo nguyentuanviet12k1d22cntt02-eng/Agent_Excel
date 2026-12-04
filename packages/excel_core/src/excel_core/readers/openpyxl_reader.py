@@ -5,6 +5,7 @@ thức và định dạng. File tạo bằng code mà chưa qua Excel thì ô c�
 """
 
 import logging
+from collections import Counter
 from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta
@@ -64,6 +65,48 @@ def used_range(ws: Worksheet) -> str:
     return str(parse_range(ws.calculate_dimension()))
 
 
+# Trang có ít nhất chừng này ô được lưu mà phần lớn là ô trống cùng một kiểu định dạng (file xuất từ
+# Google Sheets lưu định dạng cho cả A1:Z1000): kiểu đó là nền của trang, không tính vào vùng có nội dung
+BLANKET_MIN_CELLS = 5000
+BLANKET_SHARE = 0.5
+
+
+def content_range(ws: Worksheet) -> str:
+    """Vùng có nội dung: ô có giá trị hoặc có định dạng khác kiểu nền của trang.
+
+    Trang bình thường (ít ô trống được lưu định dạng) trả đúng vùng đang dùng `used_range`. Trang mà hơn nửa
+    số ô được lưu là ô trống cùng một kiểu (định dạng phủ cả trang) thì bỏ các ô trống mang kiểu đó: đọc
+    A1:I28 thay vì A1:Z1000, nhanh hơn hàng chục lần mà không mất ô nào học viên có thể làm khác.
+    """
+    cells = ws._cells  # noqa: SLF001 — duyệt ô đã lưu, không tạo ô mới như iter_rows
+    if len(cells) < BLANKET_MIN_CELLS:
+        return used_range(ws)
+    empty = Counter(_visible_style(cell) for cell in cells.values() if cell._value is None)  # noqa: SLF001
+    if not empty:
+        return used_range(ws)
+    blanket, count = empty.most_common(1)[0]
+    if count < BLANKET_SHARE * len(cells):
+        return used_range(ws)
+    kept = [
+        (row, col)
+        for (row, col), cell in cells.items()
+        if cell._value is not None or _visible_style(cell) != blanket  # noqa: SLF001
+    ]
+    if not kept:
+        return "A1"
+    rows, cols = [row for row, _ in kept], [col for _, col in kept]
+    return str(CellRange(min(cols), min(rows), max(cols), max(rows)))
+
+
+def _visible_style(cell: Cell) -> tuple[int, int, int, int]:
+    """Phần định dạng của ô trống mà học viên thấy hoặc ảnh hưởng khi gõ: nền, viền, định dạng số, căn lề.
+
+    Phông của ô trống không hiện gì (cột cả nghìn dòng chỉ khác tên phông không phải nội dung).
+    """
+    style = cell._style  # noqa: SLF001
+    return (style.fillId, style.borderId, style.numFmtId, style.alignmentId)
+
+
 def full_request(workbook: Workbook | Path | str) -> ReadRequest:
     """Yêu cầu đọc mọi thứ: vùng đang dùng của mọi trang tính, mọi nhóm thuộc tính."""
     wb = workbook if isinstance(workbook, Workbook) else openpyxl.load_workbook(workbook)
@@ -74,10 +117,15 @@ def full_request(workbook: Workbook | Path | str) -> ReadRequest:
     return ReadRequest(tuple(ranges), tuple(sheets))
 
 
-def read_workbook(path: Path | str, request: ReadRequest | None = None) -> WorkbookSnapshot:
-    """Đọc file theo yêu cầu đọc; không có yêu cầu thì đọc mọi thứ (`full_request`)."""
+def read_workbook(
+    path: Path | str, request: ReadRequest | None = None, *, loaded: Workbook | None = None
+) -> WorkbookSnapshot:
+    """Đọc file theo yêu cầu đọc; không có yêu cầu thì đọc mọi thứ (`full_request`).
+
+    `loaded`: workbook công thức của chính file này đã mở (ví dụ khi dựng yêu cầu đọc), để không mở lại: file
+    lớn (định dạng phủ A1:Z1000) mỗi lần mở mất cả giây."""
     path = Path(path)
-    formulas = openpyxl.load_workbook(path)
+    formulas = loaded if loaded is not None else openpyxl.load_workbook(path)
     book = _Book(formulas, openpyxl.load_workbook(path, data_only=True), theme_palette(formulas.loaded_theme))
     request = request or full_request(formulas)
     sheets = {}

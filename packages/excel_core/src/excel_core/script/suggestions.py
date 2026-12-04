@@ -14,7 +14,7 @@ from excel_core.snapshot import SheetSnapshot, SnapshotMissingError, WorkbookSna
 type Check = dict[str, Any]
 
 
-def _candidates(change: Change, solution: WorkbookSnapshot) -> list[Check]:
+def _candidates(change: Change, starter: WorkbookSnapshot, solution: WorkbookSnapshot) -> list[Check]:
     kind, address = change.kind, change.range
     if kind == ChangeKind.SHEET_ADDED:
         return [{"type": "sheet_exists", "name_pattern": re.escape(change.sheet.strip())}]
@@ -35,26 +35,37 @@ def _candidates(change: Change, solution: WorkbookSnapshot) -> list[Check]:
             for position, text in data.header_footer.items()
             if text.strip()
         ]
-        return [
-            {
-                "type": "page_setup",
-                "orientation": data.orientation,
-                "center_horizontally": data.center_horizontally,
-                "margins_cm": dict(zip(("top", "bottom", "left", "right"), data.margins_cm, strict=True)),
-                **({"paper_size": data.paper_size} if data.paper_size else {}),
-                **({"print_area": data.print_area} if data.print_area else {}),
-                **dict(
-                    (key, value)
-                    for key, value in zip(
-                        ("fit_to_pages_wide", "fit_to_pages_tall"),
-                        data.fit_to_pages,
-                        strict=True,
-                    )
-                    if value is not None and value > 0
-                ),
-            },
-            *texts,
-        ]
+        fields: Check = {
+            "orientation": data.orientation,
+            "center_horizontally": data.center_horizontally,
+            "margins_cm": dict(zip(("top", "bottom", "left", "right"), data.margins_cm, strict=True)),
+            **({"paper_size": data.paper_size} if data.paper_size else {}),
+            **({"print_area": data.print_area} if data.print_area else {}),
+            **dict(
+                (key, value)
+                for key, value in zip(
+                    ("fit_to_pages_wide", "fit_to_pages_tall"),
+                    data.fit_to_pages,
+                    strict=True,
+                )
+                if value is not None and value > 0
+            ),
+        }
+        # Chỉ kiểm phần đáp án khác đề: phần giống nhau (lề theo máy in của trang mới…) không phải bài tập
+        old = starter.sheets.get(change.sheet)
+        before = old.page_setup if old is not None else None
+        if before is not None:
+            same = {
+                "orientation": before.orientation == data.orientation,
+                "center_horizontally": before.center_horizontally == data.center_horizontally,
+                "margins_cm": before.margins_cm == data.margins_cm,
+                "paper_size": before.paper_size == data.paper_size,
+                "print_area": before.print_area == data.print_area,
+                "fit_to_pages_wide": before.fit_to_pages[0] == data.fit_to_pages[0],
+                "fit_to_pages_tall": before.fit_to_pages[1] == data.fit_to_pages[1],
+            }
+            fields = {key: value for key, value in fields.items() if not same[key]}
+        return [{"type": "page_setup", **fields}, *texts] if fields else texts
     if kind == ChangeKind.CHART:
         return [
             {
@@ -209,7 +220,7 @@ def _literal(text: str, kind: str) -> Any:
 def suggest_checks(change: Change, starter: WorkbookSnapshot, solution: WorkbookSnapshot) -> list[Check]:
     """Chỉ đề xuất điều kiện đạt trên đáp án và có kết quả chưa đạt rõ ràng trên file đề."""
     result = []
-    for candidate in _candidates(change, solution):
+    for candidate in _candidates(change, starter, solution):
         check = {**candidate, "sheet": change.sheet}
         if not valid_step_check(check):
             continue
