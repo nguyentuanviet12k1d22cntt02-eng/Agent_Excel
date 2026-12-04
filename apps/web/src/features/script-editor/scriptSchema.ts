@@ -417,6 +417,26 @@ function stepRuleIssues(script: Script, step: Step, index: number, add: AddIssue
       add(path, `Thông báo đặt ở trang tính ${sheet}, không thuộc vùng của bước: chọn trang tính của bước.`);
     }
   }
+  // Thêm trang tính cần điều kiện Trang tính tồn tại cho đúng trang đó (mẫu tên khớp cả tên, không phân biệt
+  // hoa thường): thiếu thì gia sư dẫn thêm trang nhưng không bao giờ xác nhận được bước
+  const patterns = step.checks.flatMap((check) => {
+    const pattern = (check as { name_pattern?: unknown }).name_pattern;
+    if (check.type !== "sheet_exists" || typeof pattern !== "string") return [];
+    try {
+      // Không dùng cờ u: mẫu Python thoát cả dấu cách, dấu gạch (Bài\ làm\ \-) mà chế độ u không nhận
+      return [new RegExp(`^(?:${pattern})$`, "i")];
+    } catch {
+      return [];
+    }
+  });
+  (step.guide ?? []).forEach((item, i) => {
+    if (item.action === "add_sheet" && !patterns.some((pattern) => pattern.test(item.sheet))) {
+      add(
+        `${base}/guide/${String(i)}`,
+        `Thêm trang tính ${item.sheet} cần điều kiện Trang tính tồn tại cho trang đó (khối Kiểm chứng).`,
+      );
+    }
+  });
   // Red Flag chỉ dựa trên điều kiện chấm được của chính bước, đặt đúng chỗ trong chuỗi thao tác
   const byId = new Map(step.checks.filter((check) => check.id).map((check) => [check.id, check]));
   const total = step.guide?.length ?? 0;

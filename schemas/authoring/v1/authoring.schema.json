@@ -578,7 +578,7 @@
       }
     },
     "block_sheet": {
-      "description": "Thao tác mở trang tính (guide select_sheet).",
+      "description": "Thao tác mở trang tính (guide select_sheet); add: true là thêm trang tính mới tên sheet (guide add_sheet: bấm + rồi đổi tên tab).",
       "type": "object",
       "additionalProperties": false,
       "required": ["id", "kind"],
@@ -591,6 +591,10 @@
         },
         "sheet": {
           "$ref": "#/$defs/sheet_name"
+        },
+        "add": {
+          "description": "true: học viên thêm trang tính mới rồi đặt tên sheet (mặc định false: mở trang có sẵn).",
+          "type": "boolean"
         },
         "instruction": {
           "$ref": "#/$defs/text"

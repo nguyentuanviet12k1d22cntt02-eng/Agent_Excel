@@ -72,6 +72,10 @@ export const FORM_COVERAGE: Record<string, Coverage> = {
   // Luồng thao tác: mỗi loại thao tác do một khối sinh ra; câu dẫn `text` là ô Lời dẫn của khối
   "steps[].guide": { system: "Bộ biên dịch dựng luồng thao tác theo thứ tự khối." },
   "steps[].guide[]{action=select_sheet}*": { form: "Khối Chọn trang tính", block: "sheet" },
+  "steps[].guide[]{action=add_sheet}*": {
+    form: "Khối Chọn trang tính, tùy chọn Thêm trang tính mới",
+    block: "sheet",
+  },
   "steps[].guide[]{action=select_cells}*": { form: "Khối Chọn vùng", block: "range" },
   "steps[].guide[]{action=select}*": { form: "Khối Chọn cột/dòng", block: "lines" },
   "steps[].guide[]{action=click|observe}*": {

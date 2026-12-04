@@ -3,6 +3,8 @@
 Chạy được khi không có file Excel: Backend trước khi lưu, Desktop sau khi tải.
 """
 
+import contextlib
+import re
 from collections import Counter
 from collections.abc import Iterator, Mapping
 from typing import Any
@@ -206,6 +208,7 @@ def _step_issues(script: Script) -> Iterator[ScriptIssue]:
             )
         starts = frozenset(checkpoint["after"] for checkpoint in step.get("checkpoints", []))
         yield from _guide_issues(f"{path}/guide", step, types, starts)
+        yield from _added_sheet_issues(path, step)
         for i, hint in enumerate(step["hints"], start=1):
             if hint.get("level") != i:
                 yield ScriptIssue(f"{path}/hints/{i - 1}", f"gợi ý thứ {i} có cấp {hint.get('level')}")
@@ -217,6 +220,24 @@ def _step_issues(script: Script) -> Iterator[ScriptIssue]:
         yield from _checkpoint_issues(path, step)
         yield from _code_issues(path, step, global_codes)
         yield from _reference_issues(path, step, reference_ids)
+
+
+def _added_sheet_issues(path: str, step: Mapping[str, Any]) -> Iterator[ScriptIssue]:
+    """Thêm trang tính (add_sheet) cần điều kiện Trang tính tồn tại cho đúng trang đó: không có thì gia sư dẫn
+    học viên thêm trang nhưng không bao giờ xác nhận được bước."""
+    patterns = [check["name_pattern"] for check in step["checks"] if check["type"] == "sheet_exists"]
+
+    def checked(sheet: str) -> bool:
+        with contextlib.suppress(re.error):
+            return any(re.fullmatch(pattern, sheet, re.IGNORECASE) for pattern in patterns)
+        return False
+
+    for i, item in enumerate(step.get("guide", [])):
+        if item["action"] == "add_sheet" and not checked(item["sheet"]):
+            yield ScriptIssue(
+                f"{path}/guide/{i}",
+                f"thêm trang tính {item['sheet']} cần điều kiện Trang tính tồn tại cho trang đó",
+            )
 
 
 def _sheet_group_issues(script: Script, step_ids: list[str]) -> Iterator[ScriptIssue]:

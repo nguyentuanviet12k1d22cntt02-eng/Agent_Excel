@@ -23,6 +23,8 @@ from tutor_desktop.agent.guide import (  # noqa: E402
     UNSUPPORTED_NOTE,
     Guide,
     GuideItem,
+    fresh_sheet,
+    has_sheet,
     parse_guide,
     position,
     selected_lines,
@@ -384,6 +386,71 @@ def test_select_sheet_marks_the_sheet_tab_then_moves_on(app: QApplication):
     (button,) = watcher._guide_marks(link, guide, busy=False)  # type: ignore[arg-type]
     assert button.label == "3/3. Bấm Format."
     assert moves == [0, 1, 2]
+
+
+def test_add_sheet_points_to_the_plus_button_then_the_new_tab_until_renamed(app: QApplication):
+    # Bài 14 (THVP02): thêm 2 trang "Bài làm - …". Chưa có trang mới: khoanh nút +; có trang vừa thêm (tên mặc
+    # định) thì khoanh tab đó, nhắc nhấp đúp rồi gõ tên; đổi tên xong thì sang trang kế tiếp
+    class Sheets(FakeLink):
+        def __init__(self) -> None:
+            super().__init__()
+            self.names = ["Bảng Báo Giá", "Phiếu Thu"]
+
+        def sheet_names(self) -> list[str]:
+            return list(self.names)
+
+        def add_sheet_rect(self) -> tuple[int, int, int, int]:
+            return 671, 986, 703, 1018
+
+        def sheet_tab_rect(self, name: str) -> tuple[int, int, int, int]:
+            return {"Sheet1": (222, 986, 288, 1018), "Sheet2": (300, 986, 366, 1018)}[name]
+
+    watcher = ExcelWatcher(Path("bai-14.xlsx"))
+    moves: list[int] = []
+    watcher.guide_moved.connect(moves.append)
+    items = parse_guide(
+        {
+            "guide": [
+                {
+                    "action": "add_sheet",
+                    "sheet": "Bài làm - Bảng Báo Giá",
+                    "text": "Thêm Bài làm - Bảng Báo Giá.",
+                },
+                {"action": "add_sheet", "sheet": "Bài làm - Phiếu Thu", "text": "Thêm Bài làm - Phiếu Thu."},
+            ]
+        }
+    )
+    assert [item.action for item in items] == ["add_sheet", "add_sheet"]
+    link, guide = Sheets(), Guide(items, "Bảng Báo Giá")
+
+    def mark() -> tuple[tuple[int, int, int, int], str]:
+        (only,) = watcher._guide_marks(link, guide, busy=False)  # type: ignore[arg-type]
+        return only.rect, only.label
+
+    assert mark() == ((671, 986, 703, 1018), "1/2. Bấm + để thêm trang mới, đặt tên Bài làm - Bảng Báo Giá")
+    link.names.insert(1, "Sheet1")
+    assert mark() == ((222, 986, 288, 1018), "1/2. Nhấp đúp tab Sheet1 rồi gõ tên: Bài làm - Bảng Báo Giá")
+    link.names[1] = "bài làm - bảng báo giá"  # Excel không phân biệt hoa thường tên trang
+    assert mark() == ((671, 986, 703, 1018), "2/2. Bấm + để thêm trang mới, đặt tên Bài làm - Phiếu Thu")
+    link.names.append("Sheet2")
+    assert mark()[1] == "2/2. Nhấp đúp tab Sheet2 rồi gõ tên: Bài làm - Phiếu Thu"
+    link.names[-1] = "Bài làm - Phiếu Thu"
+    assert watcher._guide_marks(link, guide, busy=False) == []  # type: ignore[arg-type]  # chờ điều kiện
+    assert moves == [0, 1]
+
+
+def test_fresh_sheet_is_new_since_guiding_started_or_has_a_default_name():
+    baseline = frozenset({"Bảng Báo Giá", "Sheet1"})
+    # Sheet1 có từ trước khi dẫn (học viên bấm + trước) vẫn nhận ra nhờ tên mặc định
+    assert fresh_sheet(["Bảng Báo Giá", "Sheet1"], baseline, ["Bài làm"]) == "Sheet1"
+    assert (
+        fresh_sheet(["Bảng Báo Giá", "Trang tính3"], frozenset({"Bảng Báo Giá"}), ["Bài làm"])
+        == "Trang tính3"
+    )
+    # Trang mới đặt tên khác (gõ sai tên) cũng là trang vừa thêm: khoanh để đổi lại
+    assert fresh_sheet(["Bảng Báo Giá", "Bai lam"], frozenset({"Bảng Báo Giá"}), ["Bài làm"]) == "Bai lam"
+    assert fresh_sheet(["Bảng Báo Giá", "Bài làm"], frozenset({"Bảng Báo Giá"}), ["Bài làm"]) is None
+    assert has_sheet([" Bài Làm "], "bài làm")
 
 
 def test_wrong_sheet_points_to_the_sheet_tab_without_a_sheet_step(app: QApplication):

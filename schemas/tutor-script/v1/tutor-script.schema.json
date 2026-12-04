@@ -253,6 +253,19 @@
         {
           "type": "object",
           "additionalProperties": false,
+          "required": ["action", "sheet", "text"],
+          "properties": {
+            "action": {
+              "const": "add_sheet",
+              "description": "Thêm trang tính mới tên sheet: Desktop khoanh nút + cạnh các tab, có trang mới (tên mặc định) thì khoanh tab đó và nhắc nhấp đúp đổi tên; xong khi có trang tên sheet. Bước cần điều kiện sheet_exists cho trang này."
+            },
+            "sheet": { "$ref": "#/$defs/sheet_name" },
+            "text": { "$ref": "#/$defs/message" }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
           "required": ["action", "axis", "lines", "text"],
           "properties": {
             "action": { "const": "select" },

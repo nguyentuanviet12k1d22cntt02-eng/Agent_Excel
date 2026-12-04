@@ -1620,6 +1620,17 @@ details.node-config__gate-rules[open] > summary {
   font-size: 0.875rem;
 }
 
+/* Khối trang tính: mở trang có sẵn hay thêm trang mới (bấm + rồi đổi tên tab) */
+.node-config__modes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin: 0 0 12px;
+  padding: 0;
+  border: 0;
+  font-size: 0.875rem;
+}
+
 /* Thao tác cấu trúc (GĐ4 bước 4.2) */
 .operation-config__size {
   width: 7rem;

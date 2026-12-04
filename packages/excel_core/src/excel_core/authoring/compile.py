@@ -509,6 +509,13 @@ class _StepCompiler:
         if not sheet:
             self.parent.missing(f"{path}/sheet", "trang tính cần mở")
             return
+        if block.get("add"):
+            # Thêm trang mới: Desktop khoanh nút + rồi khoanh tab vừa thêm (tên mặc định) để nhắc đổi tên
+            text = _text(block.get("instruction")) or (
+                f"Bấm nút + cạnh các tab ở đáy cửa sổ Excel, nhấp đúp vào tab mới rồi gõ tên {sheet}."
+            )
+            self.add_guide({"action": "add_sheet", "sheet": sheet, "text": text}, path)
+            return
         text = _text(block.get("instruction")) or f"Bấm vào trang tính {sheet} ở đáy cửa sổ Excel."
         self.add_guide({"action": "select_sheet", "sheet": sheet, "text": text}, path)
 

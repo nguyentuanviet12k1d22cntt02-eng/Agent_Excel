@@ -230,8 +230,11 @@ def _flow(step: Mapping[str, Any], ids: _BlockIds) -> list[Json]:
             blocks += [_ribbon_block(ids(), target, in_guide=False) for target in ui[ui_index:match]]
             blocks.append(_ribbon_block(ids(), ui[match], in_guide=True, text=item["text"], observe=observe))
             ui_index = match + 1
-        elif action == "select_sheet":
-            blocks.append({"id": ids(), "kind": "sheet", "sheet": item["sheet"], "instruction": item["text"]})
+        elif action in {"select_sheet", "add_sheet"}:
+            block = {"id": ids(), "kind": "sheet", "sheet": item["sheet"]}
+            if action == "add_sheet":
+                block["add"] = True
+            blocks.append({**block, "instruction": item["text"]})
         elif action == "dialog":
             block = {"id": ids(), "kind": "dialog", "dialog": item["dialog"]}
             block |= {key: item[key] for key in ("tab", "control") if key in item}

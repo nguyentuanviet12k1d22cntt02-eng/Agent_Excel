@@ -78,6 +78,19 @@ def test_sheet_is_opened_at_the_start_of_a_segment(b22: dict):
     )
 
 
+def test_added_sheet_needs_a_sheet_exists_check(b22: dict):
+    # Thêm trang tính (bấm + rồi đổi tên tab): thiếu điều kiện Trang tính tồn tại thì không bao giờ qua bước
+    step = b22["steps"][0]
+    step["guide"] = [{"action": "add_sheet", "sheet": "Tổng hợp", "text": "Thêm trang Tổng hợp."}]
+    assert (
+        "/steps/0/guide/0: thêm trang tính Tổng hợp cần điều kiện Trang tính tồn tại cho trang đó"
+        in broken(b22, lambda _: None)
+    )
+    # Mẫu tên không phân biệt hoa thường
+    step["checks"].append({"type": "sheet_exists", "name_pattern": r"tổng\ hợp"})
+    assert not any("/guide" in issue for issue in broken(b22, lambda _: None))
+
+
 def test_duplicate_step_id(b22: dict):
     issues = broken(b22, lambda s: s["steps"][1].update(id=s["steps"][0]["id"]))
     assert "/steps: trùng id bước s1_first_total" in issues

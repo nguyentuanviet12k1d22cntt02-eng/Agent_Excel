@@ -58,7 +58,7 @@ kind: task | notice | sheet | range | select_lines | ribbon | observe | operatio
 | Khối | Sinh ra trong kịch bản chạy |
 |---|---|
 | `task`, `notice` | `step.task` (+ `task_anchor`), `step.notices[]` |
-| `sheet` | `guide: select_sheet` |
+| `sheet` | `guide: select_sheet`; tùy chọn Thêm trang tính mới → `guide: add_sheet` |
 | `range` (vai trò mục tiêu) | `targets.cells[]` + `guide: select_cells`; vai trò nguồn chỉ vào `targets.cells[]` |
 | `select_lines` | `guide: select` (trục cột/dòng, cho phép không liền nhau) |
 | `ribbon`, `observe` | `targets.ui[]` + `guide: click` / `observe` |

@@ -88,6 +88,15 @@ chuỗi sau một `click` là "quay lại vùng nhập" và cần điều kiện
 Desktop khoanh tab trang tính ở đáy cửa sổ Excel tới khi học viên mở đúng trang, rồi dẫn tiếp; không có
 `select_sheet` mà học viên đang ở trang khác thì Desktop vẫn khoanh tab trang tính cần mở.
 
+`add_sheet {sheet, text}`: học viên thêm trang tính mới tên `sheet` (bài THVP02 Bài 14 bắt đầu bằng 4 trang
+"Bài làm - …"). Desktop khoanh nút + cạnh các tab (UIA: nút bên phải nhất của thanh tab, tên nút đổi theo ngôn
+ngữ Office); có trang vừa thêm thì khoanh tab đó, nhắc nhấp đúp rồi gõ tên. Trang vừa thêm là trang không có lúc
+bắt đầu dẫn, hoặc mang tên mặc định của Excel (Sheet1, Trang tính1) nếu học viên bấm + trước khi gia sư dẫn. Xong
+khi đã có trang tên `sheet` (không phân biệt hoa thường) thì sang `add_sheet` kế tiếp. Chuỗi có `add_sheet` thì
+Desktop không chỉ về trang của bước khi học viên đang đứng ở trang mới. Tầng 2: mỗi `add_sheet` cần một điều
+kiện `sheet_exists` của bước có `name_pattern` khớp tên trang đó, nếu không gia sư dẫn thêm trang mà không bao
+giờ xác nhận được bước.
+
 `dialog {dialog, tab?, control?, text}` (GĐ6): thao tác trong hộp thoại Excel đang mở. `dialog`, `tab`, `control`
 là mã trong danh mục [`excel_core/data/dialogs.json`](../../packages/excel_core/src/excel_core/data/dialogs.json)
 (ví dụ `FormatCells` / `number` / `category_currency`); bỏ `tab` thì lấy tab của điều khiển trong danh mục, bỏ

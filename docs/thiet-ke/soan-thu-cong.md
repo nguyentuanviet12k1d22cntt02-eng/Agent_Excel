@@ -90,7 +90,7 @@ Duyệt `blocks` theo thứ tự, giữ biến `guide` (danh sách thao tác) v�
 |---|---|
 | `task` | `task`, `task_anchor`. Thiếu khối `task` → lấy `notice` đầu tiên, nếu không có thì lỗi |
 | `notice` | thêm vào `notices[]` (tối đa 5) |
-| `sheet` | `guide += select_sheet` |
+| `sheet` | `guide += select_sheet`; `add: true` (Thêm trang tính mới) → `guide += add_sheet` |
 | `range` mục tiêu | `targets.cells += …`, `guide += select_cells` |
 | `range` nguồn | `targets.cells += …` (không vào `guide`) |
 | `ribbon` / `observe` | `targets.ui += …`, `guide += click` / `observe` |

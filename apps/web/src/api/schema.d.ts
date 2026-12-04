@@ -3804,6 +3804,14 @@ export interface components {
             sheet: components["schemas"]["sheet_name"];
             text: components["schemas"]["message"];
         } | {
+            /**
+             * @description Thêm trang tính mới tên sheet: Desktop khoanh nút + cạnh các tab, có trang mới (tên mặc định) thì khoanh tab đó và nhắc nhấp đúp đổi tên; xong khi có trang tên sheet. Bước cần điều kiện sheet_exists cho trang này.
+             * @constant
+             */
+            action: "add_sheet";
+            sheet: components["schemas"]["sheet_name"];
+            text: components["schemas"]["message"];
+        } | {
             /** @constant */
             action: "select";
             /** @enum {unknown} */
@@ -4130,6 +4138,14 @@ export interface components {
                      * @constant
                      */
                     action: "select_sheet";
+                    sheet: components["schemas"]["sheet_name"];
+                    text: components["schemas"]["message"];
+                } | {
+                    /**
+                     * @description Thêm trang tính mới tên sheet: Desktop khoanh nút + cạnh các tab, có trang mới (tên mặc định) thì khoanh tab đó và nhắc nhấp đúp đổi tên; xong khi có trang tên sheet. Bước cần điều kiện sheet_exists cho trang này.
+                     * @constant
+                     */
+                    action: "add_sheet";
                     sheet: components["schemas"]["sheet_name"];
                     text: components["schemas"]["message"];
                 } | {
