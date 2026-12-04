@@ -254,6 +254,14 @@ Biên dịch tất định: cùng tài liệu ra cùng JSON (sắp khóa ổn đ
 - Người không có quyền: pytest `test_role_matrix.py` gọi thật cả 65 thao tác của `openapi.yaml`. Không đăng nhập thì 401, học viên gọi 54 API của giảng viên/quản trị thì 403.
 - Nhánh `feature/T8.6-tinh-huong-kho`.
 
+10.3 có số liệu cho báo cáo mục 5.2:
+
+- Số lần gọi LLM bằng 0. Pytest `test_no_llm.py` chạy cả luồng soạn qua API thật khi mọi kết nối ra ngoài bị chặn ở mức socket. Pytest cũng kiểm repo không khai báo, không import thư viện LLM.
+- `scripts/measure_manual_authoring.py` đo theo chỉ số của T5.8 trên b09, b22, b14, b16. Bản nháp dựng trong 22–38 ms, AI cũ cần 8,6 s và ~10.000 token. Hợp lệ 4/4, độ phủ diff 100%.
+- So với kịch bản tay: b22 bước đúng 67%, điều kiện trùng 100%; b09 50% và 62%, do gợi ý chia bước theo loại việc.
+- Thao tác giảng viên: 11 với bài dùng gợi ý, 23 với công thức mức 3, 32 với bài soạn tay. Thời gian người thật soạn cần giảng viên bấm giờ.
+- Nhánh `feature/T8.6-do-luong-thu-cong`.
+
 ## 5. Thứ tự, phụ thuộc và lịch dự kiến
 
 ```
