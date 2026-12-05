@@ -26,7 +26,7 @@ from excel_core.address import (
     parse_range,
 )
 from excel_core.diff import LAYOUT_KINDS, Change, ChangeKind, diff_workbooks
-from excel_core.snapshot import CellSnapshot, RangeRead, SheetSnapshot, WorkbookSnapshot
+from excel_core.snapshot import CellSnapshot, RangeRead, SheetSnapshot, WorkbookSnapshot, same_sheet
 
 ACTIONS = ("hide", "unhide", "insert", "delete", "resize")
 AXES = ("cols", "rows")
@@ -295,7 +295,9 @@ STRUCTURE_KINDS = LAYOUT_KINDS | {ChangeKind.COL_HIDDEN, ChangeKind.ROW_HIDDEN}
 def structure_changes(expected: WorkbookSnapshot, current: WorkbookSnapshot, sheet: str) -> list[Change]:
     """Chỗ bố cục (chèn/xóa) và dòng/cột ẩn của bài làm khác trạng thái mong đợi."""
     return [
-        c for c in diff_workbooks(expected, current).changes if c.sheet == sheet and c.kind in STRUCTURE_KINDS
+        c
+        for c in diff_workbooks(expected, current).changes
+        if same_sheet(c.sheet, sheet) and c.kind in STRUCTURE_KINDS
     ]
 
 

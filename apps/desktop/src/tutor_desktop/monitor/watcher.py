@@ -25,7 +25,7 @@ from PyQt6.QtCore import QThread, pyqtSignal
 from excel_core.dialog_catalog import dialog_catalog
 from excel_core.formula_steps import FormulaPart, current_part, formula_parts, with_notes
 from excel_core.ribbon_catalog import ribbon_locator
-from excel_core.snapshot import ReadRequest
+from excel_core.snapshot import ReadRequest, same_sheet
 from tutor_desktop.agent.formula_typing import typing_problem
 from tutor_desktop.agent.guide import (
     ADD_SHEET,
@@ -619,7 +619,7 @@ class ExcelWatcher(QThread):
         và nhớ cuộn lại tới vùng làm bài khi về đúng trang. None khi đang đúng trang (hoặc đang ở file khác:
         lúc đó không thấy tab của file chạy thử để chỉ)."""
         active = link.active_sheet_name()
-        if active is None or active in sheets:
+        if active is None or any(same_sheet(active, sheet) for sheet in sheets):
             return None
         self._waiting_sheet = sheets[0]
         with self._lock:

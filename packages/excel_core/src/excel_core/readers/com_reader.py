@@ -56,6 +56,7 @@ from excel_core.snapshot import (
     SheetSnapshot,
     ValueKind,
     WorkbookSnapshot,
+    find_sheet,
     parse_number_format,
 )
 
@@ -534,14 +535,16 @@ def read_workbook_com(workbook: Com, request: ReadRequest | None = None) -> Work
     """Đọc workbook COM theo yêu cầu đọc; không có yêu cầu thì đọc mọi thứ (`full_request_com`)."""
     request = request or full_request_com(workbook)
     names = [str(workbook.Sheets(i).Name) for i in range(1, workbook.Sheets.Count + 1)]
-    worksheet_names = {str(ws.Name) for ws in _worksheets(workbook)}
+    worksheet_names = [str(ws.Name) for ws in _worksheets(workbook)]
     sheets = {}
     for name in request.sheet_names:
-        if name not in worksheet_names:
+        # Tab học viên đặt khác hoa thường với kịch bản vẫn là trang đó; lưu theo tên trong yêu cầu đọc
+        actual = find_sheet(worksheet_names, name)
+        if actual is None:
             logger.debug("Bỏ qua sheet %r: không có hoặc không phải trang tính", name)
             continue
         ranges = [r for r in request.ranges if r.sheet == name]
-        sheets[name] = _read_sheet(workbook.Worksheets(name), ranges, request.sheet_groups(name))
+        sheets[name] = _read_sheet(workbook.Worksheets(actual), ranges, request.sheet_groups(name))
     active = workbook.ActiveSheet
     return WorkbookSnapshot(
         source="com",

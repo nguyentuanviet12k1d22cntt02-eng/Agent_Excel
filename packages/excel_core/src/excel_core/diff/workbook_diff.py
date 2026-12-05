@@ -46,6 +46,7 @@ from excel_core.snapshot import (
     SheetRequest,
     SheetSnapshot,
     WorkbookSnapshot,
+    find_sheet,
 )
 
 SIZE_TOLERANCE = 0.5  # pt / ký tự: dưới ngưỡng này coi như không đổi kích thước
@@ -415,21 +416,23 @@ def _sheet_object_diff(name: str, before: SheetSnapshot, after: SheetSnapshot) -
 
 
 def diff_workbooks(starter: WorkbookSnapshot, solution: WorkbookSnapshot) -> WorkbookDiff:
-    """So sánh hai snapshot. Chỉ so những gì đã đọc ở cả hai bên."""
+    """So sánh hai snapshot. Chỉ so những gì đã đọc ở cả hai bên. Trang ghép theo tên không phân biệt hoa
+    thường như Excel (bài làm đặt tab "Bảng báo giá", trạng thái mong đợi "Bảng Báo Giá")."""
     changes: list[Change] = []
     for name in solution.sheet_names:
-        if name not in starter.sheet_names:
+        if find_sheet(starter.sheet_names, name) is None:
             changes.append(Change(name, ChangeKind.SHEET_ADDED, None, "", "thêm sheet"))
             continue
-        if name not in starter.sheets or name not in solution.sheets:
+        old, new = find_sheet(starter.sheets, name), find_sheet(solution.sheets, name)
+        if old is None or new is None:
             continue
-        before, after = starter.sheets[name], solution.sheets[name]
+        before, after = starter.sheets[old], solution.sheets[new]
         layout = sheet_layout(before, after)
         changes += [change for _, change in _cell_diff(name, before, after, layout)]
         changes += _structure_diff(name, before, after, layout)
         changes += _sheet_object_diff(name, before, after)
     for name in starter.sheet_names:
-        if name not in solution.sheet_names:
+        if find_sheet(solution.sheet_names, name) is None:
             changes.append(Change(name, ChangeKind.SHEET_REMOVED, None, "có sheet", "xóa sheet"))
     return WorkbookDiff(tuple(changes))
 

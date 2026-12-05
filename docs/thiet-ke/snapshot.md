@@ -22,6 +22,10 @@ Nếu mỗi bên tự viết điều kiện thì sẽ có lúc Backend nói "đ�
 3. **Chuẩn hóa theo ý nghĩa**: màu → `#RRGGBB`; mã định dạng số → mã en-US **và** thông tin đã phân tích (loại, số chữ số thập phân, dấu nghìn); ngày dựng sẵn về một loại "ngày ngắn".
 4. **Bất biến (immutable)**: snapshot là ảnh chụp tại một thời điểm, `dataclass(frozen=True)`. So sánh hai snapshot không bao giờ bị thay đổi giữa chừng.
 5. **Không phụ thuộc Windows**: `excel_core/snapshot/` không import `win32com` (quy tắc cấu trúc 3.4). Chỉ `com_reader.py` import, và import trong hàm.
+6. **Tên trang tính không phân biệt hoa thường, như Excel** (`same_sheet`, `find_sheet`). Học viên tự đặt tên tab "Bài làm - Bảng báo giá" thì vẫn là trang "Bài làm - Bảng Báo Giá" của kịch bản (bài 14). Có ba chỗ áp dụng quy tắc này:
+   - **Bộ đọc** tìm trang theo tên thật trong workbook, rồi lưu vào `sheets` theo tên trong yêu cầu đọc.
+   - **`WorkbookSnapshot.sheet()` và `has_sheet()`**, cùng phép so hai workbook, đều không phân biệt hoa thường.
+   - **Desktop** áp dụng khi so trang đang mở và khi tìm tab.
 
 ## 3. Yêu cầu đọc (`ReadRequest`)
 

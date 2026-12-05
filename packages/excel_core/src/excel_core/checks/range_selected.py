@@ -2,6 +2,7 @@
 
 from excel_core.address import AddressError, parse_range
 from excel_core.checks.base import CheckContext, CheckResult, CheckSpec, Read
+from excel_core.snapshot.model import same_sheet
 
 TYPE = "range_selected"
 CODES = ("range_not_selected",)
@@ -14,7 +15,7 @@ def reads(check: CheckSpec, sheet: str) -> list[Read]:
 
 def matches(check: CheckSpec, sheet: str, address: str, default_sheet: str) -> bool:
     """Chỉ nhận đúng trang tính và toàn bộ vùng ô, không nhận vùng con hay vùng lớn hơn."""
-    if sheet != (check.get("sheet") or default_sheet):
+    if not same_sheet(sheet, check.get("sheet") or default_sheet):
         return False
     try:
         return parse_range(address) == parse_range(check["range"])

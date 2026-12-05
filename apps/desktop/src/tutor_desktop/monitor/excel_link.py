@@ -22,6 +22,7 @@ Kết quả spike GĐ2 dùng ở đây:
 """
 
 import _ctypes
+import contextlib
 import ctypes
 import logging
 import time
@@ -43,7 +44,7 @@ import win32process
 from excel_core.dialog_catalog import dialog_catalog
 from excel_core.readers.com_reader import read_workbook_com
 from excel_core.ribbon_catalog import MENU_ITEMS, RibbonLocator, ribbon_locator
-from excel_core.snapshot import ReadRequest, WorkbookSnapshot
+from excel_core.snapshot import ReadRequest, WorkbookSnapshot, find_sheet, same_sheet
 from tutor_desktop.monitor.dialog_locator import SELECTABLE, TOGGLE, is_done, locate
 
 logger = logging.getLogger(__name__)
@@ -375,7 +376,8 @@ class ExcelLink:
         if book is None or str(book.FullName) != str(self.workbook.FullName):
             return None
         sheet = self.excel.ActiveSheet
-        return sheet if sheet is not None and (not name or str(sheet.Name) == name) else None
+        # Tab học viên đặt khác hoa thường với kịch bản vẫn là trang đó (Excel không phân biệt)
+        return sheet if sheet is not None and (not name or same_sheet(str(sheet.Name), name)) else None
 
     def reveal_cells(self, address: str, sheet: str | None) -> bool:
         """Cuộn cửa sổ tới vùng hướng dẫn khi đúng trang tính, giữ nguyên ô đang chọn và nội dung file."""
@@ -577,7 +579,10 @@ class ExcelLink:
         return (r1[0], r1[1], r2[2], r2[3]) if r1 and r2 else None
 
     def sheet_tab_rect(self, name: str) -> Rect | None:
-        """Tab trang tính ở đáy cửa sổ Excel (UIA TabItem, AutomationId "SheetTab"); None nếu tab khuất."""
+        """Tab trang tính ở đáy cửa sổ Excel (UIA TabItem, AutomationId "SheetTab"); None nếu tab khuất. Tên
+        tab có thể khác hoa thường với kịch bản: tìm theo tên thật trong workbook."""
+        with contextlib.suppress(pywintypes.com_error, AttributeError):
+            name = find_sheet(self.sheet_names(), name) or name
         try:
             tab = self._uia_window().TabItemControl(
                 searchDepth=UIA_SEARCH_DEPTH, AutomationId="SheetTab", Name=name

@@ -17,7 +17,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 from PyQt6.QtWidgets import QApplication  # noqa: E402
 
 from excel_core.readers import read_workbook  # noqa: E402
-from excel_core.snapshot import PropertyGroup, RangeRequest, ReadRequest  # noqa: E402
+from excel_core.snapshot import PropertyGroup, RangeRequest, ReadRequest, same_sheet  # noqa: E402
 from tutor_desktop.agent.guide import (  # noqa: E402
     UNSUPPORTED,
     UNSUPPORTED_NOTE,
@@ -488,19 +488,19 @@ class SheetsLink(FakeLink):
         return self.active
 
     def selection(self, sheet: str | None) -> str | None:
-        return self.address if sheet in (None, self.active) else None
+        return self.address if sheet is None or same_sheet(sheet, self.active) else None
 
     def sheet_tab_rect(self, name: str) -> tuple[int, int, int, int]:
         return {"Bài 01": (100, 900, 160, 920), "Bài 02": (170, 900, 230, 920)}[name]
 
     def reveal_cells(self, address: str, sheet: str | None) -> bool:
-        if sheet != self.active:
+        if sheet is None or not same_sheet(sheet, self.active):
             return False
         self.revealed.append((address, sheet))
         return True
 
     def cell_rect(self, _address: str, sheet: str | None) -> tuple[int, int, int, int] | None:
-        return (10, 10, 50, 30) if sheet == self.active else None
+        return (10, 10, 50, 30) if sheet is not None and same_sheet(sheet, self.active) else None
 
 
 def test_leaving_the_steps_sheet_points_back_to_its_tab_every_time(app: QApplication):
@@ -530,6 +530,17 @@ def test_leaving_the_steps_sheet_points_back_to_its_tab_every_time(app: QApplica
     assert mark.label == "2/4. Bấm nút Format" and watcher._waiting_sheet == ""
     assert link.revealed == [("C8", "Bài 01"), ("C8", "Bài 01")]
     assert moves == [1, 0, 1]
+
+
+def test_sheet_tab_named_with_other_letter_case_is_the_steps_sheet(app: QApplication):
+    """Bài 14: học viên đặt tab "Bài làm - Bảng báo giá", kịch bản ghi "Bài làm - Bảng Báo Giá". Excel coi là
+    một trang: không bắt mở lại trang, dẫn tiếp thao tác của bước."""
+    watcher = ExcelWatcher(Path("bai-14.xlsx"))
+    link = SheetsLink("bài 01")
+    guide = Guide(parse_guide({"guide": GUIDE}), "Bài 01")
+    link.address = "$D:$F"
+    (mark,) = watcher._marks(link, [], guide, None, ("Bài 01",))  # type: ignore[arg-type]
+    assert mark.label == "2/4. Bấm nút Format" and watcher._waiting_sheet == ""
 
 
 def test_sheets_where_the_step_works_are_not_a_deviation(app: QApplication):

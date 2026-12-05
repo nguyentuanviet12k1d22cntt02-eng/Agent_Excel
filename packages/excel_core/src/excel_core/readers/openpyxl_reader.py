@@ -39,6 +39,7 @@ from excel_core.snapshot import (
     SheetSnapshot,
     ValueKind,
     WorkbookSnapshot,
+    find_sheet,
     parse_number_format,
 )
 
@@ -130,11 +131,13 @@ def read_workbook(
     request = request or full_request(formulas)
     sheets = {}
     for name in request.sheet_names:
-        if name not in formulas.sheetnames or not isinstance(formulas[name], Worksheet):
+        # Tab đặt khác hoa thường với kịch bản vẫn là trang đó; lưu theo tên trong yêu cầu đọc
+        actual = find_sheet(formulas.sheetnames, name)
+        if actual is None or not isinstance(formulas[actual], Worksheet):
             logger.debug("Bỏ qua sheet %r: không có hoặc không phải trang tính", name)
             continue
         ranges = [r for r in request.ranges if r.sheet == name]
-        sheets[name] = _read_sheet(book, name, ranges, request.sheet_groups(name))
+        sheets[name] = _read_sheet(book, actual, ranges, request.sheet_groups(name))
     return WorkbookSnapshot(
         source="openpyxl",
         taken_at=datetime.now(),
