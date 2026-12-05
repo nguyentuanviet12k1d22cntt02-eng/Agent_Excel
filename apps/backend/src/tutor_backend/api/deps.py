@@ -6,6 +6,7 @@ from fastapi import Depends, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session, sessionmaker
 
+from tutor_backend.ai.llm_client import LLMClient, client_from_settings
 from tutor_backend.core.config import Settings
 from tutor_backend.core.errors import ForbiddenError, UnauthorizedError
 from tutor_backend.core.jobs import JobRunner
@@ -33,11 +34,17 @@ def get_store(request: Request) -> FileStore:
     return FileStore(request.app.state.settings.files_dir)
 
 
+def get_llm_client(request: Request) -> LLMClient | None:
+    """Client AI theo cấu hình; None khi chưa cấu hình. Test thay bằng client giả (dependency_overrides)."""
+    return client_from_settings(request.app.state.settings)
+
+
 DbSession = Annotated[Session, Depends(get_db)]
 AppSettings = Annotated[Settings, Depends(get_settings_dep)]
 Jobs = Annotated[JobRunner, Depends(get_jobs)]
 Store = Annotated[FileStore, Depends(get_store)]
 SessionFactory = Annotated[sessionmaker[Session], Depends(get_session_factory)]
+Llm = Annotated[LLMClient | None, Depends(get_llm_client)]
 
 _bearer = HTTPBearer(auto_error=False, description="Access token lấy từ POST /api/v1/auth/login")
 

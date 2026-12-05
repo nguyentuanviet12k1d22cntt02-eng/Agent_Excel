@@ -2141,3 +2141,22 @@ details.node-config__gate-rules[open] > summary {
 .suggest-skipped {
   margin-top: 12px;
 }
+
+/* Soạn bằng AI (T5.5): khung trạng thái trên trình soạn */
+.ai-compose p {
+  margin: 0 0 8px;
+}
+
+.ai-compose__actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.ai-compose__notes {
+  margin-top: 4px;
+}
+
+.ai-compose__error {
+  color: var(--color-danger);
+}

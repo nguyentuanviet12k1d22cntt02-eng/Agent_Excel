@@ -1774,6 +1774,111 @@ test("gợi ý từ đề/đáp án: bỏ chọn bước không cần, thêm ph�
   ]);
 });
 
+/** Hai bước gợi ý và bản AI viết lời bước đầu (bước sau giữ lời gợi ý, có ghi chú). */
+function aiComposed() {
+  const plain = [
+    suggestedStep("s1_data", null, "Nhập số lượng"),
+    suggestedStep("s2_data", "Bài 02", "Nhập giá"),
+  ];
+  const steps = plain.map((item, index) => {
+    if (index > 0) return item;
+    const title = "Nhập số lượng hàng bán";
+    const blocks = item.step.blocks.map((block) =>
+      block.kind === "task" ? { ...block, text: "Bạn nhập số lượng vào C4:C6." } : block,
+    );
+    const hints = { "1": { text: "Số lượng là số đơn vị đã bán." }, "2": { text: "Gõ số." } };
+    return { ...item, title, step: { ...item.step, title, blocks, hints } };
+  });
+  return {
+    total_changes: 2,
+    steps,
+    skipped: [],
+    ai: {
+      model: "mo-hinh-thu",
+      written: 1,
+      notes: ["Bước “Nhập giá”: yêu cầu bước nhắc tới ô ngoài vùng của bước (Z9), giữ lời gợi ý."],
+      calls: 1,
+      duration_ms: 4200,
+      prompt_tokens: 900,
+      completion_tokens: 300,
+    },
+  };
+}
+
+function setupAi(draft: AuthoringDoc | null, available = true) {
+  const setupResult = setup({ draft });
+  const { api } = setupResult;
+  api.on("GET", "/ai/status", { available, model: available ? "mo-hinh-thu" : null });
+  api.on("GET", "/exercises/:id/scripts", []);
+  api.on("POST", "/exercises/:id/step-suggestions/ai", aiComposed());
+  return setupResult;
+}
+
+test("soạn bằng AI: nút cạnh Soạn thủ công, bản trống thì AI soạn xong đưa thẳng vào sơ đồ", async () => {
+  const { api, server } = setupAi(null);
+  renderApp(`/exercises/${EXERCISE_ID}`);
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole("link", { name: "Soạn bằng AI" }));
+  const board = await canvas();
+  expect(await screen.findByText(/AI \(mo-hinh-thu\) đã soạn 2 bước trong 4 giây/)).toBeInTheDocument();
+  expect(screen.getByText("1 chỗ giữ lời gợi ý gốc")).toBeInTheDocument();
+  expect(board.getByRole("button", { name: /^1\. Nhập số lượng hàng bán/ })).toBeInTheDocument();
+  await saveNow(server, user);
+  const first = server.doc?.groups[0]?.steps[0];
+  expect(first?.title).toBe("Nhập số lượng hàng bán");
+  expect(first?.hints?.["1"]).toEqual({ text: "Số lượng là số đơn vị đã bán." });
+  expect(server.doc?.groups.map((group) => group.sheet)).toEqual(["Bài 01", "Bài 02"]);
+  expect(api.callsTo("POST", `/exercises/${EXERCISE_ID}/step-suggestions/ai`)).toHaveLength(1);
+
+  // Đóng khung báo; hộp thoại gợi ý từ đề/đáp án không còn nút AI
+  await user.click(screen.getByRole("button", { name: "Đóng" }));
+  expect(screen.queryByText(/đã soạn 2 bước/)).not.toBeInTheDocument();
+  api.on("GET", "/exercises/:id/step-suggestions", { total_changes: 0, steps: [], skipped: [] });
+  await user.click(screen.getByRole("button", { name: "Gợi ý từ đề/đáp án" }));
+  const dialog = within(screen.getByRole("dialog", { name: "Gợi ý bước từ đề và đáp án" }));
+  await dialog.findByText(/không khác nhau/);
+  expect(dialog.queryByRole("button", { name: /AI/ })).not.toBeInTheDocument();
+});
+
+test("soạn bằng AI khi bản đang soạn đã có bước: hỏi trước khi thêm vào cuối", async () => {
+  const { server } = setupAi(draftDoc());
+  const before = server.doc?.groups.flatMap((group) => group.steps).length ?? 0;
+  renderApp(`/exercises/${EXERCISE_ID}`);
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole("link", { name: "Soạn bằng AI" }));
+  await canvas();
+  expect(
+    await screen.findByText(new RegExp(`Bản đang soạn đã có ${String(before)} bước`)),
+  ).toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: "Thêm 2 bước AI soạn" }));
+  expect(await screen.findByText(/AI \(mo-hinh-thu\) đã soạn 2 bước/)).toBeInTheDocument();
+  await saveNow(server, user);
+  const titles = server.doc?.groups.flatMap((group) => group.steps.map((step) => step.title)) ?? [];
+  expect(titles).toHaveLength(before + 2);
+  expect(titles).toContain("Nhập số lượng hàng bán");
+});
+
+test("soạn bằng AI: máy chủ chưa cấu hình AI thì không có nút; AI lỗi thì báo và thử lại được", async () => {
+  setupAi(null, false);
+  const first = renderApp(`/exercises/${EXERCISE_ID}`);
+  await screen.findByRole("link", { name: "Soạn thủ công" });
+  expect(screen.queryByRole("link", { name: "Soạn bằng AI" })).not.toBeInTheDocument();
+  first.unmount();
+
+  const { api } = setupAi(null);
+  let calls = 0;
+  api.on("POST", "/exercises/:id/step-suggestions/ai", () => {
+    calls += 1;
+    return calls === 1 ? problem(502, "ai_failed", "Dịch vụ AI đang quá tải") : json(aiComposed());
+  });
+  renderApp(`/exercises/${EXERCISE_ID}`);
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole("link", { name: "Soạn bằng AI" }));
+  expect(await screen.findByText("Dịch vụ AI đang quá tải")).toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: "Thử lại" }));
+  expect(await screen.findByText(/đã soạn 2 bước/)).toBeInTheDocument();
+});
+
 test("đề và đáp án giống nhau thì không có gì để thêm", async () => {
   const { api } = setup();
   api.on("GET", "/exercises/:id/step-suggestions", { total_changes: 0, steps: [], skipped: [] });

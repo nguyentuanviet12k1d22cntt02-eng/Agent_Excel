@@ -1095,6 +1095,107 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/exercises/{exercise_id}/step-suggestions/ai": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                exercise_id: components["parameters"]["ExerciseId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Gợi ý bước từ đề và đáp án, AI viết tên bước, yêu cầu và gợi ý cấp 1–2
+         * @description T5.5. Khung lấy nguyên từ `GET /exercises/{exercise_id}/step-suggestions` (bước, vùng, khối, điều kiện đạt trên đáp án và chưa đạt trên đề, không gọi LLM). AI chỉ viết lời: tên bước, khối Yêu cầu bước, gợi ý cấp 1–2; không thêm, bớt, đổi thứ tự bước hay điều kiện. Trường AI viết thiếu, quá dài hoặc nhắc tới ô ngoài vùng của bước thì giữ lời gợi ý và ghi vào `ai.notes`. Bài dài chia nhiều lần gọi (15 bước một lần). Máy chủ chưa cấu hình AI trả 503 `ai_unavailable`; dịch vụ AI lỗi trả 502 `ai_failed`.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    exercise_id: components["parameters"]["ExerciseId"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Các bước gợi ý đã được AI viết lời, kèm thống kê lần gọi */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AiStepSuggestions"];
+                    };
+                };
+                404: components["responses"]["NotFound"];
+                /** @description Dịch vụ AI lỗi hoặc trả lời không dùng được (`ai_failed`) */
+                502: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description Máy chủ chưa cấu hình dịch vụ AI (`ai_unavailable`) */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Máy chủ đã cấu hình dịch vụ AI viết lời chưa
+         * @description Web dùng để hiện hoặc ẩn nút "Soạn bằng AI". Không gọi tới dịch vụ AI.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Trạng thái AI */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AiStatus"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/exercises/{exercise_id}/operation-preview": {
         parameters: {
             query?: never;
@@ -2900,6 +3001,24 @@ export interface components {
             range: string | null;
             before: string;
             after: string;
+        };
+        AiStatus: {
+            /** @description Đã cấu hình LLM_BASE_URL, LLM_MODEL, LLM_API_KEY */
+            available: boolean;
+            model: string | null;
+        };
+        AiStepSuggestions: components["schemas"]["StepSuggestions"] & {
+            ai: {
+                model: string;
+                /** @description Số bước có ít nhất một trường do AI viết */
+                written: number;
+                /** @description Trường giữ lời gợi ý và lý do (AI thiếu, quá dài, nhắc ô ngoài vùng…) */
+                notes: string[];
+                calls: number;
+                duration_ms: number;
+                prompt_tokens: number;
+                completion_tokens: number;
+            };
         };
         StepSuggestions: {
             total_changes: number;
