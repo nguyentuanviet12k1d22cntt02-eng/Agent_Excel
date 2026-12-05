@@ -87,7 +87,7 @@ export function useStepSuggestions(exerciseId: string) {
 /** Thống kê lần AI viết lời (T5.5): mô hình, số bước đã viết, trường giữ lời gợi ý và lý do. */
 export type AiWriting = components["schemas"]["AiStepSuggestions"]["ai"];
 
-/** Máy chủ đã cấu hình dịch vụ AI chưa: chưa thì không hiện nút "Viết lời bằng AI". */
+/** Máy chủ đã cấu hình dịch vụ AI chưa: chưa thì không hiện nút "Soạn bằng AI". */
 export function useAiStatus() {
   return useQuery({
     queryKey: ["ai-status"],
@@ -98,7 +98,7 @@ export function useAiStatus() {
 
 /**
  * Gợi ý bước từ đề/đáp án rồi AI viết tên bước, yêu cầu, gợi ý cấp 1–2 (T5.5). Khung (khối, điều kiện) giống hệt
- * gợi ý không dùng AI; gọi lâu (vài chục giây với bài dài) nên là thao tác bấm, không tự chạy.
+ * gợi ý không dùng AI; gọi lâu (vài chục giây với bài dài) nên chỉ chạy khi giảng viên bấm “Soạn bằng AI”.
  */
 export function useAiStepSuggestions(exerciseId: string) {
   return useMutation({

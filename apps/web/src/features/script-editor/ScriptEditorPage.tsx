@@ -77,6 +77,7 @@ import { SelfCheckPanel } from "./SelfCheckPanel";
 import { PreviewRunsPanel } from "./PreviewRunsPanel";
 import { SaveTemplateDialog, UseTemplateDialog } from "./TemplateDialogs";
 import { SuggestStepsDialog } from "./SuggestStepsDialog";
+import { AiComposePanel } from "./AiComposePanel";
 import { insertSuggestedSteps, type StepSuggestion } from "./stepSuggestions";
 import { CopyToExerciseDialog, TransferDialog } from "./TransferDialogs";
 import { exportFile, parseImport, type TransferSource } from "./transfer";
@@ -205,6 +206,10 @@ function AuthoringEditor({ exercise, initial }: { exercise: Exercise; initial: A
   const [transfer, setTransfer] = useState<TransferSource | null>(
     () => (location.state as { transfer?: TransferSource } | null)?.transfer ?? null,
   );
+  // Soạn bằng AI (T5.5): trang bài chuyển sang kèm `state.aiCompose`
+  const [aiCompose, setAiCompose] = useState(
+    () => (location.state as { aiCompose?: boolean } | null)?.aiCompose === true,
+  );
   const [importError, setImportError] = useState<string | null>(null);
   const importRef = useRef<HTMLInputElement | null>(null);
   const problemsRef = useRef<HTMLDivElement | null>(null);
@@ -293,10 +298,10 @@ function AuthoringEditor({ exercise, initial }: { exercise: Exercise; initial: A
     return null;
   }
 
-  // Bỏ `state.transfer` khỏi lịch sử để tải lại trang không mở lại hộp thoại
+  // Bỏ `state.transfer`, `state.aiCompose` khỏi lịch sử để tải lại trang không mở lại hộp thoại, không gọi lại AI
   useEffect(() => {
-    if ((location.state as { transfer?: unknown } | null)?.transfer)
-      void navigate(location.pathname, { replace: true, state: null });
+    const state = location.state as { transfer?: unknown; aiCompose?: unknown } | null;
+    if (state?.transfer || state?.aiCompose) void navigate(location.pathname, { replace: true, state: null });
   }, [location, navigate]);
 
   async function importJson(file: File) {
@@ -319,7 +324,8 @@ function AuthoringEditor({ exercise, initial }: { exercise: Exercise; initial: A
     setTemplateNotice(`Bản đang soạn đã thành tài liệu soạn từ ${label}.`);
   }
 
-  function applySuggestions(items: StepSuggestion[]): string | null {
+  /** Thêm các bước gợi ý vào cuối nhóm trang tính của từng bước; trả lỗi (chuỗi) nếu không thêm được. */
+  function insertSuggestions(items: StepSuggestion[]): string | null {
     const check = insertSuggestedSteps(doc, items);
     if ("error" in check) return check.error;
     let created: string[] = [];
@@ -330,9 +336,15 @@ function AuthoringEditor({ exercise, initial }: { exercise: Exercise; initial: A
       return result.doc;
     });
     setSelectedId(created[0] ?? null);
+    return null;
+  }
+
+  function applySuggestions(items: StepSuggestion[]): string | null {
+    const problem = insertSuggestions(items);
+    if (problem) return problem;
     setSuggesting(false);
     setTemplateNotice(
-      `Đã thêm ${String(created.length)} bước gợi ý từ đề và đáp án. Viết gợi ý cấp 1–2 và sửa lời yêu cầu cho hợp bài.`,
+      `Đã thêm ${String(items.length)} bước gợi ý từ đề và đáp án. Viết gợi ý cấp 1–2 và sửa lời yêu cầu cho hợp bài.`,
     );
     return null;
   }
@@ -433,6 +445,15 @@ function AuthoringEditor({ exercise, initial }: { exercise: Exercise; initial: A
 
   return (
     <div className="script-studio">
+      {/* Soạn bằng AI: đặt trên sơ đồ để thấy ngay lúc chờ và khi AI soạn xong */}
+      {aiCompose && (
+        <AiComposePanel
+          exerciseId={exercise.id}
+          existingSteps={steps.length}
+          onApply={insertSuggestions}
+          onClose={() => setAiCompose(false)}
+        />
+      )}
       <BlockCanvas
         expandSlot={activeStep ? setDetailHost : undefined}
         script={view}

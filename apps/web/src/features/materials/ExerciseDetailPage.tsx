@@ -9,6 +9,7 @@ import { Loading } from "@/components/Loading";
 import { PageHeader } from "@/components/PageHeader";
 import { AssignDialog } from "@/features/accounts/AssignDialog";
 import { VersionHistory } from "@/features/publishing/VersionHistory";
+import { useAiStatus } from "@/features/script-editor/scriptApi";
 
 import { ExerciseEditDialog } from "./ExerciseEditDialog";
 import { ExerciseInfoCard } from "./ExerciseInfoCard";
@@ -19,6 +20,7 @@ export function ExerciseDetailPage() {
   const navigate = useNavigate();
   const exercise = useExercise(exerciseId);
   const remove = useDeleteExercise();
+  const ai = useAiStatus();
   const [editing, setEditing] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [assigning, setAssigning] = useState(false);
@@ -42,6 +44,16 @@ export function ExerciseDetailPage() {
             <Link className="btn btn--primary" to={`/exercises/${data.id}/compose`}>
               Soạn thủ công
             </Link>
+            {ai.data?.available && (
+              <Link
+                className="btn btn--primary"
+                to={`/exercises/${data.id}/compose`}
+                state={{ aiCompose: true }}
+                title="AI soạn quy trình từ file đề và file đáp án rồi mở trình soạn để sửa"
+              >
+                Soạn bằng AI
+              </Link>
+            )}
             <button type="button" className="btn" onClick={() => setAssigning(true)}>
               Giao cho lớp
             </button>

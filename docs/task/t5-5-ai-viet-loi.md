@@ -15,7 +15,15 @@ Làm theo quyết định A8 trong [kien-truc.md](../thiet-ke/kien-truc.md): **A
 4. Bài dài được chia thành nhiều lần gọi, mỗi lần 15 bước. Mỗi lần gọi đều kèm dàn ý cả bài, với tên bước đã viết ở các lần trước, để lời các phần liền mạch và không trùng tên.
 5. Nếu AI trả lời hỏng (không phải JSON, rỗng hoặc bị cắt), hệ thống gọi lại một lần. Lỗi kết nối, khóa API hay giới hạn lượt thì trả `502 ai_failed`.
 
-Web: hộp thoại "Gợi ý bước từ đề và đáp án" có nút **Viết lời bằng AI**. Nút chỉ hiện khi `GET /ai/status` báo máy chủ đã cấu hình AI. Kết quả hiện mô hình, số bước đã viết, thời gian và các chỗ giữ lời gợi ý. Nút **Dùng lời gợi ý gốc** quay về bản gốc. Giảng viên vẫn chọn bước và sửa như bản gợi ý thường.
+Web (05/12/2026):
+
+- **Nút Soạn bằng AI** nằm cạnh "Soạn thủ công" ở trang bài, chỉ hiện khi `GET /ai/status` báo máy chủ đã cấu hình AI.
+- **Bấm nút** thì mở trình soạn (sơ đồ kịch bản) và gọi AI ngay. Khung trên sơ đồ báo "AI đang soạn…". Xong thì báo mô hình, số bước, thời gian và các chỗ giữ lời gợi ý.
+- **Bản đang soạn trống:** các bước được đưa thẳng vào sơ đồ để sửa tiếp như soạn thủ công.
+- **Bản đang soạn đã có bước:** hỏi trước khi thêm vào cuối nhóm trang tính.
+- **Tải lại trang:** không gọi AI lại.
+- **AI lỗi:** báo lỗi và có nút "Thử lại".
+- **Hộp thoại "Gợi ý bước từ đề và đáp án":** giữ như cũ, không dùng AI.
 
 ## 2. Cấu hình
 
@@ -95,7 +103,7 @@ Ví dụ gợi ý cấp 2:
 
 Kiểm thử đầu – cuối:
 
-- **Web:** bài mới, gợi ý bước, "Viết lời bằng AI", tự kiểm 245/245 đạt, chấm thử đúng, rồi lưu bản.
+- **Web:** bài mới, gợi ý bước, AI viết lời, tự kiểm 245/245 đạt, chấm thử đúng, rồi lưu bản.
 - **Desktop trên Excel thật:** bài làm là file lời giải, gia sư đi hết 35/35 bước; lời AI hiện đúng ở tên bước, yêu cầu và gợi ý.
 
 Còn lại:

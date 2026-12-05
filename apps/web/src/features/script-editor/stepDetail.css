@@ -2142,16 +2142,21 @@ details.node-config__gate-rules[open] > summary {
   margin-top: 12px;
 }
 
-/* AI viết lời cho bước gợi ý (T5.5) */
-.suggest-ai {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 8px;
-  margin: 8px 0 12px;
+/* Soạn bằng AI (T5.5): khung trạng thái trên trình soạn */
+.ai-compose p {
+  margin: 0 0 8px;
 }
 
-.suggest-step__task {
-  display: block;
-  margin-top: 2px;
+.ai-compose__actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.ai-compose__notes {
+  margin-top: 4px;
+}
+
+.ai-compose__error {
+  color: var(--color-danger);
 }

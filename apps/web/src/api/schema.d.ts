@@ -1166,7 +1166,7 @@ export interface paths {
         };
         /**
          * Máy chủ đã cấu hình dịch vụ AI viết lời chưa
-         * @description Web dùng để hiện hoặc ẩn nút "Viết lời bằng AI". Không gọi tới dịch vụ AI.
+         * @description Web dùng để hiện hoặc ẩn nút "Soạn bằng AI". Không gọi tới dịch vụ AI.
          */
         get: {
             parameters: {

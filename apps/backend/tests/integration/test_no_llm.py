@@ -1,6 +1,6 @@
 """Luồng soạn thủ công không gọi LLM (GĐ10 bước 10.3, T8.6): số lần gọi LLM = 0.
 
-AI chỉ có ở một API riêng, khi giảng viên bấm "Viết lời bằng AI" (`POST .../step-suggestions/ai`, T5.5), gọi
+AI chỉ có ở một API riêng, khi giảng viên bấm "Soạn bằng AI" (`POST .../step-suggestions/ai`, T5.5), gọi
 qua httpx tới địa chỉ trong `.env`. Luồng thủ công không đi qua đó. Kiểm như sau:
 
 1. Chạy cả luồng soạn qua API thật (tạo bài, gợi ý bước, "Lấy từ đáp án", lưu dở, tự kiểm, chấm thử, rà nhập
