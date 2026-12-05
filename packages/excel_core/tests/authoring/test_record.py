@@ -4,10 +4,10 @@ from itertools import count
 from pathlib import Path
 
 from openpyxl import Workbook
-from openpyxl.styles import Font, PatternFill
+from openpyxl.styles import Border, Font, PatternFill, Side
 
 from excel_core.authoring import compile_authoring
-from excel_core.authoring.record import Action, ActionKind, add_action, build_step, describe
+from excel_core.authoring.record import Action, ActionKind, RecordedStep, add_action, build_steps, describe
 from excel_core.authoring.schema import FORMAT
 from excel_core.diff.workbook_diff import read_pair
 
@@ -42,7 +42,7 @@ def _ids():
     return lambda: f"b{next(numbers):06d}"
 
 
-def _book(path: Path, rows: list[list[object]], style=None) -> Path:
+def _book(path: Path, rows: list[list[object]], style=None, extra=None) -> Path:
     book = Workbook()
     sheet = book.active
     assert sheet is not None
@@ -51,19 +51,41 @@ def _book(path: Path, rows: list[list[object]], style=None) -> Path:
         sheet.append(row)
     if style:
         style(sheet)
+    if extra:
+        extra(book)
     book.save(path)
     return path
 
 
-def _build(tmp_path: Path, before_rows, after_rows, actions, *, style=None):
+def _build_all(
+    tmp_path: Path, before_rows, after_rows, actions, *, style=None, extra=None
+) -> list[RecordedStep]:
     before = _book(tmp_path / "truoc.xlsx", before_rows)
-    after = _book(tmp_path / "sau.xlsx", after_rows, style)
-    return build_step(actions, *read_pair(before, after), step_id="rec_1", new_id=_ids(), default_sheet=SHEET)
+    after = _book(tmp_path / "sau.xlsx", after_rows, style, extra)
+    steps = count(1)
+    return build_steps(
+        actions,
+        *read_pair(before, after),
+        new_step_id=lambda: f"ghi_{next(steps)}",
+        new_id=_ids(),
+        default_sheet=SHEET,
+    )
 
 
-def _compiles(step: dict) -> list:
+def _build(tmp_path: Path, before_rows, after_rows, actions, *, style=None) -> RecordedStep:
+    (recorded,) = _build_all(tmp_path, before_rows, after_rows, actions, style=style)
+    return recorded
+
+
+def _compiles(*recorded: RecordedStep) -> list:
+    """Lỗi biên dịch khi các bước vào cuối nhóm trang tính của chúng (như Desktop lưu vào bản đang soạn)."""
     doc = {"format": FORMAT, "exercise": {"title": "Ghi", "sheet": SHEET}, "groups": []}
-    doc["groups"].append({"id": "g1", "sheet": SHEET, "steps": [step]})
+    for item in recorded:
+        group = next((g for g in doc["groups"] if g["sheet"] == item.sheet), None)
+        if group is None:
+            group = {"id": f"g{len(doc['groups']) + 1}", "sheet": item.sheet, "steps": []}
+            doc["groups"].append(group)
+        group["steps"].append(item.step)
     return [issue for issue in compile_authoring(doc, "ghi-thu").issues if issue.level == "error"]
 
 
@@ -117,7 +139,7 @@ def test_formula_typed_once_then_filled_becomes_formula_and_fill_blocks(tmp_path
     assert [b["kind"] for b in blocks] == ["task", "formula", "fill", "verify"]
     assert (blocks[1]["range"], blocks[1]["formula"], blocks[2]["range"]) == ("A3", "=A2+1", "A4:A5")
     assert "formula_consistent" in {c["type"] for c in blocks[-1]["criteria"]}
-    assert recorded.sheet == SHEET and _compiles(recorded.step) == []
+    assert recorded.sheet == SHEET and _compiles(recorded) == []
 
 
 def test_formatting_two_ranges_records_buttons_and_a_red_flag_between(tmp_path: Path):
@@ -143,7 +165,7 @@ def test_formatting_two_ranges_records_buttons_and_a_red_flag_between(tmp_path: 
     assert (blocks[2]["control"], blocks[2]["tab"], blocks[2]["label"]) == ("Bold", "TabHome", "In đậm")
     assert [c["type"] for c in blocks[3]["criteria"]] == ["font"]
     assert [c["type"] for c in blocks[-1]["criteria"]] == ["fill"]
-    assert _compiles(recorded.step) == []
+    assert _compiles(recorded) == []
 
 
 def test_typing_values_guides_selecting_the_whole_input_range(tmp_path: Path):
@@ -163,3 +185,78 @@ def test_step_without_a_change_has_no_check_and_lists_unknown_clicks(tmp_path: P
     assert [b["kind"] for b in recorded.step["blocks"]] == ["task", "range"]
     assert recorded.criteria == 0 and recorded.notes[0].startswith("Bấm “Share”")
     assert recorded.step["title"] == "Bước làm mẫu trên Excel"
+
+
+NEW = "Bảng tính 1"
+
+
+def test_adding_a_sheet_then_making_a_table_on_it_becomes_two_valid_steps(tmp_path: Path):
+    """Lần thử đầu trên máy giảng viên: thêm trang (Excel đặt tạm Sheet1 rồi đổi tên), kẻ viền cả bảng, tô
+    nền dòng tiêu đề, gõ tiêu đề. Trước đây thành một bước ở nhóm "Sheet1", Red Flag gom cả nền và chữ (làm
+    sau) vào cờ đầu, vùng sau thiếu cờ."""
+    thin = Side(style="thin")
+
+    def table(book) -> None:
+        sheet = book.create_sheet(NEW)
+        for col, text in zip("CDE", ("Stt", "Xin chào", "hello"), strict=True):
+            sheet[f"{col}4"] = text
+        for row in sheet["C4:F9"]:
+            for cell in row:
+                cell.border = Border(left=thin, right=thin, top=thin, bottom=thin)
+        for cell in sheet["C4:F4"][0]:
+            cell.fill = PatternFill("solid", fgColor="FFFF00")
+
+    actions = _record(
+        select("B2"),
+        Action(ActionKind.ADD_SHEET, sheet="Sheet1"),
+        select("A1", "Sheet1"),
+        Action(ActionKind.SHEET, sheet=NEW),
+        select("C4:F9", NEW),
+        ribbon("BordersGallery_Dropdown"),
+        Action(ActionKind.RIBBON, control="BordersAll", tab="TabHome"),
+        select("C4:F4", NEW),
+        ribbon("CellFillColorPicker"),
+        select("C4", NEW),
+        edit("C4", NEW),
+        select("D4", NEW),
+        edit("D4", NEW),
+        select("E4", NEW),
+        edit("E4", NEW),
+        select("F4", NEW),
+    )
+    add, work = _build_all(tmp_path, [["x"]], [["x"]], actions, extra=table)
+    assert add.sheet == SHEET and work.sheet == NEW
+    assert [b["kind"] for b in add.step["blocks"]] == ["task", "range", "sheet", "verify"]
+    assert add.step["blocks"][1]["in_guide"] is False  # A1 chỉ là vùng mục tiêu bắt buộc
+    assert (add.step["blocks"][2]["sheet"], add.step["blocks"][2]["add"]) == (NEW, True)
+    kinds = [b["kind"] for b in work.step["blocks"]]
+    assert kinds == [
+        *["task", "range", "ribbon", "ribbon", "checkpoint", "range", "ribbon"],
+        *["checkpoint", "range", "verify"],
+    ]
+    flags = [b for b in work.step["blocks"] if b["kind"] == "checkpoint"]
+    assert [[c["type"] for c in f["criteria"]] for f in flags] == [["border"], ["fill"]]
+    assert {c["type"] for c in work.step["blocks"][-1]["criteria"]} == {"value_equals"}
+    assert work.step["blocks"][-2]["range"] == "C4:E4"
+    assert _compiles(add, work) == []
+
+
+def test_ranges_after_an_action_that_changes_nothing_are_only_targets(tmp_path: Path):
+    rows: list[list[object]] = [["Mã", "Tên"], ["A1", "An"]]
+
+    def style(sheet) -> None:
+        sheet["B2"].font = Font(bold=True)
+
+    actions = _record(select("A1"), ribbon("ShapesInsertGallery"), select("B2"), ribbon("Bold"))
+    recorded = _build(tmp_path, rows, rows, actions, style=style)
+    blocks = recorded.step["blocks"]
+    assert [(b["kind"], b.get("in_guide", True)) for b in blocks] == [
+        ("task", True),
+        ("range", True),
+        ("ribbon", True),
+        ("range", False),
+        ("ribbon", False),
+        ("verify", True),
+    ]
+    assert recorded.notes[0].startswith("Từ vùng B2 trở đi chỉ khoanh vùng")
+    assert _compiles(recorded) == []

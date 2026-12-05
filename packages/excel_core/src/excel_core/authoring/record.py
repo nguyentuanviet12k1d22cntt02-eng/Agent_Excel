@@ -6,7 +6,7 @@ Phần ở đây là logic thuần, không cần Excel:
 - `add_action` gộp thao tác mới vào danh sách đang ghi theo cách người xem hiểu: bôi vùng nhiều lần chỉ giữ
   vùng cuối; ô tự nhảy sau Enter khi đang nhập không thành thao tác chọn; nhập liền nhiều ô gộp một vùng;
   bấm Cancel trong hộp thoại thì bỏ các thao tác trong hộp thoại đó.
-- `build_step` dựng bước: thao tác → khối (chọn vùng, nút Ribbon, hộp thoại, trang tính); công thức lấy từ
+- `build_steps` dựng bước: thao tác → khối (chọn vùng, nút Ribbon, hộp thoại, trang tính); công thức lấy từ
   trạng thái sau bước (nhập ở ô đầu, sao chép khi cả vùng cùng công thức R1C1) như phần gợi ý từ đề/đáp án;
   điều kiện chấm và phản hồi theo mã lỗi lấy từ `suggest_steps(trước bước, sau bước)` — đạt trên trạng thái
   sau bước, chưa đạt trên trạng thái trước; giữa hai vùng có Red Flag kiểm vùng trước.
@@ -14,7 +14,7 @@ Phần ở đây là logic thuần, không cần Excel:
 
 import json
 from collections.abc import Callable, Iterable
-from dataclasses import asdict, dataclass, replace
+from dataclasses import asdict, dataclass, field, replace
 from enum import StrEnum
 from typing import Any
 
@@ -23,6 +23,7 @@ from excel_core.authoring.compile import MAX_CHECKPOINTS, call_text
 from excel_core.authoring.suggest import StepSuggestions, _column_label, suggest_steps
 from excel_core.dialog_catalog import dialog_catalog, dialog_instruction
 from excel_core.ribbon_catalog import COMMANDS
+from excel_core.script.cross_reference import COMMAND_ONLY_CHECKS
 from excel_core.snapshot import WorkbookSnapshot
 
 type Json = dict[str, Any]
@@ -232,25 +233,155 @@ class _Formula:
     used: bool = False
 
 
-def build_step(
+def build_steps(
     actions: Iterable[Action],
     before: WorkbookSnapshot,
     after: WorkbookSnapshot,
     *,
-    step_id: str,
+    new_step_id: Callable[[], str],
     new_id: Callable[[], str],
     default_sheet: str,
-) -> RecordedStep:
-    """Dựng bước từ thao tác đã ghi và trạng thái file trước, sau bước."""
-    actions = list(actions)
+) -> list[RecordedStep]:
+    """Dựng bước từ thao tác đã ghi và trạng thái file trước, sau lần ghi nhận. Thêm trang tính rồi làm trên
+    trang mới thành hai bước (như phần gợi ý): bước thêm trang thuộc nhóm trang mặc định, bước sau thuộc nhóm
+    trang mới — nhóm của bước phải là trang tính của vùng làm bài."""
     suggestions = suggest_steps(before, after)
-    formulas = _formulas(suggestions, new_id)
-    sheet = next((a.sheet for a in actions if a.sheet and a.kind != ActionKind.OTHER), None)
-    sheet = sheet or default_sheet
     added = [s for s in after.sheets if s not in before.sheets]
+    actions = _normalized([_renamed(a, after, added) for a in actions])
     pair = _Pair(before, after)
+    formulas = _formulas(suggestions, new_id)
+    parts = [_Part(chunk) for chunk in _split(actions)] or [_Part([])]
+    for part in parts:
+        part.sheet = part.target_sheet() or default_sheet
+        part.blocks, part.notes = _blocks(part, formulas, pair, new_id)
+    # Công thức có trong thay đổi nhưng không thấy sự kiện nhập (dán bằng cách khác): vẫn dẫn ở cuối
+    parts[-1].blocks += [b for f in formulas if not f.used for b in f.blocks]
+    for part in parts:
+        part.segments = _segments(part.blocks)
+    # Điều kiện của phần gợi ý nằm ở Kiểm chứng và ở Red Flag giữa các vùng của nó
+    checked = [b for item in suggestions.steps for b in item.step["blocks"] if b["kind"] in CHECK_BLOCKS]
+    criteria = _dedupe(c for block in checked for c in block["criteria"])
+    segments = [segment for part in parts for segment in part.segments]
+    for criterion in criteria:
+        owner = _owner(criterion, segments)
+        (owner or parts[-1].tail()).criteria.append(criterion)
+    skipped = tuple(f"{item.change}: {item.reason}" for item in suggestions.skipped)
+    out: list[RecordedStep] = []
+    for part in parts:
+        blocks, verify, notes = _gate(part.segments, new_id)
+        if not any(b["kind"] in NEW_AREA_BLOCKS for b in blocks):
+            # Bước chỉ thêm trang tính: như phần gợi ý, A1 chỉ là vùng mục tiêu bắt buộc, không vào luồng dẫn
+            blocks.insert(0, {"id": new_id(), "kind": "range", "range": "A1", "in_guide": False})
+        mine = [c for s in part.segments for c in s.criteria]
+        related = [item.step for item in suggestions.steps if _shares(item.step, mine)]
+        title, text = _texts(related, part.actions)
+        step: Json = {
+            "id": new_step_id(),
+            "title": title,
+            "blocks": [
+                {"id": new_id(), "kind": "task", "text": text},
+                *blocks,
+                *([{"id": new_id(), "kind": "verify", "criteria": verify[:MAX_CRITERIA]}] if verify else []),
+            ],
+        }
+        feedback = {f["code"]: f for step_json in related for f in step_json.get("feedback", [])}
+        if feedback:
+            step["feedback"] = list(feedback.values())
+        last = part is parts[-1]
+        out.append(
+            RecordedStep(
+                step,
+                part.sheet,
+                skipped if last else (),
+                tuple(part.notes + notes),
+                min(len(mine), MAX_CRITERIA),
+            )
+        )
+    return out
+
+
+def _renamed(action: Action, after: WorkbookSnapshot, added: list[str]) -> Action:
+    """Trang vừa thêm mang tên tạm (Sheet1) tới khi đổi tên: thao tác trên tên tạm là trên trang mới."""
+    if action.sheet and action.sheet not in after.sheets and len(added) == 1:
+        return replace(action, sheet=added[0])
+    return action
+
+
+def _normalized(actions: list[Action]) -> list[Action]:
+    """Sau khi đổi tên tạm: bỏ lần mở trang đang ở sẵn (đổi tên trang phát lại sự kiện mở trang) rồi gộp lại
+    như lúc ghi, để ô A1 Excel tự chọn trên trang mới không thành một vùng phải dẫn."""
+    out: list[Action] = []
+    current: str | None = None
+    for action in actions:
+        if action.kind == ActionKind.SHEET and action.sheet == current:
+            continue
+        current = action.sheet or current
+        out = add_action(out, action)
+    return out
+
+
+WORK_KINDS = {ActionKind.RIBBON, ActionKind.DIALOG, ActionKind.EDIT}
+
+
+def _split(actions: list[Action]) -> list[list[Action]]:
+    """Tách ở mỗi lần thêm trang tính; đoạn chỉ có chọn vùng, chuyển trang (không làm gì) thì bỏ."""
+    parts: list[list[Action]] = []
+    current: list[Action] = []
+    for action in actions:
+        if action.kind == ActionKind.ADD_SHEET:
+            if any(a.kind in WORK_KINDS for a in current):
+                parts.append(current)
+            parts.append([action])
+            current = []
+        else:
+            current.append(action)
+    if current and (not parts or any(a.kind in WORK_KINDS or a.kind == ActionKind.SELECT for a in current)):
+        parts.append(current)
+    return parts
+
+
+@dataclass
+class _Segment:
+    """Một đoạn của luồng: bắt đầu bằng chọn vùng (hoặc mở trang tính), các thao tác làm trên vùng đó."""
+
+    blocks: list[Json] = field(default_factory=list)
+    criteria: list[Json] = field(default_factory=list)
+
+    def areas(self) -> list[tuple[str | None, CellRange]]:
+        return [area for block in self.blocks for area in _block_areas(block)]
+
+    def added(self) -> set[str]:
+        return {b["sheet"] for b in self.blocks if b["kind"] == "sheet" and b.get("add")}
+
+    def acts(self) -> bool:
+        """Có thao tác dẫn ngoài chọn vùng (bấm nút, hộp thoại, nhập công thức, thêm trang)."""
+        return any(b["kind"] not in {"range"} for b in self.blocks)
+
+
+@dataclass
+class _Part:
+    actions: list[Action]
+    sheet: str = ""
+    blocks: list[Json] = field(default_factory=list)
+    notes: list[str] = field(default_factory=list)
+    segments: list[_Segment] = field(default_factory=list)
+
+    def target_sheet(self) -> str | None:
+        return next((a.sheet for a in self.actions if a.kind in {ActionKind.SELECT, ActionKind.EDIT}), None)
+
+    def tail(self) -> _Segment:
+        if not self.segments:
+            self.segments.append(_Segment())
+        return self.segments[-1]
+
+
+def _blocks(
+    part: _Part, formulas: list[_Formula], pair: _Pair, new_id: Callable[[], str]
+) -> tuple[list[Json], list[str]]:
+    actions = part.actions
     blocks: list[Json] = []
     notes: list[str] = []
+    added = [s for s in pair.after.sheets if s not in pair.before.sheets]
     for index, action in enumerate(actions):
         match action.kind:
             case ActionKind.SELECT:
@@ -275,7 +406,7 @@ def build_step(
                     | ({"control": action.control} if action.control else {})
                 )
             case ActionKind.SHEET:
-                if index == 0 and action.sheet == sheet:
+                if not blocks and action.sheet == part.sheet:
                     continue  # Desktop tự nhắc mở trang tính của nhóm
                 blocks.append({"id": new_id(), "kind": "sheet", "sheet": action.sheet})
             case ActionKind.ADD_SHEET:
@@ -286,29 +417,114 @@ def build_step(
                 blocks.append({"id": new_id(), "kind": "sheet", "sheet": name, "add": True})
             case _:
                 notes.append(describe(action))
-    # Công thức có trong thay đổi nhưng không thấy sự kiện nhập (dán bằng cách khác): vẫn dẫn ở cuối
-    for formula in formulas:
-        if not formula.used:
-            blocks += formula.blocks
-    # Điều kiện của phần gợi ý nằm ở Kiểm chứng và ở Red Flag giữa các vùng của nó
-    checked = [b for item in suggestions.steps for b in item.step["blocks"] if b["kind"] in CHECK_BLOCKS]
-    criteria = _dedupe(c for block in checked for c in block["criteria"])
-    blocks, verify = _checkpoints(blocks, criteria, new_id)
-    title, text = _texts(suggestions, actions)
-    step: Json = {
-        "id": step_id,
-        "title": title,
-        "blocks": [
-            {"id": new_id(), "kind": "task", "text": text},
-            *blocks,
-            *([{"id": new_id(), "kind": "verify", "criteria": verify}] if verify else []),
-        ],
-    }
-    feedback = {f["code"]: f for item in suggestions.steps for f in item.step.get("feedback", [])}
-    if feedback:
-        step["feedback"] = list(feedback.values())
-    skipped = tuple(f"{item.change}: {item.reason}" for item in suggestions.skipped)
-    return RecordedStep(step, sheet, skipped, tuple(notes), min(len(criteria), MAX_CRITERIA))
+    return blocks, notes
+
+
+def _segments(blocks: list[Json]) -> list[_Segment]:
+    """Đoạn mới ở mỗi lần chọn vùng, ô công thức, mở trang tính; chọn vùng ngay sau mở trang tính thì cùng
+    đoạn (gia sư mở trang rồi chọn vùng trên trang đó)."""
+    segments: list[_Segment] = []
+    for block in blocks:
+        current = segments[-1] if segments else None
+        opened_sheet = current is not None and all(
+            b["kind"] == "sheet" and not b.get("add") for b in current.blocks
+        )
+        starts = (
+            block["kind"] == "sheet"
+            and not block.get("add")
+            or (block["kind"] in NEW_AREA_BLOCKS and not opened_sheet)
+        )
+        if current is None or (starts and current.blocks):
+            segments.append(_Segment())
+        segments[-1].blocks.append(block)
+    return segments
+
+
+def _owner(criterion: Json, segments: list[_Segment]) -> _Segment | None:
+    """Đoạn làm ra điều kiện: đoạn cuối có vùng chứa trọn vùng của điều kiện, không có thì đoạn cuối có vùng
+    giao với nó; điều kiện trang tính tồn tại thuộc đoạn thêm trang đó."""
+    if criterion.get("type") == "sheet_exists":
+        return next((s for s in reversed(segments) if criterion.get("sheet") in s.added()), None)
+    area = _area(criterion.get("range"))
+    if area is None:
+        return None
+    sheet = criterion.get("sheet")
+
+    def covers(segment: _Segment, test: Callable[[CellRange], bool]) -> bool:
+        return any(s in (None, sheet) and test(a) for s, a in segment.areas())
+
+    contains = [s for s in segments if covers(s, lambda a: a.contains(area))]
+    if contains:
+        return contains[-1]
+    meets = [s for s in segments if covers(s, lambda a: a.intersects(area))]
+    return meets[-1] if meets else None
+
+
+def _gate(segments: list[_Segment], new_id: Callable[[], str]) -> tuple[list[Json], list[Json], list[str]]:
+    """Red Flag trước mỗi đoạn mới, kiểm điều kiện của đoạn trước (gia sư chỉ dẫn vùng mới khi vùng trước đã
+    đạt). Đoạn trước không đổi gì trên file (hoặc chỉ chọn vùng mà điều kiện cần bấm lệnh) thì không đặt được
+    cờ: từ đó trở đi chỉ khoanh vùng mục tiêu, không dẫn. Điều kiện của đoạn cuối vào Kiểm chứng."""
+    out: list[Json] = []
+    verify: list[Json] = []
+    notes: list[str] = []
+    guided = True
+    flags = 0
+    for index, segment in enumerate(segments):
+        if index and guided:
+            previous = segments[index - 1]
+            gate = previous.criteria and flags < MAX_CHECKPOINTS and _can_gate(previous)
+            if gate:
+                names = ", ".join(str(area) for _, area in previous.areas()) or "vừa làm"
+                out.append(
+                    {
+                        "id": new_id(),
+                        "kind": "checkpoint",
+                        "criteria": previous.criteria[:MAX_CRITERIA],
+                        "pass_message": f"Xong {names if names == 'vừa làm' else 'vùng ' + names}.",
+                    }
+                )
+                flags += 1
+            else:
+                guided = False
+                verify += previous.criteria
+                where = next((b["range"] for b in segment.blocks if b["kind"] == "range"), "")
+                notes.append(
+                    f"Từ {('vùng ' + where) if where else 'đây'} trở đi chỉ khoanh vùng, không dẫn: thao tác"
+                    " ngay trước đó không đổi gì trên file nên không đặt được Red Flag. Muốn dẫn thì ghi phần"
+                    " đó thành bước riêng."
+                )
+        elif index:
+            verify += segments[index - 1].criteria
+        out += segment.blocks if guided else _unguided(segment.blocks)
+    if segments:
+        verify += segments[-1].criteria
+    return out, _dedupe(verify), notes
+
+
+def _can_gate(segment: _Segment) -> bool:
+    """Cờ đặt ngay sau chọn vùng chỉ kiểm được điều kiện không cần bấm lệnh (gộp ô, căn lề, viền, nền)."""
+    return segment.acts() or not any(c["type"] in COMMAND_ONLY_CHECKS for c in segment.criteria)
+
+
+def _unguided(blocks: list[Json]) -> list[Json]:
+    """Khối của đoạn không dẫn được: vùng, nút chỉ vào vùng mục tiêu; hộp thoại, mở trang tính thì bỏ."""
+    out: list[Json] = []
+    for block in blocks:
+        if block["kind"] in {"range", "ribbon"}:
+            out.append({**block, "in_guide": False})
+        elif block["kind"] in {"formula", "fill"}:
+            out.append(block)
+    return out
+
+
+def _shares(step: Json, criteria: list[Json]) -> bool:
+    keys = {json.dumps(c, sort_keys=True, ensure_ascii=False) for c in criteria}
+    return any(
+        json.dumps(c, sort_keys=True, ensure_ascii=False) in keys
+        for b in step["blocks"]
+        if b["kind"] in CHECK_BLOCKS
+        for c in b["criteria"]
+    )
 
 
 def _formulas(suggestions: StepSuggestions, new_id: Callable[[], str]) -> list[_Formula]:
@@ -384,46 +600,8 @@ def _block_areas(block: Json) -> list[tuple[str | None, CellRange]]:
     return []
 
 
-def _checkpoints(
-    blocks: list[Json], criteria: list[Json], new_id: Callable[[], str]
-) -> tuple[list[Json], list[Json]]:
-    """Red Flag trước mỗi vùng chọn mới, kiểm các điều kiện nằm trên vùng làm trước đó (gia sư chỉ dẫn vùng
-    sau khi vùng trước đã đạt); điều kiện còn lại vào khối Kiểm chứng."""
-    pending = list(criteria)
-    out: list[Json] = []
-    areas: list[tuple[str | None, CellRange]] = []
-    flags = 0
-    for block in blocks:
-        if block["kind"] in NEW_AREA_BLOCKS and areas and flags < MAX_CHECKPOINTS:
-            done = [c for c in pending if _on(c, areas)]
-            if done:
-                pending = [c for c in pending if c not in done]
-                names = ", ".join(str(area) for _, area in areas)
-                out.append(
-                    {
-                        "id": new_id(),
-                        "kind": "checkpoint",
-                        "criteria": done[:MAX_CRITERIA],
-                        "pass_message": f"Xong vùng {names}.",
-                    }
-                )
-                flags += 1
-                areas = []
-        out.append(block)
-        areas += _block_areas(block)
-    return out, pending[:MAX_CRITERIA]
-
-
-def _on(criterion: Json, areas: list[tuple[str | None, CellRange]]) -> bool:
-    area = _area(criterion.get("range"))
-    if area is None:
-        return False
-    return any(area.intersects(done) and (sheet in (None, criterion.get("sheet"))) for sheet, done in areas)
-
-
-def _texts(suggestions: StepSuggestions, actions: list[Action]) -> tuple[str, str]:
+def _texts(steps: list[Json], actions: list[Action]) -> tuple[str, str]:
     """Tên bước và lời yêu cầu: theo phần gợi ý từ thay đổi của bước (giảng viên sửa lại trên cửa sổ ghi)."""
-    steps = [item.step for item in suggestions.steps]
     if not steps:
         guided = [describe(a) for a in actions if a.kind != ActionKind.OTHER]
         return DEFAULT_TITLE, (". ".join(guided) + ".") if guided else DEFAULT_TITLE + "."

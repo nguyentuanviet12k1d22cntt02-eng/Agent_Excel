@@ -19,7 +19,7 @@ class RibbonLocator:
 
 @dataclass(frozen=True)
 class RibbonCommand:
-    """Một lệnh của danh mục (dòng đầu tiên theo mã): loại, thẻ chứa, nút mở menu và nhãn hiển thị."""
+    """Một lệnh của danh mục (dòng đầu có thẻ theo mã): loại, thẻ chứa, nút mở menu và nhãn hiển thị."""
 
     id: str
     kind: str
@@ -40,7 +40,9 @@ def _load_commands() -> dict[str, RibbonCommand]:
     for row in catalog["controls"]:
         label = names.get(row["id"]) or row.get("name_en") or row["id"]
         command = RibbonCommand(row["id"], row["kind"], row.get("tab"), row.get("parent"), label)
-        commands.setdefault(row["id"], command)
+        known = commands.get(row["id"])
+        if known is None or (known.tab is None and command.tab is not None):
+            commands[row["id"]] = command  # ưu tiên dòng có thẻ (vị trí trên Ribbon mà Desktop tìm được)
     return commands
 
 

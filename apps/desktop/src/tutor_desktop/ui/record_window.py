@@ -2,8 +2,9 @@
 
 Giảng viên làm mẫu trên file đề trong Excel; cửa sổ hiện các thao tác vừa nhận ra của bước đang ghi (xóa được
 thao tác thừa). "Ghi nhận bước": lưu bản sao trạng thái file, dựng bước (khối dẫn theo thao tác, điều kiện
-chấm theo thay đổi của bước), cho xem lại tên bước, yêu cầu, các khối; "Lưu bước" thêm bước vào cuối nhóm
-trang tính của nó trong bản đang soạn trên máy chủ rồi ghi bước tiếp theo từ trạng thái hiện tại.
+chấm theo thay đổi của bước; thêm trang tính rồi làm trên trang đó thành hai bước), cho xem lại tên bước, yêu
+cầu, các khối của từng bước; "Lưu bước" thêm các bước vào cuối nhóm trang tính của chúng trong bản đang soạn
+trên máy chủ (một lần lưu) rồi ghi bước tiếp theo từ trạng thái hiện tại.
 """
 
 import logging
@@ -27,9 +28,23 @@ from PyQt6.QtWidgets import (
     QWidget,
 )
 
-from excel_core.authoring.record import Action, RecordedStep, add_action, build_step, describe, describe_block
+from excel_core.authoring.record import (
+    Action,
+    RecordedStep,
+    add_action,
+    build_steps,
+    describe,
+    describe_block,
+)
 from excel_core.diff.workbook_diff import read_pair
-from tutor_desktop.agent.record_draft import append_step, block_id_maker, new_doc, next_step_id, step_count
+from tutor_desktop.agent.record_draft import (
+    append_step,
+    block_id_maker,
+    new_doc,
+    next_step_id,
+    step_count,
+    step_id_maker,
+)
 from tutor_desktop.api_client.client import ApiClient, ApiError
 from tutor_desktop.monitor.action_recorder import RecorderThread
 
@@ -48,10 +63,10 @@ HELP = (
 class StepBuilder(QThread):
     """Đọc hai trạng thái và dựng bước ngoài luồng giao diện (đọc file, so khác nhau mất vài giây)."""
 
-    built = pyqtSignal(object)  # RecordedStep
+    built = pyqtSignal(object)  # list[RecordedStep]
     failed = pyqtSignal(str)
 
-    def __init__(self, job: Callable[[], RecordedStep]) -> None:
+    def __init__(self, job: Callable[[], list[RecordedStep]]) -> None:
         super().__init__()
         self._job = job
 
@@ -66,9 +81,11 @@ class StepBuilder(QThread):
 class StepPreviewDialog(QDialog):
     """Xem lại bước vừa dựng: sửa tên bước và lời yêu cầu, xem các khối và điều kiện trước khi lưu."""
 
-    def __init__(self, recorded: RecordedStep, number: int, parent: QWidget | None = None) -> None:
+    def __init__(
+        self, recorded: RecordedStep, number: int, part: str = "", parent: QWidget | None = None
+    ) -> None:
         super().__init__(parent)
-        self.setWindowTitle(f"Bước {number} vừa ghi")
+        self.setWindowTitle(f"Bước {number} vừa ghi{part}")
         self.setMinimumWidth(560)
         layout = QVBoxLayout(self)
         layout.addWidget(QLabel(f"Trang tính: {recorded.sheet}"))
@@ -231,13 +248,15 @@ class RecordWindow(QWidget):
         doc = self._doc(draft)
         if doc is None:
             return
-        new_id, step_id = block_id_maker(doc), next_step_id(doc)
+        new_id, new_step_id = block_id_maker(doc), step_id_maker(doc)
         before, after, actions = self.before, Path(path), list(self.actions)
         default_sheet = self._default_sheet()
 
-        def job() -> RecordedStep:
+        def job() -> list[RecordedStep]:
             pair = read_pair(before, after)
-            return build_step(actions, *pair, step_id=step_id, new_id=new_id, default_sheet=default_sheet)
+            return build_steps(
+                actions, *pair, new_step_id=new_step_id, new_id=new_id, default_sheet=default_sheet
+            )
 
         self._builder = StepBuilder(job)
         self._builder.built.connect(self._built)
@@ -265,49 +284,63 @@ class RecordWindow(QWidget):
             return None
         return content
 
-    def _built(self, recorded: RecordedStep) -> None:
-        dialog = StepPreviewDialog(recorded, self.saved + 1, self)
-        if dialog.exec() != QDialog.DialogCode.Accepted:
-            self._busy(False, "Chưa lưu: ghi tiếp thao tác của bước này rồi bấm Ghi nhận bước.")
-            return
-        step = dialog.edited(recorded.step)
+    def _built(self, recorded: list[RecordedStep]) -> None:
+        """Xem lại từng bước (thêm trang rồi làm trên trang đó ra hai bước); bỏ một bước thì chưa lưu gì."""
+        edited: list[tuple[Json, str]] = []
+        for index, item in enumerate(recorded):
+            part = f" ({index + 1}/{len(recorded)})" if len(recorded) > 1 else ""
+            dialog = StepPreviewDialog(item, self.saved + index + 1, part, self)
+            if dialog.exec() != QDialog.DialogCode.Accepted:
+                self._busy(False, "Chưa lưu: ghi tiếp thao tác của bước này rồi bấm Ghi nhận bước.")
+                return
+            edited.append((dialog.edited(item.step), item.sheet))
         try:
-            saved = self._save(step, recorded.sheet)
+            saved, steps = self._save(edited)
         except ApiError as exc:
             self._busy(False, f"Không lưu được bước: {exc}")
             return
-        self.saved += 1
+        self.saved += len(steps)
         assert self._pending_after is not None
         self.before, self.actions = self._pending_after, []
-        ids = {b["id"] for b in step["blocks"]}
+        ids = {b["id"] for step in steps for b in step["blocks"]}
         errors = [
             i for i in saved.get("issues", []) if i.get("level") == "error" and i.get("block_id") in ids
         ]
         total = step_count(saved.get("content", {}))
-        message = f"Đã lưu “{step['title']}” ({recorded.criteria} điều kiện chấm). Bản soạn có {total} bước."
+        names = ", ".join(f"“{step['title']}”" for step in steps)
+        criteria = sum(item.criteria for item in recorded)
+        message = f"Đã lưu {names} ({criteria} điều kiện chấm). Bản soạn có {total} bước."
         if errors:
             message += " Còn lỗi cần sửa trên Web: " + "; ".join(str(e.get("message")) for e in errors[:3])
         self._busy(False, message + " Làm bước tiếp theo.")
         self.recorder.request_selection()
 
-    def _save(self, step: Json, sheet: str) -> Mapping[str, Any]:
-        """Đọc lại bản mới nhất rồi chèn (Web có thể vừa lưu); bản trên máy chủ đổi giữa chừng thì thử lại."""
+    def _save(self, recorded: list[tuple[Json, str]]) -> tuple[Mapping[str, Any], list[Json]]:
+        """Đọc lại bản mới nhất rồi chèn các bước trong một lần lưu (Web có thể vừa lưu); bản trên máy chủ đổi
+        giữa chừng thì thử lại. Trả về bản đã lưu và các bước đúng như đã chèn (mã có thể đã đổi)."""
         for attempt in range(2):
             draft = self.client.script_draft(self.exercise_id)
             doc = self._doc(draft)
             if doc is None:
                 raise ApiError(422, "script_draft_format", "Bản đang soạn là kiểu cũ.")
             used = block_id_maker(doc)
-            existing = {
-                b.get("id") for g in doc.get("groups", []) for s in g.get("steps", []) for b in s["blocks"]
-            }
-            blocks = [{**b, "id": used()} if b["id"] in existing else b for b in step["blocks"]]
-            fresh = {**step, "blocks": blocks, "id": step["id"]}
-            if any(s.get("id") == step["id"] for g in doc.get("groups", []) for s in g.get("steps", [])):
-                fresh["id"] = next_step_id(doc)
+            steps: list[Json] = []
+            for step, sheet in recorded:
+                existing = {
+                    b.get("id")
+                    for g in doc.get("groups", [])
+                    for s in g.get("steps", [])
+                    for b in s["blocks"]
+                }
+                blocks = [{**b, "id": used()} if b["id"] in existing else b for b in step["blocks"]]
+                fresh = {**step, "blocks": blocks}
+                if any(s.get("id") == step["id"] for g in doc.get("groups", []) for s in g.get("steps", [])):
+                    fresh["id"] = next_step_id(doc)
+                doc = append_step(doc, fresh, sheet)
+                steps.append(fresh)
             token = draft.get("edit_token") if draft else None
             try:
-                return self.client.save_script_draft(self.exercise_id, token, append_step(doc, fresh, sheet))
+                return self.client.save_script_draft(self.exercise_id, token, doc), steps
             except ApiError as exc:
                 if exc.status != 409 or attempt:
                     raise

@@ -42,11 +42,21 @@ def block_id_maker(doc: Json) -> Callable[[], str]:
 
 
 def next_step_id(doc: Json) -> str:
+    return step_id_maker(doc)()
+
+
+def step_id_maker(doc: Json) -> Callable[[], str]:
+    """Hàm sinh mã bước `ghi_<n>` không trùng mã đã có và mã đã sinh (một lần ghi nhận có thể ra vài bước)."""
     used = {step.get("id") for group in doc.get("groups", []) for step in group.get("steps", [])}
-    number = 1
-    while f"{STEP_PREFIX}{number}" in used:
-        number += 1
-    return f"{STEP_PREFIX}{number}"
+
+    def new_step_id() -> str:
+        number = 1
+        while f"{STEP_PREFIX}{number}" in used:
+            number += 1
+        used.add(f"{STEP_PREFIX}{number}")
+        return f"{STEP_PREFIX}{number}"
+
+    return new_step_id
 
 
 def step_count(doc: Json) -> int:

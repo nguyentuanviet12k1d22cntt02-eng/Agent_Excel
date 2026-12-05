@@ -19,7 +19,13 @@ from PyQt6.QtWidgets import QApplication, QDialog  # noqa: E402
 
 from excel_core.authoring import compile_authoring  # noqa: E402
 from excel_core.authoring.record import Action, ActionKind  # noqa: E402
-from tutor_desktop.agent.record_draft import append_step, block_id_maker, new_doc, next_step_id  # noqa: E402
+from tutor_desktop.agent.record_draft import (  # noqa: E402
+    append_step,
+    block_id_maker,
+    new_doc,
+    next_step_id,
+    step_id_maker,
+)
 from tutor_desktop.monitor.click_probe import classify  # noqa: E402
 from tutor_desktop.ui import record_window  # noqa: E402
 from tutor_desktop.ui.record_window import RecordWindow  # noqa: E402
@@ -69,6 +75,15 @@ def test_menu_item_prefers_the_menu_opened_by_the_previous_button():
     assert action == Action(ActionKind.RIBBON, control="MergeCells", tab="TabHome")
 
 
+def test_borders_menu_item_is_recognised_by_its_name():
+    # Lần thử đầu: bấm "All Borders" không được ghi vì danh mục thiếu tên UIA của các mục menu Viền
+    item = Node("MenuItemControl", "All Borders")
+    action = classify(
+        chain(item, Node("MenuControl", "Borders"), EXCEL), last_ribbon="BordersGallery_Dropdown"
+    )
+    assert action == Action(ActionKind.RIBBON, control="BordersAll", tab="TabHome")
+
+
 def test_unknown_button_is_kept_for_the_author_to_see():
     action = classify(chain(Node("ButtonControl", "Share  now"), RIBBON, EXCEL))
     assert action == Action(ActionKind.OTHER, name="Share now")
@@ -108,6 +123,8 @@ def test_step_goes_to_the_end_of_its_sheet_group_with_fresh_ids():
     ids = {new_id() for _ in range(50)}
     assert len(ids) == 50 and "b000001" not in ids and all(re.fullmatch(r"b[a-z0-9]{6}", i) for i in ids)
     assert next_step_id(doc) == "ghi_2"
+    new_step_id = step_id_maker(doc)
+    assert [new_step_id(), new_step_id()] == ["ghi_2", "ghi_3"]
     out = append_step(doc, {"id": "ghi_2", "blocks": []}, "du_lieu")  # Excel không phân biệt hoa thường
     assert [s["id"] for s in out["groups"][0]["steps"]] == ["ghi_1", "ghi_2"]
     out = append_step(out, {"id": "ghi_3", "blocks": []}, "Tong_hop")
@@ -204,4 +221,56 @@ def test_recording_a_formatting_step_saves_it_into_a_new_draft(app, tmp_path: Pa
     # Bước sau so với trạng thái vừa lưu, danh sách thao tác bắt đầu lại
     assert window.before != starter and window.actions == [] and window.saved == 1
     assert recorder.selection_requests == 2
+    window.close()
+
+
+def test_adding_a_sheet_and_working_on_it_saves_two_steps_in_their_sheet_groups(
+    app, tmp_path: Path, monkeypatch
+):
+    starter = tmp_path / "de.xlsx"
+    shutil.copyfile(FIXTURES / "nhap-lieu-dinh-dang/de.xlsx", starter)
+    book = load_workbook(starter)
+    first = book.worksheets[0].title
+    added = book.create_sheet("Bảng 1")
+    added["A1"], added["B1"] = "Tên", "Tuổi"
+    for cell in added["A1:B1"][0]:
+        cell.font = Font(bold=True)
+    after = tmp_path / "sau.xlsx"
+    book.save(after)
+
+    recorder, client = FakeRecorder(after), FakeClient()
+    window = RecordWindow(
+        client, {"id": "e1", "title": "Bài thử", "code": "ghi-thu"}, starter, recorder, tmp_path
+    )
+    titles: list[str] = []
+
+    def accept(dialog) -> QDialog.DialogCode:
+        titles.append(dialog.windowTitle())
+        return QDialog.DialogCode.Accepted
+
+    monkeypatch.setattr(record_window.StepPreviewDialog, "exec", accept)
+    recorder.opened.emit([first])
+    # Excel đặt tạm tên Sheet2 cho trang mới, giảng viên đổi tên rồi gõ và in đậm tiêu đề
+    for action in (
+        Action(ActionKind.ADD_SHEET, sheet="Sheet2"),
+        Action(ActionKind.SELECT, sheet="Sheet2", range="A1"),
+        Action(ActionKind.SHEET, sheet="Bảng 1"),
+        Action(ActionKind.EDIT, sheet="Bảng 1", range="A1:B1"),
+        Action(ActionKind.SELECT, sheet="Bảng 1", range="A1:B1"),
+        Action(ActionKind.RIBBON, control="Bold", tab="TabHome"),
+    ):
+        recorder.action.emit(action)
+    window.record.click()
+    assert window._builder is not None and window._builder.wait(30000)
+    app.processEvents()
+
+    assert titles == ["Bước 1 vừa ghi (1/2)", "Bước 2 vừa ghi (2/2)"]
+    assert client.saves == 1  # hai bước, một lần lưu
+    groups = client.draft["content"]["groups"]
+    assert [(g["sheet"], [s["id"] for s in g["steps"]]) for g in groups] == [
+        (first, ["ghi_1"]),
+        ("Bảng 1", ["ghi_2"]),
+    ]
+    assert not [i for i in client.draft["issues"] if i["level"] == "error"]
+    assert window.saved == 2
     window.close()

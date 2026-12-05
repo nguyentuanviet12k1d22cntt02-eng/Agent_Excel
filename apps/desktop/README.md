@@ -63,12 +63,17 @@ bấm **Ghi thao tác trên Excel** để lấy lệnh (cần id bài tập):
      tác chọn, nhập liền nhiều ô thành một vùng, bấm Cancel trong hộp thoại thì bỏ các thao tác trong hộp thoại đó.
    Bấm nhầm thì chọn thao tác rồi **Xóa thao tác đã chọn** (file không đổi theo: muốn bỏ thì Ctrl+Z trong Excel).
 3. **Ghi nhận bước**: app lưu bản sao trạng thái file (`SaveCopyAs`) rồi dựng bước bằng
-   `excel_core.authoring.record.build_step`: khối Chọn vùng / Chức năng / Hộp thoại theo đúng thao tác; công thức
-   gõ ở ô đầu rồi kéo sao chép thành khối Nhập công thức + Sao chép; điều kiện chấm và phản hồi theo mã lỗi lấy
-   từ phần gợi ý so trạng thái trước và sau bước; Red Flag trước mỗi vùng mới kiểm vùng làm trước đó.
-4. Xem lại: sửa tên bước, lời yêu cầu; xem các khối, số điều kiện, thay đổi chưa soạn được (chèn/xóa dòng cột…).
-   **Lưu bước vào bản soạn**: app đọc bản đang soạn mới nhất, thêm bước vào cuối nhóm trang tính của nó (chưa có
-   bản thì tạo mới), lưu qua `PUT /exercises/{id}/script-draft`. Bước sau so với trạng thái vừa lưu.
+   `excel_core.authoring.record.build_steps`: khối Chọn vùng / Chức năng / Hộp thoại theo đúng thao tác; công
+   thức gõ ở ô đầu rồi kéo sao chép thành khối Nhập công thức + Sao chép; điều kiện chấm và phản hồi theo mã lỗi
+   lấy từ phần gợi ý so trạng thái trước và sau bước; mỗi điều kiện thuộc vùng cuối cùng làm ra nó, Red Flag
+   trước mỗi vùng mới kiểm vùng làm trước đó. Vùng trước không đổi gì trên file (ví dụ chèn hình) thì không đặt
+   được Red Flag: từ đó trở đi chỉ khoanh vùng, không dẫn (cửa sổ xem lại có ghi chú).
+   Thêm trang tính rồi làm trên trang đó thành **hai bước**: bước thêm trang (nhóm trang mặc định của bài) và
+   bước làm trên trang mới (nhóm trang mới, tên trang lấy theo tên đã đổi, không theo tên tạm Sheet1).
+4. Xem lại từng bước: sửa tên bước, lời yêu cầu; xem các khối, số điều kiện, thay đổi chưa soạn được (chèn/xóa
+   dòng cột…). **Lưu bước vào bản soạn**: app đọc bản đang soạn mới nhất, thêm các bước vào cuối nhóm trang tính
+   của chúng trong một lần lưu (chưa có bản thì tạo mới), lưu qua `PUT /exercises/{id}/script-draft`. Bước sau
+   so với trạng thái vừa lưu.
 5. Ghi xong, trên Web bấm **Ghi xong: tải bản mới nhất** để thấy các bước mới; chỉnh tiếp hoặc “Soạn bằng AI”.
 
 Giới hạn: phím tắt (Ctrl+B, Ctrl+1…) và thao tác bằng bàn phím trên Ribbon không thành thao tác dẫn (kết quả

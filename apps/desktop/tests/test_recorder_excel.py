@@ -11,7 +11,7 @@ from typing import Any
 
 import pytest
 
-from excel_core.authoring.record import Action, ActionKind, add_action, build_step
+from excel_core.authoring.record import Action, ActionKind, add_action, build_steps
 from excel_core.diff.workbook_diff import read_pair
 from tutor_desktop.monitor.action_recorder import RecorderThread, _Cached, _same
 from tutor_desktop.monitor.click_probe import classify
@@ -94,10 +94,10 @@ def test_com_events_become_actions_and_the_step_is_built_from_the_saved_copy(iso
         (ActionKind.EDIT, "J10:J14"),
     ]
     numbers = iter(range(1, 1000))
-    recorded = build_step(
+    (recorded,) = build_steps(
         steps,
         *read_pair(B09, after),
-        step_id="ghi_1",
+        new_step_id=lambda: "ghi_1",
         new_id=lambda: f"b{next(numbers):06d}",
         default_sheet=SHEET,
     )
@@ -185,3 +185,29 @@ def test_real_ribbon_button_and_format_cells_controls_are_recognised(link: Excel
     finally:
         win32gui.PostMessage(hwnd, win32con.WM_CLOSE, 0, 0)
         time.sleep(0.5)
+
+
+def test_real_borders_menu_item_is_found_and_recognised(link: ExcelLink):
+    """Mục "All Borders" (menu nút Viền) không có AutomationId: tìm theo tên dưới nút mở menu như Gộp ô."""
+    import uiautomation as auto
+
+    window = auto.ControlFromHandle(link.hwnd)
+    window.Control(searchDepth=30, AutomationId="TabHome").GetPattern(
+        auto.PatternId.SelectionItemPattern
+    ).Select()
+    dropdown = window.Control(searchDepth=30, AutomationId="BordersGallery_Dropdown")
+    assert dropdown.Exists(2, 0.05)
+    pattern = dropdown.GetPattern(auto.PatternId.ExpandCollapsePattern)
+    pattern.Expand()
+    try:
+        found = None
+        deadline = time.monotonic() + 5
+        while found is None and time.monotonic() < deadline:
+            found = link._menu_element("BordersAll")
+            time.sleep(0.1)
+        assert found is not None, "Không thấy mục All Borders dưới nút Viền"
+        action = classify(_chain(found), last_ribbon="BordersGallery_Dropdown", same=_same)
+        assert action == Action(ActionKind.RIBBON, control="BordersAll", tab="TabHome")
+    finally:
+        pattern.Collapse()
+        time.sleep(0.3)
