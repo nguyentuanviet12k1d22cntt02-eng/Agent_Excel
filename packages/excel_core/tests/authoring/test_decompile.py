@@ -172,8 +172,9 @@ def test_dialog_actions_become_dialog_blocks_not_raw():
     assert roundtrip(script) == canonical(script)
 
 
-def test_turning_off_stepwise_formula_guidance_survives_the_roundtrip():
-    # T7.7: mặc định Desktop dẫn từng bước nhỏ lúc gõ; tắt thì guide ghi stepwise=false, chuyển ngược giữ
+def test_stepwise_switch_and_argument_notes_survive_the_roundtrip():
+    # T7.7: mặc định Desktop dẫn từng bước nhỏ lúc gõ; tắt thì guide ghi stepwise=false, chuyển ngược giữ.
+    # Ý nghĩa tham số (AI hay giảng viên viết) đi vào guide notes, lời trống bị bỏ
     doc = json.loads((AUTHORING / "examples" / "b22-cong-thuc.json").read_text(encoding="utf-8"))
     blocks = [block for group in doc["groups"] for step in group["steps"] for block in step["blocks"]]
     formula = next(block for block in blocks if block["kind"] == "formula")
@@ -182,11 +183,14 @@ def test_turning_off_stepwise_formula_guidance_survives_the_roundtrip():
     assert all("stepwise" not in item for item in items if item["action"] == "enter_formula")
 
     formula["stepwise"] = False
+    formula["argument_notes"] = {"C9:E9": "Số lượng tới Phí của dòng 9", "C9": " "}
     assert authoring_schema_issues(doc) == []
     script = compile_authoring(doc, "b22", 1).script
     assert validate_script(script).ok
     items = [item for step in script["steps"] for item in step.get("guide", [])]
-    assert [item.get("stepwise") for item in items if item["action"] == "enter_formula"][0] is False
+    item = next(item for item in items if item["action"] == "enter_formula")
+    assert item["stepwise"] is False and item["notes"] == {"C9:E9": "Số lượng tới Phí của dòng 9"}
     back = decompile_script(script)
     blocks = [block for group in back["groups"] for step in group["steps"] for block in step["blocks"]]
-    assert [block.get("stepwise") for block in blocks if block["kind"] == "formula"][0] is False
+    block = next(block for block in blocks if block["kind"] == "formula")
+    assert block["stepwise"] is False and block["argument_notes"] == item["notes"]

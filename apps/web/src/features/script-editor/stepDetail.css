@@ -2160,3 +2160,19 @@ details.node-config__gate-rules[open] > summary {
 .ai-compose__error {
   color: var(--color-danger);
 }
+
+/* Ý nghĩa tham số của khối Nhập công thức (T7.7): mỗi dòng một tham số */
+.formula-notes {
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  padding: 6px 10px 8px;
+  display: grid;
+  gap: 6px;
+}
+
+.formula-notes__row {
+  display: grid;
+  grid-template-columns: minmax(64px, max-content) 1fr;
+  align-items: center;
+  gap: 8px;
+}

@@ -114,6 +114,11 @@ cần bôi đen hoặc ô nhận công thức). Cửa sổ gia sư liệt kê c�
 Excel từ chối lệnh COM, nên vị trí các ô và vùng được đọc trước, lúc Excel rảnh. `stepwise: false` thì chỉ khoanh
 ô và hiện cả câu `text`.
 
+`notes` (tùy chọn) ghi ý nghĩa của từng tham số trong bảng, theo tham số như viết trong `formula`, ví dụ
+`{"C4": "chức vụ cần tra", "$H$4:$I$6": "bảng phụ cấp"}`. Desktop ghép lời này vào bước nhỏ gõ tham số đó:
+"Bấm vào ô C4 — chức vụ cần tra". Khi so khớp, Desktop bỏ qua dấu `$` và không phân biệt hoa thường. Lời
+này do phần gợi ý điền sẵn (tên cột theo tiêu đề), rồi AI soạn lại hoặc giảng viên sửa.
+
 `dialog {dialog, tab?, control?, text}` (GĐ6): thao tác trong hộp thoại Excel đang mở. `dialog`, `tab`, `control`
 là mã trong danh mục [`excel_core/data/dialogs.json`](../../packages/excel_core/src/excel_core/data/dialogs.json)
 (ví dụ `FormatCells` / `number` / `category_currency`); bỏ `tab` thì lấy tab của điều khiển trong danh mục, bỏ

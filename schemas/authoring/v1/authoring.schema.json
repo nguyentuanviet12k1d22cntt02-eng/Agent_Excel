@@ -792,6 +792,19 @@
         "stepwise": {
           "description": "false: không dẫn từng bước nhỏ lúc gõ (guide enter_formula stepwise=false). Mặc định dẫn.",
           "type": "boolean"
+        },
+        "argument_notes": {
+          "description": "Ý nghĩa từng tham số trong bảng (guide enter_formula notes): tham số như viết trong công thức → lời ngắn, hiện cạnh bước nhỏ gõ tham số đó. AI soạn hoặc giảng viên viết.",
+          "type": "object",
+          "maxProperties": 30,
+          "propertyNames": {
+            "maxLength": 120
+          },
+          "additionalProperties": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          }
         }
       }
     },

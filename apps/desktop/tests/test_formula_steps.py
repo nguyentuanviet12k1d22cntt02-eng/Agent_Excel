@@ -1,113 +1,14 @@
-"""Dẫn từng bước nhỏ khi gõ công thức (T7.7): tách mẫu công thức, theo chữ đang gõ trên thanh công thức."""
+"""Dẫn từng bước nhỏ khi gõ công thức (T7.7) trên Excel: khung và nhãn theo chữ trên thanh công thức.
+
+Cách tách công thức thành bước nhỏ: `packages/excel_core/tests/test_formula_steps.py`."""
 
 import pytest
 from PyQt6.QtWidgets import QApplication
 
-from tutor_desktop.agent.formula_steps import FormulaPart, current_part, formula_parts
 from tutor_desktop.agent.guide import Guide, parse_guide
 from tutor_desktop.monitor.watcher import ExcelWatcher
 
 SHEET = "Bài 01"
-
-
-def texts(formula: str, target: str = "F9", separator: str = ",") -> list[str]:
-    return [part.text for part in formula_parts(formula, target, separator)]
-
-
-def test_sum_is_split_into_select_open_drag_close_and_enter():
-    parts = formula_parts("=SUM(C9:E9)", "F9")
-    assert parts == (
-        FormulaPart("Chọn ô F9"),
-        FormulaPart("Gõ =SUM(", "=SUM("),
-        FormulaPart("Bôi đen vùng C9:E9 (kéo chuột từ C9 tới E9)", "=SUM(C9:E9", "C9:E9"),
-        FormulaPart("Gõ ) để đóng hàm SUM", "=SUM(C9:E9)"),
-        FormulaPart("Bấm Enter để nhập công thức"),
-    )
-
-
-def test_separators_follow_the_machine_and_absolute_ranges_ask_for_f4():
-    assert texts("=VLOOKUP(B2;$H$2:$I$10;2;0)", "C2", ";") == [
-        "Chọn ô C2",
-        "Gõ =VLOOKUP(",
-        "Bấm vào ô B2",
-        "Gõ dấu phân cách ; để sang tham số tiếp theo",
-        "Bôi đen vùng H2:I10 (kéo chuột từ H2 tới I10) rồi bấm F4 để cố định thành $H$2:$I$10",
-        "Gõ dấu phân cách ; để sang tham số tiếp theo",
-        "Gõ 2",
-        "Gõ dấu phân cách ; để sang tham số tiếp theo",
-        "Gõ 0",
-        "Gõ ) để đóng hàm VLOOKUP",
-        "Bấm Enter để nhập công thức",
-    ]
-
-
-def test_nested_calls_conditions_and_text_values():
-    assert texts('=IF(AND(B2>=5,C2>=5),"Đạt","Trượt")', "D2")[1:9] == [
-        "Gõ =IF(",
-        "Gõ AND( để mở hàm con AND",
-        "Bấm vào ô B2",
-        "Gõ >=5",
-        "Gõ dấu phân cách , để sang tham số tiếp theo",
-        "Bấm vào ô C2",
-        "Gõ >=5",
-        "Gõ ) để đóng hàm AND",
-    ]
-    assert texts('=IF(AND(B2>=5,C2>=5),"Đạt","Trượt")', "D2")[10] == 'Gõ "Đạt"'
-
-
-@pytest.mark.parametrize(
-    ("formula", "expected"),
-    [
-        ("=B12+1", ["Chọn ô F9", "Gõ dấu = rồi bấm vào ô B12", "Gõ +1", "Bấm Enter để nhập công thức"]),
-        (
-            "=A1+SUM('Bài 02'!C1:C5)",
-            [
-                "Chọn ô F9",
-                "Gõ dấu = rồi bấm vào ô A1",
-                "Gõ +",
-                "Gõ SUM(",  # không phải hàm con: nằm ngoài mọi ngoặc
-                "Bôi đen vùng trang Bài 02, C1:C5 (kéo chuột từ C1 tới C5)",
-                "Gõ ) để đóng hàm SUM",
-                "Bấm Enter để nhập công thức",
-            ],
-        ),
-        ("=ROUND(A1*1,5;2)", None),  # máy dùng ";": "1,5" là số thập phân, không phải dấu phân cách
-    ],
-)
-def test_formulas_without_a_leading_function(formula: str, expected: list[str] | None):
-    if expected is None:
-        assert texts(formula, separator=";")[3:5] == [
-            "Gõ *1,5",
-            "Gõ dấu phân cách ; để sang tham số tiếp theo",
-        ]
-    else:
-        assert texts(formula) == expected
-
-
-def test_whole_range_targets_end_with_ctrl_enter_and_bad_formulas_have_no_parts():
-    parts = texts("=C4*D4", "E4:E9")
-    assert parts[0] == "Bôi đen vùng E4:E9 (ô đầu E4 sẽ nhận chữ gõ)"
-    assert parts[-1] == "Bấm Ctrl+Enter để nhập cho cả vùng"
-    assert formula_parts("SUM(", "F9") == ()
-
-
-@pytest.mark.parametrize(
-    ("typed", "at_cell", "expected"),
-    [
-        ("=SUM(", False, 0),  # chưa đứng ở ô nhận công thức
-        (None, True, 1),  # không đọc được thanh công thức: bắt đầu từ gõ =SUM(
-        ("", True, 1),
-        ("=su", True, 1),  # đang gõ dở tên hàm
-        ("=sum(", True, 2),  # chữ thường vẫn được
-        ("=SUM(C9", True, 2),  # đang kéo chuột, mới tới C9
-        ("=SUM( C9:E9", True, 3),
-        ("=SUM($C$9:$E$9", True, 3),  # thừa $ không chặn (thiếu $ do nhắc lỗi riêng)
-        ("=SUM(C9:E9)", True, 4),  # gõ đủ: bấm Enter
-        ("=AVERAGE(", True, 1),  # gõ sai hàm: đứng ở bước đó, nhắc lỗi riêng
-    ],
-)
-def test_current_part_follows_the_typed_text(typed: str | None, at_cell: bool, expected: int):
-    assert current_part(formula_parts("=SUM(C9:E9)", "F9"), typed, at_cell) == expected
 
 
 class FormulaLink:
@@ -194,3 +95,22 @@ def test_stepwise_can_be_turned_off_per_item(app: QApplication):
     (mark,) = watcher._guide_marks(link, guide_for(stepwise=False), busy=False)  # type: ignore[arg-type]
     assert mark.label == "1/1. Gõ =SUM(C9:E9)."
     assert guide_for().items[0].stepwise and not guide_for(stepwise=False).items[0].stepwise
+
+
+def test_argument_notes_are_shown_next_to_the_sub_step_being_typed(app: QApplication):
+    item = {
+        "action": "enter_formula",
+        "range": "C2",
+        "formula": "=ROUND(B2*1.5,2)",
+        "notes": {"B2": "giá gốc", "*1.5": "nhân hệ số", "2": "  ", "x": 3},
+        "text": "Gõ.",
+    }
+    (parsed,) = parse_guide({"guide": [item]}, ";")
+    assert parsed.notes == (("B2", "giá gốc"), ("*1.5", "nhân hệ số"))  # lời trống, khóa lạ bị bỏ
+    watcher, link = ExcelWatcher(SHEET), FormulaLink()
+    watcher._separator = ";"  # Excel của học viên dùng dấu ;
+    link.active = "C2"
+    link.cell_rect = lambda _address, _sheet: (0, 0, 10, 10)  # type: ignore[method-assign]
+    link.typed = "=ROUND("
+    (mark,) = watcher._guide_marks(link, Guide((parsed,), SHEET), busy=False)  # type: ignore[arg-type]
+    assert mark.label == "1/1 · 3/8. Bấm vào ô B2 — giá gốc"

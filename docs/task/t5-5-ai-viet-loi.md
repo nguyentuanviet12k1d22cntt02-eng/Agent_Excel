@@ -14,6 +14,16 @@ Làm theo quyết định A8 trong [kien-truc.md](../thiet-ke/kien-truc.md): **A
    - chỉ nhắc tới ô nằm trong vùng của bước, trừ khổ giấy đứng sau "giấy" hoặc "khổ", ví dụ "giấy A4". Đây là cách chặn lỗi bịa địa chỉ đã gặp ở T2.6.
 4. Bài dài được chia thành nhiều lần gọi, mỗi lần 15 bước. Mỗi lần gọi đều kèm dàn ý cả bài, với tên bước đã viết ở các lần trước, để lời các phần liền mạch và không trùng tên.
 5. Nếu AI trả lời hỏng (không phải JSON, rỗng hoặc bị cắt), hệ thống gọi lại một lần. Lỗi kết nối, khóa API hay giới hạn lượt thì trả `502 ai_failed`.
+6. Bước công thức (05/12/2026, cùng T7.7). Desktop tự dẫn học viên từng phím: gõ `=SUM(`, bôi vùng, gõ dấu phân cách, đóng ngoặc, Enter. AI được giao như sau:
+   - **Dữ liệu AI nhận** (`cong_thuc`):
+     - mẫu công thức;
+     - đúng các bước gõ mà Desktop sẽ hiện, cùng cách tách `excel_core.formula_steps`;
+     - mô tả hàm và từng tham số trong danh mục hàm;
+     - các tham số cần giải thích. Tham số cùng dòng có sẵn tên cột do phần gợi ý lấy từ tiêu đề, ví dụ `C4` → "cột Chức vụ".
+   - **Yêu cầu bước:** nói cần tính gì và bằng hàm nào, không liệt kê phím gõ.
+   - **Gợi ý cấp 2:** nêu vai trò từng tham số theo thứ tự gõ.
+   - **Trường mới `arguments`:** ý nghĩa từng tham số trong bảng, ví dụ `$H$4:$I$6` → "bảng phụ cấp theo chức vụ". Lời này được ghi vào `argument_notes` của khối công thức. Desktop ghép nó vào bước nhỏ gõ tham số đó: "Bấm vào ô C4 — chức vụ cần tra".
+   - **Kiểm tra trước khi dùng:** tham số phải có trong công thức (viết khác `$` hay hoa thường vẫn khớp). Lời không trống, tối đa 100 ký tự, và chỉ nhắc tới ô của bước.
 
 Web (05/12/2026):
 

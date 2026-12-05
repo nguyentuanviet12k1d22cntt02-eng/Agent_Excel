@@ -105,6 +105,13 @@ def test_formula_steps_enter_once_then_copy_with_level_1_2_checks():
     formula, fill, verify = first["blocks"][1:]
     assert (formula["range"], formula["function"]) == ("E4", "VLOOKUP")
     assert formula["arguments"][1] == {"range": "$H$4:$I$6", "absolute": True}
+    # Ý nghĩa tham số theo tiêu đề cột cùng dòng; bảng tra cố định $ để AI/giảng viên giải thích
+    assert formula["argument_notes"] == {"C4": "cột Chức vụ"}
+    sums = [block for s in steps[1:] for block in s.step["blocks"] if block["kind"] == "formula"]
+    assert [block["argument_notes"] for block in sums] == [
+        {"D4:E4": "cột Lương CB và Phụ cấp"},
+        {"F4": "cột Tổng"},
+    ]
     assert (fill["from"], fill["range"]) == ("E4", "E5:E9")
     types = [criterion["type"] for criterion in verify["criteria"]]
     assert types == ["is_formula", "value_equals", "formula_uses_function", "formula_consistent"]

@@ -662,6 +662,9 @@ class _StepCompiler:
         item = {"action": "enter_formula", "range": address, "formula": formula, "text": text}
         if block.get("stepwise") is False:
             item["stepwise"] = False  # mặc định Desktop dẫn từng bước nhỏ lúc gõ (T7.7)
+        notes = {key: _text(text) for key, text in (block.get("argument_notes") or {}).items() if _text(text)}
+        if notes:
+            item["notes"] = notes  # ý nghĩa tham số, ghép vào bước nhỏ gõ tham số đó
         self.add_guide(item, path)
 
     def formula_text(self, block: Json, path: str) -> str | None:

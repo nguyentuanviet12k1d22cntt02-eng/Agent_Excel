@@ -260,6 +260,8 @@ def _formula_block(block_id: str, item: Mapping[str, Any]) -> Json:
     block["instruction"] = item["text"]
     if item.get("stepwise") is False:
         block["stepwise"] = False
+    if item.get("notes"):
+        block["argument_notes"] = dict(item["notes"])
     return block
 
 

@@ -4,11 +4,15 @@ Mẫu công thức của bước `enter_formula` (đã theo dấu phân cách c�
 đọc thanh công thức qua UIA trong lúc học viên gõ (`ExcelLink.formula_bar_text`) và so chữ đã gõ với phần đầu
 của mẫu để biết đang ở bước nhỏ nào: bước nhỏ xong khi chữ đã gõ bắt đầu bằng mọi phần tới hết bước đó (không
 phân biệt hoa thường, bỏ dấu cách và dấu `$` ngoài chuỗi; thiếu `$` do `formula_typing` nhắc riêng).
+
+Bước nhỏ gõ một tham số (ô, vùng, giá trị) có thể kèm ý nghĩa của tham số đó trong bảng (`notes` của
+`enter_formula`, AI hay giảng viên viết): "Bấm vào ô B2 — mã hàng cần tra". Backend dùng cùng cách tách để
+đưa AI danh sách bước gõ và các tham số cần giải thích.
 """
 
 import re
-from collections.abc import Sequence
-from dataclasses import dataclass
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, replace
 
 # Tham chiếu ô/vùng: tên trang (có thể trong ngoặc đơn) + ô, vùng ô, cả cột hoặc cả dòng
 _SHEET = r"(?:'(?:[^']|'')+'|[A-Za-z_À-ỹ][\w.À-ỹ]*)!"
@@ -23,11 +27,13 @@ _NUMBER = re.compile(r"\d+(?:[.,]\d+)?%?")
 @dataclass(frozen=True)
 class FormulaPart:
     """Một bước nhỏ: lời dẫn, phần công thức gõ xong bước này (None: bước chọn ô và bước Enter), vùng cần
-    khoanh trên trang tính (None: khoanh ô nhận công thức)."""
+    khoanh trên trang tính (None: khoanh ô nhận công thức), tham số gõ ở bước này như trong công thức
+    ("C9:E9", ">=5"; None: bước mở hàm, dấu phân cách, đóng ngoặc...)."""
 
     text: str
     typed: str | None = None
     highlight: str | None = None
+    argument: str | None = None
 
 
 def formula_parts(formula: str, target: str, separator: str = ",") -> tuple[FormulaPart, ...]:
@@ -54,7 +60,7 @@ def formula_parts(formula: str, target: str, separator: str = ",") -> tuple[Form
             continue
         if pending:
             typed += pending
-            parts.append(FormulaPart(f"Gõ {pending.strip()}", typed))
+            parts.append(FormulaPart(f"Gõ {pending.strip()}", typed, argument=pending.strip()))
             pending = ""
         typed += text
         if kind == "function":
@@ -68,7 +74,7 @@ def formula_parts(formula: str, target: str, separator: str = ",") -> tuple[Form
             parts.append(FormulaPart(label, typed))
             opened.append(name)
         elif kind == "reference":
-            parts.append(FormulaPart(_reference_text(text), typed, _local(text)))
+            parts.append(FormulaPart(_reference_text(text), typed, _local(text), text))
         elif kind == "separator":
             parts.append(FormulaPart(f"Gõ dấu phân cách {separator} để sang tham số tiếp theo", typed))
         elif kind == "close":
@@ -76,17 +82,52 @@ def formula_parts(formula: str, target: str, separator: str = ",") -> tuple[Form
             parts.append(FormulaPart(f"Gõ ) để đóng hàm {name}" if name else "Gõ )", typed))
     if pending:
         typed += pending
-        parts.append(FormulaPart(f"Gõ {pending.strip()}", typed))
+        parts.append(FormulaPart(f"Gõ {pending.strip()}", typed, argument=pending.strip()))
     if len(parts) > 1 and parts[1].typed and not parts[1].text.startswith("Gõ ="):
         # Công thức mở đầu bằng ô hay số (=B12+1): bước đầu nhắc gõ dấu = trước
         first = parts[1]
         parts[1] = FormulaPart(
-            f"Gõ dấu = rồi {first.text[0].lower()}{first.text[1:]}", first.typed, first.highlight
+            f"Gõ dấu = rồi {first.text[0].lower()}{first.text[1:]}",
+            first.typed,
+            first.highlight,
+            first.argument,
         )
     parts.append(
         FormulaPart("Bấm Ctrl+Enter để nhập cho cả vùng" if whole else "Bấm Enter để nhập công thức")
     )
     return tuple(parts)
+
+
+def formula_arguments(formula: str, separator: str = ",") -> list[str]:
+    """Các tham số giải thích được của công thức (ô, vùng, giá trị gõ thẳng), theo thứ tự gõ, không lặp."""
+    found = (part.argument for part in formula_parts(formula, "A1", separator) if part.argument)
+    return list(dict.fromkeys(found))
+
+
+def formula_functions(formula: str, separator: str = ",") -> list[str]:
+    """Tên các hàm trong công thức (chữ hoa) theo thứ tự gặp, không lặp."""
+    if not formula.startswith("="):
+        return []
+    names = (text[:-1].upper() for kind, text in _tokens(formula[1:], separator) if kind == "function")
+    return list(dict.fromkeys(names))
+
+
+def same_argument(left: str, right: str) -> bool:
+    """Hai cách viết của cùng một tham số ("$H$2:$I$10" và "h2:i10", ">= 5" và ">=5")."""
+    return _normal(left) == _normal(right)
+
+
+def with_notes(parts: Sequence[FormulaPart], notes: Mapping[str, str]) -> tuple[FormulaPart, ...]:
+    """Ghép ý nghĩa tham số vào lời dẫn bước nhỏ gõ tham số đó: "Bấm vào ô B2 — mã hàng cần tra"."""
+    if not notes:
+        return tuple(parts)
+    out = []
+    for part in parts:
+        note = next(
+            (text for key, text in notes.items() if part.argument and same_argument(key, part.argument)), None
+        )
+        out.append(replace(part, text=f"{part.text} — {note}") if note else part)
+    return tuple(out)
 
 
 def current_part(parts: Sequence[FormulaPart], typed: str | None, at_cell: bool) -> int:

@@ -23,9 +23,9 @@ import win32com.client
 from PyQt6.QtCore import QThread, pyqtSignal
 
 from excel_core.dialog_catalog import dialog_catalog
+from excel_core.formula_steps import FormulaPart, current_part, formula_parts, with_notes
 from excel_core.ribbon_catalog import ribbon_locator
 from excel_core.snapshot import ReadRequest
-from tutor_desktop.agent.formula_steps import FormulaPart, current_part, formula_parts
 from tutor_desktop.agent.formula_typing import typing_problem
 from tutor_desktop.agent.guide import (
     ADD_SHEET,
@@ -582,7 +582,7 @@ class ExcelWatcher(QThread):
         của bước đó (vùng cần bôi đen hay ô nhận công thức), nhãn ghi bước nhỏ."""
         number = f"{index + 1}/{total}"
         parts = (
-            formula_parts(item.formula, item.range or "", self._separator)
+            with_notes(formula_parts(item.formula, item.range or "", self._separator), dict(item.notes))
             if item.stepwise and item.formula
             else ()
         )
