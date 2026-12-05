@@ -198,3 +198,56 @@ def test_other_dialogs_are_found_even_when_owned_by_another_excel_window(link: E
     assert link.dialog_open(dialog)
     state = link.dialog_state(dialog, None, "cancel")
     assert state is not None and state.kind == "control"
+
+
+# Điều khiển phần gợi ý quy trình dùng để dẫn định dạng ô (gộp ô, phông, viền, nền) và trang in (bài 14)
+SUGGESTED_CONTROLS = {
+    "FormatCells": {
+        "alignment": ["horizontal", "vertical", "wrap_text", "merge_cells"],
+        "font": ["font_name", "font_style", "font_size", "underline", "font_color"],
+        "border": [
+            "line_medium",
+            "preset_outline",
+            "preset_inside",
+            "border_top",
+            "border_bottom",
+            "border_left",
+            "border_right",
+            "border_inside_horizontal",
+            "border_inside_vertical",
+        ],
+        "fill": ["fill_no_color", "fill_yellow", "fill_more_colors"],
+    },
+    "PageSetup": {
+        "page": ["portrait", "landscape", "fit_to", "fit_pages_wide", "fit_pages_tall", "paper_size"],
+        "margins": ["center_horizontally"],
+        "sheet": ["print_area"],
+    },
+}
+
+
+@pytest.mark.parametrize("dialog", sorted(SUGGESTED_CONTROLS))
+def test_controls_used_by_suggested_steps_are_found_on_each_tab(link: ExcelLink, dialog: str):
+    import uiautomation as auto
+
+    link.workbook.Worksheets(SHEET).Range("B9:H14").Select()
+    hwnd = _open_dialog(link, dialog)
+    window = auto.ControlFromHandle(hwnd)
+    info = dialog_catalog()[dialog]
+    missing = []
+    for tab, controls in SUGGESTED_CONTROLS[dialog].items():
+        names = next(t for t in info.tabs if t.id == tab).uia_names
+        item = next(
+            c
+            for name in names
+            if (
+                c := window.Control(searchDepth=16, ControlType=auto.ControlType.TabItemControl, Name=name)
+            ).Exists(1, 0.05)
+        )
+        item.GetPattern(auto.PatternId.SelectionItemPattern).Select()
+        time.sleep(0.4)
+        for control in controls:
+            state = link.dialog_state(dialog, tab, control)
+            if state is None or state.kind != "control":
+                missing.append((tab, control, state.kind if state else None))
+    assert missing == []

@@ -205,13 +205,17 @@ def is_excel_busy(excel: Com) -> bool:
 
 
 def attach_or_start_excel() -> Com:
-    """Excel đang chạy của người dùng; chưa chạy thì mở Excel (hiện ra như người dùng tự mở)."""
-    try:
-        return win32com.client.GetActiveObject("Excel.Application")
-    except pywintypes.com_error:
-        excel = win32com.client.Dispatch("Excel.Application")
-        excel.Visible = True
-        return excel
+    """Excel đang chạy của người dùng; chưa chạy thì mở Excel (hiện ra như người dùng tự mở).
+
+    Phiên đang ẩn không phải Excel người dùng mở mà là phiên công cụ khác gọi qua COM để sót lại (chỉ còn
+    file mở ẩn): file chạy thử mở trong phiên đó có thể không có cửa sổ nào, nên mở một phiên Excel mới."""
+    with suppress(pywintypes.com_error):
+        excel = win32com.client.GetActiveObject("Excel.Application")
+        if excel.Visible:
+            return excel
+    excel = win32com.client.DispatchEx("Excel.Application")
+    excel.Visible = True
+    return excel
 
 
 def _reveal_window(hwnd: int) -> None:
@@ -273,6 +277,11 @@ class ExcelLink:
             self.excel.ScreenUpdating = True
         if not self.excel.Visible:
             self.excel.Visible = True
+        if not self.workbook.Windows.Count:
+            raise OSError(
+                "File chạy thử mở trong một phiên Excel chạy ngầm không có cửa sổ. Hãy tắt hết Excel (kể cả"
+                " tiến trình EXCEL.EXE còn chạy ngầm trong Task Manager) rồi mở lại chế độ chạy thử."
+            )
         window = self.workbook.Windows(1)
         if not window.Visible:
             window.Visible = True

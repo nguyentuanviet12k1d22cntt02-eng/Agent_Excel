@@ -217,3 +217,23 @@ def test_request_can_change_without_forcing_an_immediate_read(app: QApplication)
     assert watcher._take()[0] is False
     watcher.set_request(ReadRequest())
     assert watcher._take()[0] is True
+
+
+def test_a_hidden_excel_left_by_another_tool_is_not_reused(monkeypatch: pytest.MonkeyPatch):
+    """Phiên Excel chạy ngầm (công cụ khác mở qua COM rồi để sót, chỉ còn file mở ẩn) không phải Excel người
+    dùng: mở file chạy thử trong đó thì workbook không có cửa sổ, Windows(1) báo "Invalid index"."""
+    hidden, fresh = SimpleNamespace(Visible=False), SimpleNamespace(Visible=False)
+    monkeypatch.setattr(excel_link.win32com.client, "GetActiveObject", lambda _: hidden)
+    monkeypatch.setattr(excel_link.win32com.client, "DispatchEx", lambda _: fresh)
+    assert excel_link.attach_or_start_excel() is fresh and fresh.Visible is True
+    shown = SimpleNamespace(Visible=True)
+    monkeypatch.setattr(excel_link.win32com.client, "GetActiveObject", lambda _: shown)
+    assert excel_link.attach_or_start_excel() is shown  # Excel người dùng đang mở: dùng luôn
+
+
+def test_a_workbook_without_windows_gives_a_clear_message(tmp_path: Path):
+    link = ExcelLink(tmp_path / "bai.xlsx", excel_factory=lambda: None)
+    link.excel = SimpleNamespace(ScreenUpdating=True, Visible=True)
+    link.workbook = SimpleNamespace(Windows=SimpleNamespace(Count=0))
+    with pytest.raises(OSError, match="phiên Excel chạy ngầm"):
+        link._show_workbook()

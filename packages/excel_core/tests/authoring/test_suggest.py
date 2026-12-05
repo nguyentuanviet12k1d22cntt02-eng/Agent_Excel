@@ -207,13 +207,22 @@ def test_type_step_guides_through_format_cells():
     assert [item["code"] for item in steps[2].step["feedback"]] == ["wrong_category"]
 
 
-def test_ranges_after_a_command_only_range_stay_out_of_the_flow():
-    """Vùng định dạng phông/nền/viền chưa có nút dẫn: không đặt Red Flag ngay sau chọn vùng đó (luồng không
-    còn gì để dẫn), vùng sau chỉ vào vùng mục tiêu."""
+def test_font_fill_and_border_ranges_are_guided_so_the_tutor_never_stops_at_select():
+    """Bài 14: vùng chỉ có phông/nền/viền trước đây chỉ có "Chọn vùng", chọn xong gia sư đứng yên và vùng sau
+    không được dẫn. Nay nhiều việc thì một lượt hộp thoại Format Cells (dẫn từng điều khiển), một việc có nút
+    sẵn thì một nút thẻ Home; giữa hai vùng có Red Flag."""
     _, steps = suggested("nhap-lieu-dinh-dang")
     blocks = steps[-1].step["blocks"]
-    assert [b["kind"] for b in blocks] == ["task", "range", "range", "verify"]
-    assert "in_guide" not in blocks[1] and blocks[2]["in_guide"] is False
+    assert [b["kind"] for b in blocks] == [
+        *["task", "range", "ribbon", "dialog", "dialog", "dialog"],
+        *["checkpoint", "range", "ribbon", "verify"],
+    ]
+    assert blocks[2]["control"] == "FormatCellsNumberDialog"
+    assert [b["control"] for b in blocks[3:6]] == ["font_style", "fill_more_colors", "ok"]
+    assert "Bold" in blocks[3]["instruction"] and "#D9E1F2" in blocks[4]["instruction"]
+    assert [c["type"] for c in blocks[6]["criteria"]] == ["font", "fill"]
+    assert blocks[8]["control"] == "BordersAll"  # A3:E6 kẻ đủ khung và đường bên trong: một nút
+    assert all(b.get("in_guide", True) for b in blocks if b["kind"] == "range")
     # Thiếu viền: học viên được báo thiếu gì và cách kẻ, không chỉ "chưa đạt"
     feedback = {item["code"]: item["message"] for item in steps[-1].step["feedback"]}
     assert list(feedback) == ["missing_border", "wrong_border_style"]
@@ -271,8 +280,9 @@ def test_added_sheet_and_many_ranges_are_split(tmp_path: Path):
         ("Tong_hop", "Nhập dữ liệu"),
     ]
     kinds = [block["kind"] for block in result.steps[1].step["blocks"]]
-    # Tối đa 8 Red Flag một bước: 9 vùng đầu vào luồng, vùng thứ 10 chỉ vào vùng mục tiêu
-    assert (kinds.count("range"), kinds.count("checkpoint")) == (RANGES_PER_STEP, MAX_CHECKPOINTS)
+    # Tối đa 8 Red Flag một bước: bước chỉ gồm 9 vùng, vùng nào cũng vào luồng (vùng thứ 10 sang bước sau)
+    assert (kinds.count("range"), kinds.count("checkpoint")) == (MAX_CHECKPOINTS + 1, MAX_CHECKPOINTS)
+    assert all(block.get("in_guide", True) for block in result.steps[1].step["blocks"])
     doc = result.doc("Bài thử", "Du_lieu")
     # Bước thêm trang tính làm trên trang mặc định, chung nhóm với các bước của trang đó
     assert [(group["sheet"], len(group["steps"])) for group in doc["groups"]] == [
@@ -466,3 +476,58 @@ def test_merges_come_before_other_ranges_they_overlap():
         unit("X1:Y1", ChangeKind.MERGED),  # không chồng vùng nào: giữ chỗ
     ]
     assert [u.address for u in _merges_first(units)] == ["B3:B9", "B10:J10", "B10", "C10:I10", "L5", "X1:Y1"]
+
+
+def test_formula_without_a_function_copied_down_is_entered_once_then_filled(tmp_path: Path):
+    """Bài 14: B13:B15 là =B12+1 sao chép xuống. Công thức không hàm trước đây không có điều kiện
+    formula_consistent nên chỉ dẫn "Chọn vùng B13:B15" rồi đứng; nay nhập ở ô đầu rồi sao chép."""
+    rows: list[list[object]] = [["STT"], [1], [None], [None], [None]]
+    starter = _save(tmp_path / "de.xlsx", rows)
+    solution = _save(tmp_path / "dap-an.xlsx", [["STT"], [1], ["=A2+1"], ["=A3+1"], ["=A4+1"]])
+    (step,) = suggest_steps_from_files(starter, solution).steps
+    blocks = step.step["blocks"]
+    assert [b["kind"] for b in blocks] == ["task", "formula", "fill", "verify"]
+    assert (blocks[1]["range"], blocks[2]["from"], blocks[2]["range"]) == ("A3", "A3", "A4:A5")
+    assert "formula_consistent" in {c["type"] for c in blocks[-1]["criteria"]}
+
+
+def test_page_setup_is_guided_inside_the_page_setup_dialog():
+    """Trước đây luồng chỉ có "Chọn vùng A1:F20" (vùng in): chọn xong gia sư không dẫn gì thêm."""
+    _, (step,) = suggested("trang-in")
+    blocks = step.step["blocks"]
+    area = next(b for b in blocks if b["kind"] == "range")
+    assert area["range"] == "A1:F20" and area["in_guide"] is False
+    actions = [b for b in blocks if b["kind"] in {"ribbon", "dialog"}]
+    assert actions[0]["control"] == "PageSetupPageDialog"
+    assert [b["control"] for b in actions[1:]] == [
+        "landscape",
+        "paper_size",
+        "fit_to",
+        "fit_pages_wide",
+        "fit_pages_tall",
+        "print_area",
+        "ok",
+    ]
+    assert actions[-2]["instruction"].endswith("gõ A1:F20.")
+    assert actions[5]["instruction"] == "Xóa trống ô tall."  # đáp án chỉ ép chiều ngang
+    assert compile_authoring(suggested("trang-in")[0], "trang-in").ok
+
+
+def test_merged_rows_and_differently_formatted_rows_are_not_selected_together(tmp_path: Path):
+    """Bài 14: B8:H8, B9:H9 gộp ô, B10:H10 tô nền từng bị ghép thành một vùng B8:H10 (cùng các cột, liền nhau)
+    rồi dẫn gộp và tô cả vùng. Chỉ ghép vùng định dạng giống hệt nhau, không ghép vùng gộp ô."""
+    blank = [[None] * 8 for _ in range(12)]
+    starter = _save(tmp_path / "de.xlsx", blank)
+    path = _save(tmp_path / "dap-an.xlsx", blank)
+    book = load_workbook(path)
+    sheet = book["Du_lieu"]
+    sheet.merge_cells("B8:H8")
+    sheet.merge_cells("B9:H9")
+    for col in "BCDEFGH":
+        sheet[f"{col}10"].fill = PatternFill("solid", fgColor="FFFF00")
+        sheet[f"{col}11"].fill = PatternFill("solid", fgColor="FFFF00")
+    book.save(path)
+    (step,) = suggest_steps_from_files(starter, path).steps
+    blocks = step.step["blocks"]
+    pairs = {(b["range"], blocks[i + 1]["control"]) for i, b in enumerate(blocks) if b["kind"] == "range"}
+    assert pairs == {("B8:H8", "MergeCells"), ("B9:H9", "MergeCells"), ("B10:H11", "CellFillColorPicker")}

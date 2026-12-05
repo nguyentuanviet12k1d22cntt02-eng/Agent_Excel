@@ -15,7 +15,7 @@ trên trang tính đó (tọa độ đã dời) được trả về trong `skipp
 import json
 import re
 from collections import Counter
-from collections.abc import Iterable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass, replace
 from datetime import datetime
 from enum import StrEnum
@@ -30,7 +30,7 @@ from excel_core.address import (
     parse_range,
     split_sheet_reference,
 )
-from excel_core.authoring.compile import MAX_CHECKPOINTS
+from excel_core.authoring.compile import MAX_CHECKPOINTS, MAX_GUIDE_ITEMS
 from excel_core.authoring.decompile import formula_fields
 from excel_core.authoring.schema import FORMAT
 from excel_core.checks import CheckContext, CheckStatus, run_check
@@ -89,7 +89,9 @@ CATEGORY_NAMES = {
     "general": "General",
 }
 MAX_LABEL = 40
-GUIDED_ACTIONS = 10  # gợi ý cấp 4 liệt kê tối đa 10 thao tác: luồng của bước gợi ý không vượt quá
+# Luồng dẫn của bước gợi ý tối đa chừng này thao tác (chừa chỗ cho thao tác mở trang tính bộ biên dịch thêm);
+# gợi ý cấp 4 chỉ liệt kê 10 thao tác đầu, Desktop vẫn dẫn đủ luồng
+GUIDED_ACTIONS = MAX_GUIDE_ITEMS - 2
 DIALOG_CATEGORIES = {
     "general": "category_general",
     "number": "category_number",
@@ -542,12 +544,19 @@ def _ranged_steps(
 ) -> list[tuple[list[Change], Json]]:
     """Kiểu dữ liệu, nhập dữ liệu, định dạng, dòng/cột: mỗi vùng một khối Chọn vùng kèm thao tác dẫn (Format
     Cells, nút căn lề, Format → Row Height); giữa hai vùng có Red Flag kiểm vùng trước. Kiểu dữ liệu tách mỗi
-    loại (Text, Date…) một bước. Luồng tối đa GUIDED_ACTIONS thao tác (gợi ý cấp 4 liệt kê đủ), vùng sau đó
+    loại (Text, Date…) một bước. Luồng tối đa GUIDED_ACTIONS thao tác, vùng sau đó
     chỉ vào vùng mục tiêu; quá RANGES_PER_STEP vùng thì chia nhiều bước."""
     by_range: dict[str, list[tuple[Change, list[Json]]]] = {}
     for change, checks in items:
         by_range.setdefault(change.range or "A1", []).append((change, checks))
-    groups = list(by_range.items()) if task == Task.LAYOUT else _merge_columns(list(by_range.items()))
+    if task == Task.LAYOUT:
+        groups = list(by_range.items())
+    elif task == Task.FORMAT:
+        # Chỉ ghép vùng định dạng giống hệt nhau, không ghép vùng gộp ô: một lần chọn rồi làm một thao tác cho
+        # cả vùng (B8:H8 gộp, B10:H10 tô nền, B12:H15 kẻ viền ghép thành B8:H15 thì gộp, tô cả vùng là sai)
+        groups = _merge_columns(list(by_range.items()), _format_signature)
+    else:
+        groups = _merge_columns(list(by_range.items()))
     units = _merges_first(
         [_unit(task, sheet, address, members, starter, solution) for address, members in groups]
     )
@@ -556,7 +565,7 @@ def _ranged_steps(
         kinds.setdefault(_category(unit.checks) if task == Task.TYPE else "", []).append(unit)
     out = []
     for kind, members in kinds.items():
-        parts = list(_chunks(members, RANGES_PER_STEP))
+        parts = _guided_parts(members)
         for n, part in enumerate(parts, start=1):
             suffix = f" ({n}/{len(parts)})" if len(parts) > 1 else ""
             title, text = _ranged_text(task, kind, part)
@@ -567,6 +576,30 @@ def _ranged_steps(
                 step["feedback"] = feedback
             out.append(([change for unit in part for change in unit.changes], step))
     return out
+
+
+def _guided_parts(units: list[_Unit]) -> list[list[_Unit]]:
+    """Chia vùng thành các bước sao cho mọi vùng đều vào luồng dẫn: mỗi bước tối đa RANGES_PER_STEP vùng, số
+    Red Flag cho phép và GUIDED_ACTIONS thao tác (vùng đầu luôn vào, kể cả khi riêng nó nhiều thao tác hơn).
+    Trước đây chia theo số vùng: vùng sau vượt ngân sách thao tác chỉ còn khoanh mục tiêu, gia sư không dẫn
+    tới nên học viên làm xong các vùng đầu thì thấy gia sư đứng yên (bài 14)."""
+    parts: list[list[_Unit]] = []
+    used = 0
+    for unit in units:
+        cost = 1 + len(unit.actions)
+        part = parts[-1] if parts else None
+        if (
+            part is None
+            or len(part) >= min(RANGES_PER_STEP, MAX_CHECKPOINTS + 1)
+            or used + cost > GUIDED_ACTIONS
+            or not _can_gate(part[-1])
+        ):
+            parts.append([unit])
+            used = cost
+        else:
+            part.append(unit)
+            used += cost
+    return parts
 
 
 def _merges_first(units: list[_Unit]) -> list[_Unit]:
@@ -594,18 +627,31 @@ def _parsed(address: str) -> CellRange | None:
         return None
 
 
-def _merge_columns[T](groups: list[tuple[str, list[T]]]) -> list[tuple[str, list[T]]]:
-    """Gộp vùng cùng các cột, nằm liền nhau theo chiều dọc (H15 và H16:H17 → H15:H17): một lần chọn vùng."""
+def _format_signature(members: list[tuple[Change, list[Json]]]) -> Any:
+    """Vùng định dạng ghép được khi cùng các thay đổi (loại, giá trị sau); vùng gộp ô không ghép."""
+    if any(change.kind == ChangeKind.MERGED for change, _ in members):
+        return None
+    return frozenset((change.kind, change.after) for change, _ in members)
+
+
+def _merge_columns[T](
+    groups: list[tuple[str, list[T]]], signature: Callable[[list[T]], Any] | None = None
+) -> list[tuple[str, list[T]]]:
+    """Gộp vùng cùng các cột, nằm liền nhau theo chiều dọc (H15 và H16:H17 → H15:H17): một lần chọn vùng.
+    `signature`: chỉ ghép hai vùng cùng chữ ký (khác None)."""
     out: list[tuple[str, list[T], CellRange | None]] = []
     for address, members in groups:
         try:
             area: CellRange | None = parse_range(address)
         except AddressError:
             area = None
+        mine = signature(members) if signature else True
         for i, (_, others, other) in enumerate(out):
             if (
                 area is not None
                 and other is not None
+                and mine is not None
+                and (signature is None or signature(others) == mine)
                 and (other.min_col, other.max_col) == (area.min_col, area.max_col)
                 and (area.min_row == other.max_row + 1 or other.min_row == area.max_row + 1)
             ):
@@ -639,7 +685,7 @@ def _unit(
         actions = _type_actions(checks)
         done = f"Đã định dạng {name} kiểu {CATEGORY_NAMES.get(category, category)}"
     elif task == Task.FORMAT:
-        actions = _alignment_actions(changes, starter, solution)
+        actions = _format_actions(changes, starter, solution)
         done = f"Đã định dạng {name}"
     elif task == Task.LAYOUT:
         actions = _layout_actions(changes)
@@ -663,7 +709,7 @@ def _guided_blocks(ids: _Ids, sheet: str | None, units: list[_Unit]) -> tuple[li
     for i, unit in enumerate(units):
         cost = 1 + len(unit.actions)
         gated = i > 0 and _can_gate(units[i - 1]) and i <= MAX_CHECKPOINTS
-        guided = guided and used + cost <= GUIDED_ACTIONS and (i == 0 or gated)
+        guided = i == 0 or (guided and used + cost <= GUIDED_ACTIONS and gated)
         if guided and i > 0:
             previous = units[i - 1]
             blocks.append(
@@ -785,6 +831,290 @@ def _alignment_actions(
         }
         for control, label in (item for item in wanted if item is not None)
     ]
+
+
+FORMAT_DIALOG_KINDS = {ChangeKind.MERGED, ChangeKind.FONT, ChangeKind.FILL, ChangeKind.BORDER}
+HORIZONTAL_NAMES = {
+    "general": "General",
+    "left": "Left (Indent)",
+    "center": "Center",
+    "right": "Right (Indent)",
+    "fill": "Fill",
+    "justify": "Justify",
+    "centerContinuous": "Center Across Selection",
+    "distributed": "Distributed (Indent)",
+}
+VERTICAL_NAMES = {
+    "top": "Top",
+    "center": "Center",
+    "bottom": "Bottom",
+    "justify": "Justify",
+    "distributed": "Distributed",
+}
+# Màu chuẩn (Standard Colors) ở thẻ Fill của Format Cells
+FILL_SWATCHES = {
+    "#C00000": "fill_dark_red",
+    "#FF0000": "fill_red",
+    "#FFC000": "fill_orange",
+    "#FFFF00": "fill_yellow",
+    "#92D050": "fill_light_green",
+    "#00B050": "fill_green",
+    "#00B0F0": "fill_light_blue",
+    "#0070C0": "fill_blue",
+    "#002060": "fill_dark_blue",
+    "#7030A0": "fill_purple",
+}
+BORDER_LINES = {"medium": "line_medium", "thick": "line_thick", "double": "line_double"}
+BORDER_EDGES = {
+    "top": ("border_top", "cạnh trên"),
+    "bottom": ("border_bottom", "cạnh dưới"),
+    "left": ("border_left", "cạnh trái"),
+    "right": ("border_right", "cạnh phải"),
+    "inside_h": ("border_inside_horizontal", "đường ngang bên trong"),
+    "inside_v": ("border_inside_vertical", "đường dọc bên trong"),
+}
+
+
+def _format_actions(
+    changes: list[Change], starter: WorkbookSnapshot, solution: WorkbookSnapshot
+) -> list[Json]:
+    """Vùng chỉ đổi căn lề: nút căn lề ở thẻ Home. Có gộp ô, phông chữ, màu nền hay đường viền: một lượt hộp
+    thoại Format Cells (thẻ Alignment, Font, Border, Fill rồi OK). Gia sư dẫn từng điều khiển trong hộp thoại
+    và biết điều khiển nào đã làm; trước đây chỉ có nút căn lề nên vùng chỉ gộp ô, kẻ viền, tô nền thì luồng
+    chỉ còn "Chọn vùng", chọn xong gia sư đứng yên (bài 14) và các vùng sau không có Red Flag để dẫn tiếp."""
+    if not FORMAT_DIALOG_KINDS & {change.kind for change in changes}:
+        return _alignment_actions(changes, starter, solution)
+    sheet = changes[0].sheet
+    if sheet not in solution.sheets:
+        return []
+    after_sheet = solution.sheets[sheet]
+    before_sheet = starter.sheets.get(sheet)
+    items: list[Json] = []
+
+    def dialog(control: str | None, instruction: str, tab: str | None = None) -> None:
+        item = {"kind": "dialog", "dialog": "FormatCells"}
+        items.append(
+            item
+            | ({"tab": tab} if tab else {})
+            | ({"control": control} if control else {})
+            | {"instruction": instruction}
+        )
+
+    def cell_of(kind: ChangeKind) -> tuple[Change, str] | None:
+        change = next((c for c in changes if c.kind == kind and c.range), None)
+        area = _parsed(change.range or "") if change else None
+        return (change, area.top_left) if change and area else None
+
+    found = cell_of(ChangeKind.ALIGNMENT)
+    if found is not None:
+        _, cell = found
+        before = before_sheet.cell(cell).alignment if before_sheet else None
+        after = after_sheet.cell(cell).alignment
+        if after is not None:
+            if (
+                before is None or before.horizontal != after.horizontal
+            ) and after.horizontal in HORIZONTAL_NAMES:
+                name = HORIZONTAL_NAMES[after.horizontal]
+                dialog("horizontal", f"Thẻ Alignment, ô Horizontal: chọn {name}.")
+            if (before is None or before.vertical != after.vertical) and after.vertical in VERTICAL_NAMES:
+                dialog("vertical", f"Thẻ Alignment, ô Vertical: chọn {VERTICAL_NAMES[after.vertical]}.")
+            if after.wrap_text != (before.wrap_text if before else False):
+                state = "Đánh dấu" if after.wrap_text else "Bỏ dấu"
+                dialog("wrap_text", f"Thẻ Alignment: {state} Wrap text.")
+    merge = next((c for c in changes if c.kind == ChangeKind.MERGED), None)
+    if merge is not None:
+        state = "Bỏ dấu" if merge.after == "bỏ gộp" else "Đánh dấu"
+        dialog("merge_cells", f"Thẻ Alignment: {state} Merge cells.")
+    found = cell_of(ChangeKind.FONT)
+    if found is not None:
+        _, cell = found
+        before_font = before_sheet.cell(cell).font if before_sheet else None
+        font = after_sheet.cell(cell).font
+        if font is not None:
+            if before_font is None or before_font.name != font.name:
+                dialog("font_name", f"Thẻ Font, ô Font: chọn {font.name}.")
+            style = {(False, False): "Regular", (True, False): "Bold", (False, True): "Italic"}.get(
+                (font.bold, font.italic), "Bold Italic"
+            )
+            if before_font is None or (before_font.bold, before_font.italic) != (font.bold, font.italic):
+                dialog("font_style", f"Thẻ Font, ô Font style: chọn {style}.")
+            if before_font is None or before_font.size != font.size:
+                dialog("font_size", f"Thẻ Font, ô Size: chọn {font.size:g}.")
+            if font.underline != (before_font.underline if before_font else False):
+                dialog("underline", f"Thẻ Font, ô Underline: chọn {'Single' if font.underline else 'None'}.")
+            if before_font is not None and before_font.color != font.color:
+                dialog("font_color", f"Thẻ Font, ô Color: chọn màu {font.color}.")
+    border = next((c for c in changes if c.kind == ChangeKind.BORDER and c.range), None)
+    if border is not None:
+        _border_items(after_sheet, border.range or "", dialog)
+    found = cell_of(ChangeKind.FILL)
+    if found is not None:
+        _, cell = found
+        color = (after_sheet.cell(cell).fill or FillInfo(None)).color
+        if color is None:
+            dialog("fill_no_color", "Thẻ Fill: chọn No Color.")
+        elif color.upper() in FILL_SWATCHES:
+            dialog(FILL_SWATCHES[color.upper()], f"Thẻ Fill: chọn ô màu {color}.")
+        else:
+            red, green, blue = (int(color[i : i + 2], 16) for i in (1, 3, 5))
+            dialog(
+                "fill_more_colors",
+                f"Thẻ Fill: bấm More Colors…, thẻ Custom gõ Red {red}, Green {green}, Blue {blue}"
+                f" (màu {color}), OK.",
+            )
+    if not items:
+        return _alignment_actions(changes, starter, solution)
+    single = _single_button(items, merge, after_sheet, changes)
+    if single is not None:
+        return [single]
+    opener = {
+        "kind": "ribbon",
+        "tab": "TabHome",
+        "control": "FormatCellsNumberDialog",
+        "label": "nút mở rộng ở góc nhóm Number",
+        "instruction": "Thẻ Home, bấm nút mở rộng ở góc nhóm Number (hoặc Ctrl+1) để mở hộp thoại"
+        " Format Cells.",
+    }
+    ok = {"kind": "dialog", "dialog": "FormatCells", "control": "ok"}
+    return [opener, *items, ok]
+
+
+def _home(control: str, label: str, instruction: str) -> Json:
+    return {
+        "kind": "ribbon",
+        "tab": "TabHome",
+        "control": control,
+        "label": label,
+        "instruction": instruction,
+    }
+
+
+def _single_button(
+    items: list[Json], merge: Change | None, sheet: SheetSnapshot, changes: list[Change]
+) -> Json | None:
+    """Vùng chỉ cần một việc làm được bằng một nút thẻ Home (gộp ô, tô nền, in đậm, một kiểu viền có sẵn trong
+    menu Borders…): dẫn nút đó thay cho cả lượt hộp thoại Format Cells (luồng ngắn, bài nhiều vùng như bài 14
+    không vượt số bước tối đa). Nhiều việc thì vẫn dùng hộp thoại: Desktop dẫn lần lượt từng điều khiển."""
+    controls = [item.get("control") for item in items]
+    if controls == ["merge_cells"] and merge is not None:
+        return _merge_button(merge)
+    if len(items) == 1 and str(controls[0]).startswith("fill_"):
+        cell = _first_cell(changes, ChangeKind.FILL)
+        color = (sheet.cell(cell).fill or FillInfo(None)).color if cell else None
+        what = f"chọn màu {color}" if color else "chọn No Fill"
+        return _home("CellFillColorPicker", "Fill Color", f"Thẻ Home, bấm mũi tên cạnh Fill Color, {what}.")
+    if controls == ["font_style"] and items[0]["instruction"].endswith(("chọn Bold.", "chọn Regular.")):
+        state = "bật" if items[0]["instruction"].endswith("chọn Bold.") else "tắt"
+        return _home("Bold", "In đậm (B)", f"Thẻ Home, nhóm Font: bấm In đậm (B) để {state}.")
+    border = {
+        ("preset_outline",): ("BorderOutside", "Outside Borders"),
+        ("preset_outline", "preset_inside"): ("BordersAll", "All Borders"),
+        ("border_top",): ("BorderTopNoToggle", "Top Border"),
+        ("border_bottom",): ("BorderBottomNoToggle", "Bottom Border"),
+        ("border_left",): ("BorderLeftNoToggle", "Left Border"),
+        ("border_right",): ("BorderRightNoToggle", "Right Border"),
+        ("border_top", "border_bottom"): ("BorderTopAndBottom", "Top and Bottom Border"),
+    }.get(tuple(controls))
+    if border is not None:
+        control, name = border
+        return _home(control, name, f"Thẻ Home, nhóm Font: bấm mũi tên cạnh Borders, chọn {name}.")
+    return None
+
+
+def _first_cell(changes: list[Change], kind: ChangeKind) -> str | None:
+    change = next((c for c in changes if c.kind == kind and c.range), None)
+    area = _parsed(change.range or "") if change else None
+    return area.top_left if area else None
+
+
+def _merge_button(merge: Change) -> Json:
+    """Vùng chỉ cần gộp (hoặc bỏ gộp): một nút trong menu Merge & Center, không cần cả lượt hộp thoại. Merge
+    Cells giữ căn lề như đáp án (Merge & Center sẽ căn giữa)."""
+    control, name = (
+        ("UnmergeCells", "Unmerge Cells") if merge.after == "bỏ gộp" else ("MergeCells", "Merge Cells")
+    )
+    return {
+        "kind": "ribbon",
+        "tab": "TabHome",
+        "control": control,
+        "label": name,
+        "instruction": f"Thẻ Home, nhóm Alignment: bấm mũi tên cạnh Merge & Center, chọn {name}.",
+    }
+
+
+def _border_items(sheet: SheetSnapshot, address: str, dialog: Any) -> None:
+    """Thẻ Border: kiểu nét (nét mảnh là mặc định), nút Outline/Inside khi đủ cả khung/đủ bên trong, không thì
+    từng cạnh. Cạnh kẻ một phần (chỗ có chỗ không) không bấm được một nút: lời dẫn chung cho thẻ Border."""
+    area = _parsed(address)
+    if area is None:
+        return
+    sides = _border_sides(sheet, area)
+    styles = {style for style in sides.values() if style}
+    if "mixed" in styles or len(styles) > 1:
+        dialog(None, "Thẻ Border: kẻ đúng các cạnh như đáp án (chọn kiểu nét rồi bấm từng cạnh).", "border")
+        return
+    if not styles:
+        return
+    (style,) = styles
+    if style in BORDER_LINES:
+        dialog(BORDER_LINES[style], f"Thẻ Border, khung Style: chọn nét {style}.")
+    outline = all(sides[side] for side in ("top", "bottom", "left", "right"))
+    if outline:
+        dialog("preset_outline", "Thẻ Border: bấm Outline (khung ngoài).")
+    inside = [side for side in ("inside_h", "inside_v") if side in sides]
+    if inside and all(sides[side] for side in inside):
+        dialog("preset_inside", "Thẻ Border: bấm Inside (đường bên trong).")
+        inside = []
+    for side in [*([] if outline else ["top", "bottom", "left", "right"]), *inside]:
+        if sides.get(side):
+            control, name = BORDER_EDGES[side]
+            dialog(control, f"Thẻ Border: bấm {name}.")
+
+
+def _border_sides(sheet: SheetSnapshot, area: CellRange) -> dict[str, str | None]:
+    """Kiểu nét chung của từng cạnh ngoài và các đường bên trong vùng (None: không có, "mixed": chỗ có chỗ
+    không hoặc khác nét); cạnh giữa hai ô có thể lưu ở ô bên này hay bên kia. Đường bên trong ô gộp không
+    tính (Excel không vẽ)."""
+    merged = [rng for text in sheet.merged if (rng := _parsed(text)) is not None]
+
+    def style(col: int, row: int, side: str) -> str | None:
+        own = getattr(sheet.cell(cell_address(col, row)).border or BorderInfo(), side)
+        dc, dr = {"top": (0, -1), "bottom": (0, 1), "left": (-1, 0), "right": (1, 0)}[side]
+        if col + dc < 1 or row + dr < 1:
+            return own
+        other = {"top": "bottom", "bottom": "top", "left": "right", "right": "left"}[side]
+        return own or getattr(sheet.cell(cell_address(col + dc, row + dr)).border or BorderInfo(), other)
+
+    def same_merge(a: tuple[int, int], b: tuple[int, int]) -> bool:
+        return any(rng.contains_cell(*a) and rng.contains_cell(*b) for rng in merged)
+
+    def common(values: list[str | None]) -> str | None:
+        return values[0] if len(set(values)) == 1 else "mixed"
+
+    cols, rows = list(area.cols()), list(area.rows())
+    out = {
+        "top": common([style(col, area.min_row, "top") for col in cols]),
+        "bottom": common([style(col, area.max_row, "bottom") for col in cols]),
+        "left": common([style(area.min_col, row, "left") for row in rows]),
+        "right": common([style(area.max_col, row, "right") for row in rows]),
+    }
+    inside_v = [
+        style(col, row, "right")
+        for row in rows
+        for col in cols[:-1]
+        if not same_merge((col, row), (col + 1, row))
+    ]
+    inside_h = [
+        style(col, row, "bottom")
+        for row in rows[:-1]
+        for col in cols
+        if not same_merge((col, row), (col, row + 1))
+    ]
+    if inside_v:
+        out["inside_v"] = common(inside_v)
+    if inside_h:
+        out["inside_h"] = common(inside_h)
+    return out
 
 
 def _layout_actions(changes: list[Change]) -> list[Json]:
@@ -921,11 +1251,19 @@ def _formula_step(ids: _Ids, change: Change, checks: list[Json], solution: Workb
     address = change.range or "A1"
     area = parse_range(address)
     first = area.top_left
-    formula = solution.sheets[change.sheet].cell(first).formula or ""
-    copied = area.size > 1 and any(check["type"] == "formula_consistent" for check in checks)
+    sheet = solution.sheets[change.sheet]
+    formula = sheet.cell(first).formula or ""
+    # Cùng công thức R1C1 là sao chép từ ô đầu, kể cả công thức không hàm (=B12+1 xuống B13:B15): trước đây
+    # chỉ dựa vào điều kiện formula_consistent (chỉ suy ra khi có hàm) nên bài 14 chỉ dẫn "Chọn vùng" rồi đứng
+    copied = area.size > 1 and _copied(sheet, area)
     # Mặc định kiểm mức 1–2 (đúng hàm, sao chép đồng nhất) và giá trị; mức 3 (đúng từng tham số) chặt hơn,
     # giảng viên thêm bằng "Lấy từ đáp án" khi muốn
     criteria = [check for check in checks if check["type"] != "formula_arguments"]
+    base = next((check for check in criteria if check["type"] == "is_formula"), None)
+    if copied and base and not any(check["type"] == "formula_consistent" for check in criteria):
+        criteria.append(
+            {**base, "type": "formula_consistent", "description": "Sao chép công thức đồng nhất."}
+        )
     name = next((c["functions"][0] for c in checks if c["type"] == "formula_uses_function"), None)
     label = _column_label(solution, change.sheet, area)
     where = label or address
@@ -956,6 +1294,12 @@ def _formula_step(ids: _Ids, change: Change, checks: list[Json], solution: Workb
     if feedback:
         step["feedback"] = feedback
     return step
+
+
+def _copied(sheet: SheetSnapshot, area: CellRange) -> bool:
+    """Mọi ô của vùng có công thức và cùng công thức R1C1 (sao chép từ ô đầu)."""
+    shapes = {cell.formula_r1c1 if cell.formula else None for _, cell in sheet.iter_cells(area)}
+    return len(shapes) == 1 and None not in shapes
 
 
 def _argument_notes(solution: WorkbookSnapshot, sheet: str, area: CellRange, formula: str) -> Json:
@@ -1143,10 +1487,59 @@ def _page_step(ids: _Ids, sheet: str | None, checks: list[Json]) -> Json:
         parts.append(f"khổ {setup['paper_size']}")
     if setup.get("orientation"):
         parts.append("giấy ngang" if setup["orientation"] == "landscape" else "giấy dọc")
-    if setup.get("fit_to_pages_wide"):
-        parts.append(f"vừa {setup['fit_to_pages_wide']} trang theo chiều ngang")
+    wide, tall = setup.get("fit_to_pages_wide"), setup.get("fit_to_pages_tall")
+    if wide and tall:
+        parts.append(f"vừa {wide} trang chiều ngang, {tall} trang chiều dọc")
+    elif wide or tall:
+        parts.append(f"vừa {wide} trang theo chiều ngang" if wide else f"vừa {tall} trang theo chiều dọc")
     if setup.get("print_area"):
         parts.append(f"vùng in {setup['print_area']}")
     text = "Thiết lập trang in như đáp án" + (f": {_list(parts)}." if parts else ".")
+    # Vùng in chỉ là vùng mục tiêu (khoanh ở gợi ý cấp 3); luồng làm trong hộp thoại Page Setup. Trước đây
+    # luồng chỉ có "Chọn vùng B1:H24": chọn xong gia sư đứng yên, học viên không biết làm gì tiếp (bài 14)
     area = setup.get("print_area") or "A1"
-    return _step(ids, Task.PAGE, "Thiết lập trang in", text, [_range_block(ids, sheet, area)], checks)
+    actions = _page_actions(ids, setup)
+    blocks = [_range_block(ids, sheet, area, in_guide=not actions), *actions]
+    return _step(ids, Task.PAGE, "Thiết lập trang in", text, blocks, checks)
+
+
+def _page_actions(ids: _Ids, setup: Json) -> list[Json]:
+    """Thẻ Page Layout → nút mở rộng nhóm Page Setup → hộp thoại: thẻ Page (hướng giấy, khổ giấy, Fit to),
+    thẻ Margins (căn giữa trang), thẻ Sheet (Print area), OK. Chỉ phần đáp án khác đề (có trong điều kiện)."""
+
+    def dialog(control: str, instruction: str) -> Json:
+        return {"id": ids.block(), "kind": "dialog", "dialog": "PageSetup", "control": control} | (
+            {"instruction": instruction} if instruction else {}
+        )
+
+    actions: list[Json] = []
+    if setup.get("orientation") in {"portrait", "landscape"}:
+        portrait = setup["orientation"] == "portrait"
+        actions.append(
+            dialog(setup["orientation"], f"Thẻ Page, chọn {'Portrait' if portrait else 'Landscape'}.")
+        )
+    if setup.get("paper_size"):
+        actions.append(dialog("paper_size", f"Thẻ Page, ô Paper size: chọn {setup['paper_size']}."))
+    wide, tall = setup.get("fit_to_pages_wide"), setup.get("fit_to_pages_tall")
+    if wide or tall:
+        actions.append(dialog("fit_to", "Thẻ Page, chọn Fit to."))
+        actions.append(
+            dialog("fit_pages_wide", f"Ô page(s) wide by: gõ {wide}." if wide else "Xóa trống ô wide.")
+        )
+        actions.append(dialog("fit_pages_tall", f"Ô tall: gõ {tall}." if tall else "Xóa trống ô tall."))
+    if "center_horizontally" in setup:
+        state = "đánh dấu" if setup["center_horizontally"] else "bỏ dấu"
+        actions.append(dialog("center_horizontally", f"Thẻ Margins: {state} Horizontally."))
+    if setup.get("print_area"):
+        actions.append(dialog("print_area", f"Thẻ Sheet, ô Print area: gõ {setup['print_area']}."))
+    if not actions:
+        return []
+    opener: Json = {
+        "id": ids.block(),
+        "kind": "ribbon",
+        "tab": "TabPageLayoutExcel",
+        "control": "PageSetupPageDialog",
+        "label": "nút mở rộng ở góc nhóm Page Setup",
+        "instruction": "Thẻ Page Layout, bấm nút mở rộng ở góc nhóm Page Setup để mở hộp thoại Page Setup.",
+    }
+    return [opener, *actions, dialog("ok", "")]
