@@ -10,6 +10,16 @@ from tutor_backend.ai.step_writer import (
     user_prompt,
 )
 
+CHANGES = [
+    {
+        "sheet": "Bang_luong",
+        "kind": "formula",
+        "range": "E4:E9",
+        "before": "trống",
+        "after": "=C4*D4+F2 (R1C1 =RC[-2]*RC[-1]+R2C[1])",
+    }
+]
+
 
 def step(step_id: str, title: str, area: str = "E4:E9") -> DraftStep:
     return DraftStep(
@@ -29,6 +39,7 @@ def step(step_id: str, title: str, area: str = "E4:E9") -> DraftStep:
                 },
             ],
         },
+        CHANGES,
     )
 
 
@@ -110,7 +121,15 @@ def test_prompt_has_the_whole_outline_but_details_only_for_the_part():
     assert detail["id"] == "s2" and detail["loai_viec"] == "nhập công thức"
     assert detail["thao_tac"] == ["nhập công thức =C4*D4 vào E4", "sao chép công thức từ E4 tới E4:E9"]
     assert detail["dieu_kien_cham"] == [{"type": "formula_result", "range": "E4:E9"}]  # bỏ id, mô tả
+    # Thay đổi đề → đáp án cho AI biết cách tính, bỏ chú thích R1C1
+    assert detail["thay_doi"] == ["formula E4:E9: trống → =C4*D4+F2"]
 
 
-def test_long_lessons_are_split_into_calls_of_twenty_steps():
-    assert [len(part) for part in chunks(list(range(45)))] == [20, 20, 5]
+def test_cells_from_the_solution_formula_may_be_mentioned():
+    text = "Lấy Số lượng nhân Đơn giá rồi cộng phụ phí ở F2."
+    (written,), report = apply_writing([step("s1", "Một")], answer(hint2=text))
+    assert report.notes == [] and written.step["hints"]["2"]["text"] == text
+
+
+def test_long_lessons_are_split_into_calls_of_fifteen_steps():
+    assert [len(part) for part in chunks(list(range(45)))] == [15, 15, 15]

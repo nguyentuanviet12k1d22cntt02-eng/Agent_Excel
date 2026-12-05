@@ -8,7 +8,9 @@ import pytest
 from fastapi.testclient import TestClient
 
 from tutor_backend.ai.llm_client import LLMError, LLMOutputError, LLMResponse
+from tutor_backend.ai.step_writer import chunks
 from tutor_backend.api.deps import get_llm_client
+from tutor_backend.services import ai_writing_service
 
 FIXTURES = Path(__file__).resolve().parents[4] / "packages/excel_core/tests/fixtures/authoring/cong-thuc"
 XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
@@ -109,6 +111,20 @@ def test_written_steps_still_compile_and_pass_self_check(client: TestClient, exe
         f"{base}/script-draft/self-check", json={"edit_token": token}, headers=teacher
     ).json()
     assert {result["state"] for result in report["results"]} == {"passed"}
+
+
+def test_later_calls_see_titles_written_earlier(client: TestClient, exercise, monkeypatch):
+    base, teacher = exercise
+    monkeypatch.setattr(ai_writing_service, "chunks", lambda items: chunks(items, 2))
+    ai = FakeAI()
+    use(client, ai)
+    body = client.post(f"{base}/step-suggestions/ai", headers=teacher).json()
+    assert body["ai"]["calls"] == 2 and body["ai"]["written"] == 3
+    first, second = (json.loads(prompt.split("\n", 1)[1]) for prompt in ai.prompts)
+    titles = [item["title"] for item in body["steps"]]
+    assert [line.split(": ", 1)[1] for line in second["dan_y"]][:2] == titles[:2]
+    assert not any(line.split(": ", 1)[1].startswith("AI: ") for line in first["dan_y"])
+    assert all(step["thay_doi"] for step in first["buoc_can_viet"] + second["buoc_can_viet"])
 
 
 def test_broken_answer_is_retried_once(client: TestClient, exercise):

@@ -19,10 +19,11 @@ Json = dict[str, Any]
 
 MAX_TITLE = 120  # steps[].title của lược đồ v1
 MAX_TEXT = 600  # message và text của tài liệu soạn
-STEPS_PER_CALL = 20  # mỗi lần gọi AI viết tối đa 20 bước (bài dài chia nhiều lần, kèm dàn ý cả bài)
+STEPS_PER_CALL = 15  # mỗi lần gọi AI viết tối đa 15 bước (bài dài chia nhiều lần, kèm dàn ý cả bài)
 MAX_PROMPT_TEXT = 3000  # đề bài giảng viên nhập
 MAX_CRITERIA = 8  # số điều kiện tóm tắt cho AI mỗi bước
 MAX_VALUE = 80  # độ dài giá trị trích trong tóm tắt điều kiện
+MAX_CHANGES = 10  # số thay đổi đề → đáp án tóm tắt cho AI mỗi bước
 
 TASK_NAMES = {
     "sheet": "thêm trang tính",
@@ -40,6 +41,7 @@ TASK_NAMES = {
 # Địa chỉ ô (A1, $B$7, AA10) đứng riêng: không dính chữ/số trước sau
 _ADDRESS = re.compile(r"(?<![A-Za-z0-9_À-ỹ])\$?([A-Z]{1,3})\$?([0-9]{1,7})(?![A-Za-z0-9_À-ỹ])")
 _SPACES = re.compile(r"\s+")
+_R1C1_NOTE = re.compile(r"\s*\(R1C1 .*\)$")  # phần chú thích R1C1 diff thêm sau công thức
 _PAPER_SIZES = {"A3", "A4", "A5", "B4", "B5"}
 _PAPER_WORDS = re.compile(r"(giấy|khổ)", re.IGNORECASE)
 
@@ -50,17 +52,21 @@ SYSTEM_PROMPT = "\n".join(
         " chấm tự động. Bạn chỉ viết lại chữ cho từng bước, không đổi nội dung chấm.",
         "",
         "Với mỗi bước, trả về:",
-        "- title: tên bước ngắn (tối đa 80 ký tự), nói rõ việc cần làm, không đánh số.",
+        "- title: tên bước ngắn (tối đa 80 ký tự), nói rõ việc cần làm và đối tượng (vùng, phần của bảng),"
+        " không đánh số, không trùng tên bước khác trong dan_y.",
         "- task: yêu cầu bước gửi cho học viên (1–3 câu): làm gì, ở vùng nào, cần đạt kết quả gì. Chỉ yêu cầu"
         " đúng những gì điều kiện chấm kiểm tra.",
         "- hint1: gợi ý cấp 1, gợi mở: nhắc mục đích hoặc khái niệm liên quan, chưa nói cách làm.",
         "- hint2: gợi ý cấp 2: chỉ ra công cụ cần dùng (thẻ Ribbon, nút, hộp thoại, tên hàm) nhưng không đưa"
-        " đáp án cụ thể.",
+        " đáp án cụ thể. Bước công thức: dựa vào công thức trong thay_doi để nói đúng cách tính (lấy ô nào,"
+        " phép tính hay hàm gì), không chép nguyên công thức.",
         "",
         "Quy tắc:",
         "- Giữ nguyên id của từng bước, trả đủ mọi bước được giao, đúng thứ tự.",
-        "- Chỉ nhắc tới ô, vùng có trong dữ liệu của bước đó; không bịa số liệu, tên trang tính hay yêu cầu"
-        " mới.",
+        "- Chỉ nhắc tới ô, vùng có trong dữ liệu của bước đó (thao_tac, dieu_kien_cham, thay_doi); không bịa"
+        " số liệu, tên trang tính hay yêu cầu mới.",
+        "- thay_doi là các ô khác nhau giữa file đề và file đáp án của bước (trước → sau): dùng để hiểu học"
+        " viên phải làm gì cụ thể.",
         "- Tên trang tính, tên cột, công thức, giá trị: chép đúng như dữ liệu.",
         '- Văn phong ngắn gọn, xưng "bạn", không dùng emoji, không dùng markdown.',
     ]
@@ -92,11 +98,13 @@ RESPONSE_SCHEMA: Json = {
 
 @dataclass(frozen=True)
 class DraftStep:
-    """Một bước gợi ý từ đề/đáp án: trang tính (None = trang mặc định), loại việc, bước authoring/1."""
+    """Một bước gợi ý từ đề/đáp án: trang tính (None = trang mặc định), loại việc, bước authoring/1, các thay
+    đổi đề → đáp án mà bước phủ (`kind`, `range`, `before`, `after`)."""
 
     sheet: str | None
     task: str
     step: Json
+    changes: Sequence[Json] = ()
 
 
 @dataclass
@@ -168,7 +176,21 @@ def _brief(item: DraftStep, default_sheet: str) -> Json:
         "thao_tac": actions,
         "dieu_kien_cham": [_criterion(check) for check in criteria[:MAX_CRITERIA]],
         **({"so_dieu_kien_khac": len(criteria) - MAX_CRITERIA} if len(criteria) > MAX_CRITERIA else {}),
+        "thay_doi": [_change(change) for change in item.changes[:MAX_CHANGES]],
+        **({"so_thay_doi_khac": len(item.changes) - MAX_CHANGES} if len(item.changes) > MAX_CHANGES else {}),
     }
+
+
+def _change(change: Json) -> str:
+    """Một thay đổi đề → đáp án dạng chữ: "công thức B13:B15: trống → =B12+1" (bỏ chú thích R1C1)."""
+    after = _R1C1_NOTE.sub("", str(change.get("after", "")))
+    before = str(change.get("before", ""))
+    where = f" {change['range']}" if change.get("range") else ""
+    return f"{change.get('kind')}{where}: {_cut(before)} → {_cut(after)}"
+
+
+def _cut(text: str) -> str:
+    return text if len(text) <= MAX_VALUE else text[:MAX_VALUE] + "…"
 
 
 def _criterion(check: Json) -> Json:
@@ -196,7 +218,7 @@ def apply_writing(items: Sequence[DraftStep], answer: Any) -> tuple[list[DraftSt
             out.append(item)
             continue
         step = copy.deepcopy(item.step)
-        allowed = list(_areas(item.step))
+        allowed = list(_areas([item.step, [_change(change) for change in item.changes]]))
         changed = False
         for key, limit in (
             ("title", MAX_TITLE),
@@ -211,7 +233,7 @@ def apply_writing(items: Sequence[DraftStep], answer: Any) -> tuple[list[DraftSt
             _put(step, key, text)
             changed = True
         report.written += changed
-        out.append(DraftStep(item.sheet, item.task, step))
+        out.append(DraftStep(item.sheet, item.task, step, item.changes))
     for step_id in written:
         report.notes.append(f"AI trả về bước {step_id} không có trong quy trình, bỏ qua.")
     return out, report

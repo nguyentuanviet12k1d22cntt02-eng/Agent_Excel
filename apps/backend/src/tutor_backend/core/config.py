@@ -45,7 +45,7 @@ class Settings(BaseSettings):
     llm_model: str = ""
     llm_api_key: SecretStr | None = None
     llm_timeout_seconds: float = 120.0
-    llm_max_tokens: int = 12000
+    llm_max_tokens: int = 24000
 
     @property
     def llm_ready(self) -> bool:

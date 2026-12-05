@@ -1108,7 +1108,7 @@ export interface paths {
         put?: never;
         /**
          * Gợi ý bước từ đề và đáp án, AI viết tên bước, yêu cầu và gợi ý cấp 1–2
-         * @description T5.5. Khung lấy nguyên từ `GET /exercises/{exercise_id}/step-suggestions` (bước, vùng, khối, điều kiện đạt trên đáp án và chưa đạt trên đề, không gọi LLM). AI chỉ viết lời: tên bước, khối Yêu cầu bước, gợi ý cấp 1–2; không thêm, bớt, đổi thứ tự bước hay điều kiện. Trường AI viết thiếu, quá dài hoặc nhắc tới ô ngoài vùng của bước thì giữ lời gợi ý và ghi vào `ai.notes`. Bài dài chia nhiều lần gọi (20 bước một lần). Máy chủ chưa cấu hình AI trả 503 `ai_unavailable`; dịch vụ AI lỗi trả 502 `ai_failed`.
+         * @description T5.5. Khung lấy nguyên từ `GET /exercises/{exercise_id}/step-suggestions` (bước, vùng, khối, điều kiện đạt trên đáp án và chưa đạt trên đề, không gọi LLM). AI chỉ viết lời: tên bước, khối Yêu cầu bước, gợi ý cấp 1–2; không thêm, bớt, đổi thứ tự bước hay điều kiện. Trường AI viết thiếu, quá dài hoặc nhắc tới ô ngoài vùng của bước thì giữ lời gợi ý và ghi vào `ai.notes`. Bài dài chia nhiều lần gọi (15 bước một lần). Máy chủ chưa cấu hình AI trả 503 `ai_unavailable`; dịch vụ AI lỗi trả 502 `ai_failed`.
          */
         post: {
             parameters: {

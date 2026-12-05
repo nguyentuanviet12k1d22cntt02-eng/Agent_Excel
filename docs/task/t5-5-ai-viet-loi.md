@@ -12,7 +12,7 @@ Làm theo quyết định A8 trong [kien-truc.md](../thiet-ke/kien-truc.md): **A
    - đủ trường và không trống;
    - không quá dài: tên bước tối đa 120 ký tự, các trường khác tối đa 600;
    - chỉ nhắc tới ô nằm trong vùng của bước, trừ khổ giấy đứng sau "giấy" hoặc "khổ", ví dụ "giấy A4". Đây là cách chặn lỗi bịa địa chỉ đã gặp ở T2.6.
-4. Bài dài được chia thành nhiều lần gọi, mỗi lần 20 bước. Mỗi lần gọi đều kèm dàn ý cả bài để lời các phần liền mạch.
+4. Bài dài được chia thành nhiều lần gọi, mỗi lần 15 bước. Mỗi lần gọi đều kèm dàn ý cả bài, với tên bước đã viết ở các lần trước, để lời các phần liền mạch và không trùng tên.
 5. Nếu AI trả lời hỏng (không phải JSON, rỗng hoặc bị cắt), hệ thống gọi lại một lần. Lỗi kết nối, khóa API hay giới hạn lượt thì trả `502 ai_failed`.
 
 Web: hộp thoại "Gợi ý bước từ đề và đáp án" có nút **Viết lời bằng AI**. Nút chỉ hiện khi `GET /ai/status` báo máy chủ đã cấu hình AI. Kết quả hiện mô hình, số bước đã viết, thời gian và các chỗ giữ lời gợi ý. Nút **Dùng lời gợi ý gốc** quay về bản gốc. Giảng viên vẫn chọn bước và sửa như bản gợi ý thường.
@@ -31,7 +31,7 @@ Cấu hình đặt trong `apps/backend/.env`:
 | `LLM_BASE_URL` | Địa chỉ API, ví dụ nhà cung cấp đã chốt ở [T0.4](t0-4-chon-llm.md) |
 | `LLM_MODEL` | Tên mô hình |
 | `LLM_API_KEY` | Khóa API, để trống thì tắt tính năng |
-| `LLM_TIMEOUT_SECONDS`, `LLM_MAX_TOKENS` | Mặc định 120 giây và 12.000 token |
+| `LLM_TIMEOUT_SECONDS`, `LLM_MAX_TOKENS` | Mặc định 120 giây và 24.000 token (mô hình tính cả token suy luận) |
 
 Nếu thiếu một trong ba biến đầu, tính năng tắt: `/ai/status` trả `available: false` và `/step-suggestions/ai` trả `503 ai_unavailable`. Luồng soạn thủ công vẫn không kết nối ra ngoài, đã kiểm bằng `tests/integration/test_no_llm.py`.
 
@@ -52,22 +52,54 @@ Test tích hợp kiểm tra ba điều:
 - tài liệu soạn từ lời AI vẫn biên dịch được và tự kiểm đạt;
 - gọi lại khi AI trả lời hỏng.
 
-## 4. Chạy thật (04/12/2026)
+## 4. Chạy thật
 
-Bài 14 THVP02, mô hình `mercury-3`, chạy qua Backend thật:
+Bài 14 THVP02 (35 bước), mô hình `mercury-3`, chạy qua Backend thật.
+
+### Lần 1 (04/12/2026): AI chỉ thấy khung bước
 
 | Chỉ số | Kết quả |
 |---|---|
-| Số bước | 35 |
 | Bước AI viết được | 35/35, không trường nào bị loại |
 | Số lần gọi | 2 (20 + 15 bước) |
-| Thời gian | 14,3 s phía AI, 15,6 s cả yêu cầu |
+| Thời gian | 15,6 s cả yêu cầu |
 | Token | 19.809 vào, 9.197 ra |
 
-Nhận xét:
+Hai chỗ yếu:
 
-- **Tên bước và yêu cầu bước:** rõ, đúng vùng và đúng tên trang tính.
-- **Gợi ý cấp 1:** nêu được mục đích.
-- **Gợi ý cấp 2 ở bước công thức:** còn chung chung. Bước chỉ kiểm "là công thức, giá trị như đáp án" thì AI không biết công thức đáp án, nên gợi ý kiểu "dùng SUM, PRODUCT hay phép nhân".
+- **Gợi ý cấp 2 ở bước công thức chung chung.** Bước chỉ kiểm "là công thức, giá trị như đáp án" thì AI không biết công thức đáp án, nên gợi ý kiểu "dùng SUM, AVERAGE hoặc phép tính đơn giản".
+- **Lần gọi thứ hai gần như chép lại tên gợi ý.** Nhiều bước trùng tên, ví dụ ba bước "Định dạng ô: …".
 
-Hướng sửa: đưa công thức của ô đầu vùng trong đáp án vào phần tóm tắt bước. Việc này để lại cho T5.8 đo trước và sau khi sửa.
+### Lần 2 (05/12/2026): thêm thay đổi đề → đáp án và dàn ý theo tên đã viết
+
+Đã sửa ba chỗ:
+
+- Mỗi bước gửi kèm `thay_doi`, tối đa 10 thay đổi dạng "loại vùng: trước → sau", trong đó có công thức đáp án (bỏ chú thích R1C1). Ô nhắc tới trong thay đổi được tính là ô của bước, nên gợi ý nhắc ô tham chiếu (ví dụ B12 trong `=B12+1`) không bị loại.
+- Lời nhắc yêu cầu tên bước nêu rõ đối tượng và không trùng tên khác trong dàn ý. Dàn ý của lần gọi sau dùng tên AI đã viết ở các lần trước.
+- Mô hình tính cả token suy luận vào phần trả lời, khoảng 4.000 token mỗi lần gọi. Một lần thử 20 bước với giới hạn 12.000 token bị cắt, nên giảm còn 15 bước mỗi lần và nâng giới hạn lên 24.000 token.
+
+| Chỉ số | Lần chạy A | Lần chạy B |
+|---|---|---|
+| Bước AI viết được | 35/35 | 35/35 |
+| Số lần gọi | 3 | 3 |
+| Thời gian phía AI | 26,6 s | 19,2 s |
+| Token vào / ra | 25.443 / 18.583 | 25.730 / 12.828 |
+| Tên bước trùng | 0 | 0 |
+
+Ví dụ gợi ý cấp 2:
+
+| Bước | Lần 1 | Lần 2 |
+|---|---|---|
+| 6 (B13:B15) | "Sử dụng các hàm tính toán phù hợp như SUM, AVERAGE, hoặc phép tính đơn giản." | "Nhập công thức lấy ô phía trên cộng thêm 1, …, rồi kéo điền xuống đến B15." |
+| 29 (K10:AL10) | "Gõ công thức có chứa hàm IF vào ô K10, …" | "Dùng hàm IF kết hợp hàm WEEKDAY trên ô K11: nếu WEEKDAY trả về 1 thì hiển thị CN, …" |
+
+Kiểm thử đầu – cuối:
+
+- **Web:** bài mới, gợi ý bước, "Viết lời bằng AI", tự kiểm 245/245 đạt, chấm thử đúng, rồi lưu bản.
+- **Desktop trên Excel thật:** bài làm là file lời giải, gia sư đi hết 35/35 bước; lời AI hiện đúng ở tên bước, yêu cầu và gợi ý.
+
+Còn lại:
+
+- Gợi ý cấp 2 đôi khi gần lộ đáp án, ví dụ "B13 = B12 + 1". Giảng viên đọc lại trước khi lưu.
+- Thời gian dao động 18–46 s mỗi bài.
+- T5.8 đo trên nhiều bài.

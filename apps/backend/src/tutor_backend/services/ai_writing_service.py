@@ -35,12 +35,16 @@ def ai_step_suggestions(store: FileStore, exercise: Exercise, client: LLMClient 
             code="ai_unavailable",
         )
     base = script_authoring_service.step_suggestions(store, exercise)
-    items = [DraftStep(s.sheet, s.task, s.step) for s in base.steps]
+    items = [
+        DraftStep(s.sheet, s.task, s.step, [change.model_dump() for change in s.changes]) for s in base.steps
+    ]
     report = WriteReport()
     stats = {"calls": 0, "duration_ms": 0, "prompt_tokens": 0, "completion_tokens": 0}
     written: list[DraftStep] = []
     for part in chunks(items):
-        prompt = user_prompt(exercise.title, exercise.prompt_text, exercise.sheet_name, items, part)
+        # Dàn ý dùng tên AI đã viết ở các lần gọi trước để phần sau không đặt trùng tên
+        outline = written + items[len(written) :]
+        prompt = user_prompt(exercise.title, exercise.prompt_text, exercise.sheet_name, outline, part)
         answer = _ask(client, prompt, stats)
         steps, part_report = apply_writing(part, answer)
         written += steps
