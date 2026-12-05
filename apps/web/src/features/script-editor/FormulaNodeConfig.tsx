@@ -5,7 +5,7 @@ import { colLetter, parseRange } from "@/lib/a1";
 
 import type { Criterion } from "./criteriaCatalog";
 import { findFunction, searchFunctions } from "./functionCatalog";
-import { formulaText, localFormula } from "./formulaText";
+import { argumentText, formulaText, localFormula } from "./formulaText";
 import type { NodeField } from "./saveReadiness";
 import { ArgumentList } from "./FormulaArguments";
 import { expectedArguments, requiredArguments } from "./formulaArgs";
@@ -221,6 +221,38 @@ export function FormulaNodeConfig({
               />
             )}
           </Field>
+          <label className="small">
+            <input
+              type="checkbox"
+              disabled={readOnly}
+              checked={node.stepwise !== false}
+              onChange={(e) => onChange(withStepwise(node, e.target.checked))}
+            />{" "}
+            Dẫn từng bước khi gõ trên Excel (gõ ={node.fn ? node.fn.toUpperCase() : "…"}(, bôi vùng, dấu phân
+            cách, đóng ngoặc, Enter)
+          </label>
+          {node.stepwise !== false && noteKeys(node).length > 0 && (
+            <fieldset className="formula-notes">
+              <legend className="small">
+                Ý nghĩa tham số: hiện cạnh bước nhỏ, ví dụ “Bấm vào ô B2 — mã hàng cần tra”
+              </legend>
+              {noteKeys(node).map((key) => (
+                <label key={key} className="formula-notes__row small">
+                  <code>{key}</code>
+                  <input
+                    className="input"
+                    maxLength={120}
+                    disabled={readOnly}
+                    aria-label={`Ý nghĩa tham số ${key}`}
+                    value={node.argumentNotes?.[key] ?? ""}
+                    onChange={(e) =>
+                      onChange({ ...node, argumentNotes: { ...node.argumentNotes, [key]: e.target.value } })
+                    }
+                  />
+                </label>
+              ))}
+            </fieldset>
+          )}
           {onInsertAfter && (
             <button
               type="button"
@@ -235,6 +267,26 @@ export function FormulaNodeConfig({
       </div>
     </div>
   );
+}
+
+/** Tham số giải thích được: các tham số đã có lời (AI, phần gợi ý) và vùng, giá trị ở mức ngoài cùng. */
+function noteKeys(node: FormulaNode): string[] {
+  const keys = Object.keys(node.argumentNotes ?? {});
+  if (node.fn) {
+    for (const argument of node.args) {
+      if (argument.call !== undefined || argument.expression !== undefined) continue;
+      const text = argumentText(argument);
+      if (text) keys.push(text);
+    }
+  }
+  return [...new Set(keys)];
+}
+
+/** Bật lại dẫn từng bước thì bỏ trường (mặc định), tắt thì ghi `stepwise: false`. */
+function withStepwise(node: FormulaNode, on: boolean): FormulaNode {
+  const copy = { ...node };
+  delete copy.stepwise;
+  return on ? copy : { ...copy, stepwise: false };
 }
 
 /** Khối Sao chép công thức (GĐ5 bước 5.6): ô nguồn → vùng đích, bằng nút điền hoặc Copy/Paste. */

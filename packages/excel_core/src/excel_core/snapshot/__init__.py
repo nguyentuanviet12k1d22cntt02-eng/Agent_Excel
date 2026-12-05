@@ -21,6 +21,8 @@ from excel_core.snapshot.model import (
     SnapshotMissingError,
     ValueKind,
     WorkbookSnapshot,
+    find_sheet,
+    same_sheet,
 )
 from excel_core.snapshot.number_format import SHORT_DATE, normalize_date_pattern, parse_number_format
 from excel_core.snapshot.request import (
@@ -36,6 +38,8 @@ from excel_core.snapshot.request import (
 from excel_core.snapshot.serialize import SnapshotFormatError, snapshot_from_dict, snapshot_to_dict
 
 __all__ = [
+    "find_sheet",
+    "same_sheet",
     "ALL_GROUPS",
     "CELL_GROUPS",
     "EMPTY_CELL",

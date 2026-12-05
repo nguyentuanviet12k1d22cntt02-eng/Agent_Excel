@@ -1,5 +1,6 @@
 """Cửa sổ gia sư ở chế độ chạy thử phản ánh đúng trạng thái phiên (chạy Qt không cửa sổ thật: offscreen)."""
 
+import copy
 import json
 import os
 from copy import deepcopy
@@ -42,6 +43,7 @@ class FakeWatcher(QObject):
     selection_observed = pyqtSignal(int, str, str)
     list_separator_ready = pyqtSignal(str)
     formula_typing = pyqtSignal(str)
+    formula_progress = pyqtSignal(int, int, list)
     excel_info = pyqtSignal(str, int)
     closed = pyqtSignal()
     failed = pyqtSignal(str)
@@ -517,3 +519,21 @@ def test_send_failure_does_not_block_closing(app: QApplication):
     watcher.snapshot_ready.emit(snapshot("de.xlsx"))
     view.close()
     assert not view.isVisible()
+
+
+def test_formula_sub_steps_are_listed_under_the_current_action(app: QApplication):
+    # T7.7: luồng giám sát báo bước nhỏ khi gõ công thức; cửa sổ liệt kê dưới thao tác đang dẫn
+    script = copy.deepcopy(SCRIPT)
+    step = script["steps"][0]
+    step["guide"] = [
+        {"action": "enter_formula", "range": "F9", "formula": "=SUM(C9:E9)", "text": "Gõ =SUM(C9:E9)."}
+    ]
+    view, watcher = window(script=script)
+    view.show_targets.setChecked(True)
+    texts = ["Chọn ô F9", "Gõ =SUM(", "Bôi đen vùng C9:E9", "Gõ ) để đóng hàm SUM", "Bấm Enter"]
+    watcher.formula_progress.emit(0, 2, texts)
+    body = view.guide.text()
+    assert "✓ 2. Gõ =SUM(" in body and "▶ 3. Bôi đen vùng C9:E9" in body and "• 4. Gõ )" in body
+    watcher.formula_progress.emit(-1, -1, [])
+    assert "Bôi đen vùng" not in view.guide.text()
+    view.close()

@@ -249,3 +249,11 @@ def test_font_of_an_empty_cell_is_not_a_change():
         (ChangeKind.VALUE, "G3"),
         (ChangeKind.FONT, "G3"),
     }
+
+
+def test_sheets_differing_only_in_letter_case_are_paired():
+    """Bài làm đặt tab khác hoa thường với trạng thái mong đợi: vẫn so nội dung, không báo thêm/xóa trang."""
+    before = sheet({"H10": CellSnapshot(value=1.0, value_kind="number")})
+    after = sheet({"H10": CellSnapshot(value=2.0, value_kind="number")})
+    found = kinds_and_ranges(diff_workbooks(workbook(before), workbook(after, names=(S.lower(),))))
+    assert found == {(ChangeKind.VALUE, "H10")}

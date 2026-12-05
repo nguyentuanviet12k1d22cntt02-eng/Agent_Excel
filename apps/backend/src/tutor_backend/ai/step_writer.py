@@ -1,9 +1,15 @@
-"""AI viết lời cho quy trình gợi ý từ đề/đáp án (T5.5): tên bước, yêu cầu bước, gợi ý cấp 1–2.
+"""AI viết lời cho quy trình gợi ý từ đề/đáp án (T5.5): tên bước, yêu cầu bước, gợi ý cấp 1–2 và ý nghĩa
+từng tham số của công thức (T7.7).
 
 Khung quy trình do phần gợi ý tất định dựng (`excel_core.authoring.suggest`): bước, vùng, khối thao tác và
 điều kiện kiểm chứng đã thử đạt trên đáp án, chưa đạt trên đề. AI chỉ viết chữ: không thêm, bớt, đổi thứ tự
 bước hay điều kiện, nên không bịa được nội dung chấm. Lời AI viết được kiểm trước khi dùng: đủ trường, không
 quá dài, chỉ nhắc tới ô nằm trong vùng của bước. Trường không đạt thì giữ lời của phần gợi ý, ghi chú lý do.
+
+Bước công thức: Desktop tự dẫn từng phím lúc gõ (gõ =SUM(, bôi vùng, dấu phân cách, đóng ngoặc, Enter;
+`excel_core.formula_steps`). AI được xem đúng các bước gõ đó và mô tả tham số của hàm trong danh mục,
+rồi viết ý nghĩa từng tham số trong bảng (`argument_notes` của khối công thức). Desktop ghép lời đó vào
+bước nhỏ gõ tham số ("Bấm vào ô B2 — mã hàng cần tra"). Yêu cầu bước nói cần tính gì, không liệt kê phím.
 """
 
 import copy
@@ -14,6 +20,9 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from excel_core.address import AddressError, parse_range
+from excel_core.authoring.compile import call_text
+from excel_core.formula_steps import formula_arguments, formula_functions, formula_parts, same_argument
+from excel_core.function_catalog import function_catalog
 
 Json = dict[str, Any]
 
@@ -24,6 +33,7 @@ MAX_PROMPT_TEXT = 3000  # đề bài giảng viên nhập
 MAX_CRITERIA = 8  # số điều kiện tóm tắt cho AI mỗi bước
 MAX_VALUE = 80  # độ dài giá trị trích trong tóm tắt điều kiện
 MAX_CHANGES = 10  # số thay đổi đề → đáp án tóm tắt cho AI mỗi bước
+MAX_NOTE = 100  # ý nghĩa một tham số (argument_notes, lược đồ cho tới 120)
 
 TASK_NAMES = {
     "sheet": "thêm trang tính",
@@ -58,13 +68,26 @@ SYSTEM_PROMPT = "\n".join(
         " đúng những gì điều kiện chấm kiểm tra.",
         "- hint1: gợi ý cấp 1, gợi mở: nhắc mục đích hoặc khái niệm liên quan, chưa nói cách làm.",
         "- hint2: gợi ý cấp 2: chỉ ra công cụ cần dùng (thẻ Ribbon, nút, hộp thoại, tên hàm) nhưng không đưa"
-        " đáp án cụ thể. Bước công thức: dựa vào công thức trong thay_doi để nói đúng cách tính (lấy ô nào,"
-        " phép tính hay hàm gì), không chép nguyên công thức.",
+        " đáp án cụ thể.",
+        "- arguments: ý nghĩa từng tham số của công thức, chỉ cho bước có cong_thuc (bước khác: mảng rỗng).",
+        "",
+        "Bước có cong_thuc (nhập công thức):",
+        "- Phần mềm gia sư tự dẫn học viên từng phím theo cac_buoc_go (gõ =SUM(, bôi vùng, gõ dấu phân"
+        " cách, đóng ngoặc, Enter). Vì vậy task chỉ nói cần tính gì, ở vùng nào, bằng hàm gì; không liệt kê"
+        " phím gõ, không chép nguyên công thức.",
+        "- hint2 nêu tên hàm và vai trò từng tham số theo đúng thứ tự gõ (tham số 1 lấy gì, tham số 2 lấy"
+        " gì), dựa vào ham (mô tả tham số trong danh mục) và mau; không chép nguyên công thức.",
+        "- arguments: với mỗi tham số trong cong_thuc.tham_so, trả {argument, meaning}. argument chép đúng"
+        " như trong tham_so. meaning tối đa 60 ký tự, nói tham số đó là gì trong bảng và vai trò trong hàm,"
+        ' ví dụ B2 → "mã hàng cần tra", $H$2:$I$10 → "bảng giá theo mã hàng", 0 → "tìm khớp chính xác",'
+        ' C9:E9 → "số lượng, đơn giá, phí của dòng này (vùng cần cộng)".',
+        "- y_nghia_hien_tai là tên cột lấy từ tiêu đề: dùng để biết cột đó là gì, viết lại cho rõ vai trò."
+        " Không bịa tên cột không có trong dữ liệu; không rõ thì nói theo vai trò trong hàm.",
         "",
         "Quy tắc:",
         "- Giữ nguyên id của từng bước, trả đủ mọi bước được giao, đúng thứ tự.",
-        "- Chỉ nhắc tới ô, vùng có trong dữ liệu của bước đó (thao_tac, dieu_kien_cham, thay_doi); không bịa"
-        " số liệu, tên trang tính hay yêu cầu mới.",
+        "- Chỉ nhắc tới ô, vùng có trong dữ liệu của bước đó (thao_tac, dieu_kien_cham, thay_doi,"
+        " cong_thuc); không bịa số liệu, tên trang tính hay yêu cầu mới.",
         "- thay_doi là các ô khác nhau giữa file đề và file đáp án của bước (trước → sau): dùng để hiểu học"
         " viên phải làm gì cụ thể.",
         "- Tên trang tính, tên cột, công thức, giá trị: chép đúng như dữ liệu.",
@@ -82,13 +105,22 @@ RESPONSE_SCHEMA: Json = {
             "items": {
                 "type": "object",
                 "additionalProperties": False,
-                "required": ["id", "title", "task", "hint1", "hint2"],
+                "required": ["id", "title", "task", "hint1", "hint2", "arguments"],
                 "properties": {
                     "id": {"type": "string"},
                     "title": {"type": "string"},
                     "task": {"type": "string"},
                     "hint1": {"type": "string"},
                     "hint2": {"type": "string"},
+                    "arguments": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "additionalProperties": False,
+                            "required": ["argument", "meaning"],
+                            "properties": {"argument": {"type": "string"}, "meaning": {"type": "string"}},
+                        },
+                    },
                 },
             },
         }
@@ -144,6 +176,7 @@ def _brief(item: DraftStep, default_sheet: str) -> Json:
     blocks = item.step.get("blocks", [])
     actions = []
     criteria: list[Json] = []
+    formulas: list[Json] = []
     task_text = ""
     for block in blocks:
         kind = block.get("kind")
@@ -158,7 +191,10 @@ def _brief(item: DraftStep, default_sheet: str) -> Json:
             verb = "thêm trang tính mới" if block.get("add") else "mở trang tính"
             actions.append(f"{verb} {block.get('sheet')}")
         elif kind == "formula":
-            actions.append(f"nhập công thức {block.get('formula', '')} vào {block.get('range')}")
+            formula = block_formula(block)
+            actions.append(f"nhập công thức {formula} vào {block.get('range')}")
+            if formula:
+                formulas.append(_formula_brief(block, formula))
         elif kind == "fill":
             actions.append(f"sao chép công thức từ {block.get('from')} tới {block.get('range')}")
         elif kind == "ribbon":
@@ -178,6 +214,44 @@ def _brief(item: DraftStep, default_sheet: str) -> Json:
         **({"so_dieu_kien_khac": len(criteria) - MAX_CRITERIA} if len(criteria) > MAX_CRITERIA else {}),
         "thay_doi": [_change(change) for change in item.changes[:MAX_CHANGES]],
         **({"so_thay_doi_khac": len(item.changes) - MAX_CHANGES} if len(item.changes) > MAX_CHANGES else {}),
+        **({"cong_thuc": formulas} if formulas else {}),
+    }
+
+
+def block_formula(block: Json) -> str:
+    """Công thức của khối Nhập công thức (cú pháp tiếng Anh): nguyên văn `formula` hay dựng từ hàm."""
+    if block.get("function"):
+        call = call_text({"function": block["function"], "arguments": block.get("arguments", [])})
+        return f"={call}" if call else ""
+    raw = str(block.get("formula") or "")
+    return raw if not raw or raw.startswith("=") else f"={raw}"
+
+
+def _formula_brief(block: Json, formula: str) -> Json:
+    """Công thức cho AI: mẫu, các bước gõ Desktop sẽ dẫn, mô tả hàm và tham số trong danh mục, các tham số
+    cần giải thích kèm ý nghĩa hiện có (tên cột theo tiêu đề)."""
+    catalog = function_catalog()
+    functions = []
+    for name in formula_functions(formula):
+        info = catalog.get(name)
+        if info is None:
+            functions.append(name)
+            continue
+        parameters = "; ".join(
+            f"{p.name}{' (không bắt buộc)' if p.optional else ''}: {p.description}" for p in info.parameters
+        )
+        functions.append(f"{info.syntax}: {info.description} Tham số: {parameters}")
+    notes = block.get("argument_notes") or {}
+    target = str(block.get("range") or "A1")
+    return {
+        "o_nhan": target,
+        "mau": formula,
+        "ham": functions,
+        "cac_buoc_go": [part.text for part in formula_parts(formula, target)],
+        "tham_so": [
+            {"tham_so": argument, **({"y_nghia_hien_tai": notes[argument]} if argument in notes else {})}
+            for argument in formula_arguments(formula)
+        ],
     }
 
 
@@ -232,11 +306,44 @@ def apply_writing(items: Sequence[DraftStep], answer: Any) -> tuple[list[DraftSt
                 continue
             _put(step, key, text)
             changed = True
+        changed |= _apply_notes(item, step, entry.get("arguments"), allowed, report)
         report.written += changed
         out.append(DraftStep(item.sheet, item.task, step, item.changes))
     for step_id in written:
         report.notes.append(f"AI trả về bước {step_id} không có trong quy trình, bỏ qua.")
     return out, report
+
+
+def _apply_notes(item: DraftStep, step: Json, answer: Any, allowed: list[Any], report: WriteReport) -> bool:
+    """Ý nghĩa tham số AI viết vào `argument_notes` của khối công thức có tham số đó (khóa viết như trong công
+    thức). Tham số không có trong công thức, lời trống, quá dài hay nhắc ô ngoài bước thì bỏ, ghi chú."""
+    blocks = [
+        (block, formula_arguments(block_formula(block)))
+        for block in step.get("blocks", [])
+        if block.get("kind") == "formula"
+    ]
+    changed = False
+    for entry in answer if isinstance(answer, list) else []:
+        argument = entry.get("argument") if isinstance(entry, dict) else None
+        if not isinstance(argument, str) or not argument.strip():
+            continue
+        targets = [
+            (block, found)
+            for block, arguments in blocks
+            for found in arguments
+            if same_argument(found, argument)
+        ]
+        if not targets:
+            report.notes.append(f"{_name(item)}: tham số {argument} không có trong công thức, bỏ qua.")
+            continue
+        text, problem = _checked(entry.get("meaning"), MAX_NOTE, allowed)
+        if problem:
+            report.notes.append(f"{_name(item)}: ý nghĩa tham số {argument} {problem}, giữ lời gợi ý.")
+            continue
+        for block, found in targets:
+            block.setdefault("argument_notes", {})[found] = text
+        changed = True
+    return changed
 
 
 _FIELD_NAMES = {"title": "tên bước", "task": "yêu cầu bước", "hint1": "gợi ý cấp 1", "hint2": "gợi ý cấp 2"}

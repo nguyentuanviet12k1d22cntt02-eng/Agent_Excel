@@ -133,3 +133,72 @@ def test_cells_from_the_solution_formula_may_be_mentioned():
 
 def test_long_lessons_are_split_into_calls_of_fifteen_steps():
     assert [len(part) for part in chunks(list(range(45)))] == [15, 15, 15]
+
+
+def lookup_step() -> DraftStep:
+    """Bước VLOOKUP như phần gợi ý dựng: tham số cùng dòng đã có tên cột theo tiêu đề."""
+    return DraftStep(
+        "Bang_luong",
+        "formula",
+        {
+            "id": "s1",
+            "title": "Tính cột Phụ cấp bằng hàm VLOOKUP",
+            "blocks": [
+                {"id": "b1", "kind": "task", "text": "Tính cột Phụ cấp."},
+                {
+                    "id": "b2",
+                    "kind": "formula",
+                    "range": "E4",
+                    "function": "VLOOKUP",
+                    "arguments": [
+                        {"range": "C4"},
+                        {"range": "$H$4:$I$6", "absolute": True},
+                        {"value": 2},
+                        {"value": False},
+                    ],
+                    "argument_notes": {"C4": "cột Chức vụ"},
+                },
+                {"id": "b3", "kind": "fill", "from": "E4", "range": "E5:E9"},
+            ],
+        },
+    )
+
+
+def test_formula_steps_show_the_ai_the_typing_sub_steps_and_parameters():
+    prompt = user_prompt("Bảng lương", None, "Bang_luong", [lookup_step()], [lookup_step()])
+    (detail,) = json.loads(prompt.split("\n", 1)[1])["buoc_can_viet"]
+    (formula,) = detail["cong_thuc"]
+    assert formula["mau"] == "=VLOOKUP(C4,$H$4:$I$6,2,FALSE)"
+    assert formula["cac_buoc_go"][:3] == ["Chọn ô E4", "Gõ =VLOOKUP(", "Bấm vào ô C4"]
+    assert formula["ham"][0].startswith("VLOOKUP(") and "lookup_value" in formula["ham"][0]
+    assert formula["tham_so"] == [
+        {"tham_so": "C4", "y_nghia_hien_tai": "cột Chức vụ"},
+        {"tham_so": "$H$4:$I$6"},
+        {"tham_so": "2"},
+        {"tham_so": "FALSE"},
+    ]
+    # Công thức không có hàm (=C4*D4) vẫn có các bước gõ, danh mục hàm rỗng
+    plain = json.loads(user_prompt("B", None, "S", [], [step("s2", "x")]).split("\n", 1)[1])
+    assert plain["buoc_can_viet"][0]["cong_thuc"][0]["ham"] == []
+
+
+def test_ai_argument_meanings_go_into_the_formula_block_and_bad_ones_are_reported():
+    meanings = [
+        {"argument": "C4", "meaning": "chức vụ của nhân viên dòng này"},
+        {"argument": "h4:i6", "meaning": "bảng phụ cấp theo chức vụ"},  # viết khác vẫn khớp $H$4:$I$6
+        {"argument": "FALSE", "meaning": "tìm khớp chính xác ở Z99"},  # ô ngoài bước
+        {"argument": "B7", "meaning": "không có"},
+        {"argument": "2", "meaning": "   "},
+    ]
+    (written,), report = apply_writing([lookup_step()], answer(arguments=meanings))  # type: ignore[arg-type]
+    block = written.step["blocks"][1]
+    assert block["argument_notes"] == {
+        "C4": "chức vụ của nhân viên dòng này",
+        "$H$4:$I$6": "bảng phụ cấp theo chức vụ",
+    }
+    assert [note.split(": ", 1)[1] for note in report.notes] == [
+        "ý nghĩa tham số FALSE nhắc tới ô ngoài vùng của bước (Z99), giữ lời gợi ý.",
+        "tham số B7 không có trong công thức, bỏ qua.",
+        "ý nghĩa tham số 2 trống, giữ lời gợi ý.",
+    ]
+    assert lookup_step().step["blocks"][1]["argument_notes"] == {"C4": "cột Chức vụ"}  # bước gốc giữ nguyên

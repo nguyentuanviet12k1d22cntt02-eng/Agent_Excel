@@ -305,6 +305,17 @@
               "pattern": "^=.+",
               "maxLength": 500
             },
+            "stepwise": {
+              "description": "Dẫn từng bước nhỏ lúc học viên gõ (gõ =SUM(, bôi vùng, dấu phân cách, đóng ngoặc, Enter) theo chữ trên thanh công thức. Mặc định true; false thì chỉ khoanh ô và hiện cả câu lời dẫn.",
+              "type": "boolean"
+            },
+            "notes": {
+              "description": "Ý nghĩa tham số trong bảng, theo tham số như viết trong formula (\"B2\", \"$H$2:$I$10\", \">=5\"): Desktop ghép vào bước nhỏ gõ tham số đó, ví dụ \"Bấm vào ô B2 — mã hàng cần tra\".",
+              "type": "object",
+              "maxProperties": 30,
+              "propertyNames": { "maxLength": 120 },
+              "additionalProperties": { "type": "string", "minLength": 1, "maxLength": 120 }
+            },
             "text": { "$ref": "#/$defs/message" }
           }
         },

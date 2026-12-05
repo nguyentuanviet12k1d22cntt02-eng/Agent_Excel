@@ -227,3 +227,58 @@ test("IF lồng AND: chọn hàm con, nhập biểu thức, gợi ý cấp 4 tá
   expect(criterionIssues(criteria[0] as never)).toEqual([]); // hợp lệ theo lược đồ v1 ngay trên Web
   expect(summarizeCriterion(criteria[0] as never)).toContain('IF(AND(B2>=5, C2>=5), "Đạt", "Chưa đạt")');
 });
+
+test("dẫn từng bước khi gõ: mặc định bật, tắt thì ghi stepwise=false, bật lại thì bỏ trường", async () => {
+  const node: FormulaNode = {
+    id: "b000001",
+    kind: "formula",
+    sheet: "",
+    range: "F9",
+    label: "",
+    fn: "SUM",
+    args: [{ range: "C9:E9" }],
+    raw: "",
+    instruction: "",
+  };
+  const { latest } = setupFormula(node);
+  const user = userEvent.setup();
+  const box = screen.getByRole("checkbox", { name: /Dẫn từng bước khi gõ trên Excel \(gõ =SUM\(/ });
+  expect(box).toBeChecked();
+  await user.click(box);
+  expect(latest().stepwise).toBe(false);
+  expect(blocksOfNodes([latest()])[0]).toMatchObject({ kind: "formula", stepwise: false });
+  await user.click(box);
+  expect("stepwise" in latest()).toBe(false);
+  expect(blocksOfNodes([latest()])[0]).not.toHaveProperty("stepwise");
+});
+
+test("ý nghĩa tham số: AI/phần gợi ý viết sẵn, giảng viên sửa, thêm cho vùng; lời trống không lưu", async () => {
+  const step: AuthoringStep = {
+    id: "s",
+    blocks: [
+      {
+        id: "b000001",
+        kind: "formula",
+        range: "E4",
+        function: "VLOOKUP",
+        arguments: [{ range: "C4" }, { range: "$H$4:$I$6", absolute: true }, { value: 2 }, { value: false }],
+        argument_notes: { C4: "cột Chức vụ" },
+      },
+    ],
+  };
+  const [node] = nodesOfStep(step) as FormulaNode[];
+  expect(blocksOfNodes([node!])).toEqual(step.blocks); // chuyển qua lại giữ nguyên
+  const { latest } = setupFormula(node!);
+  const user = userEvent.setup();
+  const chuc = screen.getByRole("textbox", { name: "Ý nghĩa tham số C4" });
+  expect(chuc).toHaveValue("cột Chức vụ");
+  await user.clear(chuc);
+  await user.type(chuc, "chức vụ cần tra");
+  await user.type(screen.getByRole("textbox", { name: "Ý nghĩa tham số $H$4:$I$6" }), "bảng phụ cấp");
+  expect(screen.getByRole("textbox", { name: "Ý nghĩa tham số FALSE" })).toHaveValue("");
+  expect(blocksOfNodes([latest()])[0]).toMatchObject({
+    argument_notes: { C4: "chức vụ cần tra", "$H$4:$I$6": "bảng phụ cấp" },
+  });
+  await user.click(screen.getByRole("checkbox", { name: /Dẫn từng bước khi gõ/ }));
+  expect(screen.queryByRole("textbox", { name: "Ý nghĩa tham số C4" })).toBeNull(); // tắt dẫn thì ẩn
+});

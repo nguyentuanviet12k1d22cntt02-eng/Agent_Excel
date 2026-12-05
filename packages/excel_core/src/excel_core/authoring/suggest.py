@@ -37,6 +37,7 @@ from excel_core.checks import CheckContext, CheckStatus, run_check
 from excel_core.checks.formula_uses_function import AGGREGATE_FUNCTIONS
 from excel_core.diff import LAYOUT_KINDS, Change, ChangeKind, WorkbookDiff, diff_workbooks
 from excel_core.diff.workbook_diff import read_pair
+from excel_core.formula_steps import formula_arguments
 from excel_core.script.cross_reference import COMMAND_ONLY_CHECKS
 from excel_core.script.suggestions import suggest_checks
 from excel_core.snapshot import SheetSnapshot, SnapshotMissingError, WorkbookSnapshot
@@ -427,8 +428,13 @@ def _column_label(
     # Ô ngay trên cũng là ô học viên làm (khác giữa đề và đáp án) thì chưa phải tiêu đề: tìm tiếp lên trên
     while row > 1 and starter is not None and _changed(starter, solution, sheet, area, row):
         row -= 1
-    names = [_header(solution, sheet, col, row) for col in range(area.min_col, area.max_col + 1)]
-    if not all(names):
+    return _columns_label(
+        [_header(solution, sheet, col, row) for col in range(area.min_col, area.max_col + 1)]
+    )
+
+
+def _columns_label(names: list[str]) -> str:
+    if not names or not all(names):
         return ""
     if len(names) == 1:
         name = names[0]
@@ -542,7 +548,9 @@ def _ranged_steps(
     for change, checks in items:
         by_range.setdefault(change.range or "A1", []).append((change, checks))
     groups = list(by_range.items()) if task == Task.LAYOUT else _merge_columns(list(by_range.items()))
-    units = [_unit(task, sheet, address, members, starter, solution) for address, members in groups]
+    units = _merges_first(
+        [_unit(task, sheet, address, members, starter, solution) for address, members in groups]
+    )
     kinds: dict[str, list[_Unit]] = {}
     for unit in units:
         kinds.setdefault(_category(unit.checks) if task == Task.TYPE else "", []).append(unit)
@@ -559,6 +567,31 @@ def _ranged_steps(
                 step["feedback"] = feedback
             out.append(([change for unit in part for change in unit.changes], step))
     return out
+
+
+def _merges_first(units: list[_Unit]) -> list[_Unit]:
+    """Vùng gộp ô đứng trước mọi vùng khác chồng lên nó. Excel gộp ô thì xóa viền đã kẻ trên từng ô của vùng
+    (cả khi bấm Merge & Center trên Ribbon): bài 14 bảng chấm công kẻ viền B10, C10:I10 ở bước 32 rồi gộp
+    B10:J10 ở bước 33 thì học viên làm đúng lời dẫn vẫn mất viền, bị kéo về bước 32. Thứ tự khác giữ."""
+    out: list[_Unit] = []
+    for unit in units:
+        area = _parsed(unit.address)
+        if area is None or not any(change.kind == ChangeKind.MERGED for change in unit.changes):
+            out.append(unit)
+            continue
+        at = next(
+            (i for i, other in enumerate(out) if (seen := _parsed(other.address)) and seen.intersects(area)),
+            len(out),
+        )
+        out.insert(at, unit)
+    return out
+
+
+def _parsed(address: str) -> CellRange | None:
+    try:
+        return parse_range(address)
+    except AddressError:
+        return None
 
 
 def _merge_columns[T](groups: list[tuple[str, list[T]]]) -> list[tuple[str, list[T]]]:
@@ -780,8 +813,22 @@ def _layout_actions(changes: list[Change]) -> list[Json]:
 
 
 def _feedback(task: Task, sheet: str | None, units: list[_Unit], solution: WorkbookSnapshot) -> list[Json]:
-    """Phản hồi theo mã lỗi cho lỗi hay gặp của bài nhập liệu: lỡ gõ trước khi định dạng, mất số 0 đầu, ngày
-    gõ sai thứ tự ngày/tháng của máy."""
+    """Phản hồi theo mã lỗi cho lỗi hay gặp: lỡ gõ trước khi định dạng, mất số 0 đầu, ngày gõ sai thứ tự
+    ngày/tháng của máy, thiếu hay sai nét đường viền."""
+    if task == Task.FORMAT and any(check["type"] == "border" for unit in units for check in unit.checks):
+        # Không có phản hồi thì học viên chỉ thấy "chưa đạt" mà không biết còn thiếu đường viền
+        return [
+            {
+                "code": "missing_border",
+                "message": "Còn thiếu đường viền như đáp án ở các ô được báo: chọn lại vùng rồi kẻ viền (thẻ"
+                " Home, nút Borders).",
+            },
+            {
+                "code": "wrong_border_style",
+                "message": "Đường viền chưa đúng kiểu nét như đáp án: chọn lại vùng, mở Format Cells, thẻ"
+                " Border, chọn đúng kiểu nét rồi kẻ lại.",
+            },
+        ]
     if task == Task.TYPE:
         return [
             {
@@ -888,9 +935,11 @@ def _formula_step(ids: _Ids, change: Change, checks: list[Json], solution: Workb
     if formula and (area.size == 1 or copied):
         first_label = {"label": f"ô đầu {label}"} if label and copied else {}
         fields = formula_fields(formula)
+        notes = _argument_notes(solution, change.sheet, area, formula) if label else {}
         blocks.append(
             {"id": ids.block(), "kind": "formula", "sheet": change.sheet, "range": first, **first_label}
             | fields
+            | ({"argument_notes": notes} if notes else {})
         )
     else:
         blocks.append(_range_block(ids, change.sheet, address, label))
@@ -907,6 +956,29 @@ def _formula_step(ids: _Ids, change: Change, checks: list[Json], solution: Workb
     if feedback:
         step["feedback"] = feedback
     return step
+
+
+def _argument_notes(solution: WorkbookSnapshot, sheet: str, area: CellRange, formula: str) -> Json:
+    """Ý nghĩa tham số theo tiêu đề cột (T7.7): ô, vùng cùng dòng với vùng nhận công thức lấy tiêu đề ở dòng
+    tiêu đề của vùng đó ("C4" → "cột Đơn giá", "C9:E9" → "cột Số lượng đến Phí"). Tham số cố định bằng $ (bảng
+    tra, ô hằng số) hay ở dòng khác thì không đoán: AI soạn hay giảng viên viết thêm."""
+    notes: Json = {}
+    for argument in formula_arguments(formula):
+        if "!" in argument or "$" in argument:
+            continue
+        try:
+            ref = parse_range(argument.replace("$", ""))
+        except AddressError:
+            continue  # giá trị gõ thẳng (2, ">=5"...)
+        if not area.min_row <= ref.min_row <= ref.max_row <= area.max_row:
+            continue
+        names = [
+            _header(solution, sheet, col, area.min_row - 1) for col in range(ref.min_col, ref.max_col + 1)
+        ]
+        label = _columns_label(names)
+        if label:
+            notes[argument] = label
+    return notes
 
 
 def _formula_feedback(criteria: list[Json], name: str | None, formula: str) -> list[Json]:

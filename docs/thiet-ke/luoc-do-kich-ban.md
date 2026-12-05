@@ -97,6 +97,28 @@ Desktop không chỉ về trang của bước khi học viên đang đứng ở 
 kiện `sheet_exists` của bước có `name_pattern` khớp tên trang đó, nếu không gia sư dẫn thêm trang mà không bao
 giờ xác nhận được bước.
 
+`enter_formula {range, formula, stepwise?, text}`: học viên gõ công thức vào ô `range`. Với `stepwise` (mặc
+định true, T7.7), Desktop tách mẫu công thức thành các bước nhỏ:
+
+- chọn ô;
+- gõ `=SUM(`;
+- bôi đen vùng (ô tham chiếu thì bấm vào ô; cần `$` thì nhắc bấm F4);
+- gõ dấu phân cách theo máy học viên;
+- gõ giá trị hay điều kiện;
+- mở và đóng hàm con;
+- đóng ngoặc;
+- Enter, hoặc Ctrl+Enter khi `range` là vùng nhiều ô.
+
+Desktop đọc thanh công thức qua UIA để biết học viên đang ở bước nhỏ nào, rồi khoanh đúng chỗ của bước đó (vùng
+cần bôi đen hoặc ô nhận công thức). Cửa sổ gia sư liệt kê các bước nhỏ dưới thao tác. Lúc học viên đang gõ,
+Excel từ chối lệnh COM, nên vị trí các ô và vùng được đọc trước, lúc Excel rảnh. `stepwise: false` thì chỉ khoanh
+ô và hiện cả câu `text`.
+
+`notes` (tùy chọn) ghi ý nghĩa của từng tham số trong bảng, theo tham số như viết trong `formula`, ví dụ
+`{"C4": "chức vụ cần tra", "$H$4:$I$6": "bảng phụ cấp"}`. Desktop ghép lời này vào bước nhỏ gõ tham số đó:
+"Bấm vào ô C4 — chức vụ cần tra". Khi so khớp, Desktop bỏ qua dấu `$` và không phân biệt hoa thường. Lời
+này do phần gợi ý điền sẵn (tên cột theo tiêu đề), rồi AI soạn lại hoặc giảng viên sửa.
+
 `dialog {dialog, tab?, control?, text}` (GĐ6): thao tác trong hộp thoại Excel đang mở. `dialog`, `tab`, `control`
 là mã trong danh mục [`excel_core/data/dialogs.json`](../../packages/excel_core/src/excel_core/data/dialogs.json)
 (ví dụ `FormatCells` / `number` / `category_currency`); bỏ `tab` thì lấy tab của điều khiển trong danh mục, bỏ

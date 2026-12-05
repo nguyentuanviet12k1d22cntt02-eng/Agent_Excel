@@ -706,6 +706,18 @@ def test_authored_b22_guides_formulas_reads_typing_and_grades_on_excel(isolated_
         import uiautomation as auto
 
         auto.ControlFromHandle(grid).SetFocus()
+        # T7.7: gõ dở "=SUM(" thì Excel bận (đang sửa ô), khung chuyển sang vùng cần bôi đen
+        for ch in "=SUM(":
+            win32api.PostMessage(grid, win32con.WM_CHAR, ord(ch), 0)
+        deadline = time.monotonic() + 5
+        while time.monotonic() < deadline and not (link.formula_bar_text() or "").endswith("("):
+            time.sleep(0.05)
+        assert link.is_busy()
+        (mark,) = watcher._guide_marks(link, guide, True)
+        assert mark.label.startswith("1/1 · 3/5. Bôi đen vùng C9:E9")
+        assert mark.rect == watcher._formula_cache.rects["C9:E9"]  # type: ignore[union-attr]
+        win32api.PostMessage(grid, win32con.WM_KEYDOWN, win32con.VK_ESCAPE, 0)
+        time.sleep(0.5)
         for ch in f"=SUM(C9:D9{separator}":
             win32api.PostMessage(grid, win32con.WM_CHAR, ord(ch), 0)
         deadline = time.monotonic() + 5

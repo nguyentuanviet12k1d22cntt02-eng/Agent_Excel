@@ -100,6 +100,10 @@ export interface FormulaNode {
   raw: string;
   instruction: string;
   inTargets?: boolean;
+  /** false: Desktop không dẫn từng bước nhỏ lúc gõ (mặc định dẫn: gõ =SUM(, bôi vùng, dấu phân cách…). */
+  stepwise?: boolean;
+  /** Ý nghĩa tham số trong bảng (tham số như viết trong công thức → lời), hiện cạnh bước nhỏ gõ tham số đó. */
+  argumentNotes?: Record<string, string>;
 }
 
 /** Sao chép công thức từ ô nguồn sang vùng đích (thao tác `fill`). */

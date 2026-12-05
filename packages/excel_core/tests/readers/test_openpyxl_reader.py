@@ -266,3 +266,19 @@ def test_content_range_keeps_used_range_of_ordinary_sheets():
     ws["H40"].fill = PatternFill("solid", fgColor="FFFF00")
     ws["J50"].font = Font(bold=True)  # ít ô: không có "nền" nào, giữ đúng vùng đang dùng
     assert content_range(ws) == used_range(ws) == "A1:J50"
+
+
+def test_sheet_named_with_other_letter_case_is_the_same_sheet(tmp_path: Path):
+    """Excel không phân biệt hoa thường tên trang: học viên đặt tab "bài 01" vẫn là trang "Bài 01" của kịch
+    bản (bài 14: tạo 4 trang "Bài làm - Bảng báo giá"… rồi định dạng, nhập liệu trên đó)."""
+    path = tmp_path / "hoa-thuong.xlsx"
+    wb = openpyxl.Workbook()
+    wb.active.title = "bài làm - bảng báo giá"  # type: ignore[union-attr]
+    wb.active["B2"] = 7  # type: ignore[index]
+    wb.save(path)
+    wanted = "Bài làm - Bảng Báo Giá"
+    snapshot = read_workbook(path, ReadRequest((RangeRequest(wanted, "B2", CELL_GROUPS),)))
+    assert snapshot.has_sheet(wanted) and snapshot.has_sheet(" BÀI LÀM - BẢNG BÁO GIÁ ")
+    assert snapshot.sheet(wanted).cell("B2").value == 7
+    assert snapshot.sheet("bài làm - bảng báo giá").cell("B2").value == 7
+    assert not snapshot.has_sheet("Bảng Báo Giá")

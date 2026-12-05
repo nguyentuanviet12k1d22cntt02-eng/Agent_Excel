@@ -85,6 +85,8 @@ export type Block =
       formula?: string;
       instruction?: string;
       in_targets?: boolean;
+      stepwise?: boolean;
+      argument_notes?: Record<string, string>;
     }
   | {
       id: string;
@@ -357,6 +359,10 @@ export function nodesOfStep(step: AuthoringStep): StepContentNode[] {
           raw: block.formula ?? "",
           instruction: block.instruction ?? "",
           ...(block.in_targets !== undefined ? { inTargets: block.in_targets } : {}),
+          ...(block.stepwise === false ? { stepwise: false } : {}),
+          ...(block.argument_notes && Object.keys(block.argument_notes).length > 0
+            ? { argumentNotes: { ...block.argument_notes } }
+            : {}),
         } satisfies FormulaNode;
       case "fill":
         return {
@@ -503,6 +509,8 @@ export function blocksOfNodes(nodes: StepContentNode[]): Block[] {
           ...(node.fn ? { function: node.fn, arguments: node.args } : { formula: node.raw }),
           ...opt("instruction", node.instruction),
           ...opt("in_targets", node.inTargets),
+          ...(node.stepwise === false ? { stepwise: false } : {}),
+          ...notesField(node.argumentNotes),
         };
       case "fill":
         return {
@@ -979,4 +987,12 @@ export function operationSequence(
     }
   });
   return { operations, index };
+}
+
+/** Ý nghĩa tham số khác trống (lời trống coi như chưa viết). */
+function notesField(notes: Record<string, string> | undefined): { argument_notes?: Record<string, string> } {
+  const kept = Object.entries(notes ?? {})
+    .map(([key, text]) => [key, text.trim()] as const)
+    .filter(([, text]) => text);
+  return kept.length > 0 ? { argument_notes: Object.fromEntries(kept) } : {};
 }

@@ -4,7 +4,7 @@ Hai bộ đọc (openpyxl, COM) cùng trả ra các kiểu này, đã chuẩn h�
 Mọi lớp đều bất biến (`frozen`). Các trường kiểu `Mapping` là `dict` thường: không sửa sau khi tạo.
 """
 
-from collections.abc import Iterator, Mapping
+from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Literal
@@ -26,6 +26,20 @@ NumberCategory = Literal[
     "fraction",
     "custom",
 ]
+
+
+def same_sheet(left: str, right: str) -> bool:
+    """Excel coi tên trang tính không phân biệt hoa thường: "Bảng báo giá" và "Bảng Báo Giá" là một trang
+    (không đặt được hai tab như vậy). Học viên tự đặt tên tab hay gõ khác hoa thường với kịch bản."""
+    return left.strip().casefold() == right.strip().casefold()
+
+
+def find_sheet(names: Iterable[str], wanted: str) -> str | None:
+    """Tên thật của trang `wanted` trong workbook: đúng từng chữ trước, rồi tới khác hoa thường."""
+    names = list(names)
+    if wanted in names:
+        return wanted
+    return next((name for name in names if same_sheet(name, wanted)), None)
 
 
 class SnapshotMissingError(LookupError):
@@ -216,12 +230,13 @@ class WorkbookSnapshot:
     sheets: Mapping[str, SheetSnapshot]  # chỉ các sheet có trong yêu cầu đọc
 
     def sheet(self, name: str) -> SheetSnapshot:
-        try:
-            return self.sheets[name]
-        except KeyError:
-            if name not in self.sheet_names:
-                raise SheetNotFoundError(f"Workbook không có sheet {name!r}") from None
-            raise SnapshotMissingError(f"Sheet {name!r} chưa được đọc") from None
+        """Trang đã đọc theo tên trong kịch bản; khác hoa thường với tên tab vẫn là trang đó (như Excel)."""
+        found = find_sheet(self.sheets, name)
+        if found is not None:
+            return self.sheets[found]
+        if not self.has_sheet(name):
+            raise SheetNotFoundError(f"Workbook không có sheet {name!r}")
+        raise SnapshotMissingError(f"Sheet {name!r} chưa được đọc")
 
     def has_sheet(self, name: str) -> bool:
-        return name in self.sheet_names
+        return find_sheet(self.sheet_names, name) is not None

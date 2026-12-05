@@ -105,6 +105,13 @@ def test_formula_steps_enter_once_then_copy_with_level_1_2_checks():
     formula, fill, verify = first["blocks"][1:]
     assert (formula["range"], formula["function"]) == ("E4", "VLOOKUP")
     assert formula["arguments"][1] == {"range": "$H$4:$I$6", "absolute": True}
+    # Ý nghĩa tham số theo tiêu đề cột cùng dòng; bảng tra cố định $ để AI/giảng viên giải thích
+    assert formula["argument_notes"] == {"C4": "cột Chức vụ"}
+    sums = [block for s in steps[1:] for block in s.step["blocks"] if block["kind"] == "formula"]
+    assert [block["argument_notes"] for block in sums] == [
+        {"D4:E4": "cột Lương CB và Phụ cấp"},
+        {"F4": "cột Tổng"},
+    ]
     assert (fill["from"], fill["range"]) == ("E4", "E5:E9")
     types = [criterion["type"] for criterion in verify["criteria"]]
     assert types == ["is_formula", "value_equals", "formula_uses_function", "formula_consistent"]
@@ -207,6 +214,10 @@ def test_ranges_after_a_command_only_range_stay_out_of_the_flow():
     blocks = steps[-1].step["blocks"]
     assert [b["kind"] for b in blocks] == ["task", "range", "range", "verify"]
     assert "in_guide" not in blocks[1] and blocks[2]["in_guide"] is False
+    # Thiếu viền: học viên được báo thiếu gì và cách kẻ, không chỉ "chưa đạt"
+    feedback = {item["code"]: item["message"] for item in steps[-1].step["feedback"]}
+    assert list(feedback) == ["missing_border", "wrong_border_style"]
+    assert "nút Borders" in feedback["missing_border"]
 
 
 def test_data_ranges_are_guided_one_by_one_with_red_flags():
@@ -435,3 +446,23 @@ def test_hidden_columns_are_suggested_when_the_table_does_not_start_at_a1(tmp_pa
     assert step.step["title"] == "Ẩn, hiện dòng/cột"
     assert [check["type"] for check in step.step["blocks"][-1]["criteria"]] == ["row_col_hidden"]
     assert step.step["blocks"][0]["text"] == "Ẩn cột D."  # một cột ghi "D", không ghi "D:D"
+
+
+def test_merges_come_before_other_ranges_they_overlap():
+    """Excel gộp ô thì xóa viền đã kẻ trên từng ô của vùng (cả nút Merge & Center): vùng gộp phải làm trước
+    vùng kẻ viền chồng lên nó (bài 14 bảng chấm công: B10, C10:I10 rồi mới gộp B10:J10)."""
+    from excel_core.authoring.suggest import _merges_first, _Unit
+    from excel_core.diff import Change, ChangeKind
+
+    def unit(address: str, kind: ChangeKind) -> _Unit:
+        return _Unit(address, address, "", [Change("S", kind, address, "", "")], [], [], "")
+
+    units = [
+        unit("B3:B9", ChangeKind.BORDER),
+        unit("B10", ChangeKind.BORDER),
+        unit("C10:I10", ChangeKind.BORDER),
+        unit("L5", ChangeKind.FONT),
+        unit("B10:J10", ChangeKind.MERGED),
+        unit("X1:Y1", ChangeKind.MERGED),  # không chồng vùng nào: giữ chỗ
+    ]
+    assert [u.address for u in _merges_first(units)] == ["B3:B9", "B10:J10", "B10", "C10:I10", "L5", "X1:Y1"]

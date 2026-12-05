@@ -55,6 +55,9 @@ class GuideItem:
     method: str | None = None  # fill: fill_handle | copy_paste
     dialog: str | None = None  # dialog: mã hộp thoại trong danh mục (FormatCells…)
     dialog_tab: str | None = None  # dialog: mã tab trong hộp thoại (lấy theo danh mục khi kịch bản bỏ trống)
+    stepwise: bool = True  # enter_formula: dẫn từng bước nhỏ lúc gõ (gõ =SUM(, bôi vùng, dấu phân cách…)
+    # enter_formula: ý nghĩa tham số (tham số theo dấu phân cách của máy → lời), ghép vào bước nhỏ gõ tham số
+    notes: tuple[tuple[str, str], ...] = ()
 
 
 @dataclass(frozen=True)
@@ -98,6 +101,16 @@ def parse_guide(step: Mapping[str, Any] | None, separator: str = ",") -> tuple[G
     return tuple(_parse_item(index, item, separator) for index, item in enumerate(step.get("guide", ())))
 
 
+def _notes(value: Any, separator: str) -> tuple[tuple[str, str], ...]:
+    if not isinstance(value, Mapping):
+        return ()
+    return tuple(
+        (local_formula(key, separator), text.strip())
+        for key, text in value.items()
+        if isinstance(key, str) and isinstance(text, str) and text.strip()
+    )
+
+
 def _parse_item(index: int, item: Any, separator: str = ",") -> GuideItem:
     problem = _item_problem(item)
     if problem is None:
@@ -118,6 +131,8 @@ def _parse_item(index: int, item: Any, separator: str = ",") -> GuideItem:
             formula=formula,
             source=item.get("from"),
             method=item.get("method", "fill_handle") if item["action"] == "fill" else None,
+            stepwise=item.get("stepwise", True) is not False,
+            notes=_notes(item.get("notes"), separator),
             **_dialog_fields(item),
         )
     logger.warning("Bỏ qua thao tác guide[%d]: %s", index, problem)
