@@ -43,16 +43,49 @@ gợi ý và công cụ chạy thử đã được gỡ để xây dựng lại.
 
 **Chưa có (làm tiếp ở GĐ7):** chế độ học viên tự nhận bài theo mã nhúng trong file (T7.4), gợi ý tự đưa theo tín hiệu và luật thích ứng (T7.5), mascot (T7.8), nhật ký và đồng bộ tiến độ (T7.9), đóng gói `.exe` (T7.10).
 
+## Ghi thao tác để soạn bước (T6.13)
+
+Soạn quy trình bằng cách làm mẫu trên file đề thay vì khai báo từng khối trên Web. Trên trang soạn của Web,
+bấm **Ghi thao tác trên Excel** để lấy lệnh (cần id bài tập):
+
+```powershell
+.venv\Scripts\python -m tutor_desktop --record <id-bài-tập>
+```
+
+1. Đăng nhập bằng tài khoản giảng viên. App tải file đề gốc về thư mục `ghi-thao-tac` của app, mở một bản làm
+   việc trong Excel và hiện cửa sổ ghi (luôn nằm trên).
+2. Làm bước đầu tiên bằng chuột. Cửa sổ ghi hiện từng thao tác nhận ra:
+   - bôi vùng, nhập/sửa ô, sao chép, chuyển và thêm trang tính: sự kiện COM của Excel (đúng thứ tự Excel làm);
+   - bấm nút Ribbon, mục menu (cả menu chuột phải), tab và điều khiển trong hộp thoại: khi nút chuột trái
+     được nhấn trên cửa sổ Excel, app đọc phần tử UIA dưới chuột rồi tra `ribbon_catalog.json`, `dialogs.json`;
+     thứ chưa có trong danh mục vẫn hiện (ghi chú “không vào luồng dẫn”);
+   - gộp cho dễ đọc: bôi lại vùng khác chỉ giữ vùng cuối, ô tự nhảy sau Enter khi đang nhập không thành thao
+     tác chọn, nhập liền nhiều ô thành một vùng, bấm Cancel trong hộp thoại thì bỏ các thao tác trong hộp thoại đó.
+   Bấm nhầm thì chọn thao tác rồi **Xóa thao tác đã chọn** (file không đổi theo: muốn bỏ thì Ctrl+Z trong Excel).
+3. **Ghi nhận bước**: app lưu bản sao trạng thái file (`SaveCopyAs`) rồi dựng bước bằng
+   `excel_core.authoring.record.build_step`: khối Chọn vùng / Chức năng / Hộp thoại theo đúng thao tác; công thức
+   gõ ở ô đầu rồi kéo sao chép thành khối Nhập công thức + Sao chép; điều kiện chấm và phản hồi theo mã lỗi lấy
+   từ phần gợi ý so trạng thái trước và sau bước; Red Flag trước mỗi vùng mới kiểm vùng làm trước đó.
+4. Xem lại: sửa tên bước, lời yêu cầu; xem các khối, số điều kiện, thay đổi chưa soạn được (chèn/xóa dòng cột…).
+   **Lưu bước vào bản soạn**: app đọc bản đang soạn mới nhất, thêm bước vào cuối nhóm trang tính của nó (chưa có
+   bản thì tạo mới), lưu qua `PUT /exercises/{id}/script-draft`. Bước sau so với trạng thái vừa lưu.
+5. Ghi xong, trên Web bấm **Ghi xong: tải bản mới nhất** để thấy các bước mới; chỉnh tiếp hoặc “Soạn bằng AI”.
+
+Giới hạn: phím tắt (Ctrl+B, Ctrl+1…) và thao tác bằng bàn phím trên Ribbon không thành thao tác dẫn (kết quả
+vẫn có trong điều kiện chấm); thao tác cấu trúc (chèn/xóa dòng cột) chưa dựng thành khối Thao tác cấu trúc.
+
 ## Bố cục
 
 | Thư mục | Đã có |
 |---|---|
-| `api_client/client.py` | Đăng nhập, tự làm mới token, gói chạy thử, tải file đề gốc |
+| `api_client/client.py` | Đăng nhập, tự làm mới token, gói chạy thử, tải file đề gốc, đọc và lưu bản đang soạn |
 | `monitor/excel_link.py` | Mở file trong Excel, đọc snapshot (`excel_core.readers.com_reader`), thử lại khi Excel bận, tọa độ ô (COM hoặc UIA tùy DPI) và nút Ribbon (UIA, `idMso`) |
 | `monitor/watcher.py` | Luồng giám sát (QThread, COM STA): sự kiện SheetChange/in, đọc định kỳ, tính khung chỉ dẫn; giao diện nhận qua signal |
 | `agent/preview_session.py` | Phiên chạy thử: bước hiện tại, chấm bằng `excel_core.checks`, tự chuyển bước, gợi ý từng cấp, phản hồi theo mã lỗi, báo lệch quy trình và lùi bước |
 | `agent/guide.py` | Chuỗi thao tác của bước: vùng chọn phủ đúng cột/dòng chưa, đang dẫn ở chỗ nào |
-| `ui/` | Đăng nhập, chọn kịch bản, cửa sổ gia sư, overlay mỗi màn hình một cửa sổ |
+| `monitor/action_recorder.py`, `monitor/click_probe.py` | Ghi thao tác để soạn bước (T6.13): luồng ghi sự kiện COM và chuột, nhận ra thứ vừa bấm qua UIA |
+| `agent/record_draft.py` | Chèn bước vừa ghi vào bản đang soạn (mã khối, mã bước không trùng) |
+| `ui/` | Đăng nhập, chọn kịch bản, cửa sổ gia sư, cửa sổ ghi thao tác, overlay mỗi màn hình một cửa sổ |
 
 ## Test
 

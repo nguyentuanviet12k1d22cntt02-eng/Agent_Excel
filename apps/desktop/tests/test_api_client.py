@@ -14,6 +14,7 @@ class FakeBackend:
         self.issued = 0
         self.expired = False
         self.requests: list[httpx.Request] = []
+        self.draft: dict | None = None
 
     def handler(self, request: httpx.Request) -> httpx.Response:
         self.requests.append(request)
@@ -36,6 +37,15 @@ class FakeBackend:
             return httpx.Response(200, content=b"PK-file-de")
         if path == "/scripts/v1/preview-runs" and request.method == "POST":
             return httpx.Response(201, json={"id": "r1", **json.loads(request.content)})
+        if path == "/exercises/e1/script-draft" and request.method == "GET":
+            assert request.url.params["as_authoring"] == "true"
+            return httpx.Response(200, content=json.dumps(self.draft).encode())
+        if path == "/exercises/e1/script-draft" and request.method == "PUT":
+            body = json.loads(request.content)
+            if self.draft is not None and body["expected_token"] != self.draft["edit_token"]:
+                return httpx.Response(409, json={"code": "script_draft_conflict", "message": "Bản đã đổi"})
+            self.draft = {"edit_token": f"t{self.issued}-{len(self.requests)}", "content": body["content"]}
+            return httpx.Response(200, content=json.dumps(self.draft).encode())
         if path == "/scripts/v1/preview-bundle":
             return httpx.Response(200, json={"version_id": "v1", "content": {}, "references": {}})
         return httpx.Response(404, json={"code": "not_found", "message": "Không tìm thấy"})
@@ -100,3 +110,15 @@ def test_record_preview_run_posts_the_payload():
     sent = backend.requests[-1]
     assert (sent.method, sent.url.path) == ("POST", "/api/v1/scripts/v1/preview-runs")
     assert json.loads(sent.content) == payload
+
+
+def test_script_draft_is_read_as_authoring_and_saved_with_the_token_read():
+    backend = FakeBackend()
+    api = client(backend)
+    api.login("gv@tdmu.edu.vn", "matkhau123")
+    assert api.script_draft("e1") is None
+    saved = api.save_script_draft("e1", None, {"format": "authoring/1"})
+    assert api.script_draft("e1") == saved
+    with pytest.raises(ApiError) as error:
+        api.save_script_draft("e1", "token-cu", {"format": "authoring/1"})
+    assert error.value.status == 409

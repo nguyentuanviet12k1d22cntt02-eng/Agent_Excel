@@ -17,9 +17,35 @@ class RibbonLocator:
     class_name: str | None
 
 
-def _load_locators() -> dict[str, RibbonLocator]:
+@dataclass(frozen=True)
+class RibbonCommand:
+    """Một lệnh của danh mục (dòng đầu tiên theo mã): loại, thẻ chứa, nút mở menu và nhãn hiển thị."""
+
+    id: str
+    kind: str
+    tab: str | None
+    parent: str | None
+    label: str  # tên tiếng Việt của trình soạn, không có thì tên tiếng Anh, không có nữa thì mã
+
+
+def _catalog() -> dict:
     path = files("excel_core").joinpath("data", "ribbon_catalog.json")
-    commands = json.loads(path.read_text(encoding="utf-8"))["controls"]
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def _load_commands() -> dict[str, RibbonCommand]:
+    catalog = _catalog()
+    names = catalog.get("names_vi", {})
+    commands: dict[str, RibbonCommand] = {}
+    for row in catalog["controls"]:
+        label = names.get(row["id"]) or row.get("name_en") or row["id"]
+        command = RibbonCommand(row["id"], row["kind"], row.get("tab"), row.get("parent"), label)
+        commands.setdefault(row["id"], command)
+    return commands
+
+
+def _load_locators() -> dict[str, RibbonLocator]:
+    commands = _catalog()["controls"]
     return {
         row["id"]: RibbonLocator(
             row["kind"],
@@ -36,6 +62,7 @@ def _load_locators() -> dict[str, RibbonLocator]:
 
 LOCATORS = _load_locators()
 MENU_ITEMS = {key: item for key, item in LOCATORS.items() if item.kind == "menu_item"}
+COMMANDS = _load_commands()
 
 
 def ribbon_locator(control: str, tab: str | None) -> RibbonLocator | None:

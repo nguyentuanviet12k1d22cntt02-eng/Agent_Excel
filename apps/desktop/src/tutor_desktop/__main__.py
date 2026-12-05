@@ -2,6 +2,7 @@ r"""Điểm khởi động Desktop gia sư.
 
     .venv\Scripts\python -m tutor_desktop                    chế độ chạy thử cho giảng viên
     .venv\Scripts\python -m tutor_desktop --version <id>     chạy thử thẳng một bản kịch bản (id trên Web)
+    .venv\Scripts\python -m tutor_desktop --record <id>      soạn bước bằng cách làm mẫu (id bài tập)
 
 Chạy thử: đăng nhập bằng tài khoản giảng viên, chọn bản kịch bản (kể cả nháp), app tải một bản sao file đề
 gốc, mở trong Excel đang chạy và hiện cửa sổ gia sư bên cạnh. Chế độ học viên (tự nhận bài, gợi ý theo tín
@@ -10,6 +11,7 @@ hiệu, gửi tiến độ) làm tiếp ở GĐ7.
 
 import argparse
 import logging
+import shutil
 import sys
 from datetime import datetime
 from pathlib import Path
@@ -23,10 +25,12 @@ from excel_core.script.self_check import procedure_sheets
 from excel_core.snapshot import PropertyGroup, RangeRequest, ReadRequest, WorkbookSnapshot
 from tutor_desktop.agent.preview_session import PreviewSession
 from tutor_desktop.api_client.client import ApiClient, ApiError
+from tutor_desktop.monitor.action_recorder import RecorderThread
 from tutor_desktop.monitor.watcher import ExcelWatcher
 from tutor_desktop.ui.dialogs import LoginDialog, PickerDialog
 from tutor_desktop.ui.overlay import OverlayManager
 from tutor_desktop.ui.preview_window import PreviewWindow
+from tutor_desktop.ui.record_window import RecordWindow
 
 APP_NAME = "Gia sư Excel"
 
@@ -91,6 +95,34 @@ def run_preview(app: QApplication, version_id: str | None) -> int:
     return app.exec()
 
 
+def run_record(app: QApplication, exercise_id: str) -> int:
+    """Ghi thao tác để soạn bước (T6.13): mở bản sao file đề, làm mẫu, mỗi bước lưu vào bản soạn."""
+    settings = QSettings("TDMU", "GiaSuExcel")
+    login = LoginDialog(settings)
+    if login.exec() != QDialog.DialogCode.Accepted or login.client is None:
+        return 0
+    client = login.client
+    folder = (
+        Path(QStandardPaths.writableLocation(QStandardPaths.StandardLocation.AppLocalDataLocation))
+        / "ghi-thao-tac"
+        / datetime.now().strftime("%Y%m%d-%H%M%S")
+    )
+    try:
+        exercise = client.exercise(exercise_id)
+        starter = client.download_original_starter(exercise_id, folder / f"{exercise['code']}-de.xlsx")
+    except ApiError as exc:
+        QMessageBox.critical(None, APP_NAME, f"Không tải được bài tập: {exc}")
+        return 1
+    # Excel mở bản làm việc; bản đề giữ nguyên làm trạng thái trước bước 1
+    working = folder / f"{exercise['code']}-dang-ghi.xlsx"
+    shutil.copyfile(starter, working)
+    recorder = RecorderThread(working)
+    window = RecordWindow(client, exercise, starter, recorder, folder)
+    window.show()
+    recorder.start()
+    return app.exec()
+
+
 def main(argv: list[str] | None = None) -> int:
     # Console Windows mặc định dùng cp1252, in tiếng Việt sẽ lỗi (quy-tac-code.md mục 2.2)
     for stream in (sys.stdout, sys.stderr):
@@ -99,9 +131,14 @@ def main(argv: list[str] | None = None) -> int:
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
     parser = argparse.ArgumentParser(prog="python -m tutor_desktop", description="Gia sư Excel trên Windows.")
     parser.add_argument("--version", dest="version_id", help="id bản kịch bản cần chạy thử (xem trên Web)")
+    parser.add_argument(
+        "--record", dest="exercise_id", help="id bài tập cần soạn bằng cách làm mẫu trên Excel (xem trên Web)"
+    )
     args = parser.parse_args(argv)
     app = QApplication(sys.argv[:1])
     app.setApplicationName(APP_NAME)
+    if args.exercise_id:
+        return run_record(app, args.exercise_id)
     return run_preview(app, args.version_id)
 
 

@@ -41,6 +41,7 @@ import {
 } from "./authoring";
 import { BlockCanvas } from "./BlockCanvas";
 import { EditStepDialog } from "./EditStepDialog";
+import { RecordInExcelDialog } from "./RecordInExcelDialog";
 import { RunInExcelDialog } from "./RunInExcelDialog";
 import {
   type AuthoringDraft,
@@ -201,6 +202,7 @@ function AuthoringEditor({ exercise, initial }: { exercise: Exercise; initial: A
   const [templateNotice, setTemplateNotice] = useState<string | null>(null);
   // Gợi ý bước từ đề và đáp án (GĐ9 bước 9.3)
   const [suggesting, setSuggesting] = useState(false);
+  const [recording, setRecording] = useState(false);
   // Sao chép từ bài khác, nhập/xuất JSON (GĐ9 bước 9.2): trang phiên bản chuyển sang kèm `state.transfer`
   const location = useLocation();
   const [transfer, setTransfer] = useState<TransferSource | null>(
@@ -564,6 +566,18 @@ function AuthoringEditor({ exercise, initial }: { exercise: Exercise; initial: A
             <button
               type="button"
               className="btn"
+              disabled={busy || status === "conflict"}
+              onClick={() => {
+                void sync.flush();
+                setRecording(true);
+              }}
+              title="Làm mẫu trên file đề bằng ứng dụng Desktop: mỗi bước ghi được thêm vào bản đang soạn"
+            >
+              Ghi thao tác trên Excel
+            </button>
+            <button
+              type="button"
+              className="btn"
               disabled={busy || noSteps}
               onClick={() => setTemplateDialog("save")}
               title="Lưu bước đang chọn hoặc cả bài thành mẫu để dùng lại ở bài khác"
@@ -861,6 +875,13 @@ function AuthoringEditor({ exercise, initial }: { exercise: Exercise; initial: A
           target={`nhóm trang tính “${groups[activeGroup]?.sheet ?? doc.exercise.sheet ?? exercise.sheet_name}”`}
           onApply={applyTemplate}
           onClose={() => setTemplateDialog(null)}
+        />
+      )}
+      {recording && (
+        <RecordInExcelDialog
+          exerciseId={exercise.id}
+          onReload={() => sync.reloadLatest().catch(setActionError)}
+          onClose={() => setRecording(false)}
         />
       )}
       {suggesting && (

@@ -768,6 +768,32 @@ test("mở hướng dẫn chạy thử bản kịch bản trên Desktop từ tra
   ).toBeInTheDocument();
 });
 
+test("ghi thao tác trên Excel: hiện lệnh mở Desktop, ghi xong tải các bước Desktop vừa lưu", async () => {
+  const { server } = setup();
+  renderApp(COMPOSE);
+  const diagram = await canvas();
+  const user = userEvent.setup();
+  await user.click(screen.getByRole("button", { name: "Ghi thao tác trên Excel" }));
+  const dialog = within(screen.getByRole("dialog", { name: "Ghi thao tác trên Excel" }));
+  expect(
+    dialog.getByText(String.raw`.venv\Scripts\python -m tutor_desktop --record ` + EXERCISE_ID),
+  ).toBeInTheDocument();
+  // Desktop lưu thẳng một bước mới lên máy chủ trong lúc trang soạn đang mở
+  const doc = structuredClone(server.doc as AuthoringDoc);
+  doc.groups[0]?.steps.push({
+    id: "ghi_1",
+    title: "Bước ghi trên Excel",
+    blocks: [{ id: "bghi001", kind: "task", text: "Định dạng tiêu đề." }],
+  });
+  server.doc = doc;
+  server.token = "token-desktop";
+  await user.click(dialog.getByRole("button", { name: "Ghi xong: tải bản mới nhất" }));
+  await waitFor(() =>
+    expect(screen.queryByRole("dialog", { name: "Ghi thao tác trên Excel" })).not.toBeInTheDocument(),
+  );
+  expect((await diagram.findAllByRole("button", { name: /Bước ghi trên Excel/ })).length).toBeGreaterThan(0);
+});
+
 test("sửa rồi trả về đúng nội dung đã lưu thì không gửi lại và báo đã lưu", async () => {
   const { server } = setup();
   renderApp(COMPOSE);

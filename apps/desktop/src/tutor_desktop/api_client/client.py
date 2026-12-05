@@ -100,6 +100,21 @@ class ApiClient:
         """Gửi kết quả một lần chạy thử (GĐ8 bước 8.3) để Web biết khối nào đã được kiểm trên Excel."""
         return self._send("POST", f"/scripts/{version_id}/preview-runs", json=dict(payload)).json()
 
+    # ------------------------------------------------------------ ghi thao tác để soạn bước (T6.13)
+    def exercise(self, exercise_id: str) -> Mapping[str, Any]:
+        return self.get(f"/exercises/{exercise_id}")
+
+    def script_draft(self, exercise_id: str) -> Mapping[str, Any] | None:
+        """Bản đang soạn của người đăng nhập (bản kiểu cũ chuyển sang tài liệu soạn); None khi chưa có."""
+        return self.get(f"/exercises/{exercise_id}/script-draft", as_authoring="true")
+
+    def save_script_draft(
+        self, exercise_id: str, expected_token: str | None, content: Mapping[str, Any]
+    ) -> Mapping[str, Any]:
+        """Lưu bản đang soạn; bản trên máy chủ đã đổi sau lần đọc (Web vừa lưu) thì ApiError 409."""
+        body = {"expected_token": expected_token, "content": dict(content)}
+        return self._send("PUT", f"/exercises/{exercise_id}/script-draft", json=body).json()
+
     def download_original_starter(self, exercise_id: str, target: Path) -> Path:
         response = self._send("GET", f"/exercises/{exercise_id}/original-starter-file")
         target.parent.mkdir(parents=True, exist_ok=True)
