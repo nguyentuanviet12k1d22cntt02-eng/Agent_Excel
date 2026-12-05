@@ -3,6 +3,9 @@
 import json
 from dataclasses import dataclass
 from importlib.resources import files
+from typing import Any
+
+type Json = dict[str, Any]
 
 
 @dataclass(frozen=True)
@@ -19,7 +22,7 @@ class RibbonLocator:
 
 @dataclass(frozen=True)
 class RibbonCommand:
-    """Một lệnh của danh mục (dòng đầu có thẻ theo mã): loại, thẻ chứa, nút mở menu và nhãn hiển thị."""
+    """Một lệnh của danh mục (dòng có vị trí dễ tìm nhất theo mã): loại, thẻ chứa, nút mở menu và nhãn."""
 
     id: str
     kind: str
@@ -36,14 +39,37 @@ def _catalog() -> dict:
 def _load_commands() -> dict[str, RibbonCommand]:
     catalog = _catalog()
     names = catalog.get("names_vi", {})
-    commands: dict[str, RibbonCommand] = {}
+    english = {row["id"]: row["name_en"] for row in reversed(catalog["controls"]) if row.get("name_en")}
+
+    def label(key: str) -> str:
+        found = names.get(key) or english.get(key)
+        if not found and key.endswith(DROPDOWN):
+            base = key.removesuffix(DROPDOWN)
+            found = f"Mũi tên menu {names[base]}" if base in names else None
+        return found or key
+
+    best: dict[str, tuple[int, Json]] = {}
     for row in catalog["controls"]:
-        label = names.get(row["id"]) or row.get("name_en") or row["id"]
-        command = RibbonCommand(row["id"], row["kind"], row.get("tab"), row.get("parent"), label)
-        known = commands.get(row["id"])
-        if known is None or (known.tab is None and command.tab is not None):
-            commands[row["id"]] = command  # ưu tiên dòng có thẻ (vị trí trên Ribbon mà Desktop tìm được)
-    return commands
+        rank = _place_rank(row)
+        if row["id"] not in best or rank > best[row["id"]][0]:
+            best[row["id"]] = (rank, row)
+    return {
+        key: RibbonCommand(key, row["kind"], row.get("tab"), row.get("parent"), label(key))
+        for key, (_, row) in best.items()
+    }
+
+
+DROPDOWN = "_Dropdown"
+
+
+def _place_rank(row: Json) -> int:
+    """Vị trí Desktop tìm được nút: thẻ Home trước, rồi thẻ thường, thẻ ngữ cảnh (chỉ hiện khi cần, như thẻ
+    Accessibility), cuối cùng dòng không ghi thẻ."""
+    if not row.get("tab"):
+        return 0
+    if row.get("context"):
+        return 1
+    return 3 if row["tab"] == "TabHome" else 2
 
 
 def _load_locators() -> dict[str, RibbonLocator]:

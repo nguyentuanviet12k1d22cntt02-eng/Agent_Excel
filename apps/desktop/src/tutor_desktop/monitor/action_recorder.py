@@ -3,8 +3,11 @@
 - Vùng chọn, nhập/sửa ô, chuyển và thêm trang tính: sự kiện COM của Excel.Application (SheetSelectionChange,
   SheetChange, SheetActivate, WorkbookNewSheet) — đến theo đúng thứ tự Excel làm, kể cả ô tự nhảy sau Enter.
 - Nút Ribbon, mục menu, thao tác trong hộp thoại: khi nút chuột trái vừa được nhấn trên cửa sổ của tiến trình
-  Excel, đọc phần tử UIA dưới chuột rồi tra danh mục (`probe.classify`). Phím tắt (Ctrl+B…) không ghi được;
-  kết quả của nó vẫn có trong điều kiện chấm vì điều kiện lấy từ trạng thái file.
+  Excel (trừ lưới ô, thanh công thức: vùng chọn đã có sự kiện COM), đọc phần tử UIA dưới chuột rồi tra danh
+  mục (`probe.classify`). Phím tắt (Ctrl+B…) không ghi được; kết quả của nó vẫn có trong điều kiện chấm vì
+  điều kiện lấy từ trạng thái file.
+- Excel chờ luồng này nhận xong sự kiện COM mới làm tiếp: luồng chờ bằng `MsgWaitForMultipleObjects` (thức dậy
+  ngay khi có sự kiện) và không đọc UIA của lưới ô (chậm, và gọi ngược vào Excel đúng lúc Excel đang chờ).
 - Ghi nhận bước: lưu một bản sao của file đang mở (`SaveCopyAs`) để so với trạng thái trước bước.
 
 Mọi lệnh COM và UIA chạy trong luồng này; cửa sổ ghi chỉ nhận tín hiệu.
@@ -16,6 +19,7 @@ import logging
 import threading
 import time
 from collections.abc import Callable
+from functools import cached_property
 from pathlib import Path
 from typing import Any
 
@@ -25,6 +29,7 @@ import uiautomation as auto
 import win32api
 import win32com.client
 import win32con
+import win32event
 import win32gui
 import win32process
 from PyQt6.QtCore import QThread, pyqtSignal
@@ -42,7 +47,9 @@ from tutor_desktop.monitor.excel_link import (
 
 logger = logging.getLogger(__name__)
 
-LOOP_SECONDS = 0.02  # đọc nút chuột: nhấn rồi thả nhanh cỡ 80 ms vẫn bắt được
+LOOP_MS = 20  # đọc nút chuột: nhấn rồi thả nhanh cỡ 80 ms vẫn bắt được
+# Cửa sổ lưới ô, ô đang sửa, thanh công thức: bấm vào đó là chọn vùng / sửa ô, đã có sự kiện COM
+GRID_CLASSES = frozenset({"EXCEL7", "EXCEL6", "EXCEL<"})
 CHAIN_DEPTH = 40
 CHECK_SECONDS = 1.0  # kiểm file còn mở
 
@@ -53,14 +60,27 @@ def _address(target: Any) -> str:
 
 
 class _Cached:
-    """Phần tử UIA đã đọc sẵn thuộc tính `classify` cần (mỗi lần đọc thuộc tính là một lần gọi sang Excel)."""
+    """Phần tử UIA, đọc thuộc tính `classify` cần khi được hỏi lần đầu rồi nhớ lại (mỗi lần đọc là một lần gọi
+    sang Excel; nhận diện thường chỉ cần tên lớp của cả chuỗi và vài thuộc tính của các phần tử dưới cùng)."""
 
     def __init__(self, control: auto.Control) -> None:
         self.control = control
-        self.ControlTypeName = control.ControlTypeName  # noqa: N815 — tên theo uiautomation
-        self.Name = control.Name or ""  # noqa: N815
-        self.AutomationId = control.AutomationId or ""  # noqa: N815
-        self.ClassName = control.ClassName or ""  # noqa: N815
+
+    @cached_property
+    def ControlTypeName(self) -> str:  # noqa: N802 — tên theo uiautomation
+        return self.control.ControlTypeName
+
+    @cached_property
+    def Name(self) -> str:  # noqa: N802
+        return self.control.Name or ""
+
+    @cached_property
+    def AutomationId(self) -> str:  # noqa: N802
+        return self.control.AutomationId or ""
+
+    @cached_property
+    def ClassName(self) -> str:  # noqa: N802
+        return self.control.ClassName or ""
 
     def GetChildren(self) -> list[Any]:  # noqa: N802
         return self.control.GetChildren()
@@ -202,7 +222,8 @@ class RecorderThread(QThread):
             if down and not pressed:
                 self._on_click(excel_pid)
             pressed = down
-            time.sleep(LOOP_SECONDS)
+            # Chờ tới lượt đọc chuột kế tiếp, nhưng thức dậy ngay khi Excel gửi sự kiện COM
+            win32event.MsgWaitForMultipleObjects([], False, LOOP_MS, win32event.QS_ALLINPUT)
 
     def _save_copy(self, link: ExcelLink, target: Path) -> None:
         target.parent.mkdir(parents=True, exist_ok=True)
@@ -232,6 +253,8 @@ class RecorderThread(QThread):
         try:
             hwnd = win32gui.WindowFromPoint((x, y))
             if not hwnd or win32process.GetWindowThreadProcessId(hwnd)[1] != excel_pid:
+                return
+            if win32gui.GetClassName(hwnd) in GRID_CLASSES:
                 return
             chain: list[_Cached] = []
             node = auto.ControlFromPoint(x, y)

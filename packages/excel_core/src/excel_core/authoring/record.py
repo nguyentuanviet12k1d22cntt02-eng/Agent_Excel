@@ -21,10 +21,11 @@ from typing import Any
 from excel_core.address import AddressError, CellRange, parse_range
 from excel_core.authoring.compile import MAX_CHECKPOINTS, call_text
 from excel_core.authoring.suggest import StepSuggestions, _column_label, suggest_steps
+from excel_core.checks.border import STYLE_FAMILIES, border_edges
 from excel_core.dialog_catalog import dialog_catalog, dialog_instruction
 from excel_core.ribbon_catalog import COMMANDS
 from excel_core.script.cross_reference import COMMAND_ONLY_CHECKS
-from excel_core.snapshot import WorkbookSnapshot
+from excel_core.snapshot import SheetSnapshot, WorkbookSnapshot
 
 type Json = dict[str, Any]
 
@@ -265,16 +266,24 @@ def build_steps(
     for criterion in criteria:
         owner = _owner(criterion, segments)
         (owner or parts[-1].tail()).criteria.append(criterion)
+    for part in parts:
+        # Bấm ra một ô sau khi làm xong (không làm gì trên đó): không dẫn học viên chọn ô đó
+        while len(part.segments) > 1 and _idle(part.segments[-1]):
+            part.segments.pop()
     skipped = tuple(f"{item.change}: {item.reason}" for item in suggestions.skipped)
     out: list[RecordedStep] = []
     for part in parts:
+        own = _OwnCriteria(after, part.sheet)
+        for segment in part.segments:
+            segment.criteria = own.detach(segment.criteria)
         blocks, verify, notes = _gate(part.segments, new_id)
         if not any(b["kind"] in NEW_AREA_BLOCKS for b in blocks):
             # Bước chỉ thêm trang tính: như phần gợi ý, A1 chỉ là vùng mục tiêu bắt buộc, không vào luồng dẫn
             blocks.insert(0, {"id": new_id(), "kind": "range", "range": "A1", "in_guide": False})
         mine = [c for s in part.segments for c in s.criteria]
-        related = [item.step for item in suggestions.steps if _shares(item.step, mine)]
+        related = [item.step for item in suggestions.steps if _shares(item.step, own.originals)]
         title, text = _texts(related, part.actions)
+        text = text.replace(" như đáp án", "")  # điều kiện theo trạng thái làm mẫu, không theo file đáp án
         step: Json = {
             "id": new_step_id(),
             "title": title,
@@ -293,11 +302,103 @@ def build_steps(
                 step,
                 part.sheet,
                 skipped if last else (),
-                tuple(part.notes + notes),
+                tuple(part.notes + notes + own.notes),
                 min(len(mine), MAX_CRITERIA),
             )
         )
     return out
+
+
+def _idle(segment: _Segment) -> bool:
+    return not segment.criteria and all(b["kind"] == "range" for b in segment.blocks)
+
+
+LITERAL_CELLS = 12  # vùng giá trị khác nhau: ghi sẵn từng ô tới chừng này ô
+LITERAL_TYPES = (str, bool, int, float)
+
+
+class _OwnCriteria:
+    """Điều kiện so với file đáp án của bài (viền giống đáp án, giá trị lấy từ đáp án) → điều kiện ghi sẵn
+    theo trạng thái vừa làm mẫu. Phần gợi ý coi trạng thái sau bước là đáp án, nhưng khi chấm, gia sư so với
+    file đáp án đã tải lên của bài; file đó có thể không có phần giảng viên vừa làm mẫu (trang mới, bảng mới),
+    và giảng viên không phải làm giống hệt file đáp án."""
+
+    def __init__(self, after: WorkbookSnapshot, sheet: str) -> None:
+        self.after, self.sheet = after, sheet
+        self.notes: list[str] = []
+        self.originals: list[Json] = []
+
+    def detach(self, criteria: list[Json]) -> list[Json]:
+        self.originals += criteria
+        return _dedupe(c for criterion in criteria for c in self._one(criterion))
+
+    def _one(self, criterion: Json) -> list[Json]:
+        sheet = self.after.sheets.get(criterion.get("sheet") or self.sheet)
+        area = _area(criterion.get("range"))
+        if sheet is None or area is None:
+            return [criterion]
+        if criterion.get("type") == "border" and criterion.get("match_solution"):
+            return self._border(criterion, sheet, area)
+        expected = criterion.get("expected")
+        if (
+            criterion.get("type") == "value_equals"
+            and isinstance(expected, dict)
+            and expected["from"] == "solution"
+        ):
+            return self._values(criterion, sheet, area)
+        return [criterion]
+
+    def _border(self, criterion: Json, sheet: SheetSnapshot, area: CellRange) -> list[Json]:
+        base = {k: v for k, v in criterion.items() if k not in {"match_solution", "sides", "style"}}
+        found: dict[str, str] = {}  # cạnh → kiểu nét ("any" khi lẫn nhiều kiểu)
+        partial: list[str] = []
+        for side in ("outline", "inside"):
+            styles = list(border_edges(sheet, area, [side]).values())
+            if not styles or all(style is None for style in styles):
+                continue
+            if any(style is None for style in styles):
+                partial.append(SIDE_NAMES[side])
+                continue
+            families = {_style_family(style) for style in styles if style}
+            found[side] = families.pop() if len(families) == 1 else "any"
+        if partial:
+            self.notes.append(
+                f"Viền {area}: {', '.join(partial)} chỉ có ở một phần cạnh nên chưa đặt điều kiện cho phần đó"
+                " (soạn tay trên Web nếu cần)."
+            )
+        if len(set(found.values())) == 1:
+            style = next(iter(found.values()))
+            return [{**base, "sides": list(found), **({"style": style} if style != "any" else {})}]
+        return [
+            {**base, "sides": [side], **({"style": style} if style != "any" else {})}
+            for side, style in found.items()
+        ]
+
+    def _values(self, criterion: Json, sheet: SheetSnapshot, area: CellRange) -> list[Json]:
+        cells = [(address, sheet.cell(address).value) for address in area.cells()]
+        values = [value for _, value in cells]
+        literal = all(isinstance(value, LITERAL_TYPES) for value in values)
+        if literal and len({json.dumps(value) for value in values}) == 1:
+            return [{**criterion, "expected": {"from": "literal", "value": values[0]}}]
+        filled = [(address, value) for address, value in cells if value is not None]
+        if all(isinstance(value, LITERAL_TYPES) for _, value in filled) and 0 < len(filled) <= LITERAL_CELLS:
+            return [
+                {**criterion, "range": address, "expected": {"from": "literal", "value": value}}
+                for address, value in filled
+            ]
+        if filled:
+            self.notes.append(
+                f"Giá trị vùng {area}: nhiều ô khác nhau nên chưa kiểm giá trị từng ô (công thức vẫn được"
+                " kiểm); soạn tay trên Web nếu cần."
+            )
+        return []
+
+
+SIDE_NAMES = {"outline": "viền ngoài", "inside": "viền trong"}
+
+
+def _style_family(style: str) -> str:
+    return next((family for family, members in STYLE_FAMILIES.items() if style in members), "any")
 
 
 def _renamed(action: Action, after: WorkbookSnapshot, added: list[str]) -> Action:

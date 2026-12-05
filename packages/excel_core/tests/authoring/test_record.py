@@ -237,6 +237,18 @@ def test_adding_a_sheet_then_making_a_table_on_it_becomes_two_valid_steps(tmp_pa
     flags = [b for b in work.step["blocks"] if b["kind"] == "checkpoint"]
     assert [[c["type"] for c in f["criteria"]] for f in flags] == [["border"], ["fill"]]
     assert {c["type"] for c in work.step["blocks"][-1]["criteria"]} == {"value_equals"}
+    # Không so với file đáp án của bài (đáp án có thể không có trang này): ghi sẵn theo trạng thái làm mẫu
+    (border,) = flags[0]["criteria"]
+    assert "match_solution" not in border and (border["sides"], border["style"]) == (
+        ["outline", "inside"],
+        "thin",
+    )
+    values = {c["range"]: c["expected"] for c in work.step["blocks"][-1]["criteria"]}
+    assert values == {
+        "C4": {"from": "literal", "value": "Stt"},
+        "D4": {"from": "literal", "value": "Xin chào"},
+        "E4": {"from": "literal", "value": "hello"},
+    }
     assert work.step["blocks"][-2]["range"] == "C4:E4"
     assert _compiles(add, work) == []
 
@@ -260,3 +272,15 @@ def test_ranges_after_an_action_that_changes_nothing_are_only_targets(tmp_path: 
     ]
     assert recorded.notes[0].startswith("Từ vùng B2 trở đi chỉ khoanh vùng")
     assert _compiles(recorded) == []
+
+
+def test_clicking_a_cell_after_finishing_is_not_guided(tmp_path: Path):
+    rows: list[list[object]] = [["Mã", "Tên"], ["A1", "An"]]
+
+    def style(sheet) -> None:
+        for cell in sheet["A1:B1"][0]:
+            cell.font = Font(bold=True)
+
+    actions = _record(select("A1:B1"), ribbon("Bold"), select("D5"))
+    recorded = _build(tmp_path, rows, rows, actions, style=style)
+    assert [b["kind"] for b in recorded.step["blocks"]] == ["task", "range", "ribbon", "verify"]
