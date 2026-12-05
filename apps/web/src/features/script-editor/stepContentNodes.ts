@@ -100,6 +100,8 @@ export interface FormulaNode {
   raw: string;
   instruction: string;
   inTargets?: boolean;
+  /** false: Desktop không dẫn từng bước nhỏ lúc gõ (mặc định dẫn: gõ =SUM(, bôi vùng, dấu phân cách…). */
+  stepwise?: boolean;
 }
 
 /** Sao chép công thức từ ô nguồn sang vùng đích (thao tác `fill`). */

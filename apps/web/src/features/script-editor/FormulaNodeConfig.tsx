@@ -221,6 +221,16 @@ export function FormulaNodeConfig({
               />
             )}
           </Field>
+          <label className="small">
+            <input
+              type="checkbox"
+              disabled={readOnly}
+              checked={node.stepwise !== false}
+              onChange={(e) => onChange(withStepwise(node, e.target.checked))}
+            />{" "}
+            Dẫn từng bước khi gõ trên Excel (gõ ={node.fn ? node.fn.toUpperCase() : "…"}(, bôi vùng, dấu phân
+            cách, đóng ngoặc, Enter)
+          </label>
           {onInsertAfter && (
             <button
               type="button"
@@ -235,6 +245,13 @@ export function FormulaNodeConfig({
       </div>
     </div>
   );
+}
+
+/** Bật lại dẫn từng bước thì bỏ trường (mặc định), tắt thì ghi `stepwise: false`. */
+function withStepwise(node: FormulaNode, on: boolean): FormulaNode {
+  const copy = { ...node };
+  delete copy.stepwise;
+  return on ? copy : { ...copy, stepwise: false };
 }
 
 /** Khối Sao chép công thức (GĐ5 bước 5.6): ô nguồn → vùng đích, bằng nút điền hoặc Copy/Paste. */

@@ -92,6 +92,8 @@ class PreviewWindow(QWidget):
         self._waiting_sheet = ""
         self.message = ""
         self.typing_message = ""  # nhắc khi công thức đang gõ lệch mẫu (đọc thanh công thức, GĐ5 bước 5.7)
+        # Bước nhỏ khi gõ công thức (T7.7): vị trí thao tác, bước nhỏ đang làm, lời các bước nhỏ
+        self.formula_progress: tuple[int, int, tuple[str, ...]] = (-1, -1, ())
         self.guide_index = 0
         self.setWindowTitle("Gia sư Excel — chạy thử")
         self.setWindowFlags(Qt.WindowType.Window | Qt.WindowType.WindowStaysOnTopHint)
@@ -104,6 +106,7 @@ class PreviewWindow(QWidget):
         watcher.selection_observed.connect(self._on_selection)
         watcher.list_separator_ready.connect(self._on_list_separator)
         watcher.formula_typing.connect(self._on_formula_typing)
+        watcher.formula_progress.connect(self._on_formula_progress)
         watcher.changed.connect(self.session.note_change)
         watcher.printed.connect(self._on_printed)
         watcher.marks_ready.connect(self._on_marks)
@@ -339,6 +342,17 @@ class PreviewWindow(QWidget):
         self._render_status()
         if message:
             self.mascot_window.mascot.react("surprised")
+
+    def _on_formula_progress(self, guide_index: int, part: int, texts: list[str]) -> None:
+        self.formula_progress = (guide_index, part, tuple(texts))
+        self._render_guide()
+
+    def _formula_parts(self) -> tuple[tuple[str, ...], int]:
+        """Bước nhỏ của thao tác nhập công thức đang dẫn (rỗng khi thao tác đang hiện không phải nó)."""
+        index, part, texts = self.formula_progress
+        if index < 0 or index != self.guide_index or not self.session.guide():
+            return (), -1
+        return texts, part
 
     def _on_selection(self, epoch: int, sheet: str, address: str) -> None:
         if self.session.note_selection(epoch, sheet, address):
@@ -589,8 +603,16 @@ class PreviewWindow(QWidget):
             message = self.session.script.get("completion", {}).get("message", "Bạn đã làm xong mọi bước.")
             self.mascot_window.set_step(total, total, message, finished=True)
         else:
+            lines = self._guide_lines()
+            parts, part = self._formula_parts()
+            if parts and 0 <= self.guide_index < len(lines):
+                # Đang gõ công thức từng bước: nhân vật nói bước nhỏ đang làm
+                lines = tuple(
+                    f"{part + 1}/{len(parts)}. {parts[part]}" if i == self.guide_index else line
+                    for i, line in enumerate(lines)
+                )
             instruction, item = pt.mascot_instruction(
-                self.session, self.last, self._guide_lines(), self.guide_index, notice
+                self.session, self.last, lines, self.guide_index, notice
             )
             self.mascot_window.set_step(self.session.index + 1, total, instruction, guide_index=item)
         self._sync_mascot_visibility()
@@ -619,7 +641,10 @@ class PreviewWindow(QWidget):
         self.guide_navigation.setVisible(manual)
         if not lines:
             return
-        body, index = pt.guide_html(self.session, lines, self.guide_index, manual=manual)
+        parts, part = self._formula_parts()
+        body, index = pt.guide_html(
+            self.session, lines, self.guide_index, manual=manual, parts=parts, part_index=part
+        )
         if pt.shows_single_action(self.session):
             self.guide_previous.setEnabled(index > 0)
             self.guide_next.setEnabled(index < len(lines) - 1)

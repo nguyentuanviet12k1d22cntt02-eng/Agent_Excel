@@ -55,6 +55,7 @@ class GuideItem:
     method: str | None = None  # fill: fill_handle | copy_paste
     dialog: str | None = None  # dialog: mã hộp thoại trong danh mục (FormatCells…)
     dialog_tab: str | None = None  # dialog: mã tab trong hộp thoại (lấy theo danh mục khi kịch bản bỏ trống)
+    stepwise: bool = True  # enter_formula: dẫn từng bước nhỏ lúc gõ (gõ =SUM(, bôi vùng, dấu phân cách…)
 
 
 @dataclass(frozen=True)
@@ -118,6 +119,7 @@ def _parse_item(index: int, item: Any, separator: str = ",") -> GuideItem:
             formula=formula,
             source=item.get("from"),
             method=item.get("method", "fill_handle") if item["action"] == "fill" else None,
+            stepwise=item.get("stepwise", True) is not False,
             **_dialog_fields(item),
         )
     logger.warning("Bỏ qua thao tác guide[%d]: %s", index, problem)

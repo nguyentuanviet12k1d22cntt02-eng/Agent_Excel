@@ -25,6 +25,7 @@ from PyQt6.QtCore import QThread, pyqtSignal
 from excel_core.dialog_catalog import dialog_catalog
 from excel_core.ribbon_catalog import ribbon_locator
 from excel_core.snapshot import ReadRequest
+from tutor_desktop.agent.formula_steps import FormulaPart, current_part, formula_parts
 from tutor_desktop.agent.formula_typing import typing_problem
 from tutor_desktop.agent.guide import (
     ADD_SHEET,
@@ -67,6 +68,20 @@ class MarkRect:
     role: str  # target | source | location | tab | menu | notice | flag
 
 
+@dataclass(frozen=True)
+class _FormulaPlace:
+    """Vị trí đọc lúc Excel rảnh cho thao tác nhập công thức: khóa (trang, ô, mẫu công thức), khung của ô nhận
+    công thức ("") và các vùng cần bôi đen, học viên có đang đứng ở ô nhận công thức không."""
+
+    key: tuple[str, str, str]
+    rects: dict[str, Rect | None]
+    at_cell: bool
+
+
+def _place_key(item: GuideItem, sheet: str) -> tuple[str, str, str]:
+    return sheet, item.range or "", item.formula or ""
+
+
 class _AppEvents:
     """Sự kiện của Excel.Application; chỉ quan tâm file đang chạy thử."""
 
@@ -103,6 +118,9 @@ class ExcelWatcher(QThread):
     selection_observed = pyqtSignal(int, str, str)  # lượt vào bước, trang tính, địa chỉ đã chọn
     list_separator_ready = pyqtSignal(str)  # dấu phân cách tham số của Excel đang chạy ("," hoặc ";")
     formula_typing = pyqtSignal(str)  # câu nhắc khi công thức đang gõ lệch mẫu; "" là hết lệch
+    # Bước nhỏ khi gõ công thức (T7.7): vị trí thao tác enter_formula, bước nhỏ đang làm, lời các bước nhỏ;
+    # (-1, -1, []) khi không dẫn bước nhỏ nào
+    formula_progress = pyqtSignal(int, int, list)
     excel_info = pyqtSignal(str, int)  # bản Excel (16.0.20326), LanguageID giao diện (0: không đọc được)
     closed = pyqtSignal()
     failed = pyqtSignal(str)
@@ -139,6 +157,10 @@ class ExcelWatcher(QThread):
         self._selection_watch: tuple[int, tuple[str, ...]] = (0, ())
         self._separator = ","
         self._typing_message = ""
+        # Vị trí ô/vùng của thao tác nhập công thức đang dẫn, đọc lúc Excel rảnh: khi học viên gõ trong ô,
+        # Excel từ chối mọi lệnh COM nên chỉ còn đọc được thanh công thức (UIA)
+        self._formula_cache: _FormulaPlace | None = None
+        self._formula_progress: tuple[int, int, tuple[str, ...]] = (-1, -1, ())
         # Thao tác trong hộp thoại kiểu ô nhập, ô chọn, nút: xong khi học viên bấm vào (tiêu điểm chuyển tới
         # điều khiển đó). Tiêu điểm sẵn có lúc hộp thoại vừa mở không tính: phải thấy điều khiển chưa có
         # tiêu điểm trước.
@@ -379,7 +401,10 @@ class ExcelWatcher(QThread):
                 return self._dialog_done(index, dialog_state(index))
             if item.action == ADD_SHEET:
                 return has_sheet(sheet_names(), item.sheet or "")
-            # Nhập/sao chép công thức xong khi ô (vùng đích) đã có công thức
+            # Nhập/sao chép công thức xong khi ô (vùng đích) đã có công thức. Excel bận (đang gõ trong ô) thì
+            # chưa xong: lệnh COM bị từ chối, không chờ
+            if busy:
+                return False
             with contextlib.suppress(pywintypes.com_error, AttributeError):
                 return link.has_formula(item.range or "", sheet)
             return False
@@ -394,7 +419,9 @@ class ExcelWatcher(QThread):
             self.guide_moved.emit(index)
         item = items[index]
         label = f"{index + 1}/{total}. {item.text}"
-        self._check_typing(link, item, sheet)
+        if item.action != "enter_formula":
+            self._report_formula_progress(-1, -1, ())
+        self._check_typing(link, item, sheet, busy)
         if item.action == UNSUPPORTED:
             # Mục guide hỏng hoặc chưa hỗ trợ: không khoanh, lời dẫn vẫn hiện ở cửa sổ gia sư
             return []
@@ -407,8 +434,7 @@ class ExcelWatcher(QThread):
             self._dialog_unfocused.clear()
             self._dialog_visited.clear()
         if item.action == "enter_formula" and item.range:
-            rect = link.cell_rect(item.range, sheet)
-            return [MarkRect(rect, f"{label}", "location")] if rect else []
+            return self._formula_marks(link, item, sheet, index, total, busy)
         if item.action == "fill" and item.range and item.source:
             return self._fill_marks(link, item, sheet, index, total)
         if item.action == "select_cells" and item.range:
@@ -528,17 +554,65 @@ class ExcelWatcher(QThread):
             marks.append(MarkRect(target, caption, "location"))
         return marks
 
-    def _check_typing(self, link: ExcelLink, item: GuideItem, sheet: str) -> None:
-        """Đang dẫn nhập công thức và học viên đang gõ ở đúng ô: đọc thanh công thức, nhắc lỗi chắc chắn."""
+    def _check_typing(self, link: ExcelLink, item: GuideItem, sheet: str, busy: bool = False) -> None:
+        """Đang dẫn nhập công thức và học viên đang gõ ở đúng ô: đọc thanh công thức, nhắc lỗi chắc chắn.
+        Excel đang bận (học viên đang gõ trong ô) thì dùng ô đang chọn đọc lần trước."""
         message = ""
         if item.action == "enter_formula" and item.formula and item.range:
             with contextlib.suppress(pywintypes.com_error, AttributeError):
-                if link.active_cell(sheet) == item.range.split(":")[0]:
+                if self._at_formula_cell(link, item, sheet, busy):
                     typed = link.formula_bar_text()
                     message = (typing_problem(typed, item.formula, self._separator) or "") if typed else ""
         if message != self._typing_message:
             self._typing_message = message
             self.formula_typing.emit(message)
+
+    def _at_formula_cell(self, link: ExcelLink, item: GuideItem, sheet: str, busy: bool) -> bool:
+        """Học viên đang đứng ở ô nhận công thức (ô đầu của vùng). Excel bận thì theo lần đọc trước."""
+        cache = self._formula_cache
+        if busy:
+            return cache is not None and cache.key == _place_key(item, sheet) and cache.at_cell
+        return link.active_cell(sheet) == (item.range or "").split(":")[0]
+
+    def _formula_marks(
+        self, link: ExcelLink, item: GuideItem, sheet: str, index: int, total: int, busy: bool
+    ) -> list[MarkRect]:
+        """Nhập công thức: khoanh ô nhận công thức. Dẫn từng bước nhỏ (mặc định): đọc thanh công thức để biết
+        học viên đang ở bước nào (gõ =SUM(, bôi vùng, dấu phân cách, đóng ngoặc, Enter) rồi khoanh đúng chỗ
+        của bước đó (vùng cần bôi đen hay ô nhận công thức), nhãn ghi bước nhỏ."""
+        number = f"{index + 1}/{total}"
+        parts = (
+            formula_parts(item.formula, item.range or "", self._separator)
+            if item.stepwise and item.formula
+            else ()
+        )
+        key = _place_key(item, sheet)
+        if not busy:
+            rects: dict[str, Rect | None] = {"": link.cell_rect(item.range or "", sheet)}
+            for part in parts:
+                if part.highlight and part.highlight not in rects:
+                    rects[part.highlight] = link.cell_rect(part.highlight, sheet)
+            at_cell = link.active_cell(sheet) == (item.range or "").split(":")[0]
+            self._formula_cache = _FormulaPlace(key, rects, at_cell)
+        cache = self._formula_cache
+        if cache is None or cache.key != key:
+            return []  # chưa đọc được vị trí lúc Excel rảnh
+        target = cache.rects.get("")
+        if not parts:
+            self._report_formula_progress(-1, -1, ())
+            return [MarkRect(target, f"{number}. {item.text}", "location")] if target else []
+        current = current_part(parts, link.formula_bar_text(), cache.at_cell)
+        self._report_formula_progress(index, current, tuple(part.text for part in parts))
+        part: FormulaPart = parts[current]
+        rect = cache.rects.get(part.highlight or "") or target
+        label = f"{number} · {current + 1}/{len(parts)}. {part.text}"
+        return [MarkRect(rect, label, "location")] if rect else []
+
+    def _report_formula_progress(self, index: int, part: int, texts: tuple[str, ...]) -> None:
+        progress = (index, part, texts)
+        if progress != self._formula_progress:
+            self._formula_progress = progress
+            self.formula_progress.emit(index, part, list(texts))
 
     def _wrong_sheet_marks(self, link: ExcelLink, sheets: tuple[str, ...]) -> list[MarkRect] | None:
         """Học viên đang ở trang tính khác trang của bước (của file chạy thử): chỉ vào tab trang cần quay về

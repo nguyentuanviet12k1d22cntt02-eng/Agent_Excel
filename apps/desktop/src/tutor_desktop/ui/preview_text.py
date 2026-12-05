@@ -218,9 +218,17 @@ def checks_html(evaluation: Evaluation | None) -> str:
 
 
 def guide_html(
-    session: PreviewSession, lines: Sequence[str], guide_index: int, *, manual: bool
+    session: PreviewSession,
+    lines: Sequence[str],
+    guide_index: int,
+    *,
+    manual: bool,
+    parts: Sequence[str] = (),
+    part_index: int = -1,
 ) -> tuple[str, int]:
-    """Nội dung khối hướng dẫn thao tác và chỉ số thao tác đang hiện (dùng để bật/tắt nút Trước/Tiếp)."""
+    """Nội dung khối hướng dẫn thao tác và chỉ số thao tác đang hiện (dùng để bật/tắt nút Trước/Tiếp).
+    `parts`: các bước nhỏ của thao tác đang dẫn (gõ công thức từng bước, T7.7), `part_index` bước nhỏ đang
+    làm; hiện thụt vào dưới thao tác đó."""
     if shows_single_action(session):
         index = min(guide_index, len(lines) - 1)
         text = (
@@ -237,9 +245,23 @@ def guide_html(
             rows.append(f"<span style='color:#1d6f42'>✓ {escape(line)}</span>")
         elif number == guide_index:
             rows.append(f"<b style='color:#e8590c'>▶ {escape(line)}</b>")
+            rows += _part_rows(parts, part_index)
         else:
             rows.append(f"<span style='color:#5d6a63'>• {escape(line)}</span>")
     return "<b>Làm theo từng thao tác trên Excel:</b><br>" + "<br>".join(rows), guide_index
+
+
+def _part_rows(parts: Sequence[str], current: int) -> list[str]:
+    rows = []
+    for number, text in enumerate(parts):
+        label = f"{number + 1}. {escape(text)}"
+        if number < current:
+            rows.append(f"&nbsp;&nbsp;&nbsp;&nbsp;<span style='color:#1d6f42'>✓ {label}</span>")
+        elif number == current:
+            rows.append(f"&nbsp;&nbsp;&nbsp;&nbsp;<b style='color:#e8590c'>▶ {label}</b>")
+        else:
+            rows.append(f"&nbsp;&nbsp;&nbsp;&nbsp;<span style='color:#5d6a63'>• {label}</span>")
+    return rows
 
 
 def mascot_instruction(

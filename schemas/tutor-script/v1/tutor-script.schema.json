@@ -305,6 +305,10 @@
               "pattern": "^=.+",
               "maxLength": 500
             },
+            "stepwise": {
+              "description": "Dẫn từng bước nhỏ lúc học viên gõ (gõ =SUM(, bôi vùng, dấu phân cách, đóng ngoặc, Enter) theo chữ trên thanh công thức. Mặc định true; false thì chỉ khoanh ô và hiện cả câu lời dẫn.",
+              "type": "boolean"
+            },
             "text": { "$ref": "#/$defs/message" }
           }
         },

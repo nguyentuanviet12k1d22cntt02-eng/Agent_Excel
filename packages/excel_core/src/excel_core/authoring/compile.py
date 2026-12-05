@@ -659,7 +659,10 @@ class _StepCompiler:
             )
             if steps:
                 self.breakdowns[len(self.guide)] = steps
-        self.add_guide({"action": "enter_formula", "range": address, "formula": formula, "text": text}, path)
+        item = {"action": "enter_formula", "range": address, "formula": formula, "text": text}
+        if block.get("stepwise") is False:
+            item["stepwise"] = False  # mặc định Desktop dẫn từng bước nhỏ lúc gõ (T7.7)
+        self.add_guide(item, path)
 
     def formula_text(self, block: Json, path: str) -> str | None:
         """Công thức cú pháp tiếng Anh từ hàm và tham số; không có hàm thì lấy nguyên văn `formula`."""

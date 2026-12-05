@@ -746,7 +746,7 @@
       }
     },
     "block_formula": {
-      "description": "Nhập công thức (guide enter_formula): hàm và tham số theo thứ tự, hoặc nguyên văn `formula` (công thức không tách được thành một lời gọi hàm). in_targets (mặc định true): ô nhận công thức vào vùng mục tiêu.",
+      "description": "Nhập công thức (guide enter_formula): hàm và tham số theo thứ tự, hoặc nguyên văn `formula` (công thức không tách được thành một lời gọi hàm). in_targets (mặc định true): ô nhận công thức vào vùng mục tiêu. stepwise (mặc định true): Desktop dẫn từng bước nhỏ lúc gõ.",
       "type": "object",
       "additionalProperties": false,
       "required": ["id", "kind"],
@@ -787,6 +787,10 @@
           "$ref": "#/$defs/text"
         },
         "in_targets": {
+          "type": "boolean"
+        },
+        "stepwise": {
+          "description": "false: không dẫn từng bước nhỏ lúc gõ (guide enter_formula stepwise=false). Mặc định dẫn.",
           "type": "boolean"
         }
       }

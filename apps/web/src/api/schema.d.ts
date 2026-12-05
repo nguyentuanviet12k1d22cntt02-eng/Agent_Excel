@@ -3954,6 +3954,8 @@ export interface components {
             range: components["schemas"]["range"];
             /** @description Mẫu công thức cú pháp tiếng Anh (dấu phân cách ','), như Range.Formula của Excel. */
             formula: string;
+            /** @description Dẫn từng bước nhỏ lúc học viên gõ (gõ =SUM(, bôi vùng, dấu phân cách, đóng ngoặc, Enter) theo chữ trên thanh công thức. Mặc định true; false thì chỉ khoanh ô và hiện cả câu lời dẫn. */
+            stepwise?: boolean;
             text: components["schemas"]["message"];
         } | {
             /**
@@ -4291,6 +4293,8 @@ export interface components {
                     range: components["schemas"]["range"];
                     /** @description Mẫu công thức cú pháp tiếng Anh (dấu phân cách ','), như Range.Formula của Excel. */
                     formula: string;
+                    /** @description Dẫn từng bước nhỏ lúc học viên gõ (gõ =SUM(, bôi vùng, dấu phân cách, đóng ngoặc, Enter) theo chữ trên thanh công thức. Mặc định true; false thì chỉ khoanh ô và hiện cả câu lời dẫn. */
+                    stepwise?: boolean;
                     text: components["schemas"]["message"];
                 } | {
                     /**

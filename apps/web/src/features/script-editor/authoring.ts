@@ -85,6 +85,7 @@ export type Block =
       formula?: string;
       instruction?: string;
       in_targets?: boolean;
+      stepwise?: boolean;
     }
   | {
       id: string;
@@ -357,6 +358,7 @@ export function nodesOfStep(step: AuthoringStep): StepContentNode[] {
           raw: block.formula ?? "",
           instruction: block.instruction ?? "",
           ...(block.in_targets !== undefined ? { inTargets: block.in_targets } : {}),
+          ...(block.stepwise === false ? { stepwise: false } : {}),
         } satisfies FormulaNode;
       case "fill":
         return {
@@ -503,6 +505,7 @@ export function blocksOfNodes(nodes: StepContentNode[]): Block[] {
           ...(node.fn ? { function: node.fn, arguments: node.args } : { formula: node.raw }),
           ...opt("instruction", node.instruction),
           ...opt("in_targets", node.inTargets),
+          ...(node.stepwise === false ? { stepwise: false } : {}),
         };
       case "fill":
         return {

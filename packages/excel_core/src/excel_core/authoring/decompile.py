@@ -258,6 +258,8 @@ def _formula_block(block_id: str, item: Mapping[str, Any]) -> Json:
         **formula_fields(item["formula"]),
     }
     block["instruction"] = item["text"]
+    if item.get("stepwise") is False:
+        block["stepwise"] = False
     return block
 
 

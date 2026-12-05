@@ -227,3 +227,27 @@ test("IF lồng AND: chọn hàm con, nhập biểu thức, gợi ý cấp 4 tá
   expect(criterionIssues(criteria[0] as never)).toEqual([]); // hợp lệ theo lược đồ v1 ngay trên Web
   expect(summarizeCriterion(criteria[0] as never)).toContain('IF(AND(B2>=5, C2>=5), "Đạt", "Chưa đạt")');
 });
+
+test("dẫn từng bước khi gõ: mặc định bật, tắt thì ghi stepwise=false, bật lại thì bỏ trường", async () => {
+  const node: FormulaNode = {
+    id: "b000001",
+    kind: "formula",
+    sheet: "",
+    range: "F9",
+    label: "",
+    fn: "SUM",
+    args: [{ range: "C9:E9" }],
+    raw: "",
+    instruction: "",
+  };
+  const { latest } = setupFormula(node);
+  const user = userEvent.setup();
+  const box = screen.getByRole("checkbox", { name: /Dẫn từng bước khi gõ trên Excel \(gõ =SUM\(/ });
+  expect(box).toBeChecked();
+  await user.click(box);
+  expect(latest().stepwise).toBe(false);
+  expect(blocksOfNodes([latest()])[0]).toMatchObject({ kind: "formula", stepwise: false });
+  await user.click(box);
+  expect("stepwise" in latest()).toBe(false);
+  expect(blocksOfNodes([latest()])[0]).not.toHaveProperty("stepwise");
+});
