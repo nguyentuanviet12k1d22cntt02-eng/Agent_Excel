@@ -324,3 +324,19 @@ def test_clicking_a_cell_after_finishing_is_not_guided(tmp_path: Path):
     actions = _record(select("A1:B1"), ribbon("Bold"), select("D5"))
     recorded = _build(tmp_path, rows, rows, actions, style=style)
     assert [b["kind"] for b in recorded.step["blocks"]] == ["task", "range", "ribbon", "verify"]
+
+
+def test_typing_into_a_merged_cell_guides_selecting_the_merged_cell(tmp_path: Path):
+    """Gộp B2:D2 rồi gõ luôn: Excel chỉ báo sửa B2, nhưng bấm vào ô gộp thì vùng chọn là B2:D2 — không dẫn
+    "Chọn vùng B2" (học viên không chọn riêng được B2 trong ô đã gộp)."""
+    rows: list[list[object]] = [[None], [None]]
+
+    def merge(sheet) -> None:
+        sheet.merge_cells("B2:D2")
+
+    actions = _record(select("B2:D2"), ribbon("MergeCenter"), edit("B2"))
+    recorded = _build(tmp_path, rows, [[None], [None, "Bảng giá"]], actions, style=merge)
+    ranges = [b for b in recorded.step["blocks"] if b["kind"] == "range"]
+    assert [b["range"] for b in ranges] == ["B2:D2", "B2:D2"]
+    assert ranges[1]["instruction"] == "Chọn ô đã gộp B2:D2."
+    assert _compiles(recorded) == []

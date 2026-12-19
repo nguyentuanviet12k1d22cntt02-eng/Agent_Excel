@@ -705,6 +705,7 @@ def _edit(
     area = _area(action.range)
     if area is None:
         return
+    merged = _merged_area(pair.after, action.sheet, area)
     formula = next((f for f in formulas if f.sheet == action.sheet and f.area.intersects(area)), None)
     last = blocks[-1] if blocks else None
     if formula is not None:
@@ -717,12 +718,29 @@ def _edit(
         return
     if last is not None and last["kind"] == "range" and last.get("sheet") == action.sheet:
         selected = _area(last["range"])
-        if selected is not None and not selected.contains(area):
+        if selected is not None and not selected.contains(merged):
             # Chọn ô đầu rồi nhập liền các ô kế tiếp: dẫn chọn cả vùng nhập
-            blocks[-1] = _range_block(last["id"], action.sheet, str(selected.union(area)), pair)
+            blocks[-1] = _range_block(last["id"], action.sheet, str(selected.union(merged)), pair)
         blocks[-1][TYPED] = True
         return
-    blocks.append({**_range_block(new_id(), action.sheet, str(area), pair), TYPED: True})
+    block = _range_block(new_id(), action.sheet, str(merged), pair)
+    if merged != area:
+        # Gõ vào ô đã gộp (gộp xong gõ luôn, không bấm lại ô): Excel chỉ báo ô đầu (B6), nhưng bấm vào ô gộp
+        # thì vùng chọn là cả vùng gộp (B6:H6) — dẫn chọn đúng ô gộp, không dẫn chọn B6
+        block["instruction"] = f"Chọn ô đã gộp {merged}."
+    blocks.append({**block, TYPED: True})
+
+
+def _merged_area(after: WorkbookSnapshot, sheet: str | None, area: CellRange) -> CellRange:
+    """Vùng `area` nới ra phủ trọn các ô gộp nó chạm tới (trạng thái sau bước), như Excel nới vùng chọn."""
+    snapshot = after.sheets.get(sheet or "")
+    if snapshot is None:
+        return area
+    for address in snapshot.merged:
+        merge = _area(address)
+        if merge is not None and merge.intersects(area):
+            area = area.union(merge)
+    return area
 
 
 def _inside(block: Json, sheet: str, area: CellRange) -> bool:

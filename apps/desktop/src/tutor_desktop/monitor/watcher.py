@@ -45,7 +45,7 @@ from tutor_desktop.agent.guide import (
     selection_matches,
 )
 from tutor_desktop.agent.preview_session import Highlight
-from tutor_desktop.monitor.action_recorder import ClickWatch, _address, _wrap
+from tutor_desktop.monitor.action_recorder import ClickThread, _address, _wrap
 from tutor_desktop.monitor.excel_link import (
     UIA_ERRORS,
     DialogState,
@@ -184,7 +184,6 @@ class ExcelWatcher(QThread):
         self._dialog_unfocused: set[int] = set()
         self._dialog_visited: set[int] = set()
         self._watch_clicks = False
-        self._clicks = ClickWatch()
 
     # ------------------------------------------------------------ gọi từ luồng giao diện
     def set_request(self, request: ReadRequest, *, read_now: bool = True) -> None:
@@ -242,7 +241,15 @@ class ExcelWatcher(QThread):
         pythoncom.CoInitialize()
         try:
             with auto.UIAutomationInitializerInThread():
-                self._loop(self._open())
+                link = self._open()
+                clicks = ClickThread(
+                    win32process.GetWindowThreadProcessId(link.hwnd)[1], self.clicked.emit, self._clicks_on
+                )
+                clicks.start()
+                try:
+                    self._loop(link)
+                finally:
+                    clicks.stop()
         except WorkbookClosedError:
             self.closed.emit()
         except ExcelBusyError:
@@ -261,6 +268,10 @@ class ExcelWatcher(QThread):
                 self._events = None
             gc.collect()
             pythoncom.CoUninitialize()
+
+    def _clicks_on(self) -> bool:
+        with self._lock:
+            return self._watch_clicks
 
     def _emit_excel_info(self, link: ExcelLink) -> None:
         """Bản Excel và ngôn ngữ giao diện cho kết quả chạy thử (GĐ8 bước 8.3); không đọc được thì bỏ qua."""
@@ -306,7 +317,6 @@ class ExcelWatcher(QThread):
     def _loop(self, link: ExcelLink) -> None:
         last_read = last_marks = last_open = 0.0
         previous_frame: tuple[int, int, str, list[MarkRect]] | None = None
-        excel_pid = win32process.GetWindowThreadProcessId(link.hwnd)[1]
         while True:
             pump_messages()
             read_now, request, highlights, guide, revision, focus, sheets, stop = self._take()
@@ -316,10 +326,6 @@ class ExcelWatcher(QThread):
             if now - last_open >= OPEN_CHECK_SECONDS:
                 link.ensure_open()
                 last_open = now
-            with self._lock:
-                watch_clicks = self._watch_clicks
-            if watch_clicks and (action := self._clicks.poll(excel_pid)) is not None:
-                self.clicked.emit(action)
             if now - last_marks >= RECT_SECONDS:
                 self._observe_selection(link)
             if (read_now or now - last_read >= POLL_SECONDS) and not link.is_busy():

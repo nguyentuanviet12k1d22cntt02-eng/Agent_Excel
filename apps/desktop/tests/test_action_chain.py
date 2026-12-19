@@ -177,3 +177,93 @@ def test_selection_already_on_the_range_after_a_red_flag_counts_for_the_trailing
     chain.note_click(ribbon("MergeCenter"))
     assert chain.progress == 5 and not chain.complete
     assert chain.reach(5) and chain.complete
+
+
+def test_a_click_reported_before_the_late_selection_event_still_counts():
+    # Bôi vùng rồi bấm ngay: lần bấm (luồng bắt chuột) tới trước sự kiện đổi vùng chọn (luồng giám sát)
+    now = [0.0]
+    chain = ActionChain(ITEMS, SHEET, clock=lambda: now[0])
+    assert not chain.note_click(ribbon("BordersGallery_Dropdown"))
+    now[0] = 0.3
+    assert chain.note_selection(SHEET, "D7:G11") and chain.progress == 2
+    assert chain.note_click(ribbon("BordersAll")) and chain.progress == 3
+
+
+def test_a_click_long_before_selecting_or_on_another_range_does_not_count():
+    now = [0.0]
+    chain = ActionChain(ITEMS, SHEET, clock=lambda: now[0])
+    chain.note_click(ribbon("BordersGallery_Dropdown"))
+    now[0] = 5.0  # bấm công cụ trước, rất lâu sau mới chọn vùng: không phải sự kiện tới muộn
+    chain.note_selection(SHEET, "D7:G11")
+    assert chain.progress == 1
+    chain.note_selection(SHEET, "A1")
+    chain.note_click(ribbon("BordersGallery_Dropdown"))
+    chain.note_selection(SHEET, "B1")  # vùng sai tới sau lần bấm: bỏ lần bấm đang giữ
+    chain.note_selection(SHEET, "D7:G11")
+    assert chain.progress == 1
+
+
+MERGE_THEN_TYPE = (
+    select("B6:H6"),
+    click("MergeCenter"),
+    select("B6:H6"),  # đoạn gõ chữ vào ô gộp: Red Flag kiểm giá trị sau thao tác này
+    select("B6:H6"),
+    click("AlignLeft"),
+)
+
+
+def test_the_chain_waits_at_a_value_red_flag_even_if_the_range_is_still_selected():
+    # Gộp B6:H6 xong vùng vẫn đang chọn: chưa gõ chữ thì không dẫn sang bấm căn lề
+    chain = ActionChain(MERGE_THEN_TYPE, SHEET, stops=[3])
+    chain.note_selection(SHEET, "B6:H6")
+    chain.note_click(ribbon("MergeCenter"))
+    chain.reach(2)
+    assert chain.progress == 3
+    chain.note_click(ribbon("AlignLeft"))
+    assert chain.progress == 3 and not chain.complete
+    chain.reach(3)  # cờ kiểm giá trị đạt (đã gõ chữ): ô gộp vẫn đang chọn nên tới luôn chỗ bấm căn lề
+    assert chain.progress == 4
+    chain.note_click(ribbon("AlignLeft"))
+    assert chain.complete
+
+
+def test_session_holds_the_chain_at_red_flags_that_check_the_file():
+    blocks = [
+        {"id": "b000001", "kind": "task", "text": "Gộp ô tiêu đề, gõ tên rồi căn trái."},
+        {"id": "b000002", "kind": "range", "sheet": SHEET, "range": "B6:H6"},
+        {"id": "b000003", "kind": "ribbon", "control": "MergeCenter", "tab": "TabHome"},
+        {
+            "id": "b000004",
+            "kind": "checkpoint",
+            "criteria": [{"type": "actions_done"}],
+            "pass_message": "Xong.",
+        },
+        {"id": "b000005", "kind": "range", "sheet": SHEET, "range": "B6:H6"},
+        {
+            "id": "b000006",
+            "kind": "checkpoint",
+            "criteria": [
+                {
+                    "type": "value_equals",
+                    "sheet": SHEET,
+                    "range": "B6",
+                    "expected": {"from": "literal", "value": "A"},
+                }
+            ],
+            "pass_message": "Xong.",
+        },
+        {"id": "b000007", "kind": "range", "sheet": SHEET, "range": "B6:H6"},
+        {"id": "b000008", "kind": "ribbon", "control": "AlignLeft", "tab": "TabHome"},
+        {"id": "b000009", "kind": "verify", "criteria": [{"type": "actions_done"}]},
+    ]
+    doc = {
+        "format": FORMAT,
+        "exercise": {"title": "Ghi", "sheet": SHEET},
+        "groups": [
+            {"id": "g1", "sheet": SHEET, "steps": [{"id": "ghi_1", "title": "Tiêu đề", "blocks": blocks}]}
+        ],
+    }
+    result = compile_authoring(doc, "ghi-thu")
+    assert not [issue for issue in result.issues if issue.level == "error"]
+    session = PreviewSession(result.script, {})
+    assert session.chain is not None and session.chain.stops == (3,)

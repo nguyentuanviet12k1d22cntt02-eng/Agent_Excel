@@ -271,6 +271,51 @@ class ClickWatch:
             self.last_ribbon = action.control
         return action
 
+    def release(self) -> None:
+        """Đang tắt theo dõi: coi như nút đang nhấn từ trước, để lúc bật lại không nhận nhầm lần nhấn dở."""
+        self._pressed = True
+
+
+class ClickThread(threading.Thread):
+    """Luồng riêng chỉ để bắt lần bấm (lúc dẫn theo chuỗi thao tác). Luồng giám sát còn đọc snapshot và tìm
+    nút Ribbon để vẽ khung, mỗi lượt có thể mất vài trăm ms: đọc nút chuột trong vòng đó thì lần bấm nhanh
+    (nhấn rồi thả trong ~100 ms) lọt giữa hai lượt, và bấm mục menu (Tất cả đường viền) thì menu đã đóng khi
+    đọc phần tử dưới chuột — học viên phải làm lại vài lần mới được nhận. Luồng này chỉ đọc UIA, không gọi
+    COM của Excel."""
+
+    def __init__(
+        self, excel_pid: int, on_click: Callable[[Action], None], enabled: Callable[[], bool]
+    ) -> None:
+        super().__init__(name="click-watch", daemon=True)
+        self._pid = excel_pid
+        self._on_click = on_click
+        self._enabled = enabled
+        self._stop_event = threading.Event()
+
+    def stop(self) -> None:
+        self._stop_event.set()
+        self.join(timeout=2)
+
+    def run(self) -> None:
+        pythoncom.CoInitialize()
+        try:
+            with auto.UIAutomationInitializerInThread():
+                watch = ClickWatch()
+                while not self._stop_event.wait(CLICK_POLL_SECONDS):
+                    if not self._enabled():
+                        watch.release()
+                        continue
+                    action = watch.poll(self._pid)
+                    if action is not None:
+                        self._on_click(action)
+        except Exception:  # noqa: BLE001 — luồng phụ: lỗi UIA không được làm dừng phiên chạy thử
+            logger.exception("Luồng bắt lần bấm dừng")
+        finally:
+            pythoncom.CoUninitialize()
+
+
+CLICK_POLL_SECONDS = 0.01
+
 
 def read_click(excel_pid: int, last_ribbon: str | None) -> Action | None:
     """Nút chuột vừa nhấn: chỉ xét cửa sổ của tiến trình Excel (bỏ qua cửa sổ gia sư và ứng dụng khác), trừ

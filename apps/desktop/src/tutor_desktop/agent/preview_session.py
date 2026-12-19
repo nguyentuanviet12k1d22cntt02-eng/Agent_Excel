@@ -263,7 +263,14 @@ class PreviewSession:
         step = self.current_step
         if step is None or not any(check["type"] == actions_done.TYPE for check in step["checks"]):
             return None
-        return ActionChain(parse_guide(step, self.list_separator), step_sheet(step, self.sheet))
+        # Red Flag kiểm kết quả trên file (giá trị vừa gõ): chuỗi chờ ở đó tới khi cờ đạt
+        types = {check.get("id"): check["type"] for check in step["checks"]}
+        stops = [
+            checkpoint["after"]
+            for checkpoint in step.get("checkpoints", [])
+            if any(types.get(check_id) != actions_done.TYPE for check_id in checkpoint["checks"])
+        ]
+        return ActionChain(parse_guide(step, self.list_separator), step_sheet(step, self.sheet), stops)
 
     def note_click(self, action: Action) -> bool:
         """Lần bấm học viên vừa làm trên Excel. True khi chuỗi thao tác của bước tiến hoặc lùi."""
@@ -672,9 +679,11 @@ class PreviewSession:
             gate = self._gate(checkpoint, states, violations, feedback)
             if checkpoint["after"] >= total:
                 ends.append(gate)
-            elif gate.state == GateState.PASSED:
+            elif gate.state == GateState.PASSED and (reached_end or self.chain is None):
                 start = max(start, checkpoint["after"])
             else:
+                # Bước làm theo chuỗi thao tác: cờ phải đạt theo thứ tự (gõ chữ vào B6 trước khi kẻ viền bảng
+                # không được bỏ qua đoạn kẻ viền, gộp ô ở trước)
                 reached_end = False
         if not ends or not reached_end:
             return start, None
