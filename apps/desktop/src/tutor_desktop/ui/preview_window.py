@@ -104,6 +104,8 @@ class PreviewWindow(QWidget):
         watcher.excel_info.connect(self.recorder.set_excel)
         watcher.snapshot_ready.connect(self._on_snapshot)
         watcher.selection_observed.connect(self._on_selection)
+        watcher.selection_changed.connect(self._on_chain_selection)
+        watcher.clicked.connect(self._on_chain_click)
         watcher.list_separator_ready.connect(self._on_list_separator)
         watcher.formula_typing.connect(self._on_formula_typing)
         watcher.formula_progress.connect(self._on_formula_progress)
@@ -358,6 +360,20 @@ class PreviewWindow(QWidget):
         if self.session.note_selection(epoch, sheet, address):
             self.watcher.request_read()
 
+    def _on_chain_selection(self, sheet: str, address: str) -> None:
+        if self.session.note_chain_selection(sheet, address):
+            self._chain_moved()
+
+    def _on_chain_click(self, action: Any) -> None:
+        if self.session.note_click(action):
+            self._chain_moved()
+
+    def _chain_moved(self) -> None:
+        """Chuỗi thao tác của bước vừa tiến (hoặc gãy, lùi về lần chọn vùng): dẫn tiếp chỗ mới, chấm lại ngay
+        để Red Flag "đã làm đủ chuỗi" đạt không phải chờ lượt đọc định kỳ."""
+        self._sync_highlights()
+        self.watcher.request_read()
+
     def _on_marks(self, revision: int, guide_index: int, waiting_sheet: str, marks: list[MarkRect]) -> None:
         if revision != self._visual_revision:
             return
@@ -537,6 +553,7 @@ class PreviewWindow(QWidget):
     def _sync_highlights(self) -> None:
         """Cập nhật khung theo bước và cuộn tới vùng đầu tiên khi cần."""
         self.watcher.set_selection_watch(self.session.selection_epoch, self.session.selection_sheets)
+        self.watcher.set_click_watch(self.session.chain is not None)
         show = self.show_targets.isChecked()
         detailed = self.session.hint_level == MAX_HINT_LEVEL
         highlights = self.session.highlights(show)
@@ -548,7 +565,7 @@ class PreviewWindow(QWidget):
             cells = [item for item in highlights if item.range]
             cells = [item for item in cells if item.role != "notice"]
             focus = next((item for item in cells if item.role != "source"), cells[0] if cells else None)
-        entry_index = self.session.entry_guide_index
+        entry_index = self.session.guide_active_index
         flagged = self.session.gate.flagged if self.session.gate else ()
         guide = (
             Guide(self.session.guide(), self.session.current_sheet, entry_index)

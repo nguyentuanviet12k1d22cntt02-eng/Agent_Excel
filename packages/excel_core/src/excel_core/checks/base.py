@@ -73,6 +73,8 @@ class CheckContext:
     learner_confirmed: bool | None = None  # học viên đã bấm "Đã xong" (observation_only)
     learner_answer: str | None = None  # câu trả lời gửi trong phiên Desktop
     selected_ranges: frozenset[tuple[str, str]] | None = None  # vùng đã chọn trong bước hiện tại
+    # Số thao tác đầu của chuỗi dẫn đã làm đúng thứ tự, không gãy (None: không theo dõi, đang chấm trên file)
+    guide_progress: int | None = None
 
     def sheet_name(self, check: CheckSpec) -> str:
         return check.get("sheet") or self.default_sheet

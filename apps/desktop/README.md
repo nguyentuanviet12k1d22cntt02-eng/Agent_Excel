@@ -64,11 +64,13 @@ bấm **Ghi thao tác trên Excel** để lấy lệnh (cần id bài tập):
    Bấm nhầm thì chọn thao tác rồi **Xóa thao tác đã chọn** (file không đổi theo: muốn bỏ thì Ctrl+Z trong Excel).
 3. **Ghi nhận bước**: app lưu bản sao trạng thái file (`SaveCopyAs`) rồi dựng bước bằng
    `excel_core.authoring.record.build_steps`: khối Chọn vùng / Chức năng / Hộp thoại theo đúng thao tác; công
-   thức gõ ở ô đầu rồi kéo sao chép thành khối Nhập công thức + Sao chép; điều kiện chấm và phản hồi theo mã lỗi
-   lấy từ phần gợi ý so trạng thái trước và sau bước, ghi sẵn theo đúng trạng thái làm mẫu (viền theo kiểu nét,
-   giá trị theo ô), không so với file đáp án đã tải lên của bài; mỗi điều kiện thuộc vùng cuối cùng làm ra nó,
-   Red Flag trước mỗi vùng mới kiểm vùng làm trước đó. Vùng trước không đổi gì trên file (ví dụ chèn hình) thì không đặt
-   được Red Flag: từ đó trở đi chỉ khoanh vùng, không dẫn (cửa sổ xem lại có ghi chú).
+   thức gõ ở ô đầu rồi kéo sao chép thành khối Nhập công thức + Sao chép; Red Flag trước mỗi vùng mới:
+   - đoạn có bấm công cụ: điều kiện **"đã làm đủ chuỗi thao tác"** (`actions_done`) — học viên chọn đúng vùng,
+     bấm đúng công cụ theo đúng thứ tự đã ghi là qua, không so kết quả định dạng với file;
+   - đoạn gõ dữ liệu, công thức: kiểm giá trị, công thức vừa gõ, ghi sẵn theo trạng thái làm mẫu (không so với
+     file đáp án đã tải lên của bài);
+   - cuối bước: Kiểm chứng "đã làm đủ cả chuỗi". Đoạn không làm gì kiểm được (chỉ chọn vùng) thì từ đó trở đi
+     chỉ khoanh vùng, không dẫn (cửa sổ xem lại có ghi chú).
    Thêm trang tính rồi làm trên trang đó thành **hai bước**: bước thêm trang (nhóm trang mặc định của bài) và
    bước làm trên trang mới (nhóm trang mới, tên trang lấy theo tên đã đổi, không theo tên tạm Sheet1).
 4. Xem lại từng bước: sửa tên bước, lời yêu cầu; xem các khối, số điều kiện, thay đổi chưa soạn được (chèn/xóa
@@ -77,8 +79,14 @@ bấm **Ghi thao tác trên Excel** để lấy lệnh (cần id bài tập):
    so với trạng thái vừa lưu.
 5. Ghi xong, trên Web bấm **Ghi xong: tải bản mới nhất** để thấy các bước mới; chỉnh tiếp hoặc “Soạn bằng AI”.
 
-Giới hạn: phím tắt (Ctrl+B, Ctrl+1…) và thao tác bằng bàn phím trên Ribbon không thành thao tác dẫn (kết quả
-vẫn có trong điều kiện chấm); thao tác cấu trúc (chèn/xóa dòng cột) chưa dựng thành khối Thao tác cấu trúc.
+Khi dẫn (chạy thử, học viên), bước có `actions_done` được theo dõi bằng `agent/action_chain.py`: luồng giám sát
+báo vùng chọn (SheetSelectionChange) và lần bấm đã nhận ra (cùng bộ nhận diện lúc ghi); chỗ đang dẫn là thao
+tác kế tiếp của chuỗi. Chuỗi gãy (chọn sang vùng khác, bấm một lệnh khác giữa chừng) thì làm lại từ lần chọn
+vùng của đoạn đó; bấm lại đúng công cụ vừa bấm, bấm thẻ Ribbon, bấm trong hộp thoại thì không tính là gãy.
+
+Giới hạn: phím tắt (Ctrl+B, Ctrl+1…) và thao tác bằng bàn phím trên Ribbon không thành thao tác dẫn, và cũng
+không được tính khi học viên làm theo chuỗi; thao tác cấu trúc (chèn/xóa dòng cột) chưa dựng thành khối Thao tác
+cấu trúc.
 
 ## Bố cục
 

@@ -12,6 +12,7 @@ from importlib.resources import files
 from types import ModuleType
 
 from excel_core.checks import (
+    actions_done,
     alignment,
     autofilter,
     border,
@@ -82,6 +83,7 @@ _MODULES: tuple[ModuleType, ...] = (
     observation_only,
     learner_answer,
     range_selected,
+    actions_done,
 )
 
 
@@ -98,7 +100,7 @@ DEFINITIONS: dict[str, CheckDefinition] = {
 }
 # Chỉ Desktop chấm được (sự kiện, xác nhận của học viên): tự kiểm trên file bỏ qua
 LIVE_ONLY_TYPES = frozenset(
-    {printed_to_pdf.TYPE, observation_only.TYPE, learner_answer.TYPE, range_selected.TYPE}
+    {printed_to_pdf.TYPE, observation_only.TYPE, learner_answer.TYPE, range_selected.TYPE, actions_done.TYPE}
 )
 
 

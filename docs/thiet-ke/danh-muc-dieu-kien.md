@@ -152,12 +152,20 @@ Code: `packages/excel_core/src/excel_core/checks/`, mỗi loại một file. Mã
 | `observation_only` | `not_confirmed` |
 | `learner_answer` | `answer_required`, `wrong_answer` |
 | `range_selected` | `range_not_selected` |
+| `actions_done` | `actions_incomplete` |
 
 `range_selected` yêu cầu học viên đã chọn đúng toàn bộ `range` trên `sheet` (mặc định `exercise.sheet`)
 trong bước hiện tại. Không nhận vùng con, vùng lớn hơn hoặc cùng địa chỉ trên trang tính khác. Desktop
 ghi nhận cho đến khi rời bước, kể cả khi học viên chuyển vùng chọn để làm tiếp; quay lại hoặc làm lại
 bước phải chọn lại. Theo dõi vùng chọn vẫn hoạt động khi tắt khoanh vùng. Tự kiểm và chấm trên file trả
 `not_evaluable`, vì file lưu không chứng minh được thao tác chọn vùng trong phiên học.
+
+`actions_done` (T6.13, bước soạn bằng cách làm mẫu trên Excel) đạt khi học viên đã làm đúng `through` thao
+tác đầu của `guide` theo đúng thứ tự: chọn đúng vùng, bấm đúng nút Ribbon, mục menu, điều khiển hộp thoại đã
+ghi; công thức, sao chép, thêm trang tính tính xong theo trạng thái file như khi dẫn. Chuỗi gãy (chọn vùng
+khác, bấm một lệnh khác giữa chừng) thì làm lại từ lần chọn vùng của đoạn đó. Trong tài liệu soạn khối Red Flag
+và Kiểm chứng chỉ ghi `{"type": "actions_done"}`, bộ biên dịch điền `through` theo vị trí khối. Chỉ Desktop
+chấm được; tự kiểm và chấm trên file trả `not_evaluable`.
 
 Kết quả chấm gồm `passed`, `failed` và `not_evaluable`. Chấm trên file trả `not_evaluable` cho các điều kiện cần phiên Desktop như `printed_to_pdf`, `observation_only` và `learner_answer`. Kết quả này cũng áp dụng khi thiếu file tham chiếu hoặc tham số sai ngoài phạm vi lược đồ. Desktop gặp trạng thái này thì không tính bước là sai.
 

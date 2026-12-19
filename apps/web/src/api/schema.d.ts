@@ -3887,7 +3887,17 @@ export interface components {
             /** @description Vùng ô phải được chọn đúng toàn bộ trong bước hiện tại. */
             range: components["schemas"]["range"];
         };
-        check: components["schemas"]["check_common"] & (components["schemas"]["check_value_equals"] | components["schemas"]["check_value_type"] | components["schemas"]["check_data_unchanged"] | components["schemas"]["check_is_formula"] | components["schemas"]["check_formula_uses_function"] | components["schemas"]["check_formula_consistent"] | components["schemas"]["check_formula_matches_r1c1"] | components["schemas"]["check_formula_arguments"] | components["schemas"]["check_number_format"] | components["schemas"]["check_alignment"] | components["schemas"]["check_font"] | components["schemas"]["check_fill"] | components["schemas"]["check_border"] | components["schemas"]["check_merged"] | components["schemas"]["check_row_col_hidden"] | components["schemas"]["check_row_col_size"] | components["schemas"]["check_layout_matches"] | components["schemas"]["check_sheet_exists"] | components["schemas"]["check_autofilter"] | components["schemas"]["check_visible_rows"] | components["schemas"]["check_sorted_by"] | components["schemas"]["check_page_setup"] | components["schemas"]["check_header_footer"] | components["schemas"]["check_chart"] | components["schemas"]["check_printed_to_pdf"] | components["schemas"]["check_observation_only"] | components["schemas"]["check_learner_answer"] | components["schemas"]["check_range_selected"]);
+        /** @description Học viên đã làm đúng `through` thao tác đầu của guide theo đúng thứ tự, chuỗi không gãy giữa chừng (chọn đúng vùng rồi bấm đúng công cụ; chọn vùng khác hay bấm lệnh khác thì làm lại từ lần chọn vùng của đoạn đó). Dùng cho bước soạn bằng cách làm mẫu trên Excel. Chỉ chấm được trong phiên Desktop. Mã lỗi: actions_incomplete. */
+        check_actions_done: {
+            /** @constant */
+            type: "actions_done";
+            id?: unknown;
+            sheet?: unknown;
+            description?: unknown;
+            /** @description Số thao tác đầu của guide phải xong (Red Flag: số thao tác đứng trước cờ; cuối bước: cả chuỗi). */
+            through: number;
+        };
+        check: components["schemas"]["check_common"] & (components["schemas"]["check_value_equals"] | components["schemas"]["check_value_type"] | components["schemas"]["check_data_unchanged"] | components["schemas"]["check_is_formula"] | components["schemas"]["check_formula_uses_function"] | components["schemas"]["check_formula_consistent"] | components["schemas"]["check_formula_matches_r1c1"] | components["schemas"]["check_formula_arguments"] | components["schemas"]["check_number_format"] | components["schemas"]["check_alignment"] | components["schemas"]["check_font"] | components["schemas"]["check_fill"] | components["schemas"]["check_border"] | components["schemas"]["check_merged"] | components["schemas"]["check_row_col_hidden"] | components["schemas"]["check_row_col_size"] | components["schemas"]["check_layout_matches"] | components["schemas"]["check_sheet_exists"] | components["schemas"]["check_autofilter"] | components["schemas"]["check_visible_rows"] | components["schemas"]["check_sorted_by"] | components["schemas"]["check_page_setup"] | components["schemas"]["check_header_footer"] | components["schemas"]["check_chart"] | components["schemas"]["check_printed_to_pdf"] | components["schemas"]["check_observation_only"] | components["schemas"]["check_learner_answer"] | components["schemas"]["check_range_selected"] | components["schemas"]["check_actions_done"]);
         /** @description Mã lỗi do điều kiện kiểm chứng trả về (danh sách: docs/thiet-ke/danh-muc-dieu-kien.md). */
         error_code: string;
         /** @description Tham số tín hiệu riêng của bước. Bỏ trống thì dùng mặc định trong docs/thiet-ke/luat-goi-y.md. */
@@ -3956,6 +3966,10 @@ export interface components {
             formula: string;
             /** @description Dẫn từng bước nhỏ lúc học viên gõ (gõ =SUM(, bôi vùng, dấu phân cách, đóng ngoặc, Enter) theo chữ trên thanh công thức. Mặc định true; false thì chỉ khoanh ô và hiện cả câu lời dẫn. */
             stepwise?: boolean;
+            /** @description Ý nghĩa tham số trong bảng, theo tham số như viết trong formula ("B2", "$H$2:$I$10", ">=5"): Desktop ghép vào bước nhỏ gõ tham số đó, ví dụ "Bấm vào ô B2 — mã hàng cần tra". */
+            notes?: {
+                [key: string]: string;
+            };
             text: components["schemas"]["message"];
         } | {
             /**
@@ -4295,6 +4309,10 @@ export interface components {
                     formula: string;
                     /** @description Dẫn từng bước nhỏ lúc học viên gõ (gõ =SUM(, bôi vùng, dấu phân cách, đóng ngoặc, Enter) theo chữ trên thanh công thức. Mặc định true; false thì chỉ khoanh ô và hiện cả câu lời dẫn. */
                     stepwise?: boolean;
+                    /** @description Ý nghĩa tham số trong bảng, theo tham số như viết trong formula ("B2", "$H$2:$I$10", ">=5"): Desktop ghép vào bước nhỏ gõ tham số đó, ví dụ "Bấm vào ô B2 — mã hàng cần tra". */
+                    notes?: {
+                        [key: string]: string;
+                    };
                     text: components["schemas"]["message"];
                 } | {
                     /**
@@ -4478,7 +4496,7 @@ export interface components {
                 };
                 /** @description Điều kiện toàn bài: chỉ các loại bảo vệ dữ liệu. */
                 global_check: components["schemas"]["check_common"] & (components["schemas"]["check_data_unchanged"] | components["schemas"]["check_is_formula"]);
-                check: components["schemas"]["check_common"] & (components["schemas"]["check_value_equals"] | components["schemas"]["check_value_type"] | components["schemas"]["check_data_unchanged"] | components["schemas"]["check_is_formula"] | components["schemas"]["check_formula_uses_function"] | components["schemas"]["check_formula_consistent"] | components["schemas"]["check_formula_matches_r1c1"] | components["schemas"]["check_formula_arguments"] | components["schemas"]["check_number_format"] | components["schemas"]["check_alignment"] | components["schemas"]["check_font"] | components["schemas"]["check_fill"] | components["schemas"]["check_border"] | components["schemas"]["check_merged"] | components["schemas"]["check_row_col_hidden"] | components["schemas"]["check_row_col_size"] | components["schemas"]["check_layout_matches"] | components["schemas"]["check_sheet_exists"] | components["schemas"]["check_autofilter"] | components["schemas"]["check_visible_rows"] | components["schemas"]["check_sorted_by"] | components["schemas"]["check_page_setup"] | components["schemas"]["check_header_footer"] | components["schemas"]["check_chart"] | components["schemas"]["check_printed_to_pdf"] | components["schemas"]["check_observation_only"] | components["schemas"]["check_learner_answer"] | components["schemas"]["check_range_selected"]);
+                check: components["schemas"]["check_common"] & (components["schemas"]["check_value_equals"] | components["schemas"]["check_value_type"] | components["schemas"]["check_data_unchanged"] | components["schemas"]["check_is_formula"] | components["schemas"]["check_formula_uses_function"] | components["schemas"]["check_formula_consistent"] | components["schemas"]["check_formula_matches_r1c1"] | components["schemas"]["check_formula_arguments"] | components["schemas"]["check_number_format"] | components["schemas"]["check_alignment"] | components["schemas"]["check_font"] | components["schemas"]["check_fill"] | components["schemas"]["check_border"] | components["schemas"]["check_merged"] | components["schemas"]["check_row_col_hidden"] | components["schemas"]["check_row_col_size"] | components["schemas"]["check_layout_matches"] | components["schemas"]["check_sheet_exists"] | components["schemas"]["check_autofilter"] | components["schemas"]["check_visible_rows"] | components["schemas"]["check_sorted_by"] | components["schemas"]["check_page_setup"] | components["schemas"]["check_header_footer"] | components["schemas"]["check_chart"] | components["schemas"]["check_printed_to_pdf"] | components["schemas"]["check_observation_only"] | components["schemas"]["check_learner_answer"] | components["schemas"]["check_range_selected"] | components["schemas"]["check_actions_done"]);
                 /** @description Giá trị vùng bằng giá trị kỳ vọng. Chữ so nguyên văn (khoảng trắng, hoa thường đều tính). Mã lỗi: stored_as_text, wrong_value, empty. */
                 check_value_equals: {
                     /** @constant */
@@ -4826,6 +4844,16 @@ export interface components {
                     description?: unknown;
                     /** @description Vùng ô phải được chọn đúng toàn bộ trong bước hiện tại. */
                     range: components["schemas"]["range"];
+                };
+                /** @description Học viên đã làm đúng `through` thao tác đầu của guide theo đúng thứ tự, chuỗi không gãy giữa chừng (chọn đúng vùng rồi bấm đúng công cụ; chọn vùng khác hay bấm lệnh khác thì làm lại từ lần chọn vùng của đoạn đó). Dùng cho bước soạn bằng cách làm mẫu trên Excel. Chỉ chấm được trong phiên Desktop. Mã lỗi: actions_incomplete. */
+                check_actions_done: {
+                    /** @constant */
+                    type: "actions_done";
+                    id?: unknown;
+                    sheet?: unknown;
+                    description?: unknown;
+                    /** @description Số thao tác đầu của guide phải xong (Red Flag: số thao tác đứng trước cờ; cuối bước: cả chuỗi). */
+                    through: number;
                 };
                 /** @description Chấm câu trả lời nhập trên Desktop. Mã lỗi: answer_required, wrong_answer. */
                 check_learner_answer: {

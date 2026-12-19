@@ -81,8 +81,9 @@ export function RecordInExcelDialog({
           kéo sao chép. Danh sách thao tác hiện trên cửa sổ ghi; xóa thao tác thừa nếu bấm nhầm.
         </li>
         <li>
-          Bấm <strong>Ghi nhận bước</strong>: ứng dụng so file trước và sau bước để đặt điều kiện chấm (Red
-          Flag giữa các vùng, Kiểm chứng ở cuối), cho sửa tên bước và lời yêu cầu, rồi lưu. Làm tiếp bước sau.
+          Bấm <strong>Ghi nhận bước</strong>: học viên qua bước khi làm đủ chuỗi thao tác vừa ghi (chọn đúng
+          vùng, bấm đúng công cụ, đúng thứ tự); chữ và công thức gõ vào thì kiểm theo đúng nội dung bạn gõ.
+          Sửa tên bước và lời yêu cầu rồi lưu, làm tiếp bước sau.
         </li>
         <li>
           Ghi xong thì bấm nút dưới đây để thấy các bước mới trên sơ đồ; sau đó có thể bấm “Soạn bằng AI” để

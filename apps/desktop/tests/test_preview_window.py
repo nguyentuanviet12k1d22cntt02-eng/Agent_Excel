@@ -41,6 +41,8 @@ class FakeWatcher(QObject):
     foreground_changed = pyqtSignal(bool)
     guide_moved = pyqtSignal(int)
     selection_observed = pyqtSignal(int, str, str)
+    selection_changed = pyqtSignal(str, str)
+    clicked = pyqtSignal(object)
     list_separator_ready = pyqtSignal(str)
     formula_typing = pyqtSignal(str)
     formula_progress = pyqtSignal(int, int, list)
@@ -73,6 +75,9 @@ class FakeWatcher(QObject):
 
     def set_selection_watch(self, epoch: int, sheets: tuple[str, ...]) -> None:
         self.selection_watch = (epoch, sheets)
+
+    def set_click_watch(self, on: bool) -> None:
+        self.click_watch = on
 
     def stop(self) -> None: ...
 

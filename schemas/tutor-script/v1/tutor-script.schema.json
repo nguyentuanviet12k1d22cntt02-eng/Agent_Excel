@@ -668,7 +668,8 @@
         { "$ref": "#/$defs/check_printed_to_pdf" },
         { "$ref": "#/$defs/check_observation_only" },
         { "$ref": "#/$defs/check_learner_answer" },
-        { "$ref": "#/$defs/check_range_selected" }
+        { "$ref": "#/$defs/check_range_selected" },
+        { "$ref": "#/$defs/check_actions_done" }
       ]
     },
     "check_value_equals": {
@@ -1032,6 +1033,16 @@
       "properties": {
         "type": { "const": "range_selected" }, "id": true, "sheet": true, "description": true,
         "range": { "description": "Vùng ô phải được chọn đúng toàn bộ trong bước hiện tại.", "$ref": "#/$defs/range" }
+      }
+    },
+    "check_actions_done": {
+      "description": "Học viên đã làm đúng `through` thao tác đầu của guide theo đúng thứ tự, chuỗi không gãy giữa chừng (chọn đúng vùng rồi bấm đúng công cụ; chọn vùng khác hay bấm lệnh khác thì làm lại từ lần chọn vùng của đoạn đó). Dùng cho bước soạn bằng cách làm mẫu trên Excel. Chỉ chấm được trong phiên Desktop. Mã lỗi: actions_incomplete.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "through"],
+      "properties": {
+        "type": { "const": "actions_done" }, "id": true, "sheet": true, "description": true,
+        "through": { "description": "Số thao tác đầu của guide phải xong (Red Flag: số thao tác đứng trước cờ; cuối bước: cả chuỗi).", "type": "integer", "minimum": 1, "maximum": 20 }
       }
     },
     "check_learner_answer": {

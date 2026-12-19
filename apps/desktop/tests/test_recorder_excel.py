@@ -104,7 +104,8 @@ def test_com_events_become_actions_and_the_step_is_built_from_the_saved_copy(iso
     blocks = [b["kind"] for b in recorded.step["blocks"]]
     assert blocks == ["task", "range", "ribbon", "checkpoint", "formula", "fill", "verify"]
     types = {c["type"] for b in recorded.step["blocks"] for c in b.get("criteria", [])}
-    assert {"font", "is_formula", "formula_consistent"} <= types
+    # Đoạn bấm nút: đạt khi làm đủ chuỗi thao tác (không so định dạng); công thức gõ vào kiểm theo nội dung
+    assert {"actions_done", "is_formula", "formula_consistent"} <= types and "font" not in types
 
 
 @pytest.fixture

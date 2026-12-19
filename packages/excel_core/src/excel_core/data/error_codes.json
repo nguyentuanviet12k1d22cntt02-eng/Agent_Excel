@@ -2,6 +2,7 @@
   "description": "Danh mục mã lỗi của điều kiện kiểm chứng (GĐ3 bước 3.1). Mỗi mã kèm mô tả tiếng Việt cho giảng viên khi soạn phản hồi theo mã. Loại điều kiện nào trả mã nào: CODES trong excel_core/checks/<loại>.py và mô tả 'Mã lỗi: ...' trong lược đồ kịch bản v1.",
   "codes": {
     "absolute_reference": "Công thức cố định tham chiếu ($) theo chiều sao chép nên các ô cho cùng kết quả",
+    "actions_incomplete": "Học viên chưa làm đủ chuỗi thao tác được dẫn (chọn vùng, bấm công cụ) theo đúng thứ tự",
     "answer_required": "Học viên chưa trả lời câu hỏi",
     "argument_missing": "Hàm thiếu tham số",
     "argument_not_absolute": "Tham số vùng thiếu dấu $ nên sao chép công thức bị lệch vùng",

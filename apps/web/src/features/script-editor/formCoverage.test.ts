@@ -103,10 +103,15 @@ test("mọi loại điều kiện chấm có biểu mẫu: trong danh mục tiê
   expect(stale, "Danh mục tiêu chí có loại lược đồ v1 không còn").toEqual([]);
 });
 
+/** Tham số bộ biên dịch tự điền theo vị trí khối, không có ô trên biểu mẫu. */
+const COMPILER_PARAMS: Record<string, readonly string[]> = { actions_done: ["through"] };
+
 test.each(CRITERION_TYPES.map((entry) => [entry.type, entry] as const))(
   "tham số của %s trong lược đồ đúng bằng các ô của biểu mẫu tiêu chí",
   (type, entry) => {
-    const schemaParams = params(checkVariants("check").get(type) ?? "");
+    const schemaParams = params(checkVariants("check").get(type) ?? "").filter(
+      (p) => !(COMPILER_PARAMS[type] ?? []).includes(p),
+    );
     const formParams = entry.fields.flatMap((field) => FIELD_KIND_PARAMS[field.kind] ?? [field.key]);
     expect(
       schemaParams.filter((p) => !formParams.includes(p)),

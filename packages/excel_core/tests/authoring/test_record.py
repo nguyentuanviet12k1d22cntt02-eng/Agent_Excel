@@ -7,7 +7,15 @@ from openpyxl import Workbook
 from openpyxl.styles import Border, Font, PatternFill, Side
 
 from excel_core.authoring import compile_authoring
-from excel_core.authoring.record import Action, ActionKind, RecordedStep, add_action, build_steps, describe
+from excel_core.authoring.record import (
+    Action,
+    ActionKind,
+    RecordedStep,
+    _OwnCriteria,
+    add_action,
+    build_steps,
+    describe,
+)
 from excel_core.authoring.schema import FORMAT
 from excel_core.diff.workbook_diff import read_pair
 
@@ -77,8 +85,7 @@ def _build(tmp_path: Path, before_rows, after_rows, actions, *, style=None) -> R
     return recorded
 
 
-def _compiles(*recorded: RecordedStep) -> list:
-    """Lỗi biên dịch khi các bước vào cuối nhóm trang tính của chúng (như Desktop lưu vào bản đang soạn)."""
+def _doc(*recorded: RecordedStep) -> dict:
     doc = {"format": FORMAT, "exercise": {"title": "Ghi", "sheet": SHEET}, "groups": []}
     for item in recorded:
         group = next((g for g in doc["groups"] if g["sheet"] == item.sheet), None)
@@ -86,7 +93,16 @@ def _compiles(*recorded: RecordedStep) -> list:
             group = {"id": f"g{len(doc['groups']) + 1}", "sheet": item.sheet, "steps": []}
             doc["groups"].append(group)
         group["steps"].append(item.step)
-    return [issue for issue in compile_authoring(doc, "ghi-thu").issues if issue.level == "error"]
+    return doc
+
+
+def _script(*recorded: RecordedStep) -> dict:
+    return compile_authoring(_doc(*recorded), "ghi-thu").script
+
+
+def _compiles(*recorded: RecordedStep) -> list:
+    """Lỗi biên dịch khi các bước vào cuối nhóm trang tính của chúng (như Desktop lưu vào bản đang soạn)."""
+    return [issue for issue in compile_authoring(_doc(*recorded), "ghi-thu").issues if issue.level == "error"]
 
 
 def test_dragging_a_selection_keeps_only_the_last_range():
@@ -163,9 +179,14 @@ def test_formatting_two_ranges_records_buttons_and_a_red_flag_between(tmp_path: 
         "verify",
     ]
     assert (blocks[2]["control"], blocks[2]["tab"], blocks[2]["label"]) == ("Bold", "TabHome", "In đậm")
-    assert [c["type"] for c in blocks[3]["criteria"]] == ["font"]
-    assert [c["type"] for c in blocks[-1]["criteria"]] == ["fill"]
+    # Đoạn bấm công cụ đạt khi làm đủ chuỗi thao tác (chọn đúng vùng, bấm đúng nút), không so định dạng
+    assert blocks[3]["criteria"] == [{"type": "actions_done"}]
+    assert blocks[-1]["criteria"] == [{"type": "actions_done"}]
     assert _compiles(recorded) == []
+    script = _script(recorded)
+    (step,) = script["steps"]
+    assert [c["through"] for c in step["checks"]] == [2, 4]  # Red Flag sau 2 thao tác, cuối bước: cả 4
+    assert [g["after"] for g in step["checkpoints"]] == [2]
 
 
 def test_typing_values_guides_selecting_the_whole_input_range(tmp_path: Path):
@@ -235,15 +256,11 @@ def test_adding_a_sheet_then_making_a_table_on_it_becomes_two_valid_steps(tmp_pa
         *["checkpoint", "range", "verify"],
     ]
     flags = [b for b in work.step["blocks"] if b["kind"] == "checkpoint"]
-    assert [[c["type"] for c in f["criteria"]] for f in flags] == [["border"], ["fill"]]
-    assert {c["type"] for c in work.step["blocks"][-1]["criteria"]} == {"value_equals"}
-    # Không so với file đáp án của bài (đáp án có thể không có trang này): ghi sẵn theo trạng thái làm mẫu
-    (border,) = flags[0]["criteria"]
-    assert "match_solution" not in border and (border["sides"], border["style"]) == (
-        ["outline", "inside"],
-        "thin",
-    )
-    values = {c["range"]: c["expected"] for c in work.step["blocks"][-1]["criteria"]}
+    assert [f["criteria"] for f in flags] == [[{"type": "actions_done"}], [{"type": "actions_done"}]]
+    verify = work.step["blocks"][-1]["criteria"]
+    assert {c["type"] for c in verify} == {"value_equals", "actions_done"}
+    # Giá trị gõ ghi sẵn theo trạng thái làm mẫu, không lấy từ file đáp án (đáp án có thể không có trang này)
+    values = {c["range"]: c["expected"] for c in verify if c["type"] == "value_equals"}
     assert values == {
         "C4": {"from": "literal", "value": "Stt"},
         "D4": {"from": "literal", "value": "Xin chào"},
@@ -253,7 +270,7 @@ def test_adding_a_sheet_then_making_a_table_on_it_becomes_two_valid_steps(tmp_pa
     assert _compiles(add, work) == []
 
 
-def test_ranges_after_an_action_that_changes_nothing_are_only_targets(tmp_path: Path):
+def test_an_action_that_changes_nothing_is_still_a_link_of_the_chain(tmp_path: Path):
     rows: list[list[object]] = [["Mã", "Tên"], ["A1", "An"]]
 
     def style(sheet) -> None:
@@ -262,16 +279,39 @@ def test_ranges_after_an_action_that_changes_nothing_are_only_targets(tmp_path: 
     actions = _record(select("A1"), ribbon("ShapesInsertGallery"), select("B2"), ribbon("Bold"))
     recorded = _build(tmp_path, rows, rows, actions, style=style)
     blocks = recorded.step["blocks"]
-    assert [(b["kind"], b.get("in_guide", True)) for b in blocks] == [
-        ("task", True),
-        ("range", True),
-        ("ribbon", True),
-        ("range", False),
-        ("ribbon", False),
-        ("verify", True),
+    # Chèn hình không đổi ô nào nhưng vẫn là thao tác của chuỗi: Red Flag "đã làm đủ chuỗi" vẫn đặt được
+    assert [b["kind"] for b in blocks] == [
+        "task",
+        "range",
+        "ribbon",
+        "checkpoint",
+        "range",
+        "ribbon",
+        "verify",
     ]
-    assert recorded.notes[0].startswith("Từ vùng B2 trở đi chỉ khoanh vùng")
+    assert not recorded.notes
     assert _compiles(recorded) == []
+
+
+def test_border_like_the_solution_becomes_the_recorded_style(tmp_path: Path):
+    """Đoạn không dẫn được (không bấm công cụ) vẫn kiểm viền, nhưng theo kiểu nét vừa làm mẫu, không so với
+    file đáp án của bài."""
+    thin = Side(style="thin")
+
+    def style(sheet) -> None:
+        for row in sheet["A1:B2"]:
+            for cell in row:
+                cell.border = Border(left=thin, right=thin, top=thin, bottom=thin)
+
+    rows: list[list[object]] = [["x", "y"], ["z", "w"]]
+    _book(tmp_path / "a.xlsx", rows)
+    _book(tmp_path / "b.xlsx", rows, style=style)
+    _, after = read_pair(tmp_path / "a.xlsx", tmp_path / "b.xlsx")
+    own = _OwnCriteria(after, SHEET)
+    criterion = {"type": "border", "range": "A1:B2", "sides": ["outline", "inside"], "match_solution": True}
+    assert own.detach([criterion]) == [
+        {"type": "border", "range": "A1:B2", "sides": ["outline", "inside"], "style": "thin"}
+    ]
 
 
 def test_clicking_a_cell_after_finishing_is_not_guided(tmp_path: Path):

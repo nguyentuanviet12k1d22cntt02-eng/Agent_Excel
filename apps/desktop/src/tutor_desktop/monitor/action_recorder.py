@@ -248,22 +248,46 @@ class RecorderThread(QThread):
                 )
 
     def _on_click(self, excel_pid: int) -> None:
-        """Nút chuột vừa nhấn: chỉ xét cửa sổ của tiến trình Excel (bỏ qua cửa sổ ghi và ứng dụng khác)."""
-        x, y = win32api.GetCursorPos()
-        try:
-            hwnd = win32gui.WindowFromPoint((x, y))
-            if not hwnd or win32process.GetWindowThreadProcessId(hwnd)[1] != excel_pid:
-                return
-            if win32gui.GetClassName(hwnd) in GRID_CLASSES:
-                return
-            chain: list[_Cached] = []
-            node = auto.ControlFromPoint(x, y)
-            while node is not None and len(chain) < CHAIN_DEPTH:
-                chain.append(_Cached(node))
-                node = node.GetParentControl()
-            action = classify(chain, last_ribbon=self._last_ribbon, same=_same)
-        except Exception:  # noqa: BLE001 — UIA ném nhiều loại lỗi (COMError, LookupError…) khi phần tử vừa mất
-            logger.debug("Không đọc được phần tử dưới chuột", exc_info=True)
-            return
+        action = read_click(excel_pid, self._last_ribbon)
         if action is not None:
             self.emit_action(action)
+
+
+class ClickWatch:
+    """Bắt lần nhấn chuột trái trên Excel và nhận ra thứ vừa bấm (dùng chung cho lúc ghi và lúc dẫn theo chuỗi
+    thao tác). Gọi `poll` thường xuyên (≤ 20 ms) trong luồng COM/UIA."""
+
+    def __init__(self) -> None:
+        self._pressed = False
+        self.last_ribbon: str | None = None
+
+    def poll(self, excel_pid: int) -> Action | None:
+        down = bool(win32api.GetAsyncKeyState(win32con.VK_LBUTTON) & 0x8000)
+        pressed, self._pressed = self._pressed, down
+        if not down or pressed:
+            return None
+        action = read_click(excel_pid, self.last_ribbon)
+        if action is not None and action.kind == ActionKind.RIBBON:
+            self.last_ribbon = action.control
+        return action
+
+
+def read_click(excel_pid: int, last_ribbon: str | None) -> Action | None:
+    """Nút chuột vừa nhấn: chỉ xét cửa sổ của tiến trình Excel (bỏ qua cửa sổ gia sư và ứng dụng khác), trừ
+    lưới ô và thanh công thức. `last_ribbon`: nút vừa bấm trước đó (mục menu trùng tên ở nhiều menu)."""
+    x, y = win32api.GetCursorPos()
+    try:
+        hwnd = win32gui.WindowFromPoint((x, y))
+        if not hwnd or win32process.GetWindowThreadProcessId(hwnd)[1] != excel_pid:
+            return None
+        if win32gui.GetClassName(hwnd) in GRID_CLASSES:
+            return None
+        chain: list[_Cached] = []
+        node = auto.ControlFromPoint(x, y)
+        while node is not None and len(chain) < CHAIN_DEPTH:
+            chain.append(_Cached(node))
+            node = node.GetParentControl()
+        return classify(chain, last_ribbon=last_ribbon, same=_same)
+    except Exception:  # noqa: BLE001 — UIA ném nhiều loại lỗi (COMError, LookupError…) khi phần tử vừa mất
+        logger.debug("Không đọc được phần tử dưới chuột", exc_info=True)
+        return None

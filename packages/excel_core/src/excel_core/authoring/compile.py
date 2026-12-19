@@ -785,10 +785,18 @@ class _StepCompiler:
                 ids.append(check["id"])
         return ids
 
+    def with_progress(self, criteria: Iterable[Json]) -> list[Json]:
+        """Điều kiện "đã làm đủ chuỗi thao tác" (bước ghi bằng làm mẫu) chưa ghi số thao tác: là số thao tác
+        dẫn đứng trước khối (Red Flag giữa luồng: các thao tác trước cờ; Kiểm chứng cuối bước: cả chuỗi)."""
+        return [
+            {**c, "through": len(self.guide)} if c.get("type") == "actions_done" and "through" not in c else c
+            for c in criteria
+        ]
+
     def block_checkpoint(self, block: Json, path: str) -> None:
         criteria = [
             {**criterion, "id": criterion.get("id") or f"{block['id']}_{j + 1}"}
-            for j, criterion in enumerate(block.get("criteria", []))
+            for j, criterion in enumerate(self.with_progress(block.get("criteria", [])))
         ]
         ids = [*self.add_checks(criteria, f"{path}/criteria"), *block.get("uses", [])]
         if not ids:
@@ -811,7 +819,7 @@ class _StepCompiler:
         self.checkpoints.append(gate)
 
     def block_verify(self, block: Json, path: str) -> None:
-        criteria = block.get("criteria", [])
+        criteria = self.with_progress(block.get("criteria", []))
         if not criteria:
             self.parent.warn(Code.VERIFY_EMPTY, path, "Khối Kiểm chứng chưa có điều kiện nào.")
         self.add_checks(criteria, f"{path}/criteria")

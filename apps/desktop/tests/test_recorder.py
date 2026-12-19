@@ -216,7 +216,7 @@ def test_recording_a_formatting_step_saves_it_into_a_new_draft(app, tmp_path: Pa
     assert group["sheet"] == name and step["id"] == "ghi_1"
     kinds = [b["kind"] for b in step["blocks"]]
     assert kinds == ["task", "range", "ribbon", "verify"]
-    assert {c["type"] for c in step["blocks"][-1]["criteria"]} == {"font"}
+    assert step["blocks"][-1]["criteria"] == [{"type": "actions_done"}]  # đạt khi làm đủ chuỗi thao tác
     assert not [i for i in client.draft["issues"] if i["level"] == "error"]
     # Bước sau so với trạng thái vừa lưu, danh sách thao tác bắt đầu lại
     assert window.before != starter and window.actions == [] and window.saved == 1

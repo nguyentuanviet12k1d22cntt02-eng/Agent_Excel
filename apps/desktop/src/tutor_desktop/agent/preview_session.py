@@ -15,6 +15,9 @@ bước sau mà kết quả của một bước đã xong bị phá (xóa ô, b�
 sửa xong thì đi tiếp tới bước chưa xong. Chỉ canh điều kiện chấm được trên file và vùng không bước sau nào
 đổi tiếp (bước sau ghi đè cùng ô là chủ ý của bài, không phải lệch).
 
+Bước soạn bằng cách làm mẫu (điều kiện `actions_done`, T6.13): đạt khi làm đủ chuỗi thao tác đã ghi theo đúng
+thứ tự (agent/action_chain.py); luồng giám sát đưa vào vùng chọn và lần bấm đã nhận ra.
+
 Chỉ là logic, không gọi COM hay giao diện: luồng giám sát đưa snapshot vào, cửa sổ gia sư đọc trạng thái ra.
 """
 
@@ -26,10 +29,12 @@ from enum import StrEnum
 from typing import Any
 
 from excel_core.address import AddressError, CellRange, parse_range
+from excel_core.authoring.record import Action
 from excel_core.checks import (
     CheckContext,
     CheckResult,
     CheckStatus,
+    actions_done,
     code_descriptions,
     learner_answer,
     observation_only,
@@ -49,7 +54,8 @@ from excel_core.snapshot import (
     merge_requests,
     snapshot_from_dict,
 )
-from tutor_desktop.agent.guide import GuideItem, localize_text, parse_guide
+from tutor_desktop.agent.action_chain import ActionChain
+from tutor_desktop.agent.guide import ADD_SHEET, GuideItem, has_sheet, localize_text, parse_guide
 from tutor_desktop.agent.hint_policy import IdleClock, StepSignals, immediate_code
 
 MAX_HINT_LEVEL = 4
@@ -66,7 +72,7 @@ NOTICE_LABEL_LIMIT = 60  # nhãn thông báo trên Excel: dài hơn thì rút g�
 # Điều kiện dựa vào thao tác trong phiên (bấm Đã xong, trả lời, chọn vùng, in): không chấm lại được trên file
 # nên không dùng để phát hiện bước đã xong bị phá.
 SESSION_CHECKS = frozenset(
-    {observation_only.TYPE, learner_answer.TYPE, range_selected.TYPE, printed_to_pdf.TYPE}
+    {observation_only.TYPE, learner_answer.TYPE, range_selected.TYPE, printed_to_pdf.TYPE, actions_done.TYPE}
 )
 
 type Script = Mapping[str, Any]
@@ -200,6 +206,7 @@ class PreviewSession:
         self.selection_epoch = 0
         self.selected_ranges: set[tuple[str, str]] = set()
         self.idle = IdleClock(StepSignals.of(self.current_step), clock())
+        self.chain = self._new_chain()
 
     # ------------------------------------------------------------ bước
     @property
@@ -249,6 +256,38 @@ class PreviewSession:
         self._baseline = None
         self._segment = None
         self.idle = IdleClock(StepSignals.of(self.current_step), self.clock())
+        self.chain = self._new_chain()
+
+    def _new_chain(self) -> ActionChain | None:
+        """Bước đạt bằng chuỗi thao tác (có điều kiện `actions_done`): theo dõi từ thao tác đầu."""
+        step = self.current_step
+        if step is None or not any(check["type"] == actions_done.TYPE for check in step["checks"]):
+            return None
+        return ActionChain(parse_guide(step, self.list_separator), step_sheet(step, self.sheet))
+
+    def note_click(self, action: Action) -> bool:
+        """Lần bấm học viên vừa làm trên Excel. True khi chuỗi thao tác của bước tiến hoặc lùi."""
+        if self.chain is None or not self.chain.note_click(action):
+            return False
+        self.idle.activity(self.clock())
+        return True
+
+    def note_chain_selection(self, sheet: str, address: str) -> bool:
+        """Vùng chọn vừa đổi (sự kiện của Excel). True khi chuỗi thao tác của bước tiến hoặc lùi."""
+        if self.chain is None or not self.chain.note_selection(sheet, address):
+            return False
+        self.idle.activity(self.clock())
+        return True
+
+    @property
+    def guide_active_index(self) -> int | None:
+        """Chỗ đang dẫn do phiên quyết định: bước làm theo chuỗi thì là thao tác kế tiếp của chuỗi (tính từ
+        thao tác đầu chưa có cờ xác nhận); không thì vùng nhập sau khi định dạng số đã đạt."""
+        if self.chain is not None:
+            items = self.guide()
+            if items:
+                return max(0, min(self.chain.progress - self.guide_start, len(items) - 1))
+        return self.entry_guide_index
 
     def skip(self) -> None:
         self.go_to(self.index + 1)
@@ -279,7 +318,31 @@ class PreviewSession:
                     *(RangeRequest(sheet, str(box), groups) for sheet, box in self.layout_boxes.items()),
                 ]
             )
+        if self.chain is not None:
+            # Thao tác nhập, sao chép công thức của chuỗi: xong khi ô đã có công thức
+            sheet = self.current_sheet
+            formulas = frozenset({PropertyGroup.FORMULAS})
+            reads = [
+                RangeRequest(sheet, item.range, formulas)
+                for item in self.chain.items
+                if item.action in {"enter_formula", "fill"} and item.range
+            ]
+            request = merge_requests([request, *reads])
         return request
+
+    def _chain_work_done(self, item: GuideItem, current: WorkbookSnapshot) -> bool:
+        if item.action == ADD_SHEET:
+            return has_sheet(current.sheet_names, item.sheet or "")
+        if not item.range or self.current_sheet not in current.sheets:
+            return False
+        sheet = current.sheets[self.current_sheet]
+        try:
+            cells = list(parse_range(item.range).cells())
+        except AddressError:
+            return False
+        if item.action == "enter_formula":
+            cells = cells[:1]
+        return all(sheet.cell(address).formula for address in cells)
 
     def _procedural(self, step: Mapping[str, Any] | None) -> bool:
         return step is not None and "operation" in step and step["id"] in self.states
@@ -398,6 +461,9 @@ class PreviewSession:
             self.confirmed = True
 
     def evaluate(self, current: WorkbookSnapshot) -> Evaluation:
+        if self.chain is not None:
+            self.chain.reach(self.guide_start)  # cờ giữa luồng đã đạt (cả cờ kiểm giá trị của đoạn gõ)
+            self.chain.advance_work(lambda item: self._chain_work_done(item, current))
         ctx = CheckContext(
             current=current,
             default_sheet=self.sheet,
@@ -407,6 +473,7 @@ class PreviewSession:
             learner_confirmed=self.confirmed,
             learner_answer=self.answer,
             selected_ranges=frozenset(self.selected_ranges),
+            guide_progress=self.chain.progress if self.chain is not None else None,
         )
         global_states = tuple(
             CheckState(i, c, run_check(c, ctx)) for i, c in enumerate(self.script.get("global_checks", []))
@@ -456,6 +523,8 @@ class PreviewSession:
             self._baseline = evidence
         acted = self.changes_in_step > 0 or evidence != self._baseline
         self.guide_start, gate = self._gates(step, states, violations, feedback, acted, evidence)
+        if self.chain is not None:
+            self.chain.reach(self.guide_start)  # lần bấm kế tiếp tính từ đoạn sau cờ vừa đạt
         self.gate = gate if gate is not None and gate.state != GateState.PASSED else None
         if gate is not None and gate.state == GateState.PASSED:
             # Cổng kiểm soát luồng: đủ bằng chứng thì kết thúc bước ngay, không dẫn tiếp hay chờ Đã xong
@@ -570,6 +639,7 @@ class PreviewSession:
         return {
             "sheets": sheets,
             "selected": frozenset(self.selected_ranges),
+            "chain": self.chain.progress if self.chain is not None else None,
             "printed": self.printed_to_pdf,
             "answer": self.answer,
         }

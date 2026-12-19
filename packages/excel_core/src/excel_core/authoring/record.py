@@ -21,6 +21,7 @@ from typing import Any
 from excel_core.address import AddressError, CellRange, parse_range
 from excel_core.authoring.compile import MAX_CHECKPOINTS, call_text
 from excel_core.authoring.suggest import StepSuggestions, _column_label, suggest_steps
+from excel_core.checks import codes_for
 from excel_core.checks.border import STYLE_FAMILIES, border_edges
 from excel_core.dialog_catalog import dialog_catalog, dialog_instruction
 from excel_core.ribbon_catalog import COMMANDS
@@ -33,6 +34,21 @@ MAX_CRITERIA = 40
 CHECK_BLOCKS = {"verify", "checkpoint"}
 # Khối bắt đầu bằng việc chọn vùng, ô mới: trước nó là Red Flag kiểm vùng làm trước đó
 NEW_AREA_BLOCKS = {"range", "formula"}
+CLICK_BLOCKS = {"ribbon", "dialog"}
+ACTIONS_DONE = "actions_done"
+TYPED = "_typed"  # khối Chọn vùng của vùng vừa gõ dữ liệu (dấu tạm khi dựng, bỏ trước khi trả về)
+# Điều kiện do gõ dữ liệu, công thức làm ra (còn lại là định dạng, cấu trúc: do bấm công cụ)
+TYPED_CHECKS = frozenset(
+    {
+        "value_equals",
+        "value_type",
+        "is_formula",
+        "formula_uses_function",
+        "formula_consistent",
+        "formula_matches_r1c1",
+        "formula_arguments",
+    }
+)
 DEFAULT_TITLE = "Bước làm mẫu trên Excel"
 UNNAMED_SHEET = "Thêm trang tính: không xác định được tên trang mới, thêm khối Trang tính bằng tay."
 
@@ -280,7 +296,8 @@ def build_steps(
         if not any(b["kind"] in NEW_AREA_BLOCKS for b in blocks):
             # Bước chỉ thêm trang tính: như phần gợi ý, A1 chỉ là vùng mục tiêu bắt buộc, không vào luồng dẫn
             blocks.insert(0, {"id": new_id(), "kind": "range", "range": "A1", "in_guide": False})
-        mine = [c for s in part.segments for c in s.criteria]
+        blocks = [{k: v for k, v in b.items() if k != TYPED} for b in blocks]
+        mine = [c for b in blocks if b["kind"] in CHECK_BLOCKS for c in b["criteria"]] + verify
         related = [item.step for item in suggestions.steps if _shares(item.step, own.originals)]
         title, text = _texts(related, part.actions)
         text = text.replace(" như đáp án", "")  # điều kiện theo trạng thái làm mẫu, không theo file đáp án
@@ -293,7 +310,11 @@ def build_steps(
                 *([{"id": new_id(), "kind": "verify", "criteria": verify[:MAX_CRITERIA]}] if verify else []),
             ],
         }
-        feedback = {f["code"]: f for step_json in related for f in step_json.get("feedback", [])}
+        # Phản hồi theo mã lỗi chỉ cho điều kiện còn giữ (điều kiện định dạng đã thay bằng "làm đủ chuỗi")
+        codes = {code for c in mine for code in codes_for(c["type"])}
+        feedback = {
+            f["code"]: f for step_json in related for f in step_json.get("feedback", []) if f["code"] in codes
+        }
         if feedback:
             step["feedback"] = list(feedback.values())
         last = part is parts[-1]
@@ -458,6 +479,14 @@ class _Segment:
         """Có thao tác dẫn ngoài chọn vùng (bấm nút, hộp thoại, nhập công thức, thêm trang)."""
         return any(b["kind"] not in {"range"} for b in self.blocks)
 
+    def clicks(self) -> bool:
+        """Có bấm công cụ (nút Ribbon, mục menu, điều khiển hộp thoại): đoạn đạt khi làm đủ chuỗi thao tác."""
+        return any(b["kind"] in CLICK_BLOCKS for b in self.blocks)
+
+    def typed(self) -> bool:
+        """Có gõ dữ liệu hoặc công thức (làm ra điều kiện giá trị, công thức)."""
+        return any(b.get(TYPED) or b["kind"] in {"formula", "fill"} for b in self.blocks)
+
 
 @dataclass
 class _Part:
@@ -554,17 +583,28 @@ def _owner(criterion: Json, segments: list[_Segment]) -> _Segment | None:
     def covers(segment: _Segment, test: Callable[[CellRange], bool]) -> bool:
         return any(s in (None, sheet) and test(a) for s, a in segment.areas())
 
-    contains = [s for s in segments if covers(s, lambda a: a.contains(area))]
-    if contains:
-        return contains[-1]
-    meets = [s for s in segments if covers(s, lambda a: a.intersects(area))]
-    return meets[-1] if meets else None
+    # Điều kiện giá trị, công thức do đoạn gõ làm ra; điều kiện định dạng do đoạn bấm công cụ làm ra (chọn lại
+    # cùng vùng để căn lề sau khi tô nền không làm điều kiện nền rơi sang đoạn căn lề)
+    makers = [s for s in segments if (s.typed() if criterion.get("type") in TYPED_CHECKS else s.clicks())]
+    for pool in (makers, segments):
+        contains = [s for s in pool if covers(s, lambda a: a.contains(area))]
+        if contains:
+            return contains[-1]
+        meets = [s for s in pool if covers(s, lambda a: a.intersects(area))]
+        if meets:
+            return meets[-1]
+    return None
 
 
 def _gate(segments: list[_Segment], new_id: Callable[[], str]) -> tuple[list[Json], list[Json], list[str]]:
-    """Red Flag trước mỗi đoạn mới, kiểm điều kiện của đoạn trước (gia sư chỉ dẫn vùng mới khi vùng trước đã
-    đạt). Đoạn trước không đổi gì trên file (hoặc chỉ chọn vùng mà điều kiện cần bấm lệnh) thì không đặt được
-    cờ: từ đó trở đi chỉ khoanh vùng mục tiêu, không dẫn. Điều kiện của đoạn cuối vào Kiểm chứng."""
+    """Red Flag trước mỗi đoạn mới (gia sư chỉ dẫn vùng mới khi đoạn trước đã xong):
+
+    - đoạn có bấm công cụ: cờ "đã làm đủ chuỗi thao tác" — học viên chọn đúng vùng, bấm đúng công cụ theo đúng
+      thứ tự đã ghi là đạt, không so kết quả định dạng với file (giữ điều kiện giá trị nếu đoạn có gõ);
+    - đoạn chỉ gõ dữ liệu, công thức: cờ kiểm giá trị, công thức vừa gõ;
+    - đoạn không làm gì kiểm được (chỉ chọn vùng, chèn hình): từ đó trở đi chỉ khoanh vùng, không dẫn.
+
+    Cuối bước: Kiểm chứng "đã làm đủ cả chuỗi" (bước có bấm công cụ) và điều kiện còn lại của đoạn cuối."""
     out: list[Json] = []
     verify: list[Json] = []
     notes: list[str] = []
@@ -573,14 +613,15 @@ def _gate(segments: list[_Segment], new_id: Callable[[], str]) -> tuple[list[Jso
     for index, segment in enumerate(segments):
         if index and guided:
             previous = segments[index - 1]
-            gate = previous.criteria and flags < MAX_CHECKPOINTS and _can_gate(previous)
+            criteria = _segment_checks(previous)
+            gate = criteria and flags < MAX_CHECKPOINTS and (previous.clicks() or _can_gate(previous))
             if gate:
                 names = ", ".join(str(area) for _, area in previous.areas()) or "vừa làm"
                 out.append(
                     {
                         "id": new_id(),
                         "kind": "checkpoint",
-                        "criteria": previous.criteria[:MAX_CRITERIA],
+                        "criteria": criteria[:MAX_CRITERIA],
                         "pass_message": f"Xong {names if names == 'vừa làm' else 'vùng ' + names}.",
                     }
                 )
@@ -598,8 +639,20 @@ def _gate(segments: list[_Segment], new_id: Callable[[], str]) -> tuple[list[Jso
             verify += segments[index - 1].criteria
         out += segment.blocks if guided else _unguided(segment.blocks)
     if segments:
-        verify += segments[-1].criteria
+        last = segments[-1]
+        verify += [c for c in _segment_checks(last) if c["type"] != ACTIONS_DONE] if guided else last.criteria
+    if any(segment.clicks() for segment in segments) and any(
+        b["kind"] in CLICK_BLOCKS and b.get("in_guide", True) for b in out
+    ):
+        verify.append({"type": ACTIONS_DONE})
     return out, _dedupe(verify), notes
+
+
+def _segment_checks(segment: _Segment) -> list[Json]:
+    """Điều kiện cờ của đoạn: đoạn bấm công cụ thì "đã làm đủ chuỗi" thay cho điều kiện định dạng."""
+    if not segment.clicks():
+        return segment.criteria
+    return [{"type": ACTIONS_DONE}, *(c for c in segment.criteria if c["type"] in TYPED_CHECKS)]
 
 
 def _can_gate(segment: _Segment) -> bool:
@@ -667,8 +720,9 @@ def _edit(
         if selected is not None and not selected.contains(area):
             # Chọn ô đầu rồi nhập liền các ô kế tiếp: dẫn chọn cả vùng nhập
             blocks[-1] = _range_block(last["id"], action.sheet, str(selected.union(area)), pair)
+        blocks[-1][TYPED] = True
         return
-    blocks.append(_range_block(new_id(), action.sheet, str(area), pair))
+    blocks.append({**_range_block(new_id(), action.sheet, str(area), pair), TYPED: True})
 
 
 def _inside(block: Json, sheet: str, area: CellRange) -> bool:

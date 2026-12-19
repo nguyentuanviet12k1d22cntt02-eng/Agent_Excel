@@ -3,6 +3,9 @@
 Chạy trên QThread riêng (COM STA của luồng này), giao tiếp với giao diện chỉ qua signal (quy tắc code 2.3
 mục 1, 5). Định dạng ô không phát sự kiện SheetChange, nên ngoài sự kiện còn đọc lại định kỳ (khi Excel không
 bận).
+
+Bước làm theo chuỗi thao tác (T6.13): báo vùng chọn (sự kiện SheetSelectionChange) và lần bấm nút Ribbon, mục
+menu, điều khiển hộp thoại đã nhận ra (như lúc ghi thao tác) để phiên chạy thử tính chuỗi.
 """
 
 import contextlib
@@ -20,6 +23,8 @@ import pythoncom
 import pywintypes
 import uiautomation as auto
 import win32com.client
+import win32event
+import win32process
 from PyQt6.QtCore import QThread, pyqtSignal
 
 from excel_core.dialog_catalog import dialog_catalog
@@ -40,6 +45,7 @@ from tutor_desktop.agent.guide import (
     selection_matches,
 )
 from tutor_desktop.agent.preview_session import Highlight
+from tutor_desktop.monitor.action_recorder import ClickWatch, _address, _wrap
 from tutor_desktop.monitor.excel_link import (
     UIA_ERRORS,
     DialogState,
@@ -56,7 +62,8 @@ logger = logging.getLogger(__name__)
 
 POLL_SECONDS = 1.5  # đọc lại định kỳ: đổi định dạng không phát sự kiện
 RECT_SECONDS = 0.3  # khung chỉ dẫn bám theo cuộn, phóng to, di chuyển cửa sổ (NFR-02 ≤ 300 ms)
-LOOP_SECONDS = 0.05
+LOOP_MS = 20  # đọc nút chuột khi theo dõi chuỗi thao tác; thức dậy ngay khi Excel gửi sự kiện COM
+OPEN_CHECK_SECONDS = 0.5  # kiểm file còn mở
 FILL_HANDLE = 6  # nửa cạnh khung khoanh nút điền ở góc dưới phải ô nguồn (pixel)
 MAX_READ_FAILURES = 5  # lỗi COM lạ liên tiếp chừng này lượt đọc mới dừng giám sát (một lượt hỏng thì đọc lại)
 
@@ -102,6 +109,14 @@ class _AppEvents:
         if self._ours(sheet.Parent):
             self.watcher.request_read()
 
+    def OnSheetSelectionChange(self, sheet: Any, target: Any) -> None:  # noqa: N802
+        try:
+            sheet = _wrap(sheet)
+            if self._ours(sheet.Parent):
+                self.watcher.selection_changed.emit(str(sheet.Name), _address(_wrap(target)))
+        except pywintypes.com_error, AttributeError:
+            logger.debug("Không đọc được vùng chọn mới", exc_info=True)
+
     def OnWorkbookBeforePrint(self, workbook: Any, _cancel: Any) -> None:  # noqa: N802
         if self._ours(workbook):
             self.watcher.printed.emit()
@@ -115,6 +130,8 @@ class ExcelWatcher(QThread):
     marks_ready = pyqtSignal(int, int, str, list)  # phiên bản, vị trí, trang cần mở, list[MarkRect]
     foreground_changed = pyqtSignal(bool)
     guide_moved = pyqtSignal(int)  # chỗ đang dẫn trong chuỗi thao tác của bước
+    selection_changed = pyqtSignal(str, str)  # trang tính, vùng vừa chọn (mọi lần đổi vùng chọn)
+    clicked = pyqtSignal(object)  # Action: nút Ribbon, mục menu, điều khiển hộp thoại vừa bấm
     selection_observed = pyqtSignal(int, str, str)  # lượt vào bước, trang tính, địa chỉ đã chọn
     list_separator_ready = pyqtSignal(str)  # dấu phân cách tham số của Excel đang chạy ("," hoặc ";")
     formula_typing = pyqtSignal(str)  # câu nhắc khi công thức đang gõ lệch mẫu; "" là hết lệch
@@ -166,6 +183,8 @@ class ExcelWatcher(QThread):
         # tiêu điểm trước.
         self._dialog_unfocused: set[int] = set()
         self._dialog_visited: set[int] = set()
+        self._watch_clicks = False
+        self._clicks = ClickWatch()
 
     # ------------------------------------------------------------ gọi từ luồng giao diện
     def set_request(self, request: ReadRequest, *, read_now: bool = True) -> None:
@@ -212,6 +231,11 @@ class ExcelWatcher(QThread):
     def stop(self) -> None:
         with self._lock:
             self._stop = True
+
+    def set_click_watch(self, on: bool) -> None:
+        """Nhận ra lần bấm trên Excel (bước làm theo chuỗi thao tác); tắt thì không đọc UIA khi bấm."""
+        with self._lock:
+            self._watch_clicks = on
 
     # ------------------------------------------------------------ luồng giám sát
     def run(self) -> None:
@@ -280,15 +304,22 @@ class ExcelWatcher(QThread):
             )
 
     def _loop(self, link: ExcelLink) -> None:
-        last_read = last_marks = 0.0
+        last_read = last_marks = last_open = 0.0
         previous_frame: tuple[int, int, str, list[MarkRect]] | None = None
+        excel_pid = win32process.GetWindowThreadProcessId(link.hwnd)[1]
         while True:
             pump_messages()
             read_now, request, highlights, guide, revision, focus, sheets, stop = self._take()
             if stop:
                 return
-            link.ensure_open()
             now = time.monotonic()
+            if now - last_open >= OPEN_CHECK_SECONDS:
+                link.ensure_open()
+                last_open = now
+            with self._lock:
+                watch_clicks = self._watch_clicks
+            if watch_clicks and (action := self._clicks.poll(excel_pid)) is not None:
+                self.clicked.emit(action)
             if now - last_marks >= RECT_SECONDS:
                 self._observe_selection(link)
             if (read_now or now - last_read >= POLL_SECONDS) and not link.is_busy():
@@ -303,7 +334,7 @@ class ExcelWatcher(QThread):
                     self.marks_ready.emit(*frame)
                     previous_frame = frame
                 last_marks = now
-            time.sleep(LOOP_SECONDS)
+            win32event.MsgWaitForMultipleObjects([], False, LOOP_MS, win32event.QS_ALLINPUT)
 
     def _observe_selection(self, link: ExcelLink) -> None:
         """Chỉ đọc vùng của workbook đang chạy thử; Excel bận thì chờ lượt sau."""

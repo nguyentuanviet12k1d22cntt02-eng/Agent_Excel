@@ -553,6 +553,16 @@ export const CRITERION_TYPES: readonly CriterionType[] = [
     desktopOnly: true,
   },
   {
+    type: "actions_done",
+    label: "Đã làm đủ chuỗi thao tác",
+    group: "desktop",
+    desc:
+      "Học viên chọn đúng vùng, bấm đúng công cụ theo đúng thứ tự các thao tác đứng trước (bước ghi bằng" +
+      " cách làm mẫu trên Excel). Bộ biên dịch tự đếm số thao tác.",
+    fields: [],
+    desktopOnly: true,
+  },
+  {
     type: "learner_answer",
     label: "Trả lời câu hỏi",
     group: "desktop",
@@ -612,7 +622,10 @@ export function newCriterion(
 export function criterionIssues(criterion: Criterion): { path: string; message: string }[] {
   if (!criterionType(criterion.type))
     return [{ path: "/type", message: "Loại tiêu chí không hỗ trợ trong Red Flag." }];
-  return formIssues("check", criterion, criterion.type);
+  // Số thao tác của "đã làm đủ chuỗi" do bộ biên dịch điền theo vị trí khối, tài liệu soạn không ghi
+  const checked =
+    criterion.type === "actions_done" && !("through" in criterion) ? { ...criterion, through: 1 } : criterion;
+  return formIssues("check", checked, criterion.type);
 }
 
 function canonical(value: unknown): unknown {
