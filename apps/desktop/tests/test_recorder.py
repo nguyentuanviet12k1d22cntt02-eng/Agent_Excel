@@ -84,6 +84,15 @@ def test_borders_menu_item_is_recognised_by_its_name():
     assert action == Action(ActionKind.RIBBON, control="BordersAll", tab="TabHome")
 
 
+def test_line_style_in_the_borders_menu_is_recognised():
+    # Ghi thử: bấm "Line Style" (chọn nét đôi để kẻ) bị báo "chưa có trong danh mục"
+    item = Node("MenuItemControl", "Line Style")
+    action = classify(
+        chain(item, Node("MenuControl", "Borders"), EXCEL), last_ribbon="BordersGallery_Dropdown"
+    )
+    assert action == Action(ActionKind.RIBBON, control="BorderStyle", tab="TabHome")
+
+
 def test_unknown_button_is_kept_for_the_author_to_see():
     action = classify(chain(Node("ButtonControl", "Share  now"), RIBBON, EXCEL))
     assert action == Action(ActionKind.OTHER, name="Share now")

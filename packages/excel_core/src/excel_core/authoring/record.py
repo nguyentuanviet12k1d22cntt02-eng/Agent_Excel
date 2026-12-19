@@ -373,15 +373,21 @@ class _OwnCriteria:
         base = {k: v for k, v in criterion.items() if k not in {"match_solution", "sides", "style"}}
         found: dict[str, str] = {}  # cạnh → kiểu nét ("any" khi lẫn nhiều kiểu)
         partial: list[str] = []
-        for side in ("outline", "inside"):
+        for side, parts in SIDE_PARTS.items():
             styles = list(border_edges(sheet, area, [side]).values())
             if not styles or all(style is None for style in styles):
                 continue
-            if any(style is None for style in styles):
-                partial.append(SIDE_NAMES[side])
+            if all(style is not None for style in styles):
+                found[side] = _family(styles)
                 continue
-            families = {_style_family(style) for style in styles if style}
-            found[side] = families.pop() if len(families) == 1 else "any"
+            # Chỉ có một phần (viền đôi cạnh dưới dòng tiêu đề, đường kẻ ngang giữa các dòng): đặt điều kiện
+            # cho từng cạnh có đủ nét, không bỏ cả viền
+            for part in parts:
+                part_styles = list(border_edges(sheet, area, [part]).values())
+                if part_styles and all(style is not None for style in part_styles):
+                    found[part] = _family(part_styles)
+                elif any(style is not None for style in part_styles):
+                    partial.append(SIDE_NAMES[part])
         if partial:
             self.notes.append(
                 f"Viền {area}: {', '.join(partial)} chỉ có ở một phần cạnh nên chưa đặt điều kiện cho phần đó"
@@ -415,7 +421,24 @@ class _OwnCriteria:
         return []
 
 
-SIDE_NAMES = {"outline": "viền ngoài", "inside": "viền trong"}
+SIDE_PARTS = {
+    "outline": ("top", "bottom", "left", "right"),
+    "inside": ("inside_horizontal", "inside_vertical"),
+}
+SIDE_NAMES = {
+    "top": "cạnh trên",
+    "bottom": "cạnh dưới",
+    "left": "cạnh trái",
+    "right": "cạnh phải",
+    "inside_horizontal": "đường kẻ ngang bên trong",
+    "inside_vertical": "đường kẻ dọc bên trong",
+}
+
+
+def _family(styles: list[str | None]) -> str:
+    """Kiểu nét chung của các cạnh ("any" khi lẫn nhiều kiểu)."""
+    families = {_style_family(style) for style in styles if style}
+    return families.pop() if len(families) == 1 else "any"
 
 
 def _style_family(style: str) -> str:

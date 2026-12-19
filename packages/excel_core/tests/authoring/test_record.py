@@ -314,6 +314,28 @@ def test_border_like_the_solution_becomes_the_recorded_style(tmp_path: Path):
     ]
 
 
+def test_border_on_only_some_sides_becomes_a_check_for_those_sides(tmp_path: Path):
+    """Gộp B2:D2 rồi kẻ viền đôi cạnh dưới (đường gạch dưới tiêu đề): trước đây báo "viền ngoài chỉ có ở một
+    phần cạnh" và không đặt điều kiện nào."""
+    double = Side(style="double")
+
+    def style(sheet) -> None:
+        sheet.merge_cells("B2:D2")
+        for cell in sheet["B2:D2"][0]:
+            cell.border = Border(bottom=double)
+
+    rows: list[list[object]] = [[None], [None]]
+    _book(tmp_path / "a.xlsx", rows)
+    _book(tmp_path / "b.xlsx", rows, style=style)
+    _, after = read_pair(tmp_path / "a.xlsx", tmp_path / "b.xlsx")
+    own = _OwnCriteria(after, SHEET)
+    criterion = {"type": "border", "range": "B2:D2", "sides": ["outline"], "match_solution": True}
+    assert own.detach([criterion]) == [
+        {"type": "border", "range": "B2:D2", "sides": ["bottom"], "style": "double"}
+    ]
+    assert own.notes == []
+
+
 def test_clicking_a_cell_after_finishing_is_not_guided(tmp_path: Path):
     rows: list[list[object]] = [["Mã", "Tên"], ["A1", "An"]]
 
