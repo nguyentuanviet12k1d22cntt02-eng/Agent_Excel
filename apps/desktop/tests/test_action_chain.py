@@ -155,3 +155,25 @@ def test_a_passed_red_flag_of_a_typing_segment_moves_the_chain_on():
     chain.note_selection(SHEET, "D7:G7")
     chain.note_click(ribbon("AlignCenter"))
     assert chain.complete
+
+
+def test_selection_already_on_the_range_after_a_red_flag_counts_for_the_trailing_select():
+    # Ghi: chọn B4:E4, gộp và căn giữa, rồi chọn lại B4:E4. Gộp xong vùng chọn vẫn là B4:E4 và Excel không báo
+    # đổi vùng chọn nữa: cờ đạt thì lần chọn cuối phải được tính luôn, không bắt học viên chọn lại.
+    items = (
+        select("B6:E9"),
+        click("BordersGallery_Dropdown"),
+        click("BordersAll"),
+        select("B4:E4"),
+        click("MergeCenter"),
+        select("B4:E4"),
+    )
+    chain = ActionChain(items, SHEET)
+    chain.note_selection(SHEET, "B6:E9")
+    chain.note_click(ribbon("BordersGallery_Dropdown"))
+    chain.note_click(ribbon("BordersAll"))
+    chain.reach(3)
+    chain.note_selection(SHEET, "B4:E4")
+    chain.note_click(ribbon("MergeCenter"))
+    assert chain.progress == 5 and not chain.complete
+    assert chain.reach(5) and chain.complete

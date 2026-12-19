@@ -44,6 +44,9 @@ class ActionChain:
         self.floor = max(self.floor, index)
         self.progress = max(self.progress, self.floor)
         self._skip_auto()
+        # Sau cờ tới ngay một lần chọn vùng mà vùng đó đang được chọn sẵn (gộp ô xong, vùng chọn vẫn là vùng
+        # vừa gộp): Excel không báo đổi vùng chọn nữa nên phải tính luôn, nếu không bước kẹt ở lần chọn cuối.
+        self._advance_selects()
         return self.progress != before
 
     # ------------------------------------------------------------ tín hiệu vào
