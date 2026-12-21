@@ -1,14 +1,19 @@
 r"""Điểm khởi động Desktop gia sư.
 
-    .venv\Scripts\python -m tutor_desktop                    đăng nhập: học viên làm bài, giảng viên chạy thử
+    .venv\Scripts\python -m tutor_desktop                    thư viện bài, không cần đăng nhập
     .venv\Scripts\python -m tutor_desktop --version <id>     chạy thử thẳng một bản kịch bản (id trên Web)
     .venv\Scripts\python -m tutor_desktop --record <id>      soạn bước bằng cách làm mẫu (id bài tập)
     .venv\Scripts\python -m tutor_desktop --self-test        kiểm dữ liệu đi kèm (dùng cho bản đóng gói)
 
 Bản đóng gói tự kiểm tra bản mới khi khởi động (tutor_desktop.update, xem apps/desktop/packaging/README.md).
 
-Học viên (T7.4): chọn bài trong danh sách bài được giao, app tải file đề và kịch bản đang phát hành, mở file
-bài làm trong Excel và hiện cửa sổ gia sư. Nhóm đối chứng chỉ mở file, không có gia sư. Gửi tiến độ: T7.9.
+Mở app là thấy thư viện bài (tutor_desktop.lesson_library): các bài giảng viên đã đưa lên GitHub, không cần
+đăng nhập. Chọn bài thì app tải file đề và kịch bản, mở file bài làm trong Excel và hiện cửa sổ gia sư; đóng
+cửa sổ gia sư thì quay lại thư viện.
+
+Học viên lớp thực nghiệm đăng nhập (T7.4): chọn bài trong danh sách bài được giao, app tải file đề và kịch
+bản đang phát hành, mở file bài làm trong Excel và hiện cửa sổ gia sư. Nhóm đối chứng chỉ mở file, không có
+gia sư. Gửi tiến độ: T7.9.
 
 Giảng viên: chọn bản kịch bản (kể cả nháp), app tải một bản sao file đề gốc, mở trong Excel đang chạy và hiện
 cửa sổ gia sư bên cạnh.
@@ -36,12 +41,14 @@ from tutor_desktop import __version__
 from tutor_desktop.agent.preview_session import PreviewSession
 from tutor_desktop.api_client.client import ApiClient, ApiError
 from tutor_desktop.learner import LearnerExercise, prepare_exercise
+from tutor_desktop.lesson_library import LessonLibrary, LibraryError, library_source, prepare_lesson
 from tutor_desktop.monitor.action_recorder import RecorderThread
 from tutor_desktop.monitor.watcher import ExcelWatcher
 from tutor_desktop.self_test import run_self_test
 from tutor_desktop.storage.learner_workspace import LearnerWorkspace, WorkspaceError
 from tutor_desktop.ui.assignments_dialog import AssignmentsDialog
 from tutor_desktop.ui.dialogs import STAFF_ROLES, LoginDialog, PickerDialog
+from tutor_desktop.ui.library_dialog import LibraryDialog
 from tutor_desktop.ui.overlay import OverlayManager
 from tutor_desktop.ui.preview_window import PreviewWindow
 from tutor_desktop.ui.record_window import RecordWindow
@@ -165,11 +172,20 @@ def _choose_exercise(client: ApiClient, workspace: LearnerWorkspace) -> LearnerE
             QMessageBox.warning(None, APP_NAME, f"Chưa mở được bài: {exc}")
 
 
+def _learner_workspace() -> LearnerWorkspace:
+    return LearnerWorkspace(_documents_folder(), _data_folder("hoc-vien"))
+
+
 def run_learner(app: QApplication, client: ApiClient, settings: QSettings) -> int:
-    """Học viên làm bài được giao (T7.4)."""
-    exercise = _choose_exercise(client, LearnerWorkspace(_documents_folder(), _data_folder("hoc-vien")))
+    """Học viên đăng nhập làm bài được giao (T7.4)."""
+    exercise = _choose_exercise(client, _learner_workspace())
     if exercise is None:
         return 0
+    return _open_exercise(app, exercise, settings)
+
+
+def _open_exercise(app: QApplication, exercise: LearnerExercise, settings: QSettings) -> int:
+    """Mở bài đã chuẩn bị: có gia sư thì chạy tới khi đóng cửa sổ gia sư, nhóm đối chứng chỉ mở file."""
     notes = []
     if exercise.set_aside is not None:
         notes.append(f"Bài làm trước đó được cất ở {exercise.set_aside}.")
@@ -191,6 +207,39 @@ def run_learner(app: QApplication, client: ApiClient, settings: QSettings) -> in
     starter = layout_starter(exercise.original_file, script["content"])
     session = PreviewSession(script["content"], script["references"], starter)
     return _run_tutor(app, session, exercise.bundle(), exercise.work_file, settings, learner=True)
+
+
+def run_signed_in(app: QApplication, settings: QSettings) -> int | None:
+    """Đăng nhập từ thư viện bài: học viên làm bài được giao, giảng viên chạy thử. Hủy thì None."""
+    client = _login(settings)
+    if client is None:
+        return None
+    if (client.user or {}).get("role") == STUDENT_ROLE:
+        return run_learner(app, client, settings)
+    return run_preview(app, client, settings, None)
+
+
+def run_library(app: QApplication, settings: QSettings) -> int:
+    """Thư viện bài không cần đăng nhập; làm xong một bài (đóng cửa sổ gia sư) thì quay lại thư viện."""
+    library = LessonLibrary(library_source(), _data_folder("thu-vien"))
+    workspace = _learner_workspace()
+    while True:
+        dialog = LibraryDialog(library.catalog, workspace.in_progress)
+        if dialog.exec() != QDialog.DialogCode.Accepted:
+            return 0
+        if dialog.login_requested:
+            result = run_signed_in(app, settings)
+            if result is None:
+                continue
+            return result
+        if dialog.chosen is None:
+            continue
+        try:
+            exercise = prepare_lesson(library, workspace, dialog.chosen, fresh=dialog.fresh)
+        except (LibraryError, WorkspaceError, OSError, ValueError) as exc:
+            QMessageBox.warning(None, APP_NAME, f"Chưa mở được bài: {exc}")
+            continue
+        _open_exercise(app, exercise, settings)
 
 
 def run_record(app: QApplication, client: ApiClient, exercise_id: str) -> int:
@@ -285,12 +334,10 @@ def main(argv: list[str] | None = None) -> int:
     if args.exercise_id:
         client = _login(settings, STAFF_ROLES)
         return run_record(app, client, args.exercise_id) if client is not None else 0
-    client = _login(settings)
-    if client is None:
-        return 0
-    if (client.user or {}).get("role") == STUDENT_ROLE:
-        return run_learner(app, client, settings)
-    return run_preview(app, client, settings, args.version_id)
+    if args.version_id:
+        client = _login(settings, STAFF_ROLES)
+        return run_preview(app, client, settings, args.version_id) if client is not None else 0
+    return run_library(app, settings)
 
 
 if __name__ == "__main__":

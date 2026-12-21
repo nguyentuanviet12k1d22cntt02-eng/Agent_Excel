@@ -16,8 +16,11 @@ Link tải bản mới nhất (không đổi giữa các bản):
 **https://github.com/nguyentuanviet12k1d22cntt02-eng/Agent_Excel/releases/latest/download/GiaSuExcel-Setup.exe**
 
 Mở file tải về để cài. Lần đầu Windows SmartScreen có thể báo "Windows protected your PC": bấm *More info* →
-*Run anyway*. Cài xong có lối tắt **Gia sư Excel** trong Start menu. Máy cần có Excel; ô máy chủ khi đăng nhập
-là địa chỉ Backend (máy khác trong mạng LAN thì nhập IP của máy chạy Backend, ví dụ `http://192.168.1.10:8000`).
+*Run anyway*. Cài xong có lối tắt **Gia sư Excel** trong Start menu. Máy cần có Excel. Mở app là thấy thư viện
+bài, không cần đăng nhập (bài giảng viên đưa lên bằng `scripts/publish_lessons.ps1`, xem
+[README Desktop](../README.md#thư-viện-bài-mở-app-là-học-không-đăng-nhập)). Nút **Đăng nhập** ở chân màn hình
+(giảng viên, học viên lớp thực nghiệm) cần địa chỉ Backend (máy khác trong mạng LAN thì nhập IP của máy chạy Backend, ví dụ
+`http://192.168.1.10:8000`).
 
 ## Cách tự cập nhật hoạt động
 

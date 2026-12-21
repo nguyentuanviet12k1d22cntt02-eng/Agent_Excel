@@ -12,6 +12,7 @@ import argparse
 import getpass
 import logging
 import sys
+from pathlib import Path
 
 from pydantic import ValidationError
 
@@ -21,7 +22,8 @@ from tutor_backend.db.migrate import upgrade_database
 from tutor_backend.db.session import create_db_engine, create_session_factory
 from tutor_backend.models.enums import Role
 from tutor_backend.schemas.user import UserCreate
-from tutor_backend.services import account_service
+from tutor_backend.services import account_service, lesson_library_service
+from tutor_backend.services.storage import FileStore
 
 
 def _migrate(_: argparse.Namespace, settings: Settings) -> int:
@@ -63,6 +65,25 @@ def _create_admin(args: argparse.Namespace, settings: Settings) -> int:
     return 0
 
 
+def _export_lessons(args: argparse.Namespace, settings: Settings) -> int:
+    """Xuất thư viện bài cho Desktop không đăng nhập (đưa lên GitHub bằng scripts/publish_lessons.ps1)."""
+    engine = create_db_engine(settings)
+    try:
+        with create_session_factory(engine)() as db:
+            catalog = lesson_library_service.export_library(
+                db, FileStore(settings.files_dir), Path(args.out), args.code or None
+            )
+    except AppError as exc:
+        print(exc.message)
+        return 1
+    finally:
+        engine.dispose()
+    for lesson in catalog["lessons"]:
+        print(f"  {lesson['code']} (bản {lesson['revision']}): {lesson['title']}")
+    print(f"Đã xuất {len(catalog['lessons'])} bài vào {args.out}.")
+    return 0
+
+
 def _serve(args: argparse.Namespace, _: Settings) -> int:
     import uvicorn
 
@@ -81,6 +102,12 @@ def build_parser() -> argparse.ArgumentParser:
     admin.add_argument("--full-name", required=True)
     admin.add_argument("--password-stdin", action="store_true", help="đọc mật khẩu từ stdin")
     admin.set_defaults(handler=_create_admin)
+    export = commands.add_parser(
+        "export-lessons", help="xuất bài đang phát hành cho thư viện bài của Desktop"
+    )
+    export.add_argument("--out", required=True, help="thư mục ghi catalog.json và file của từng bài")
+    export.add_argument("--code", action="append", help="chỉ xuất bài có mã này (lặp lại để chọn nhiều bài)")
+    export.set_defaults(handler=_export_lessons)
     serve = commands.add_parser("serve", help="chạy máy chủ API")
     serve.add_argument("--host", default="127.0.0.1")
     serve.add_argument("--port", type=int, default=8000)
