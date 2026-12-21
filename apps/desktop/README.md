@@ -6,6 +6,31 @@ Bộ giám sát Excel (COM, Win32 API, UI Automation), Teaching Agent chạy the
 - **Được xây dựng ở:** GĐ7 (T7.1 – T7.10). Đóng gói `.exe`, phát hành và tự cập nhật: [packaging/README.md](packaging/README.md) (T7.10)
 - **Cài môi trường:** dùng chung `.venv` ở gốc repo, xem [README gốc](../../README.md#bắt-đầu)
 
+## Học viên làm bài được giao (T7.4)
+
+Học viên cài app (link tải và cách cài: [packaging/README.md](packaging/README.md#tải-và-cài-trên-máy-mới)) rồi:
+
+1. **Đăng nhập** bằng tài khoản học viên. Ô *Máy chủ* là địa chỉ Backend do giảng viên cung cấp (máy khác trong
+   mạng LAN: `http://<IP máy chạy Backend>:8000`, Backend chạy bằng `serve --host 0.0.0.0`). App nhớ máy chủ và
+   email cho lần sau. Cùng màn hình này, tài khoản giảng viên vào chế độ chạy thử như cũ.
+2. **Bài của tôi**: danh sách bài đã phát hành được giao cho lớp của học viên (`GET /desktop/assignments`), mỗi
+   dòng có tên bài, mã bài, hạn nộp (quá hạn thì ghi rõ) và *đang làm dở* nếu đã mở trước đó. Nút **Bắt đầu
+   làm bài** (bài đang làm dở: **Làm tiếp**), **Làm lại từ đầu**, **Tải lại danh sách**.
+3. App tải file đề (đã nhúng mã bài) và kịch bản đang phát hành, mở file bài làm trong Excel và hiện cửa sổ gia
+   sư như khi chạy thử, bỏ các công cụ của giảng viên (chi tiết điều kiện, bỏ qua bước, làm lại phiên).
+   Học viên nhóm đối chứng (FR-D15) chỉ được mở file bài làm trong Excel, không có gia sư.
+
+File trên máy học viên (`storage/learner_workspace.py`):
+
+| File | Ở đâu |
+|---|---|
+| Bài làm | `Documents\Gia sư Excel\<mã bài>.xlsx`: làm dở thì lần sau mở tiếp. *Làm lại từ đầu* hoặc giảng viên phát hành bản mới thì bài cũ được cất thành `<mã bài>-cu-<thời điểm>.xlsx`, không xóa |
+| File đề gốc từng bản phát hành | `%LOCALAPPDATA%\Gia sư Excel\hoc-vien\de-goc\` (trạng thái trước bước 1 cho kịch bản theo quy trình) |
+| Kịch bản đã tải | `%LOCALAPPDATA%\Gia sư Excel\hoc-vien\kich-ban\<mã bài>.json`: hỏi lại máy chủ bằng ETag; mất mạng giữa chừng thì dùng bản này (FR-D03) |
+
+**Chưa có:** gửi tiến độ và nhật ký về Backend (T7.9), tự nhận bài khi học viên tự mở file đề (phần còn lại của
+T7.4), nhớ phiên đăng nhập (vẫn phải nhập mật khẩu mỗi lần).
+
 ## Chế độ chạy thử cho giảng viên (đã có)
 
 Thử kịch bản AI sinh ngay trên Excel trước khi duyệt:
@@ -41,7 +66,7 @@ App chỉ đọc Excel (không ghi vào file, không đóng Excel). Định dạ
 Trang soạn Web hiện chỉ giữ sơ đồ, thêm bước, đổi thứ tự và lưu. Các khu vực cấu hình điều kiện,
 gợi ý và công cụ chạy thử đã được gỡ để xây dựng lại. Desktop vẫn đọc và chạy các kịch bản đã lưu.
 
-**Chưa có (làm tiếp ở GĐ7):** chế độ học viên tự nhận bài theo mã nhúng trong file (T7.4), gợi ý tự đưa theo tín hiệu và luật thích ứng (T7.5), mascot (T7.8), nhật ký và đồng bộ tiến độ (T7.9).
+**Chưa có (làm tiếp ở GĐ7):** tự nhận bài theo mã nhúng trong file khi học viên tự mở file (T7.4), gợi ý tự đưa theo tín hiệu và luật thích ứng (T7.5), mascot (T7.8), nhật ký và đồng bộ tiến độ (T7.9).
 
 ## Ghi thao tác để soạn bước (T6.13)
 
@@ -92,14 +117,15 @@ cấu trúc.
 
 | Thư mục | Đã có |
 |---|---|
-| `api_client/client.py` | Đăng nhập, tự làm mới token, gói chạy thử, tải file đề gốc, đọc và lưu bản đang soạn |
+| `api_client/client.py` | Đăng nhập, tự làm mới token, gói chạy thử, tải file đề gốc, đọc và lưu bản đang soạn; bài được giao và kịch bản đang phát hành của học viên |
+| `learner.py`, `storage/learner_workspace.py` | Học viên (T7.4): chuẩn bị bài được giao (đề, kịch bản, bài làm), lưu kịch bản để dùng khi mất mạng |
 | `monitor/excel_link.py` | Mở file trong Excel, đọc snapshot (`excel_core.readers.com_reader`), thử lại khi Excel bận, tọa độ ô (COM hoặc UIA tùy DPI) và nút Ribbon (UIA, `idMso`) |
 | `monitor/watcher.py` | Luồng giám sát (QThread, COM STA): sự kiện SheetChange/in, đọc định kỳ, tính khung chỉ dẫn; giao diện nhận qua signal |
 | `agent/preview_session.py` | Phiên chạy thử: bước hiện tại, chấm bằng `excel_core.checks`, tự chuyển bước, gợi ý từng cấp, phản hồi theo mã lỗi, báo lệch quy trình và lùi bước |
 | `agent/guide.py` | Chuỗi thao tác của bước: vùng chọn phủ đúng cột/dòng chưa, đang dẫn ở chỗ nào |
 | `monitor/action_recorder.py`, `monitor/click_probe.py` | Ghi thao tác để soạn bước (T6.13): luồng ghi sự kiện COM và chuột, nhận ra thứ vừa bấm qua UIA |
 | `agent/record_draft.py` | Chèn bước vừa ghi vào bản đang soạn (mã khối, mã bước không trùng) |
-| `ui/` | Đăng nhập, chọn kịch bản, cửa sổ gia sư, cửa sổ ghi thao tác, overlay mỗi màn hình một cửa sổ |
+| `ui/` | Đăng nhập, Bài của tôi (học viên), chọn kịch bản, cửa sổ gia sư, cửa sổ ghi thao tác, overlay mỗi màn hình một cửa sổ |
 
 ## Test
 

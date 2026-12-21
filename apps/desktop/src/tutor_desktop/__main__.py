@@ -1,24 +1,29 @@
 r"""Điểm khởi động Desktop gia sư.
 
-    .venv\Scripts\python -m tutor_desktop                    chế độ chạy thử cho giảng viên
+    .venv\Scripts\python -m tutor_desktop                    đăng nhập: học viên làm bài, giảng viên chạy thử
     .venv\Scripts\python -m tutor_desktop --version <id>     chạy thử thẳng một bản kịch bản (id trên Web)
     .venv\Scripts\python -m tutor_desktop --record <id>      soạn bước bằng cách làm mẫu (id bài tập)
     .venv\Scripts\python -m tutor_desktop --self-test        kiểm dữ liệu đi kèm (dùng cho bản đóng gói)
 
 Bản đóng gói tự kiểm tra bản mới khi khởi động (tutor_desktop.update, xem apps/desktop/packaging/README.md).
 
-Chạy thử: đăng nhập bằng tài khoản giảng viên, chọn bản kịch bản (kể cả nháp), app tải một bản sao file đề
-gốc, mở trong Excel đang chạy và hiện cửa sổ gia sư bên cạnh. Chế độ học viên (tự nhận bài, gợi ý theo tín
-hiệu, gửi tiến độ) làm tiếp ở GĐ7.
+Học viên (T7.4): chọn bài trong danh sách bài được giao, app tải file đề và kịch bản đang phát hành, mở file
+bài làm trong Excel và hiện cửa sổ gia sư. Nhóm đối chứng chỉ mở file, không có gia sư. Gửi tiến độ: T7.9.
+
+Giảng viên: chọn bản kịch bản (kể cả nháp), app tải một bản sao file đề gốc, mở trong Excel đang chạy và hiện
+cửa sổ gia sư bên cạnh.
 """
 
 import argparse
 import logging
 import logging.handlers
+import os
 import shutil
 import sys
+from collections.abc import Callable, Mapping
 from datetime import datetime
 from pathlib import Path
+from typing import Any
 
 from PyQt6.QtCore import QSettings, QStandardPaths
 from PyQt6.QtWidgets import QApplication, QDialog, QMessageBox
@@ -30,10 +35,13 @@ from excel_core.snapshot import PropertyGroup, RangeRequest, ReadRequest, Workbo
 from tutor_desktop import __version__
 from tutor_desktop.agent.preview_session import PreviewSession
 from tutor_desktop.api_client.client import ApiClient, ApiError
+from tutor_desktop.learner import LearnerExercise, prepare_exercise
 from tutor_desktop.monitor.action_recorder import RecorderThread
 from tutor_desktop.monitor.watcher import ExcelWatcher
 from tutor_desktop.self_test import run_self_test
-from tutor_desktop.ui.dialogs import LoginDialog, PickerDialog
+from tutor_desktop.storage.learner_workspace import LearnerWorkspace, WorkspaceError
+from tutor_desktop.ui.assignments_dialog import AssignmentsDialog
+from tutor_desktop.ui.dialogs import STAFF_ROLES, LoginDialog, PickerDialog
 from tutor_desktop.ui.overlay import OverlayManager
 from tutor_desktop.ui.preview_window import PreviewWindow
 from tutor_desktop.ui.record_window import RecordWindow
@@ -48,6 +56,7 @@ from tutor_desktop.update import (
 )
 
 APP_NAME = "Gia sư Excel"
+STUDENT_ROLE = "student"
 LOG_MAX_BYTES = 1024 * 1024
 LOG_BACKUPS = 3
 
@@ -58,6 +67,12 @@ def _data_folder(name: str) -> Path:
     """Thư mục con trong dữ liệu riêng của app (%LOCALAPPDATA%\\Gia sư Excel\\<name>)."""
     base = QStandardPaths.writableLocation(QStandardPaths.StandardLocation.AppLocalDataLocation)
     return Path(base) / name
+
+
+def _documents_folder() -> Path:
+    """Bài làm của học viên: Documents\\Gia sư Excel, chỗ học viên tự mở lại được."""
+    base = QStandardPaths.writableLocation(QStandardPaths.StandardLocation.DocumentsLocation)
+    return Path(base) / APP_NAME
 
 
 def _preview_copy(client: ApiClient, bundle: dict) -> Path:
@@ -84,12 +99,36 @@ def layout_starter(path: Path, script: dict) -> WorkbookSnapshot | None:
     return read_workbook(path, ReadRequest(ranges))
 
 
-def run_preview(app: QApplication, version_id: str | None) -> int:
-    settings = QSettings("TDMU", "GiaSuExcel")
-    login = LoginDialog(settings)
-    if login.exec() != QDialog.DialogCode.Accepted or login.client is None:
-        return 0
-    client = login.client
+def _login(settings: QSettings, roles: tuple[str, ...] | None = None) -> ApiClient | None:
+    login = LoginDialog(settings, roles)
+    if login.exec() != QDialog.DialogCode.Accepted:
+        return None
+    return login.client
+
+
+def _run_tutor(
+    app: QApplication,
+    session: PreviewSession,
+    bundle: Mapping[str, Any],
+    path: Path,
+    settings: QSettings,
+    *,
+    on_finish: Callable[[Mapping[str, Any]], None] | None = None,
+    learner: bool = False,
+) -> int:
+    """Mở `path` trong Excel và cửa sổ gia sư bên cạnh; chạy tới khi đóng cửa sổ."""
+    watcher = ExcelWatcher(path, show_excel=True)
+    watcher.set_request(session.read_request())
+    window = PreviewWindow(
+        session, bundle, watcher, OverlayManager(app), settings=settings, on_finish=on_finish, learner=learner
+    )
+    window.show()
+    watcher.start()
+    return app.exec()
+
+
+def run_preview(app: QApplication, client: ApiClient, settings: QSettings, version_id: str | None) -> int:
+    """Giảng viên chạy thử một bản kịch bản trên bản sao file đề gốc."""
     if version_id is None:
         picker = PickerDialog(client)
         if picker.exec() != QDialog.DialogCode.Accepted or picker.version is None:
@@ -102,28 +141,60 @@ def run_preview(app: QApplication, version_id: str | None) -> int:
         QMessageBox.critical(None, APP_NAME, f"Không tải được kịch bản: {exc}")
         return 1
     session = PreviewSession(bundle["content"], bundle["references"], layout_starter(path, bundle["content"]))
-    watcher = ExcelWatcher(path, show_excel=True)
-    watcher.set_request(session.read_request())
-    window = PreviewWindow(
+    chosen = version_id
+    return _run_tutor(
+        app,
         session,
         bundle,
-        watcher,
-        OverlayManager(app),
-        settings=settings,
-        on_finish=lambda payload: client.record_preview_run(version_id, payload),
+        path,
+        settings,
+        on_finish=lambda payload: client.record_preview_run(chosen, payload),
     )
-    window.show()
-    watcher.start()
-    return app.exec()
 
 
-def run_record(app: QApplication, exercise_id: str) -> int:
-    """Ghi thao tác để soạn bước (T6.13): mở bản sao file đề, làm mẫu, mỗi bước lưu vào bản soạn."""
-    settings = QSettings("TDMU", "GiaSuExcel")
-    login = LoginDialog(settings)
-    if login.exec() != QDialog.DialogCode.Accepted or login.client is None:
+def _choose_exercise(client: ApiClient, workspace: LearnerWorkspace) -> LearnerExercise | None:
+    """Danh sách bài được giao cho tới khi học viên chọn được một bài mở được (hoặc thoát)."""
+    name = str((client.user or {}).get("full_name", ""))
+    while True:
+        dialog = AssignmentsDialog(client.assignments, workspace.in_progress, name)
+        if dialog.exec() != QDialog.DialogCode.Accepted or dialog.chosen is None:
+            return None
+        try:
+            return prepare_exercise(client, workspace, dialog.chosen, fresh=dialog.fresh)
+        except (ApiError, WorkspaceError, OSError) as exc:
+            QMessageBox.warning(None, APP_NAME, f"Chưa mở được bài: {exc}")
+
+
+def run_learner(app: QApplication, client: ApiClient, settings: QSettings) -> int:
+    """Học viên làm bài được giao (T7.4)."""
+    exercise = _choose_exercise(client, LearnerWorkspace(_documents_folder(), _data_folder("hoc-vien")))
+    if exercise is None:
         return 0
-    client = login.client
+    notes = []
+    if exercise.set_aside is not None:
+        notes.append(f"Bài làm trước đó được cất ở {exercise.set_aside}.")
+    if exercise.offline:
+        notes.append("Không kết nối được máy chủ, đang dùng bài đã lưu trên máy.")
+    if notes:
+        QMessageBox.information(None, APP_NAME, "\n".join(notes))
+    if not exercise.tutored:
+        # Nhóm đối chứng (FR-D15): làm bài trên Excel, không có gia sư
+        os.startfile(exercise.work_file)  # chỉ có trên Windows: mở bằng app mặc định (Excel)
+        QMessageBox.information(
+            None,
+            APP_NAME,
+            f"Bài {exercise.title} đã mở trong Excel. Đợt này bạn tự làm bài, không có gia sư hướng dẫn.\n"
+            f"File bài làm: {exercise.work_file}",
+        )
+        return 0
+    script = exercise.script
+    starter = layout_starter(exercise.original_file, script["content"])
+    session = PreviewSession(script["content"], script["references"], starter)
+    return _run_tutor(app, session, exercise.bundle(), exercise.work_file, settings, learner=True)
+
+
+def run_record(app: QApplication, client: ApiClient, exercise_id: str) -> int:
+    """Ghi thao tác để soạn bước (T6.13): mở bản sao file đề, làm mẫu, mỗi bước lưu vào bản soạn."""
     folder = _data_folder("ghi-thao-tac") / datetime.now().strftime("%Y%m%d-%H%M%S")
     try:
         exercise = client.exercise(exercise_id)
@@ -210,9 +281,16 @@ def main(argv: list[str] | None = None) -> int:
         return run_self_test()
     if offer_update():
         return 0
+    settings = QSettings("TDMU", "GiaSuExcel")
     if args.exercise_id:
-        return run_record(app, args.exercise_id)
-    return run_preview(app, args.version_id)
+        client = _login(settings, STAFF_ROLES)
+        return run_record(app, client, args.exercise_id) if client is not None else 0
+    client = _login(settings)
+    if client is None:
+        return 0
+    if (client.user or {}).get("role") == STUDENT_ROLE:
+        return run_learner(app, client, settings)
+    return run_preview(app, client, settings, args.version_id)
 
 
 if __name__ == "__main__":

@@ -100,6 +100,16 @@ def revision_text(bundle: Mapping[str, Any], file_name: str | None = None) -> st
     return f"{head} · file <b>{escape(file_name)}</b>"
 
 
+def subheader_text(bundle: Mapping[str, Any], file_name: str | None = None, *, learner: bool = False) -> str:
+    """Dòng phụ dưới tiêu đề. Học viên thấy mã bài thay vì bản kịch bản và trạng thái duyệt."""
+    if not learner:
+        return revision_text(bundle, file_name)
+    head = f"Mã bài {escape(str(bundle.get('exercise_code', '')))}"
+    if file_name is None:
+        return f"{head} · đang mở file trong Excel…"
+    return f"{head} · file <b>{escape(file_name)}</b>"
+
+
 def task_html(session: PreviewSession) -> tuple[str, str, str]:
     """(tiêu đề bước, nội dung yêu cầu, câu xác nhận) của bước hiện tại, hoặc lời chúc khi đã xong bài."""
     step = session.current_step
