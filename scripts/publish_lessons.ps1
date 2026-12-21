@@ -23,7 +23,9 @@ param(
     [string]$Python = ".venv\Scripts\python.exe"
 )
 
-$ErrorActionPreference = "Stop"
+# Không dùng "Stop": PowerShell 5.1 coi mọi dòng gh ghi ra stderr là lỗi dừng script. Mỗi lệnh gh đều kiểm
+# $LASTEXITCODE ngay sau đó.
+$ErrorActionPreference = "Continue"
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 
 if (-not $All -and $Code.Count -eq 0) {
@@ -45,8 +47,9 @@ if ($DryRun) {
     exit 0
 }
 
-gh release view $Tag *> $null
-if ($LASTEXITCODE -ne 0) {
+$tags = gh release list --limit 200 --json tagName -q ".[].tagName"
+if ($LASTEXITCODE -ne 0) { throw "Không đọc được danh sách bản phát hành (gh đã đăng nhập chưa?)." }
+if ($tags -notcontains $Tag) {
     gh release create $Tag --title "Thư viện bài" --prerelease --latest=false `
         --notes "Bài cho Desktop không đăng nhập. Cập nhật bằng scripts/publish_lessons.ps1, không tải tay."
     if ($LASTEXITCODE -ne 0) { throw "Không tạo được bản phát hành $Tag." }
