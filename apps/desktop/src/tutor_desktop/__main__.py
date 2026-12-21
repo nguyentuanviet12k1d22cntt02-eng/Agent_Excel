@@ -3,6 +3,9 @@ r"""Điểm khởi động Desktop gia sư.
     .venv\Scripts\python -m tutor_desktop                    chế độ chạy thử cho giảng viên
     .venv\Scripts\python -m tutor_desktop --version <id>     chạy thử thẳng một bản kịch bản (id trên Web)
     .venv\Scripts\python -m tutor_desktop --record <id>      soạn bước bằng cách làm mẫu (id bài tập)
+    .venv\Scripts\python -m tutor_desktop --self-test        kiểm dữ liệu đi kèm (dùng cho bản đóng gói)
+
+Bản đóng gói tự kiểm tra bản mới khi khởi động (tutor_desktop.update, xem apps/desktop/packaging/README.md).
 
 Chạy thử: đăng nhập bằng tài khoản giảng viên, chọn bản kịch bản (kể cả nháp), app tải một bản sao file đề
 gốc, mở trong Excel đang chạy và hiện cửa sổ gia sư bên cạnh. Chế độ học viên (tự nhận bài, gợi ý theo tín
@@ -11,6 +14,7 @@ hiệu, gửi tiến độ) làm tiếp ở GĐ7.
 
 import argparse
 import logging
+import logging.handlers
 import shutil
 import sys
 from datetime import datetime
@@ -23,24 +27,42 @@ from excel_core.address import CellRange, parse_range
 from excel_core.readers import full_request, read_workbook
 from excel_core.script.self_check import procedure_sheets
 from excel_core.snapshot import PropertyGroup, RangeRequest, ReadRequest, WorkbookSnapshot
+from tutor_desktop import __version__
 from tutor_desktop.agent.preview_session import PreviewSession
 from tutor_desktop.api_client.client import ApiClient, ApiError
 from tutor_desktop.monitor.action_recorder import RecorderThread
 from tutor_desktop.monitor.watcher import ExcelWatcher
+from tutor_desktop.self_test import run_self_test
 from tutor_desktop.ui.dialogs import LoginDialog, PickerDialog
 from tutor_desktop.ui.overlay import OverlayManager
 from tutor_desktop.ui.preview_window import PreviewWindow
 from tutor_desktop.ui.record_window import RecordWindow
+from tutor_desktop.ui.update_dialog import DownloadDialog, UpdateDialog
+from tutor_desktop.update import (
+    DownloadThread,
+    UpdateError,
+    fetch_update_info,
+    launch_installer,
+    manifest_url,
+    update_check_enabled,
+)
 
 APP_NAME = "Gia sư Excel"
+LOG_MAX_BYTES = 1024 * 1024
+LOG_BACKUPS = 3
+
+logger = logging.getLogger(__name__)
+
+
+def _data_folder(name: str) -> Path:
+    """Thư mục con trong dữ liệu riêng của app (%LOCALAPPDATA%\\Gia sư Excel\\<name>)."""
+    base = QStandardPaths.writableLocation(QStandardPaths.StandardLocation.AppLocalDataLocation)
+    return Path(base) / name
 
 
 def _preview_copy(client: ApiClient, bundle: dict) -> Path:
     """Bản sao mới của file đề gốc cho mỗi lần chạy thử (lần trước sửa gì cũng không ảnh hưởng lần sau)."""
-    folder = (
-        Path(QStandardPaths.writableLocation(QStandardPaths.StandardLocation.AppLocalDataLocation))
-        / "chay-thu"
-    )
+    folder = _data_folder("chay-thu")
     stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
     target = folder / f"{bundle['exercise_code']}-ban-{bundle['revision']}-{stamp}.xlsx"
     return client.download_original_starter(str(bundle["exercise_id"]), target)
@@ -102,11 +124,7 @@ def run_record(app: QApplication, exercise_id: str) -> int:
     if login.exec() != QDialog.DialogCode.Accepted or login.client is None:
         return 0
     client = login.client
-    folder = (
-        Path(QStandardPaths.writableLocation(QStandardPaths.StandardLocation.AppLocalDataLocation))
-        / "ghi-thao-tac"
-        / datetime.now().strftime("%Y%m%d-%H%M%S")
-    )
+    folder = _data_folder("ghi-thao-tac") / datetime.now().strftime("%Y%m%d-%H%M%S")
     try:
         exercise = client.exercise(exercise_id)
         starter = client.download_original_starter(exercise_id, folder / f"{exercise['code']}-de.xlsx")
@@ -123,20 +141,75 @@ def run_record(app: QApplication, exercise_id: str) -> int:
     return app.exec()
 
 
+def offer_update() -> bool:
+    """Kiểm tra bản mới khi khởi động (T7.10). Trả về True khi app phải thoát: đã chạy trình cài đặt bản mới,
+    hoặc bản đang dùng thấp hơn bản tối thiểu mà người dùng không cập nhật."""
+    if not update_check_enabled():
+        return False
+    try:
+        info = fetch_update_info(manifest_url())
+    except UpdateError as exc:
+        # Mất mạng hay máy chủ lỗi thì vẫn cho dùng bản đang có.
+        logger.warning("Bỏ qua kiểm tra cập nhật: %s", exc)
+        return False
+    if not info.is_newer_than(__version__):
+        return False
+    required = info.is_required_for(__version__)
+    if UpdateDialog(info, __version__, required=required).exec() != QDialog.DialogCode.Accepted:
+        return required
+    download = DownloadDialog(DownloadThread(info, _data_folder("cap-nhat")))
+    download.exec()
+    if download.installer_path is None:
+        if download.error:
+            QMessageBox.warning(None, APP_NAME, download.error)
+        return required
+    try:
+        launch_installer(Path(download.installer_path))
+    except UpdateError as exc:
+        QMessageBox.critical(None, APP_NAME, str(exc))
+        return required
+    return True
+
+
+def _setup_logging() -> None:
+    """Bản đóng gói không có console: ghi log ra file để còn tra lỗi trên máy học viên."""
+    handlers: list[logging.Handler] = [logging.StreamHandler()]
+    if getattr(sys, "frozen", False):
+        folder = _data_folder("logs")
+        folder.mkdir(parents=True, exist_ok=True)
+        handlers = [
+            logging.handlers.RotatingFileHandler(
+                folder / "desktop.log", maxBytes=LOG_MAX_BYTES, backupCount=LOG_BACKUPS, encoding="utf-8"
+            )
+        ]
+    logging.basicConfig(
+        level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s", handlers=handlers
+    )
+    logger.info("%s %s", APP_NAME, __version__)
+
+
 def main(argv: list[str] | None = None) -> int:
     # Console Windows mặc định dùng cp1252, in tiếng Việt sẽ lỗi (quy-tac-code.md mục 2.2)
     for stream in (sys.stdout, sys.stderr):
         if hasattr(stream, "reconfigure"):
             stream.reconfigure(encoding="utf-8")
-    logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
     parser = argparse.ArgumentParser(prog="python -m tutor_desktop", description="Gia sư Excel trên Windows.")
     parser.add_argument("--version", dest="version_id", help="id bản kịch bản cần chạy thử (xem trên Web)")
     parser.add_argument(
         "--record", dest="exercise_id", help="id bài tập cần soạn bằng cách làm mẫu trên Excel (xem trên Web)"
     )
+    parser.add_argument(
+        "--self-test", action="store_true", help="kiểm bản đóng gói có đủ dữ liệu đi kèm (mã thoát 0 là đạt)"
+    )
     args = parser.parse_args(argv)
     app = QApplication(sys.argv[:1])
     app.setApplicationName(APP_NAME)
+    app.setApplicationVersion(__version__)
+    _setup_logging()
+    if args.self_test:
+        return run_self_test()
+    if offer_update():
+        return 0
     if args.exercise_id:
         return run_record(app, args.exercise_id)
     return run_preview(app, args.version_id)

@@ -3,7 +3,7 @@
 Bộ giám sát Excel (COM, Win32 API, UI Automation), Teaching Agent chạy theo kịch bản đã duyệt, cửa sổ gia sư, mascot, overlay hướng dẫn. Desktop **không gọi AI**.
 
 - **Package:** `tutor_desktop` (trong `src/`). Cấu trúc và trách nhiệm từng thư mục: [cấu trúc thư mục](../../docs/quy-uoc/cau-truc-thu-muc.md#appsdesktopsrctutor_desktop)
-- **Được xây dựng ở:** GĐ7 (T7.1 – T7.10). Đóng gói `.exe` trong `packaging/` (T7.10)
+- **Được xây dựng ở:** GĐ7 (T7.1 – T7.10). Đóng gói `.exe`, phát hành và tự cập nhật: [packaging/README.md](packaging/README.md) (T7.10)
 - **Cài môi trường:** dùng chung `.venv` ở gốc repo, xem [README gốc](../../README.md#bắt-đầu)
 
 ## Chế độ chạy thử cho giảng viên (đã có)
@@ -41,7 +41,7 @@ App chỉ đọc Excel (không ghi vào file, không đóng Excel). Định dạ
 Trang soạn Web hiện chỉ giữ sơ đồ, thêm bước, đổi thứ tự và lưu. Các khu vực cấu hình điều kiện,
 gợi ý và công cụ chạy thử đã được gỡ để xây dựng lại. Desktop vẫn đọc và chạy các kịch bản đã lưu.
 
-**Chưa có (làm tiếp ở GĐ7):** chế độ học viên tự nhận bài theo mã nhúng trong file (T7.4), gợi ý tự đưa theo tín hiệu và luật thích ứng (T7.5), mascot (T7.8), nhật ký và đồng bộ tiến độ (T7.9), đóng gói `.exe` (T7.10).
+**Chưa có (làm tiếp ở GĐ7):** chế độ học viên tự nhận bài theo mã nhúng trong file (T7.4), gợi ý tự đưa theo tín hiệu và luật thích ứng (T7.5), mascot (T7.8), nhật ký và đồng bộ tiến độ (T7.9).
 
 ## Ghi thao tác để soạn bước (T6.13)
 
