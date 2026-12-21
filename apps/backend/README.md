@@ -13,7 +13,11 @@ Quản lý người dùng, học liệu, tra cứu giáo trình, vòng đời k�
 ```powershell
 .venv\Scripts\python -m tutor_backend migrate     # tạo/nâng CSDL (mặc định SQLite apps/backend/storage/dev.db)
 .venv\Scripts\python -m tutor_backend serve       # http://127.0.0.1:8000/docs
+.venv\Scripts\python -m tutor_backend export-lessons --out <thư mục> [--code <mã bài> ...]
 ```
+
+`export-lessons` xuất bài đang phát hành thành thư viện bài cho Desktop không đăng nhập (`catalog.json`, file đề
+đã nhúng mã bài, gói kịch bản kèm snapshot tham chiếu). Đưa lên GitHub bằng `scripts/publish_lessons.ps1`.
 
 CSDL: **PostgreSQL** khi triển khai (`DATABASE_URL=postgresql+psycopg://...`), **SQLite** khi phát triển và test. Model chỉ dùng kiểu có ở cả hai (JSON tự thành JSONB trên PostgreSQL); CI chạy migration và test trên cả SQLite (Windows) và PostgreSQL 16 (Ubuntu).
 
