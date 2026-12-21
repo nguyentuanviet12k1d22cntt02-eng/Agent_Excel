@@ -46,6 +46,14 @@ class FakeBackend:
                 return httpx.Response(409, json={"code": "script_draft_conflict", "message": "Bản đã đổi"})
             self.draft = {"edit_token": f"t{self.issued}-{len(self.requests)}", "content": body["content"]}
             return httpx.Response(200, content=json.dumps(self.draft).encode())
+        if path == "/desktop/assignments":
+            return httpx.Response(200, json=[{"exercise_code": "b22", "title": "Hàm SUM", "revision": 2}])
+        if path == "/desktop/exercises/b22/script":
+            if request.headers.get("If-None-Match") == '"v2"':
+                return httpx.Response(304, headers={"ETag": '"v2"'})
+            return httpx.Response(200, json={"version_id": "v2", "mode": "tutor"}, headers={"ETag": '"v2"'})
+        if path == "/exercises/e1/starter-file":
+            return httpx.Response(200, content=b"PK-de-da-nhung-ma")
         if path == "/scripts/v1/preview-bundle":
             return httpx.Response(200, json={"version_id": "v1", "content": {}, "references": {}})
         return httpx.Response(404, json={"code": "not_found", "message": "Không tìm thấy"})
@@ -122,3 +130,27 @@ def test_script_draft_is_read_as_authoring_and_saved_with_the_token_read():
     with pytest.raises(ApiError) as error:
         api.save_script_draft("e1", "token-cu", {"format": "authoring/1"})
     assert error.value.status == 409
+
+
+def test_learner_reads_assignments_and_downloads_the_starter_by_its_full_url(tmp_path: Path):
+    api = client(FakeBackend())
+    api.login("hv@tdmu.edu.vn", "matkhau123")
+
+    assignments = api.assignments()
+    # Backend trả đường dẫn đầy đủ /api/v1/...; client đã có tiền tố nên phải bỏ đi
+    starter = api.download("/api/v1/exercises/e1/starter-file", tmp_path / "de" / "b22.xlsx")
+
+    assert assignments[0]["exercise_code"] == "b22"
+    assert starter.read_bytes() == b"PK-de-da-nhung-ma"
+
+
+def test_published_script_returns_etag_and_none_when_unchanged():
+    api = client(FakeBackend())
+    api.login("hv@tdmu.edu.vn", "matkhau123")
+
+    script, etag = api.published_script("b22")  # type: ignore[misc]
+    unchanged = api.published_script("b22", etag)
+
+    assert script["version_id"] == "v2"
+    assert etag == '"v2"'
+    assert unchanged is None

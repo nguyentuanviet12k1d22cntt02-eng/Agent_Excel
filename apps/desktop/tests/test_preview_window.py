@@ -14,7 +14,7 @@ import pytest
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from PyQt6.QtCore import QAbstractAnimation, QObject, QRect, QSettings, Qt, pyqtSignal  # noqa: E402
-from PyQt6.QtWidgets import QApplication  # noqa: E402
+from PyQt6.QtWidgets import QApplication, QPushButton  # noqa: E402
 
 from excel_core.checks import CheckStatus, reference_requests  # noqa: E402
 from excel_core.readers import full_request, read_workbook  # noqa: E402
@@ -90,17 +90,19 @@ def app() -> QApplication:
     return QApplication.instance() or QApplication([])  # type: ignore[return-value]
 
 
-def window(settings: QSettings | None = None, script: dict = SCRIPT) -> tuple[PreviewWindow, FakeWatcher]:
+def window(
+    settings: QSettings | None = None, script: dict = SCRIPT, *, learner: bool = False
+) -> tuple[PreviewWindow, FakeWatcher]:
     checks = [*script["global_checks"], *(c for s in script["steps"] for c in s["checks"])]
     files = {"starter": B22 / "de.xlsx", "solution": B22 / "dap-an.xlsx"}
     references = {
         source: snapshot_to_dict(read_workbook(files[source], request))
         for source, request in reference_requests(checks, script["exercise"]["sheet"]).items()
     }
-    bundle = {"exercise_title": "Hàm tính tổng SUM", "revision": 1, "status": "draft"}
+    bundle = {"exercise_title": "Hàm tính tổng SUM", "exercise_code": "b22", "revision": 1, "status": "draft"}
     watcher = FakeWatcher()
     return PreviewWindow(
-        PreviewSession(script, references), bundle, watcher, None, settings=settings
+        PreviewSession(script, references), bundle, watcher, None, settings=settings, learner=learner
     ), watcher  # type: ignore[arg-type]
 
 
@@ -542,3 +544,22 @@ def test_formula_sub_steps_are_listed_under_the_current_action(app: QApplication
     watcher.formula_progress.emit(-1, -1, [])
     assert "Bôi đen vùng" not in view.guide.text()
     view.close()
+
+
+def test_learner_window_hides_teacher_tools(app: QApplication) -> None:
+    # Học viên (T7.4): không có chi tiết điều kiện, bỏ qua bước, làm lại; dòng phụ là mã bài thay vì bản nháp
+    learner, watcher = window(learner=True)
+    teacher, _ = window()
+
+    def buttons(win: PreviewWindow) -> set[str]:
+        return {button.text() for button in win.findChildren(QPushButton)}
+
+    watcher.opened.emit("b22.xlsx")
+
+    assert learner.windowTitle() == "Gia sư Excel"
+    assert "Mã bài b22" in learner.subheader.text() and "b22.xlsx" in learner.subheader.text()
+    assert learner.show_checks.parent() is None
+    assert {"Bỏ qua bước →", "Làm lại từ đầu"} <= buttons(teacher)
+    assert not {"Bỏ qua bước →", "Làm lại từ đầu"} & buttons(learner)
+    assert {"← Bước trước", "Chấm lại"} <= buttons(learner)
+    assert learner.hint_button.text().startswith("Xin gợi ý")

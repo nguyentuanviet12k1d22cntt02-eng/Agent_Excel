@@ -1,6 +1,6 @@
-"""Đăng nhập và chọn bản kịch bản để chạy thử (chế độ giảng viên)."""
+"""Đăng nhập (học viên và giảng viên) và chọn bản kịch bản để chạy thử (chế độ giảng viên)."""
 
-from collections.abc import Mapping
+from collections.abc import Collection, Mapping
 from typing import Any
 
 from PyQt6.QtCore import QSettings
@@ -27,16 +27,23 @@ STATUS_NAMES = {
     "archived": "lưu trữ",
 }
 ORIGIN_NAMES = {"ai": "AI sinh", "teacher": "giảng viên viết", "ai_edited": "AI sinh, giảng viên sửa"}
+STAFF_ROLES = ("admin", "teacher")
+SERVER_HINT = "Do giảng viên cung cấp, ví dụ: http://192.168.1.10:8000"
 
 
 class LoginDialog(QDialog):
-    """Đăng nhập bằng tài khoản giảng viên của trang quản trị (nhớ địa chỉ máy chủ và email)."""
+    """Đăng nhập bằng tài khoản của trang quản trị (nhớ địa chỉ máy chủ và email).
 
-    def __init__(self, settings: QSettings) -> None:
+    `roles`: vai trò được vào (ghi thao tác chỉ cho giảng viên); None là mọi vai trò.
+    """
+
+    def __init__(self, settings: QSettings, roles: Collection[str] | None = None) -> None:
         super().__init__()
         self.settings = settings
+        self.roles = roles
         self.client: ApiClient | None = None
-        self.setWindowTitle("Gia sư Excel — đăng nhập để chạy thử")
+        self.setWindowTitle("Gia sư Excel — đăng nhập")
+        self.setMinimumWidth(420)
         self.server = QLineEdit(str(settings.value("server", DEFAULT_SERVER)))
         self.email = QLineEdit(str(settings.value("email", "")))
         self.password = QLineEdit()
@@ -44,13 +51,22 @@ class LoginDialog(QDialog):
         self.error = QLabel()
         self.error.setStyleSheet("color: #b42318")
         self.error.setWordWrap(True)
+        hint = QLabel(SERVER_HINT)
+        hint.setWordWrap(True)
+        hint.setStyleSheet("color: #5d6a63")
         form = QFormLayout()
         form.addRow("Máy chủ", self.server)
+        form.addRow("", hint)
         form.addRow("Email", self.email)
         form.addRow("Mật khẩu", self.password)
         buttons = QDialogButtonBox(
             QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel
         )
+        ok = buttons.button(QDialogButtonBox.StandardButton.Ok)
+        cancel = buttons.button(QDialogButtonBox.StandardButton.Cancel)
+        if ok is not None and cancel is not None:
+            ok.setText("Đăng nhập")
+            cancel.setText("Thoát")
         buttons.accepted.connect(self._login)
         buttons.rejected.connect(self.reject)
         layout = QVBoxLayout(self)
@@ -66,8 +82,8 @@ class LoginDialog(QDialog):
         except ApiError as exc:
             self.error.setText(str(exc))
             return
-        if user.get("role") not in ("admin", "teacher"):
-            self.error.setText("Chế độ chạy thử dành cho giảng viên và quản trị viên.")
+        if self.roles is not None and user.get("role") not in self.roles:
+            self.error.setText("Chức năng này dành cho giảng viên và quản trị viên.")
             return
         self.settings.setValue("server", client.base_url)
         self.settings.setValue("email", self.email.text().strip())

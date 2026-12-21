@@ -76,9 +76,13 @@ class PreviewWindow(QWidget):
         *,
         settings: QSettings | None = None,
         on_finish: Callable[[Mapping[str, Any]], None] | None = None,
+        learner: bool = False,
     ) -> None:
         super().__init__()
         self.session, self.bundle, self.watcher, self.overlay = session, bundle, watcher, overlay
+        # Học viên (T7.4): ẩn công cụ của giảng viên (chi tiết điều kiện, bỏ qua bước, làm lại từ đầu)
+        self.learner = learner
+        self._file_word = "bài làm" if learner else "chạy thử"
         self.settings = settings
         # Kết quả chạy thử gửi Backend khi đóng cửa sổ (GĐ8 bước 8.3); chưa chấm lần nào thì không gửi
         self.recorder = RunRecorder(session.script)
@@ -95,7 +99,7 @@ class PreviewWindow(QWidget):
         # Bước nhỏ khi gõ công thức (T7.7): vị trí thao tác, bước nhỏ đang làm, lời các bước nhỏ
         self.formula_progress: tuple[int, int, tuple[str, ...]] = (-1, -1, ())
         self.guide_index = 0
-        self.setWindowTitle("Gia sư Excel — chạy thử")
+        self.setWindowTitle("Gia sư Excel" if learner else "Gia sư Excel — chạy thử")
         self.setWindowFlags(Qt.WindowType.Window | Qt.WindowType.WindowStaysOnTopHint)
         self.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating)
         self._build()
@@ -114,7 +118,11 @@ class PreviewWindow(QWidget):
         watcher.marks_ready.connect(self._on_marks)
         watcher.foreground_changed.connect(self._on_foreground_changed)
         watcher.closed.connect(
-            lambda: self._fatal("File chạy thử đã bị đóng trong Excel. Mở lại để chạy tiếp.")
+            lambda: self._fatal(
+                "File bài làm đã bị đóng trong Excel. Mở lại ứng dụng và chọn Làm tiếp để làm tiếp."
+                if learner
+                else "File chạy thử đã bị đóng trong Excel. Mở lại để chạy tiếp."
+            )
         )
         watcher.failed.connect(self._fatal)
         # Tín hiệu dừng của bước (signals.idle_seconds, max_auto_level): mỗi giây hỏi phiên có cần tự lên cấp
@@ -127,7 +135,7 @@ class PreviewWindow(QWidget):
     # ------------------------------------------------------------ dựng giao diện
     def _build(self) -> None:
         self.header = _label(escape(str(self.bundle["exercise_title"])), bold=True, size=11)
-        self.subheader = _label(pt.revision_text(self.bundle), color="#5d6a63")
+        self.subheader = _label(pt.subheader_text(self.bundle, learner=self.learner), color="#5d6a63")
         character_controls = self._build_character_controls()
         self._build_step_widgets()
         self._build_guide_widgets()
@@ -163,8 +171,10 @@ class PreviewWindow(QWidget):
         ):
             layout.addWidget(widget)
         layout.addLayout(focus_controls)
-        for widget in (self.steps, self.show_checks, self.checks):
-            layout.addWidget(widget)
+        layout.addWidget(self.steps)
+        if not self.learner:
+            layout.addWidget(self.show_checks)
+            layout.addWidget(self.checks)
         layout.addStretch(1)
         scroll = QScrollArea()
         scroll.setWidgetResizable(True)
@@ -248,11 +258,10 @@ class PreviewWindow(QWidget):
 
     def _build_navigation_buttons(self) -> QHBoxLayout:
         buttons = QHBoxLayout()
-        for label, action in (
-            ("← Bước trước", self.session.back),
-            ("Bỏ qua bước →", self.session.skip),
-            ("Làm lại từ đầu", self.session.restart),
-        ):
+        actions = [("← Bước trước", self.session.back)]
+        if not self.learner:
+            actions += [("Bỏ qua bước →", self.session.skip), ("Làm lại từ đầu", self.session.restart)]
+        for label, action in actions:
             button = QPushButton(label)
             button.clicked.connect(lambda _, act=action: self._navigate(act))
             buttons.addWidget(button)
@@ -270,7 +279,7 @@ class PreviewWindow(QWidget):
 
     # ------------------------------------------------------------ nhận từ luồng giám sát
     def _on_opened(self, name: str) -> None:
-        self.subheader.setText(pt.revision_text(self.bundle, name))
+        self.subheader.setText(pt.subheader_text(self.bundle, name, learner=self.learner))
 
     def _on_snapshot(self, snapshot: WorkbookSnapshot) -> None:
         was_ready = self.session.ready_to_confirm
@@ -613,7 +622,11 @@ class PreviewWindow(QWidget):
     def _sync_mascot_instruction(self) -> None:
         step = self.session.current_step
         total = len(self.session.steps)
-        notice = f"Mở trang tính {self._waiting_sheet} trong file chạy thử." if self._waiting_sheet else ""
+        notice = (
+            f"Mở trang tính {self._waiting_sheet} trong file {self._file_word}."
+            if self._waiting_sheet
+            else ""
+        )
         self.sheet_notice.setText(escape(notice))
         self.sheet_notice.setVisible(bool(notice))
         if step is None:

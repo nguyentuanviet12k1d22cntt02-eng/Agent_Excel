@@ -69,8 +69,11 @@ class ApiClient:
         return True
 
     def _send(self, method: str, path: str, **kwargs: Any) -> httpx.Response:
+        extra_headers = kwargs.pop("headers", {})
+
         def send() -> httpx.Response:
             headers = {"Authorization": f"Bearer {self._access}"} if self._access else {}
+            headers.update(extra_headers)
             try:
                 return self._http.request(method, path, headers=headers, **kwargs)
             except httpx.HTTPError as exc:
@@ -116,7 +119,26 @@ class ApiClient:
         return self._send("PUT", f"/exercises/{exercise_id}/script-draft", json=body).json()
 
     def download_original_starter(self, exercise_id: str, target: Path) -> Path:
-        response = self._send("GET", f"/exercises/{exercise_id}/original-starter-file")
+        return self.download(f"/exercises/{exercise_id}/original-starter-file", target)
+
+    def download(self, path: str, target: Path) -> Path:
+        """Tải một file về `target`. `path` tính từ /api/v1 (chấp nhận cả đường dẫn đầy đủ Backend trả về)."""
+        response = self._send("GET", path.removeprefix(API_PREFIX))
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes(response.content)
         return target
+
+    # ------------------------------------------------------------ học viên (T7.4)
+    def assignments(self) -> list[Mapping[str, Any]]:
+        """Bài đã phát hành được giao cho lớp của học viên đang đăng nhập."""
+        return self.get("/desktop/assignments")
+
+    def published_script(
+        self, exercise_code: str, etag: str | None = None
+    ) -> tuple[Mapping[str, Any], str] | None:
+        """(kịch bản đang phát hành, ETag); None khi bản `etag` trên máy vẫn là bản mới nhất (304)."""
+        headers = {"If-None-Match": etag} if etag else {}
+        response = self._send("GET", f"/desktop/exercises/{exercise_code}/script", headers=headers)
+        if response.status_code == httpx.codes.NOT_MODIFIED:
+            return None
+        return response.json(), response.headers.get("ETag", "")
