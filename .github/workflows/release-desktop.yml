@@ -1,0 +1,74 @@
+# Phát hành Desktop (T7.10): push tag v<phiên bản> thì build file cài đặt, tạo GitHub Release kèm latest.json.
+# Desktop đã cài đọc latest.json của bản mới nhất để tự cập nhật. Cách phát hành: apps/desktop/packaging/README.md
+# Chạy tay (Run workflow) thì chỉ build và tự kiểm, lưu file cài đặt làm artifact, không phát hành.
+name: Phát hành Desktop
+
+on:
+  push:
+    tags: ["v*.*.*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version-file: .python-version
+          cache: pip
+          cache-dependency-path: |
+            requirements-dev.txt
+            **/pyproject.toml
+      - name: Cài Desktop và PyInstaller
+        run: python -m pip install -e packages/excel_core -e "apps/desktop[build]"
+      - name: Đọc phiên bản, kiểm tag khớp tutor_desktop.__version__
+        run: |
+          $version = (python -c "import tutor_desktop; print(tutor_desktop.__version__)").Trim()
+          if ("${{ github.ref_type }}" -eq "tag" -and "v$version" -ne "${{ github.ref_name }}") {
+            Write-Error "Tag ${{ github.ref_name }} không khớp tutor_desktop.__version__ = $version"
+            exit 1
+          }
+          "VERSION=$version" >> $env:GITHUB_ENV
+      - name: Cài Inno Setup 6
+        run: choco install innosetup --no-progress -y
+      - name: Đóng gói và tự kiểm
+        run: ./apps/desktop/packaging/build.ps1 -Python python
+      - name: Lưu file cài đặt (chạy tay)
+        if: github.ref_type != 'tag'
+        uses: actions/upload-artifact@v4
+        with:
+          name: GiaSuExcel-Setup-${{ env.VERSION }}
+          path: dist/desktop/GiaSuExcel-Setup-*.exe
+          retention-days: 7
+      - name: Ghi chú thay đổi từ nội dung tag
+        if: github.ref_type == 'tag'
+        run: |
+          # checkout có thể đổi tag có chú thích thành tag nhẹ (mất nội dung): lấy lại đúng tag từ remote
+          git fetch --force origin "refs/tags/${{ github.ref_name }}:refs/tags/${{ github.ref_name }}"
+          $notes = (git tag -l --format="%(contents)" "${{ github.ref_name }}") -join "`n"
+          if (-not $notes.Trim()) { $notes = "Gia sư Excel $env:VERSION" }
+          Set-Content -Path notes.md -Value $notes -Encoding utf8
+      - name: Sinh latest.json
+        if: github.ref_type == 'tag'
+        run: |
+          $installer = "GiaSuExcel-Setup-$env:VERSION.exe"
+          $url = "https://github.com/${{ github.repository }}/releases/download/${{ github.ref_name }}/$installer"
+          python apps/desktop/packaging/make_manifest.py "dist/desktop/$installer" --version $env:VERSION `
+            --url $url --notes-file notes.md --out dist/desktop/latest.json
+      - name: Tạo GitHub Release
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # Bản tên cố định: link .../releases/latest/download/GiaSuExcel-Setup.exe luôn tải bản mới nhất
+          Copy-Item "dist/desktop/GiaSuExcel-Setup-$env:VERSION.exe" dist/desktop/GiaSuExcel-Setup.exe
+          gh release create "${{ github.ref_name }}" "dist/desktop/GiaSuExcel-Setup-$env:VERSION.exe" `
+            dist/desktop/GiaSuExcel-Setup.exe dist/desktop/latest.json `
+            --title "Gia sư Excel $env:VERSION" --notes-file notes.md --verify-tag

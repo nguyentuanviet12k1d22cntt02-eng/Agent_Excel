@@ -4,7 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "tutor-desktop"
-version = "0.1.0"
+# Phiên bản đọc từ tutor_desktop.__version__ (một nguồn duy nhất cho app, bộ cài và bản phát hành).
+dynamic = ["version"]
 description = "Ứng dụng Desktop gia sư Excel trên Windows"
 requires-python = ">=3.14"
 # Ứng dụng: ghim cứng phiên bản (==). Thêm thư viện thì nêu lý do trong Pull Request.
@@ -19,6 +20,9 @@ dependencies = [
 
 [project.optional-dependencies]
 build = ["pyinstaller==6.22.3"]
+
+[tool.setuptools.dynamic]
+version = { attr = "tutor_desktop.__version__" }
 
 [project.gui-scripts]
 gia-su-excel = "tutor_desktop.__main__:main"

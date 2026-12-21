@@ -16,3 +16,8 @@ trim_trailing_whitespace = false
 
 [*.{ps1,bat,cmd}]
 end_of_line = crlf
+
+[*.iss]
+# Inno Setup cần BOM để đọc đúng chữ tiếng Việt
+charset = utf-8-bom
+end_of_line = crlf
