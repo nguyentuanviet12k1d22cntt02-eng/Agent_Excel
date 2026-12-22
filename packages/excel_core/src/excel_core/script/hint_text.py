@@ -17,8 +17,15 @@ from excel_core.snapshot import WorkbookSnapshot
 _ADDRESS = re.compile(
     r"(?<![\w$])\$?([A-Z]{1,3})\$?([1-9][0-9]{0,6})(?::\$?[A-Z]{1,3}\$?[1-9][0-9]{0,6})?(?!\w)"
 )
-# Lời tự sinh của thao tác chọn vùng: địa chỉ lấy từ chính khối nên không lệch khi đổi bố cục
-_AUTO_SELECT = re.compile(r"Chọn vùng [A-Z]{1,3}[0-9]+(:[A-Z]{1,3}[0-9]+)?\.")
+# Lời tự sinh của thao tác chọn vùng, gõ công thức, sao chép: địa chỉ và số lấy từ chính khối nên không lệch
+# khi đổi bố cục, và giảng viên không có chỗ nào để sửa
+_CELLS = r"[A-Z]{1,3}[0-9]+(:[A-Z]{1,3}[0-9]+)?"
+_AUTO_ACTION = re.compile(
+    rf"Chọn vùng {_CELLS}\."
+    r"|Chọn [^=]{1,120}, gõ =.+ rồi Enter\."
+    rf"|Kéo nút điền ở góc dưới phải ô {_CELLS} tới hết .+\."
+    rf"|Sao chép ô {_CELLS} \(Ctrl\+C\), chọn .+ rồi dán \(Ctrl\+V\)\."
+)
 _KEY_PREFIX = re.compile(r"(phím|bấm|nhấn|ấn)\s*$", re.IGNORECASE)
 _NUMBER = re.compile(r"(?<![\w.,])\d[\d.,]*\d|(?<![\w.,])\d(?![\w.,])")
 _DATE = re.compile(r"(?<![\d/])(\d{1,2})/(\d{1,2})/(\d{4})(?![\d/])")
@@ -32,7 +39,7 @@ def _texts(step: Mapping[str, Any]) -> Iterator[str]:
     yield step["task"]
     for hint in step["hints"]:
         yield hint["text"]
-        yield from (text for text in hint.get("actions", []) if not _AUTO_SELECT.fullmatch(text))
+        yield from (text for text in hint.get("actions", []) if not _AUTO_ACTION.fullmatch(text))
         if "alternative" in hint:
             yield hint["alternative"]
 

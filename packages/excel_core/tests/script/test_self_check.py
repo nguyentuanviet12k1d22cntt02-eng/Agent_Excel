@@ -183,3 +183,18 @@ def test_dates_in_text_are_compared_as_one_value(b22_snapshots):
         s["steps"][0]["hints"][1]["text"] = "Lọc các dòng bán ngày 31/12/1999, bỏ qua mẫu 99/99/2025."
 
     assert [i["text"] for i in run_mutated(b22_snapshots, dated).hint_text_issues] == ["31/12/1999"]
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Chọn ô đầu cột Tổng tiền, gõ =SUM(C9:E9) rồi Enter.",
+        "Kéo nút điền ở góc dưới phải ô F9 tới hết cột Tổng tiền.",
+        "Sao chép ô F9 (Ctrl+C), chọn F10:F19 rồi dán (Ctrl+V).",
+    ],
+)
+def test_generated_formula_and_fill_actions_are_not_reported(b22_snapshots, text: str):
+    def generated(script):
+        script["steps"][0]["hints"][-1]["actions"] = [text]
+
+    assert run_mutated(b22_snapshots, generated).hint_text_issues == ()
