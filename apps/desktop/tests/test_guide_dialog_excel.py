@@ -308,6 +308,28 @@ def test_every_control_of_simple_dialogs_is_found(link: ExcelLink, dialog: str):
     assert [name for name, state in states.items() if state is None or state.kind != "control"] == []
 
 
+def test_opening_insert_function_is_reported_but_typing_a_formula_is_not(link: ExcelLink):
+    """Điều kiện "đã mở hộp thoại": gõ tay công thức thì không báo, mở Insert Function thì có."""
+    watcher = ExcelWatcher(link.path)
+    seen: list[tuple[int, str]] = []
+    watcher.dialog_seen.connect(lambda epoch, dialog: seen.append((epoch, dialog)))
+    watcher.set_dialog_watch(3, ("InsertFunction",), False)
+    sheet = link.workbook.Worksheets.Add()
+    sheet.Range("D1").Formula = "=SUM(1,2)"
+    watcher._observe_dialogs(link)
+    assert seen == []
+    sheet.Range("D2").Select()
+    number, *arguments = SIMPLE_DIALOGS["InsertFunction"]
+    worker = _run_modal(link, lambda excel: excel.Dialogs(number).Show(*arguments))
+    deadline = time.monotonic() + 5
+    while not link.dialog_open("InsertFunction") and time.monotonic() < deadline:
+        time.sleep(0.1)
+    watcher._observe_dialogs(link)
+    _close_dialogs(link)
+    worker.join(5)
+    assert (3, "InsertFunction") in seen
+
+
 def test_print_page_options_are_read_and_reach_the_print_event(link: ExcelLink):
     """Trang in nằm trong cửa sổ Excel: đọc số bản, khoảng trang lúc trang in mở, dùng khi sự kiện in tới."""
     import uiautomation as auto
