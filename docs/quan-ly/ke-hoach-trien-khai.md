@@ -210,7 +210,7 @@ Ngày 11/11/2026 đã gỡ luồng sinh AI cũ. T5.5, T5.9 và T6.3 chờ triể
 | ID | Việc cần làm | Hoàn thành khi | Cần trước | Phụ trách | TT |
 |---|---|---|---|---|---|
 | T8.1 | **Kiểm thử đầu – cuối:** giảng viên tải lên → sinh → duyệt → phát hành → học viên làm bài trên Desktop → tiến độ hiện trên Web | Chạy trọn luồng cho ít nhất 4 bài mẫu | GĐ5, GĐ6, GĐ7 | Cả nhóm | ⬜ |
-| T8.2 | Triển khai Backend và Web lên máy chủ (Docker) để dùng khi thực nghiệm | Truy cập được qua mạng từ trung tâm | T8.1 | Việt | 🔄 Backend trên Render (gói Free), CSDL và file trên Supabase PostgreSQL, Desktop gắn sẵn địa chỉ máy chủ, lệnh `import-data` chuyển dữ liệu (`apps/backend/README.md`). Còn Web quản trị trên Render |
+| T8.2 | Triển khai Backend và Web lên máy chủ (Docker) để dùng khi thực nghiệm | Truy cập được qua mạng từ trung tâm | T8.1 | Việt | ✅ Backend trên Render (gói Free, không cần Docker), CSDL và file trên Supabase PostgreSQL, Web quản trị trên Vercel, Desktop gắn sẵn địa chỉ máy chủ, lệnh `import-data` chuyển dữ liệu (`apps/backend/README.md`) |
 | T8.3 | **Đánh giá kỹ thuật:** tỷ lệ nhận diện đúng trạng thái bước, tỷ lệ báo sai, độ trễ phản hồi, chạy liên tục ít nhất 1 giờ | Có bảng số liệu cho mục 5.2 của báo cáo | T8.1 | Linh | ⬜ |
 | T8.4 | **Thử nghiệm nhỏ (pilot)** với 3–5 học viên; ghi lỗi và sửa (một vòng thiết kế – thử – chỉnh) | Có danh sách lỗi và đã sửa các lỗi nghiêm trọng | T8.1 | Cả nhóm | ⬜ |
 | T8.5 | Tài liệu cài đặt Desktop; hướng dẫn sử dụng cho giảng viên và học viên | Có `docs/huong-dan/cai-dat.md`, `docs/huong-dan/su-dung.md` | T7.10 | Hòa | ⬜ |
