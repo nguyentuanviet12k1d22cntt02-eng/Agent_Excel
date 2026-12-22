@@ -125,7 +125,7 @@ def test_hint_text_with_address_and_invented_number(b22_snapshots):
 
 def test_function_keys_and_paper_sizes_are_not_addresses(b22_snapshots):
     def keys(s: dict) -> None:
-        s["steps"][0]["hints"][1]["text"] = "Bấm F4 để cố định địa chỉ, in trên khổ A4."
+        s["steps"][0]["hints"][1]["text"] = "Bấm F4 để cố định địa chỉ, in trên khổ A4, chữ màu #002060."
 
     assert run_mutated(b22_snapshots, keys).hint_text_issues == ()
 

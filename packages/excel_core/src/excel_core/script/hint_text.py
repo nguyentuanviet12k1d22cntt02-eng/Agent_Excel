@@ -21,8 +21,8 @@ _AUTO_SELECT = re.compile(r"Chọn vùng [A-Z]{1,3}[0-9]+(:[A-Z]{1,3}[0-9]+)?\."
 _KEY_PREFIX = re.compile(r"(phím|bấm|nhấn|ấn)\s*$", re.IGNORECASE)
 _NUMBER = re.compile(r"(?<![\w.,])\d[\d.,]*\d|(?<![\w.,])\d(?![\w.,])")
 NOT_ADDRESSES = frozenset({"A3", "A4", "A5", "B4", "B5"})  # khổ giấy
-# Nhãn trên giao diện Excel có số, không phải số liệu bài ("Use 1000 Separator")
-_UI_LABELS = re.compile(r"1000 separator|(excel|office)\s*\d{4}", re.IGNORECASE)
+# Chữ có số nhưng không phải số liệu bài: nhãn của Excel ("Use 1000 Separator"), mã màu "#002060"
+_UI_LABELS = re.compile(r"1000 separator|(excel|office)\s*\d{4}|#[0-9a-f]{6}\b", re.IGNORECASE)
 FUNCTION_KEYS = frozenset(f"F{i}" for i in range(1, 13))
 
 
