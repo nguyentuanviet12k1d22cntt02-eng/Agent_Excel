@@ -170,6 +170,14 @@ class ChartInfo:
 
 
 @dataclass(frozen=True)
+class FrozenPanes:
+    """Cố định khung: khóa hết dòng thứ `rows` và cột thứ `cols` (0: không khóa chiều đó)."""
+
+    rows: int
+    cols: int
+
+
+@dataclass(frozen=True)
 class RangeRead:
     """Vùng đã đọc và các nhóm thuộc tính đã đọc trên vùng đó."""
 
@@ -182,7 +190,7 @@ class SheetSnapshot:
     name: str
     cells: Mapping[str, CellSnapshot] = field(default_factory=dict)  # khóa "F10"; ô trống có thể vắng mặt
     read_ranges: tuple[RangeRead, ...] = ()
-    sheet_groups: frozenset[PropertyGroup] = frozenset()  # FILTER / PAGE_SETUP / CHARTS đã đọc
+    sheet_groups: frozenset[PropertyGroup] = frozenset()  # FILTER / PAGE_SETUP / CHARTS / VIEW đã đọc
     merged: tuple[str, ...] = ()
     hidden_rows: frozenset[int] = frozenset()
     hidden_cols: frozenset[str] = frozenset()
@@ -191,6 +199,7 @@ class SheetSnapshot:
     autofilter: AutoFilterInfo | None = None
     page_setup: PageSetupInfo | None = None
     charts: tuple[ChartInfo, ...] = ()
+    frozen: FrozenPanes | None = None  # None: không cố định khung
 
     def has_read(self, cell_range: CellRange, group: PropertyGroup) -> bool:
         return any(

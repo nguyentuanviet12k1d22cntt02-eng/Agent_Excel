@@ -5,7 +5,7 @@ import logging
 from openpyxl.worksheet.worksheet import Worksheet
 
 from excel_core.address import cell_address, parse_area, parse_range, split_sheet_reference
-from excel_core.snapshot import AutoFilterInfo, ChartInfo, ChartSeriesInfo, PageSetupInfo
+from excel_core.snapshot import AutoFilterInfo, ChartInfo, ChartSeriesInfo, FrozenPanes, PageSetupInfo
 
 logger = logging.getLogger(__name__)
 
@@ -123,6 +123,18 @@ def read_page_setup(ws: Worksheet) -> PageSetupInfo:
         print_area=_print_area(ws),
         header_footer=_header_footer(ws),
     )
+
+
+def read_frozen(ws: Worksheet) -> FrozenPanes | None:
+    """Cố định khung. Trang đang cuộn lúc cố định thì khung bắt đầu từ ô trên cùng bên trái đang thấy
+    (`topLeftCell`), nên dòng khóa cuối là dòng đầu của khung cộng số dòng của khung."""
+    view = ws.sheet_view
+    pane = view.pane
+    if pane is None or pane.state not in ("frozen", "frozenSplit"):
+        return None
+    first = parse_range(view.topLeftCell or "A1")
+    rows, cols = int(pane.ySplit or 0), int(pane.xSplit or 0)
+    return FrozenPanes(first.min_row - 1 + rows if rows else 0, first.min_col - 1 + cols if cols else 0)
 
 
 def _chart_type(chart: object) -> str:

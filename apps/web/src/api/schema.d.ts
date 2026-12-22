@@ -3128,7 +3128,7 @@ export interface components {
                 /** @description Trang tính của bước; null = trang tính mặc định của bài */
                 sheet: string | null;
                 /** @enum {string} */
-                task: "sheet" | "type" | "data" | "formula" | "sort" | "format" | "layout" | "filter" | "chart" | "page";
+                task: "sheet" | "type" | "data" | "formula" | "sort" | "format" | "layout" | "filter" | "chart" | "page" | "freeze";
                 title: string;
                 changes: components["schemas"]["SuggestedChange"][];
                 /** @description Bước của tài liệu soạn authoring/1 */
@@ -3859,6 +3859,16 @@ export interface components {
             /** @description Biểu thức chính quy, không phân biệt hoa thường. */
             name_pattern: string;
         };
+        /** @description Cố định khung (Freeze Panes): khóa hết dòng thứ frozen_rows và cột thứ frozen_cols; 0 là không khóa chiều đó, cả hai 0 là đã bỏ cố định. Mã lỗi: not_frozen, wrong_frozen_rows, wrong_frozen_cols. */
+        check_freeze_panes: {
+            /** @constant */
+            type: "freeze_panes";
+            id?: unknown;
+            sheet?: unknown;
+            description?: unknown;
+            frozen_rows: number;
+            frozen_cols: number;
+        };
         /** @description Bộ lọc bật đúng cột, đúng tiêu chí. Mã lỗi: no_filter, wrong_column, wrong_criteria. */
         check_autofilter: {
             /** @constant */
@@ -3999,7 +4009,7 @@ export interface components {
             /** @description Số thao tác đầu của guide phải xong (Red Flag: số thao tác đứng trước cờ; cuối bước: cả chuỗi). */
             through: number;
         };
-        check: components["schemas"]["check_common"] & (components["schemas"]["check_value_equals"] | components["schemas"]["check_value_type"] | components["schemas"]["check_data_unchanged"] | components["schemas"]["check_is_formula"] | components["schemas"]["check_formula_uses_function"] | components["schemas"]["check_formula_consistent"] | components["schemas"]["check_formula_matches_r1c1"] | components["schemas"]["check_formula_arguments"] | components["schemas"]["check_number_format"] | components["schemas"]["check_alignment"] | components["schemas"]["check_font"] | components["schemas"]["check_fill"] | components["schemas"]["check_border"] | components["schemas"]["check_merged"] | components["schemas"]["check_row_col_hidden"] | components["schemas"]["check_row_col_size"] | components["schemas"]["check_layout_matches"] | components["schemas"]["check_sheet_exists"] | components["schemas"]["check_autofilter"] | components["schemas"]["check_visible_rows"] | components["schemas"]["check_sorted_by"] | components["schemas"]["check_page_setup"] | components["schemas"]["check_header_footer"] | components["schemas"]["check_chart"] | components["schemas"]["check_printed_to_pdf"] | components["schemas"]["check_observation_only"] | components["schemas"]["check_learner_answer"] | components["schemas"]["check_range_selected"] | components["schemas"]["check_actions_done"]);
+        check: components["schemas"]["check_common"] & (components["schemas"]["check_value_equals"] | components["schemas"]["check_value_type"] | components["schemas"]["check_data_unchanged"] | components["schemas"]["check_is_formula"] | components["schemas"]["check_formula_uses_function"] | components["schemas"]["check_formula_consistent"] | components["schemas"]["check_formula_matches_r1c1"] | components["schemas"]["check_formula_arguments"] | components["schemas"]["check_number_format"] | components["schemas"]["check_alignment"] | components["schemas"]["check_font"] | components["schemas"]["check_fill"] | components["schemas"]["check_border"] | components["schemas"]["check_merged"] | components["schemas"]["check_row_col_hidden"] | components["schemas"]["check_row_col_size"] | components["schemas"]["check_layout_matches"] | components["schemas"]["check_sheet_exists"] | components["schemas"]["check_freeze_panes"] | components["schemas"]["check_autofilter"] | components["schemas"]["check_visible_rows"] | components["schemas"]["check_sorted_by"] | components["schemas"]["check_page_setup"] | components["schemas"]["check_header_footer"] | components["schemas"]["check_chart"] | components["schemas"]["check_printed_to_pdf"] | components["schemas"]["check_observation_only"] | components["schemas"]["check_learner_answer"] | components["schemas"]["check_range_selected"] | components["schemas"]["check_actions_done"]);
         /** @description Mã lỗi do điều kiện kiểm chứng trả về (danh sách: docs/thiet-ke/danh-muc-dieu-kien.md). */
         error_code: string;
         /** @description Tham số tín hiệu riêng của bước. Bỏ trống thì dùng mặc định trong docs/thiet-ke/luat-goi-y.md. */
@@ -4598,7 +4608,7 @@ export interface components {
                 };
                 /** @description Điều kiện toàn bài: chỉ các loại bảo vệ dữ liệu. */
                 global_check: components["schemas"]["check_common"] & (components["schemas"]["check_data_unchanged"] | components["schemas"]["check_is_formula"]);
-                check: components["schemas"]["check_common"] & (components["schemas"]["check_value_equals"] | components["schemas"]["check_value_type"] | components["schemas"]["check_data_unchanged"] | components["schemas"]["check_is_formula"] | components["schemas"]["check_formula_uses_function"] | components["schemas"]["check_formula_consistent"] | components["schemas"]["check_formula_matches_r1c1"] | components["schemas"]["check_formula_arguments"] | components["schemas"]["check_number_format"] | components["schemas"]["check_alignment"] | components["schemas"]["check_font"] | components["schemas"]["check_fill"] | components["schemas"]["check_border"] | components["schemas"]["check_merged"] | components["schemas"]["check_row_col_hidden"] | components["schemas"]["check_row_col_size"] | components["schemas"]["check_layout_matches"] | components["schemas"]["check_sheet_exists"] | components["schemas"]["check_autofilter"] | components["schemas"]["check_visible_rows"] | components["schemas"]["check_sorted_by"] | components["schemas"]["check_page_setup"] | components["schemas"]["check_header_footer"] | components["schemas"]["check_chart"] | components["schemas"]["check_printed_to_pdf"] | components["schemas"]["check_observation_only"] | components["schemas"]["check_learner_answer"] | components["schemas"]["check_range_selected"] | components["schemas"]["check_actions_done"]);
+                check: components["schemas"]["check_common"] & (components["schemas"]["check_value_equals"] | components["schemas"]["check_value_type"] | components["schemas"]["check_data_unchanged"] | components["schemas"]["check_is_formula"] | components["schemas"]["check_formula_uses_function"] | components["schemas"]["check_formula_consistent"] | components["schemas"]["check_formula_matches_r1c1"] | components["schemas"]["check_formula_arguments"] | components["schemas"]["check_number_format"] | components["schemas"]["check_alignment"] | components["schemas"]["check_font"] | components["schemas"]["check_fill"] | components["schemas"]["check_border"] | components["schemas"]["check_merged"] | components["schemas"]["check_row_col_hidden"] | components["schemas"]["check_row_col_size"] | components["schemas"]["check_layout_matches"] | components["schemas"]["check_sheet_exists"] | components["schemas"]["check_freeze_panes"] | components["schemas"]["check_autofilter"] | components["schemas"]["check_visible_rows"] | components["schemas"]["check_sorted_by"] | components["schemas"]["check_page_setup"] | components["schemas"]["check_header_footer"] | components["schemas"]["check_chart"] | components["schemas"]["check_printed_to_pdf"] | components["schemas"]["check_observation_only"] | components["schemas"]["check_learner_answer"] | components["schemas"]["check_range_selected"] | components["schemas"]["check_actions_done"]);
                 /** @description Giá trị vùng bằng giá trị kỳ vọng. Chữ so nguyên văn (khoảng trắng, hoa thường đều tính). Mã lỗi: stored_as_text, wrong_value, empty. */
                 check_value_equals: {
                     /** @constant */
@@ -4842,6 +4852,16 @@ export interface components {
                     description?: unknown;
                     /** @description Biểu thức chính quy, không phân biệt hoa thường. */
                     name_pattern: string;
+                };
+                /** @description Cố định khung (Freeze Panes): khóa hết dòng thứ frozen_rows và cột thứ frozen_cols; 0 là không khóa chiều đó, cả hai 0 là đã bỏ cố định. Mã lỗi: not_frozen, wrong_frozen_rows, wrong_frozen_cols. */
+                check_freeze_panes: {
+                    /** @constant */
+                    type: "freeze_panes";
+                    id?: unknown;
+                    sheet?: unknown;
+                    description?: unknown;
+                    frozen_rows: number;
+                    frozen_cols: number;
                 };
                 /** @description Bộ lọc bật đúng cột, đúng tiêu chí. Mã lỗi: no_filter, wrong_column, wrong_criteria. */
                 check_autofilter: {

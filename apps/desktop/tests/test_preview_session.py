@@ -8,7 +8,13 @@ from pathlib import Path
 from excel_core.address import parse_range
 from excel_core.checks import CheckResult, CheckStatus, reference_requests
 from excel_core.readers import full_request, read_workbook
-from excel_core.snapshot import CellSnapshot, PropertyGroup, parse_number_format, snapshot_to_dict
+from excel_core.snapshot import (
+    CellSnapshot,
+    FrozenPanes,
+    PropertyGroup,
+    parse_number_format,
+    snapshot_to_dict,
+)
 from tutor_desktop.agent.preview_session import GateState, PreviewSession
 
 REPO = Path(__file__).resolve().parents[3]
@@ -509,3 +515,24 @@ def test_finished_steps_are_reread_in_turns_so_each_read_stays_small(monkeypatch
 
     broken = preview.evaluate(with_cells(solution, starter, ("F12",)))
     assert broken.rewound_to == 1 and broken.regressed
+
+
+def test_freezing_panes_counts_as_the_learners_action():
+    """Cố định khung không đổi ô nào và Excel không báo sự kiện: chỉ thấy qua bản đọc trang tính."""
+    step = {
+        **SCRIPT["steps"][0],
+        "checks": [{"type": "freeze_panes", "frozen_rows": 5, "frozen_cols": 0}],
+        "guide": [],
+    }
+    step.pop("checkpoints", None)
+    preview = PreviewSession({**SCRIPT, "global_checks": [], "steps": [step]}, {})
+    before = read("de.xlsx")
+    sheet = SCRIPT["exercise"]["sheet"]
+
+    def frozen(rows: int):
+        changed = replace(before.sheets[sheet], frozen=FrozenPanes(rows, 0))
+        return replace(before, sheets={**before.sheets, sheet: changed})
+
+    assert not preview.evaluate(before).advanced
+    assert not preview.evaluate(frozen(4)).advanced
+    assert preview.evaluate(frozen(5)).advanced

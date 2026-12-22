@@ -659,6 +659,7 @@
         { "$ref": "#/$defs/check_row_col_size" },
         { "$ref": "#/$defs/check_layout_matches" },
         { "$ref": "#/$defs/check_sheet_exists" },
+        { "$ref": "#/$defs/check_freeze_panes" },
         { "$ref": "#/$defs/check_autofilter" },
         { "$ref": "#/$defs/check_visible_rows" },
         { "$ref": "#/$defs/check_sorted_by" },
@@ -926,6 +927,17 @@
       "properties": {
         "type": { "const": "sheet_exists" }, "id": true, "sheet": true, "description": true,
         "name_pattern": { "description": "Biểu thức chính quy, không phân biệt hoa thường.", "type": "string", "maxLength": 100 }
+      },
+      "additionalProperties": false
+    },
+    "check_freeze_panes": {
+      "description": "Cố định khung (Freeze Panes): khóa hết dòng thứ frozen_rows và cột thứ frozen_cols; 0 là không khóa chiều đó, cả hai 0 là đã bỏ cố định. Mã lỗi: not_frozen, wrong_frozen_rows, wrong_frozen_cols.",
+      "type": "object",
+      "required": ["type", "frozen_rows", "frozen_cols"],
+      "properties": {
+        "type": { "const": "freeze_panes" }, "id": true, "sheet": true, "description": true,
+        "frozen_rows": { "type": "integer", "minimum": 0, "maximum": 1000 },
+        "frozen_cols": { "type": "integer", "minimum": 0, "maximum": 1000 }
       },
       "additionalProperties": false
     },

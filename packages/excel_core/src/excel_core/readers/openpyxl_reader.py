@@ -20,7 +20,7 @@ from openpyxl.worksheet.worksheet import Worksheet
 from excel_core.address import CellRange, cell_address, column_letter, parse_range
 from excel_core.formula import FormulaError, normalize_formula, to_r1c1
 from excel_core.readers.colors import resolve_color, theme_palette
-from excel_core.readers.openpyxl_objects import read_autofilter, read_charts, read_page_setup
+from excel_core.readers.openpyxl_objects import read_autofilter, read_charts, read_frozen, read_page_setup
 from excel_core.snapshot import (
     CELL_GROUPS,
     SHEET_GROUPS,
@@ -197,6 +197,7 @@ def _read_sheet(
         autofilter=read_autofilter(ws_f, ws_v) if PropertyGroup.FILTER in sheet_groups else None,
         page_setup=read_page_setup(ws_f) if PropertyGroup.PAGE_SETUP in sheet_groups else None,
         charts=read_charts(ws_f) if PropertyGroup.CHARTS in sheet_groups else (),
+        frozen=read_frozen(ws_f) if PropertyGroup.VIEW in sheet_groups else None,
     )
 
 

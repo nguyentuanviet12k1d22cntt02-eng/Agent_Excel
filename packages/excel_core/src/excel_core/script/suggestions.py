@@ -77,6 +77,10 @@ def _candidates(change: Change, starter: WorkbookSnapshot, solution: WorkbookSna
             for chart in sheet.charts
             if chart.chart_type != "other"
         ]
+    if kind == ChangeKind.FREEZE_PANES:
+        frozen = sheet.frozen
+        rows, cols = (frozen.rows, frozen.cols) if frozen else (0, 0)
+        return [{"type": "freeze_panes", "frozen_rows": rows, "frozen_cols": cols}]
     if not address:
         return []
     if kind in {ChangeKind.ROW_HIDDEN, ChangeKind.COL_HIDDEN}:

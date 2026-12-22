@@ -68,6 +68,7 @@ class ChangeKind(StrEnum):
     AUTOFILTER = "autofilter"
     PAGE_SETUP = "page_setup"
     CHART = "chart"
+    FREEZE_PANES = "freeze_panes"
     SHEET_ADDED = "sheet_added"
     SHEET_REMOVED = "sheet_removed"
     # Chèn/xóa cột, dòng: vùng là dải cột "D:E" / dòng "5:7"; xóa tính theo file đề, chèn theo file đáp án.
@@ -400,12 +401,21 @@ def _size_diff(
     return changes
 
 
+def _frozen_text(sheet: SheetSnapshot) -> str | None:
+    frozen = sheet.frozen
+    if frozen is None:
+        return None
+    parts = [f"{frozen.rows} dòng đầu"] if frozen.rows else []
+    return ", ".join(parts + ([f"{frozen.cols} cột đầu"] if frozen.cols else []))
+
+
 def _sheet_object_diff(name: str, before: SheetSnapshot, after: SheetSnapshot) -> list[Change]:
     changes = []
     compared = (
         (ChangeKind.AUTOFILTER, PropertyGroup.FILTER, before.autofilter, after.autofilter),
         (ChangeKind.PAGE_SETUP, PropertyGroup.PAGE_SETUP, before.page_setup, after.page_setup),
         (ChangeKind.CHART, PropertyGroup.CHARTS, before.charts, after.charts),
+        (ChangeKind.FREEZE_PANES, PropertyGroup.VIEW, _frozen_text(before), _frozen_text(after)),
     )
     for kind, group, old_object, new_object in compared:
         if group not in before.sheet_groups or group not in after.sheet_groups:

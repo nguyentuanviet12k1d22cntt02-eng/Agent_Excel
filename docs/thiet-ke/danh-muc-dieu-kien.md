@@ -58,6 +58,7 @@ Tên loại (`check`, `signal`) viết tiếng Anh theo [bảng thuật ngữ](.
 
 | `type` | Ý nghĩa | Tham số chính | Mã lỗi | Bài dùng | Nguồn đọc |
 |---|---|---|---|---|---|
+| `freeze_panes` | Cố định khung đúng số dòng đầu, số cột đầu (0 và 0: đã bỏ cố định) | `frozen_rows`, `frozen_cols` | `not_frozen`, `wrong_frozen_rows`, `wrong_frozen_cols` | b05 | openpyxl: `sheet_view.pane`. COM: `Window.FreezePanes`, chỉ đọc được của trang đang mở |
 | `autofilter` | Bộ lọc đang bật đúng cột, đúng tiêu chí | `range`, `column`, `criteria` | `no_filter`, `wrong_criteria` | b15 | COM: `AutoFilter.Filters`. openpyxl: đọc được tiêu chí lưu trong file |
 | `visible_rows` | Đúng tập dòng đang hiện sau khi lọc | `range`, `expected_from` | `wrong_rows_visible` | b15 | Cả hai |
 | `sorted_by` | Vùng được sắp xếp theo khóa, tăng/giảm | `range`, `key_column`, `order` | `not_sorted`, `wrong_order`, `rows_broken` (sắp xếp một cột làm lệch dòng) | b16 | Cả hai. `rows_broken`: so từng dòng với dữ liệu gốc |
@@ -142,6 +143,7 @@ Code: `packages/excel_core/src/excel_core/checks/`, mỗi loại một file. Mã
 | `row_col_size` | `wrong_size` |
 | `layout_matches` | `wrong_layout` |
 | `sheet_exists` | `missing_sheet` |
+| `freeze_panes` | `not_frozen`, `wrong_frozen_rows`, `wrong_frozen_cols` |
 | `autofilter` | `no_filter`, `wrong_column`, `wrong_criteria` |
 | `visible_rows` | `wrong_rows_visible` |
 | `sorted_by` | `rows_broken`, `wrong_order`, `not_sorted` |

@@ -28,6 +28,7 @@ export const CHANGE_LABELS: Record<string, string> = {
   autofilter: "Bộ lọc",
   page_setup: "Trang in",
   chart: "Biểu đồ",
+  freeze_panes: "Cố định khung",
   sheet_added: "Thêm trang tính",
   sheet_removed: "Xóa trang tính",
   col_inserted: "Chèn cột",
@@ -47,6 +48,7 @@ export const TASK_LABELS: Record<SuggestionTask, string> = {
   filter: "Lọc",
   chart: "Biểu đồ",
   page: "Trang in",
+  freeze: "Cố định khung",
 };
 
 /** "Công thức E4:E9: trống → =SUM(…)" */

@@ -29,6 +29,7 @@ from excel_core.address import (
     AddressError,
     CellRange,
     cell_address,
+    column_letter,
     group_into_ranges,
     parse_area,
     parse_cell,
@@ -68,12 +69,13 @@ class Task(StrEnum):
     FILTER = "filter"
     CHART = "chart"
     PAGE = "page"
+    FREEZE = "freeze"  # cố định khung
 
 
 # Trên một trang tính: các việc theo vùng ô được gom theo từng dải dòng liền nhau (mỗi bảng một cụm bước, theo
 # thứ tự kiểu dữ liệu → nhập → công thức → định dạng), sau đó tới các việc của cả trang tính
 BAND_TASKS = (Task.TYPE, Task.DATA, Task.FORMULA, Task.FORMAT)
-SHEET_TASKS = (Task.SORT, Task.LAYOUT, Task.FILTER, Task.CHART, Task.PAGE)
+SHEET_TASKS = (Task.SORT, Task.LAYOUT, Task.FREEZE, Task.FILTER, Task.CHART, Task.PAGE)
 FORMAT_KINDS = {
     ChangeKind.FONT: "phông chữ",
     ChangeKind.FILL: "màu nền",
@@ -462,6 +464,8 @@ def _task_of(change: Change, solution: WorkbookSnapshot) -> Task:
         return Task.CHART
     if kind == ChangeKind.PAGE_SETUP:
         return Task.PAGE
+    if kind == ChangeKind.FREEZE_PANES:
+        return Task.FREEZE
     return Task.DATA
 
 
@@ -606,6 +610,9 @@ def _build(
         return [one([change], _chart_step(ids, sheet, found, solution)) for change, found in items]
     if task == Task.PAGE:
         return [one(changes, _page_step(ids, sheet, checks))]
+    if task == Task.FREEZE:
+        refreeze = sheet in starter.sheets and starter.sheets[sheet].frozen is not None
+        return [one(changes, _freeze_step(ids, sheet, checks, refreeze=refreeze))]
     added = [change.sheet for change in changes if change.sheet]
     names = _list(added)
     # Mỗi trang một khối Thêm trang tính mới: Desktop khoanh nút + rồi khoanh tab vừa thêm, nhắc đổi tên.
@@ -1583,6 +1590,42 @@ def _union(addresses: list[str]) -> str | None:
     for area in areas[1:]:
         box = box.union(area)
     return str(box)
+
+
+def _freeze_step(ids: _Ids, sheet: str | None, checks: list[Json], *, refreeze: bool) -> Json:
+    """Thẻ View → Freeze Panes. Excel khóa các dòng phía trên và các cột bên trái ô đang chọn; đề đang cố định
+    chỗ khác thì phải bỏ trước (menu khi đó chỉ có Unfreeze Panes)."""
+    check = next(iter(checks), {})
+    rows, cols = check.get("frozen_rows", 0), check.get("frozen_cols", 0)
+
+    def choose(control: str, name: str) -> list[Json]:
+        view = {"kind": "ribbon", "tab": "TabView"}
+        menu = {"control": "ViewFreezePanesGallery", "label": "Freeze Panes"}
+        return [
+            {"id": ids.block(), **view, **menu, "instruction": "Thẻ View, nhóm Window: bấm Freeze Panes."},
+            {
+                "id": ids.block(),
+                **view,
+                "control": control,
+                "label": name,
+                "instruction": f"Trong menu, chọn {name}.",
+            },
+        ]
+
+    area = cell_address(cols + 1, rows + 1)
+    if not rows and not cols:
+        text = "Bỏ cố định khung: thẻ View, bấm Freeze Panes rồi chọn Unfreeze Panes."
+        blocks = [_range_block(ids, sheet, area, in_guide=False), *choose("FreezePanes", "Unfreeze Panes")]
+        return _step(ids, Task.FREEZE, "Bỏ cố định khung", text, blocks, checks)
+    parts = [
+        *([f"{rows} dòng đầu"] if rows else []),
+        *([f"{cols} cột đầu (đến cột {column_letter(cols)})"] if cols else []),
+    ]
+    what = " và ".join(parts)
+    text = f"Cố định {what}: chọn ô {area}, vào thẻ View, bấm Freeze Panes rồi chọn Freeze Panes."
+    undo = choose("FreezePanes", "Unfreeze Panes") if refreeze else []
+    blocks = [*undo, _range_block(ids, sheet, area), *choose("FreezePanes", "Freeze Panes")]
+    return _step(ids, Task.FREEZE, f"Cố định {what}", text, blocks, checks)
 
 
 def _page_step(ids: _Ids, sheet: str | None, checks: list[Json]) -> Json:

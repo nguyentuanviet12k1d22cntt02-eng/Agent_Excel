@@ -47,6 +47,7 @@ from excel_core.snapshot import (
     ErrorValue,
     FillInfo,
     FontInfo,
+    FrozenPanes,
     PageSetupInfo,
     PropertyGroup,
     RangeRead,
@@ -438,6 +439,25 @@ def _read_page_setup(ws: Com) -> PageSetupInfo:
     )
 
 
+def _read_frozen(window: Com) -> FrozenPanes | None:
+    """Cố định khung của trang đang mở. Khung đầu không cuộn: `Panes(1)` cho biết dòng, cột khóa đầu tiên."""
+    if not window.FreezePanes:
+        return None
+    rows, cols, first = int(window.SplitRow), int(window.SplitColumn), window.Panes(1)
+    return FrozenPanes(
+        int(first.ScrollRow) - 1 + rows if rows else 0, int(first.ScrollColumn) - 1 + cols if cols else 0
+    )
+
+
+def _view_window(ws: Com, sheet_groups: frozenset[PropertyGroup]) -> Com | None:
+    """Cửa sổ đang mở trang `ws`. Excel chỉ cho đọc cố định khung của trang đang mở: trang khác thì coi như
+    chưa đọc nhóm VIEW (điều kiện chưa chấm được), không tự chuyển trang của học viên."""
+    if PropertyGroup.VIEW not in sheet_groups or ws.Parent.Windows.Count == 0:
+        return None
+    window = ws.Parent.Windows(1)
+    return window if str(window.ActiveSheet.Name) == str(ws.Name) else None
+
+
 def _series_args(formula: str) -> list[str]:
     """Đối số của =SERIES(tên, danh mục, giá trị, thứ tự), tách theo dấu phẩy ngoài nháy và ngoặc."""
     body = formula.strip()
@@ -496,14 +516,16 @@ def _read_sheet(ws: Com, ranges: list[RangeRequest], sheet_groups: frozenset[Pro
         if snapshot != CellSnapshot():
             cells[cell_address(col, row)] = snapshot
     structure = _structure(ws, [parse_range(r.range) for r in ranges if PropertyGroup.STRUCTURE in r.groups])
+    window = _view_window(ws, sheet_groups)
     return SheetSnapshot(
         name=str(ws.Name),
         cells=cells,
         read_ranges=tuple(RangeRead(str(parse_range(r.range)), r.groups) for r in ranges),
-        sheet_groups=sheet_groups,
+        sheet_groups=sheet_groups if window is not None else sheet_groups - {PropertyGroup.VIEW},
         autofilter=_read_autofilter(ws) if PropertyGroup.FILTER in sheet_groups else None,
         page_setup=_read_page_setup(ws) if PropertyGroup.PAGE_SETUP in sheet_groups else None,
         charts=_read_charts(ws) if PropertyGroup.CHARTS in sheet_groups else (),
+        frozen=_read_frozen(window) if window is not None else None,
         **structure,
     )
 

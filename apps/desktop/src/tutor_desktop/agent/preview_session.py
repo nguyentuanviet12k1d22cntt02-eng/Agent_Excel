@@ -640,6 +640,7 @@ class PreviewSession:
                 sheet.autofilter,
                 sheet.page_setup,
                 sheet.charts,
+                sheet.frozen,
             )
             for name, sheet in current.sheets.items()
         }

@@ -26,6 +26,7 @@ from excel_core.readers import full_request, read_workbook
 from excel_core.snapshot import (
     BorderInfo,
     CellSnapshot,
+    FrozenPanes,
     PropertyGroup,
     RangeRequest,
     ReadRequest,
@@ -154,6 +155,8 @@ def test_com_reader_matches_openpyxl(excel: Any, folder: str, name: str):
         assert all(abs(a.col_widths[c] - b.col_widths[c]) < WIDTH_TOLERANCE for c in a.col_widths)
         assert a.autofilter == b.autofilter
         assert a.charts == b.charts
+        if PropertyGroup.VIEW in b.sheet_groups:  # COM chỉ đọc được cố định khung của trang đang mở
+            assert a.frozen == b.frozen
         if a.page_setup and b.page_setup:
             pa, pb = a.page_setup, b.page_setup
             assert (pa.orientation, pa.margins_cm, pa.fit_to_pages, pa.print_area) == (
@@ -230,3 +233,31 @@ def test_merged_cells_cutting_the_read_range_are_all_found(excel: Any, tmp_path:
             assert found == {str(m) for m in merges if m.intersects(box)}, str(box)
     finally:
         workbook.Close(SaveChanges=False)
+
+
+@pytest.mark.parametrize(
+    ("cell", "scroll", "expected"),
+    [("C6", 1, FrozenPanes(5, 2)), ("A2", 1, FrozenPanes(1, 0)), ("A6", 3, FrozenPanes(5, 0))],
+)
+def test_frozen_panes_match_the_file_and_only_the_open_sheet_is_read(
+    excel: Any, tmp_path: Path, cell: str, scroll: int, expected: FrozenPanes
+):
+    from excel_core.readers.com_reader import read_workbook_com  # noqa: PLC0415
+
+    workbook = excel.Workbooks.Add()
+    try:
+        sheet = workbook.Worksheets(1)
+        sheet.Range("A1:J40").Value = 1
+        window = workbook.Windows(1)
+        window.ScrollRow = scroll
+        sheet.Range(cell).Select()
+        window.FreezePanes = True
+        window.ScrollRow = 25  # cuộn tiếp sau khi cố định: khung vẫn khóa đúng các dòng cũ
+        name = str(sheet.Name)
+        assert read_workbook_com(workbook).sheets[name].frozen == expected
+        workbook.SaveAs(str(tmp_path / "co-dinh.xlsx"), 51)
+        workbook.Worksheets.Add()
+        assert PropertyGroup.VIEW not in read_workbook_com(workbook).sheets[name].sheet_groups
+    finally:
+        workbook.Close(SaveChanges=False)
+    assert read_workbook(tmp_path / "co-dinh.xlsx").sheets[name].frozen == expected

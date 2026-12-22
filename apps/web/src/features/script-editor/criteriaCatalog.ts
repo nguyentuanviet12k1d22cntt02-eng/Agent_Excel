@@ -468,6 +468,22 @@ export const CRITERION_TYPES: readonly CriterionType[] = [
     detail: (c) => text(c.name_pattern),
   },
   {
+    type: "freeze_panes",
+    label: "Cố định khung",
+    group: "sheet",
+    desc: "Đã cố định khung (Freeze Panes) đúng số dòng đầu, số cột đầu. Cả hai là 0: đã bỏ cố định.",
+    fields: [
+      { kind: "number", key: "frozen_rows", label: "Số dòng đầu được cố định", min: 0, step: 1 },
+      { kind: "number", key: "frozen_cols", label: "Số cột đầu được cố định", min: 0, step: 1 },
+    ],
+    defaults: { frozen_rows: 1, frozen_cols: 0 },
+    detail: (c) =>
+      join(
+        typeof c.frozen_rows === "number" && c.frozen_rows > 0 && `${String(c.frozen_rows)} dòng đầu`,
+        typeof c.frozen_cols === "number" && c.frozen_cols > 0 && `${String(c.frozen_cols)} cột đầu`,
+      ),
+  },
+  {
     type: "chart",
     label: "Biểu đồ",
     group: "sheet",
@@ -765,6 +781,9 @@ function templatesFor(control: string): Template[] {
   if (/^PageSize/.test(control)) return [{ type: "page_setup", paper_size: "A4" }];
   if (control === "PageMarginsGallery") return [{ type: "page_setup" }];
   if (control === "PrintAreaSetPrintArea") return [{ type: "page_setup", print_area: "" }];
+  if (control === "FreezeTopRow") return [{ type: "freeze_panes", frozen_rows: 1, frozen_cols: 0 }];
+  if (control === "FreezeFirstColumn") return [{ type: "freeze_panes", frozen_rows: 0, frozen_cols: 1 }];
+  if (/FreezePanes/.test(control)) return [{ type: "freeze_panes" }];
   if (/^HeaderFooter/.test(control)) return [{ type: "header_footer" }];
   if (/^SheetInsert/.test(control)) return [{ type: "sheet_exists" }];
   return [];

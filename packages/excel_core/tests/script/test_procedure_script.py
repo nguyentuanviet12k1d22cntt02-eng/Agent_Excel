@@ -9,8 +9,10 @@ import openpyxl
 import pytest
 from openpyxl.styles import Font
 
+from excel_core.procedure import Operation
 from excel_core.script import self_check_files, validate_script
 from excel_core.script.grade import grade_files
+from excel_core.script.relocate import relocate_check
 
 SHEET = "S"
 HEADERS = ("Mã hàng", "Tên hàng", "Số lượng", "Đơn giá")
@@ -215,3 +217,18 @@ def test_bold_check_ignores_cells_hidden_inside_a_merge(tmp_path: Path):
     assert grade_files(script, solution, starter, solution).steps[0].status.value == "passed"
     missed = grade_files(script, book("sot.xlsx", all_bold=False), starter, solution).steps[0]
     assert missed.checks[0].result.cells == ("C5",)
+
+
+def test_frozen_rows_follow_inserted_and_deleted_rows_like_excel():
+    check = {"type": "freeze_panes", "frozen_rows": 5, "frozen_cols": 2}
+
+    def rows_after(*operations: dict[str, Any]) -> int:
+        moved = relocate_check(check, [Operation.from_json(item) for item in operations])
+        assert moved is not None and moved["frozen_cols"] == 2
+        return moved["frozen_rows"]
+
+    delete = {"action": "delete", "axis": "rows", "lines": [3]}
+    insert = {"action": "insert", "axis": "rows", "lines": [2]}
+    assert rows_after(delete) == 4
+    assert rows_after(delete, insert) == 5
+    assert rows_after({**insert, "lines": [6]}) == 5

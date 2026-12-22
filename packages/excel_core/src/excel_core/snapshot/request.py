@@ -19,6 +19,7 @@ class PropertyGroup(StrEnum):
     FILTER = "filter"  # AutoFilter (theo sheet)
     PAGE_SETUP = "page_setup"  # hướng, khổ, lề, đầu/cuối trang (theo sheet; COM chậm)
     CHARTS = "charts"  # theo sheet
+    VIEW = "view"  # cố định khung (theo sheet; COM chỉ đọc được trang đang mở)
 
 
 CELL_GROUPS = frozenset(
@@ -30,7 +31,9 @@ CELL_GROUPS = frozenset(
         PropertyGroup.STRUCTURE,
     }
 )
-SHEET_GROUPS = frozenset({PropertyGroup.FILTER, PropertyGroup.PAGE_SETUP, PropertyGroup.CHARTS})
+SHEET_GROUPS = frozenset(
+    {PropertyGroup.FILTER, PropertyGroup.PAGE_SETUP, PropertyGroup.CHARTS, PropertyGroup.VIEW}
+)
 ALL_GROUPS = CELL_GROUPS | SHEET_GROUPS
 
 

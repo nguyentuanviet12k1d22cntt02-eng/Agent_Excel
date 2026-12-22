@@ -80,6 +80,10 @@ export function describeCriterionSentence(criterion: Criterion): string {
     }
     case "layout_matches":
       return `${subjectOf(criterion.range, "Bảng")} khớp bố cục đáp án${detail ? ` (${detail})` : ""}`;
+    case "freeze_panes":
+      return criterion.frozen_rows === 0 && criterion.frozen_cols === 0
+        ? "Đã bỏ cố định khung"
+        : `Cố định khung${detail ? ` (${detail})` : ""}`;
     case "autofilter":
       return `${subjectOf(criterion.range, "Bảng")} bật bộ lọc${detail ? ` (${detail})` : ""}`;
     case "visible_rows":

@@ -22,6 +22,8 @@ from excel_core.authoring.suggest import (
     Task,
     suggest_steps_from_files,
 )
+from excel_core.readers import read_workbook
+from excel_core.snapshot import FrozenPanes
 
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures"
 CASES = json.loads((FIXTURES / "authoring_cases.json").read_text(encoding="utf-8"))["groups"]
@@ -593,3 +595,50 @@ def test_untouched_data_never_covers_cells_the_learner_changes():
         for check in result.global_checks:
             area = parse_range(check["range"])
             assert not any(sheet == check["sheet"] and rng.intersects(area) for sheet, rng in changed)
+
+
+def _frozen_book(path: Path, pane: str | None, *, top_left: str | None = None) -> Path:
+    book = Workbook()
+    sheet = book.active
+    for row in range(1, 12):
+        sheet.append([f"dòng {row}", row, row * 2])
+    sheet.freeze_panes = pane
+    if top_left:
+        sheet.sheet_view.topLeftCell = top_left
+    book.save(path)
+    return path
+
+
+def test_freeze_panes_is_suggested_guided_and_graded(tmp_path: Path):
+    starter = _frozen_book(tmp_path / "de.xlsx", None)
+    solution = _frozen_book(tmp_path / "dap-an.xlsx", "B4")
+    result = suggest_steps_from_files(starter, solution)
+    (step,) = result.steps
+    assert step.task == "freeze"
+    assert [(c.before, c.after) for c in step.changes] == [("không có", "3 dòng đầu, 1 cột đầu")]
+    blocks = step.step["blocks"]
+    assert [b["range"] for b in blocks if b["kind"] == "range"] == ["B4"]
+    assert [b["control"] for b in blocks if b["kind"] == "ribbon"] == [
+        "ViewFreezePanesGallery",
+        "FreezePanes",
+    ]
+    assert blocks[-1]["criteria"] == [
+        {"type": "freeze_panes", "frozen_rows": 3, "frozen_cols": 1, "sheet": "Sheet"}
+    ]
+
+    doc = result.doc("Cố định khung", "Sheet")
+    assert compile_authoring(doc, "co-dinh-khung").ok
+    for current, status in (
+        (solution, "passed"),
+        (starter, "failed"),
+        (_frozen_book(tmp_path / "sai.xlsx", "B5"), "failed"),
+    ):
+        report = draft_try_out(doc, "co-dinh-khung", current, starter, solution).report
+        assert report is not None
+        assert [c["status"] for s in report["steps"] for c in s["checks"]] == [status], current.name
+
+
+def test_panes_frozen_while_scrolled_count_from_the_top_visible_row(tmp_path: Path):
+    path = _frozen_book(tmp_path / "cuon.xlsx", "A4", top_left="A3")
+    (sheet,) = read_workbook(path).sheets.values()
+    assert sheet.frozen == FrozenPanes(5, 0)

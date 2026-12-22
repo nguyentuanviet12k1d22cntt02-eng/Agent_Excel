@@ -3,7 +3,7 @@
 import pytest
 
 from excel_core.checks import CheckStatus
-from excel_core.snapshot import ChartInfo, ChartSeriesInfo, PageSetupInfo
+from excel_core.snapshot import ChartInfo, ChartSeriesInfo, FrozenPanes, PageSetupInfo
 
 
 def page(**changes) -> PageSetupInfo:
@@ -114,3 +114,22 @@ def test_learner_answer_is_checked_only_in_a_live_session(kit):
     assert kit.run(check, kit.book(), learner_answer="  ").code == "answer_required"
     assert kit.run(check, kit.book(), learner_answer="1988").code == "wrong_answer"
     assert kit.run(check, kit.book(), learner_answer=" b7 ").passed
+
+
+# ---------------------------------------------------------------- freeze_panes
+def test_freeze_panes(kit):
+    check = {"type": "freeze_panes", "frozen_rows": 5, "frozen_cols": 2}
+
+    def code(frozen: FrozenPanes | None) -> str | None:
+        return kit.run(check, kit.book(kit.sheet(frozen=frozen))).code
+
+    assert kit.run(check, kit.book(kit.sheet(frozen=FrozenPanes(5, 2)))).passed
+    assert code(None) == "not_frozen"
+    assert code(FrozenPanes(4, 2)) == "wrong_frozen_rows"
+    assert code(FrozenPanes(5, 0)) == "wrong_frozen_cols"
+
+
+def test_unfrozen_is_asked_with_zeros(kit):
+    check = {"type": "freeze_panes", "frozen_rows": 0, "frozen_cols": 0}
+    assert kit.run(check, kit.book(kit.sheet())).passed
+    assert kit.run(check, kit.book(kit.sheet(frozen=FrozenPanes(1, 0)))).code == "wrong_frozen_rows"

@@ -73,6 +73,14 @@ def relocate_check(check: Mapping[str, Any], operations: Sequence[Operation]) ->
         if lines is None:
             return None
         moved["same_as"] = int(lines) if isinstance(check["same_as"], int) else lines
+    for key, is_col in (("frozen_rows", False), ("frozen_cols", True)):
+        # Excel dời đường cố định khung theo dòng, cột chèn/xóa phía trên, bên trái nó
+        if check.get(key):
+            box = CellRange(1, 1, check[key], 1) if is_col else CellRange(1, 1, 1, check[key])
+            kept = move_range(operations, box)
+            if kept is None:
+                return None
+            moved[key] = kept.max_col if is_col else kept.max_row
     changed = moved != dict(check)
     if changed and check["type"] in _NOT_MOVABLE:
         return None

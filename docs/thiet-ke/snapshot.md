@@ -87,6 +87,7 @@ class SheetSnapshot:
     autofilter: AutoFilterInfo | None
     page_setup: PageSetupInfo | None
     charts: tuple[ChartInfo, ...]
+    frozen: FrozenPanes | None  # cố định khung: dòng, cột cuối bị khóa
 
 
 @dataclass(frozen=True)
@@ -205,6 +206,7 @@ Trường nào không có trong `ReadRequest` thì là `None` / rỗng. Điều 
 | `autofilter` | `ws.auto_filter` (`colId` đếm từ 0) | `AutoFilter.Filters(i).Criteria1` | Cột theo **tiêu đề**; bỏ `=` đầu tiêu chí (T2.3) |
 | `page_setup` | `ws.page_setup`, `ws.oddHeader` | `PageSetup.*` — chỉ đọc khi bước cần; đọc lần đầu 15–19 ms (T2.3) | Lề inch → cm |
 | `charts` | `ws._charts` (loại, tiêu đề, vùng tham chiếu) | `ChartObjects(i).Chart` (`ChartType`, `SeriesCollection().Formula`) | `ChartType` 51/57/4/5… → tên loại; vùng tách từ `=SERIES(...)` |
+| `frozen` | `ws.sheet_view.pane` (`ySplit`, `xSplit`, tính từ `topLeftCell`) | `Window.SplitRow`, `SplitColumn`, `Panes(1).ScrollRow` | COM chỉ đọc được của trang đang mở; trang khác coi như chưa đọc nhóm VIEW |
 | `exercise_id` | `wb.custom_doc_props["tutor_exercise_id"]` | `CustomDocumentProperties("tutor_exercise_id")` | — |
 
 **Lưu ý openpyxl:** giá trị ô công thức chỉ có khi file **đã được Excel lưu** (giá trị cache). File đáp án do giảng viên tải lên đều thỏa. File tạo bằng code (không qua Excel) thì phải mở bằng Excel và lưu lại trước (đã gặp ở T1.2).
