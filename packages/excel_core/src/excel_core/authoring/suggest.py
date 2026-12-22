@@ -1792,18 +1792,58 @@ def _page_step(ids: _Ids, sheet: str | None, checks: list[Json]) -> Json:
         parts.append(f"vừa {wide} trang theo chiều ngang" if wide else f"vừa {tall} trang theo chiều dọc")
     if setup.get("print_area"):
         parts.append("chỉ in vùng được khoanh")
+    # Mỗi thay đổi trang in kèm lại cùng điều kiện đầu/cuối trang: mỗi vị trí chỉ hướng dẫn một lần
+    texts = list({check["position"]: check for check in checks if check["type"] == "header_footer"}.values())
+    parts.extend(_header_footer_goal(check) for check in texts)
     text = "Thiết lập trang in" + (f": {_list(parts)}." if parts else " theo đề bài.")
     # Vùng in chỉ là vùng mục tiêu (khoanh ở gợi ý cấp 3); luồng làm trong hộp thoại Page Setup. Trước đây
     # luồng chỉ có "Chọn vùng B1:H24": chọn xong gia sư đứng yên, học viên không biết làm gì tiếp (bài 14)
     area = setup.get("print_area") or "A1"
-    actions = _page_actions(ids, setup)
+    actions = _page_actions(ids, setup, texts)
     blocks = [_range_block(ids, sheet, area, in_guide=not actions), *actions]
     return _step(ids, Task.PAGE, "Thiết lập trang in", text, blocks, checks)
 
 
-def _page_actions(ids: _Ids, setup: Json) -> list[Json]:
+# Vị trí chữ ở đầu/cuối trang: tên tiếng Việt, tên ô trong hộp thoại Custom Header/Footer
+HEADER_SECTIONS = {
+    "left": ("bên trái", "Left section"),
+    "center": ("ở giữa", "Center section"),
+    "right": ("bên phải", "Right section"),
+}
+# Mã trong file → mã học viên thấy trong hộp thoại Custom Header/Footer
+HEADER_FIELDS = {"P": "Page", "N": "Pages", "D": "Date", "T": "Time", "F": "File", "A": "Tab"}
+
+
+def _header_footer_goal(check: Json) -> str:
+    part, side = check["position"].split("_")
+    where = f"{HEADER_SECTIONS[side][0]} {'đầu trang' if part == 'header' else 'chân trang'}"
+    if "&P" in check["contains"].upper():
+        return f"đánh số trang {where}"
+    return f"ghi nội dung {where}"
+
+
+def _header_footer_action(check: Json) -> tuple[str, str]:
+    """(điều khiển trong hộp thoại, lời hướng dẫn). Số trang ở giữa có sẵn mẫu "Page 1"."""
+    part, side = check["position"].split("_")
+    name = part.capitalize()
+    content = check["contains"].strip()
+    if side == "center" and content.upper() == "&P":
+        return part, f"Thẻ Header/Footer, ô {name}: chọn mẫu “Page 1” (số trang nằm ở giữa)."
+    shown = re.sub(
+        r"&([A-Za-z])",
+        lambda m: f"&[{HEADER_FIELDS[m[1].upper()]}]" if m[1].upper() in HEADER_FIELDS else m[0],
+        content,
+    )
+    return (
+        f"custom_{part}",
+        f"Thẻ Header/Footer, bấm Custom {name}, ở ô {HEADER_SECTIONS[side][1]} nhập “{shown}” rồi bấm OK.",
+    )
+
+
+def _page_actions(ids: _Ids, setup: Json, texts: list[Json]) -> list[Json]:
     """Thẻ Page Layout → nút mở rộng nhóm Page Setup → hộp thoại: thẻ Page (hướng giấy, khổ giấy, Fit to),
-    thẻ Margins (căn giữa trang), thẻ Sheet (Print area), OK. Chỉ phần đáp án khác đề (có trong điều kiện)."""
+    thẻ Margins (căn giữa trang), thẻ Header/Footer (số trang), thẻ Sheet (Print area), OK. Chỉ phần đáp án
+    khác đề (có trong điều kiện)."""
 
     def dialog(control: str, instruction: str) -> Json:
         return {"id": ids.block(), "kind": "dialog", "dialog": "PageSetup", "control": control} | (
@@ -1828,6 +1868,7 @@ def _page_actions(ids: _Ids, setup: Json) -> list[Json]:
     if "center_horizontally" in setup:
         state = "đánh dấu" if setup["center_horizontally"] else "bỏ dấu"
         actions.append(dialog("center_horizontally", f"Thẻ Margins: {state} Horizontally."))
+    actions.extend(dialog(*_header_footer_action(check)) for check in texts)
     if setup.get("print_area"):
         actions.append(dialog("print_area", f"Thẻ Sheet, ô Print area: gõ {setup['print_area']}."))
     if not actions:

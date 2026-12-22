@@ -20,6 +20,7 @@ from excel_core.authoring.suggest import (
     NOISE_SKIP,
     RANGES_PER_STEP,
     Task,
+    _header_footer_action,
     suggest_steps_from_files,
 )
 from excel_core.readers import read_workbook
@@ -181,6 +182,16 @@ def test_page_setup_changes_become_one_step_with_header_footer():
         "contains": "Trang &P",
     }
     assert len(page.changes) == 5
+    # Điều kiện đòi số trang thì lời giao việc và luồng hướng dẫn cũng phải nói tới (THVP02 Bài 13)
+    assert "đánh số trang ở giữa chân trang" in page.step["blocks"][0]["text"]
+    footer = next(b for b in page.step["blocks"] if b.get("control") == "custom_footer")
+    assert "Center section nhập “Trang &[Page]”" in footer["instruction"]
+
+
+def test_centered_page_number_uses_the_built_in_choice():
+    check = {"type": "header_footer", "position": "header_center", "contains": "&P"}
+    control, instruction = _header_footer_action(check)
+    assert control == "header" and "Page 1" in instruction
 
 
 def test_data_type_is_formatted_before_entering_data_one_step_per_category():
@@ -570,6 +581,7 @@ def test_page_setup_is_guided_inside_the_page_setup_dialog():
         "fit_to",
         "fit_pages_wide",
         "fit_pages_tall",
+        "custom_footer",
         "print_area",
         "ok",
     ]
