@@ -156,8 +156,14 @@ def _views(
         step = step_of(message)
         return compiled.authoring_path(f"/steps/{step_index[step]}") if step in step_index else ""
 
+    def plain(message: str) -> str:
+        """Bỏ mã bước ở đầu câu khi đã có đường dẫn tới bước (Web tự ghi "Bước 2 “…”")."""
+        step = step_of(message)
+        text = message.removeprefix(f"bước {step}: ") if step in step_index else message
+        return text[:1].upper() + text[1:]
+
     findings = [
-        Finding(level, step_path(message), message)
+        Finding(level, step_path(message), plain(message))
         for level, messages in (("error", report.errors), ("warning", report.warnings))
         for message in general_messages(messages)
     ]

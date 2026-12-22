@@ -16,6 +16,8 @@ from excel_core.snapshot import WorkbookSnapshot
 _ADDRESS = re.compile(
     r"(?<![\w$])\$?([A-Z]{1,3})\$?([1-9][0-9]{0,6})(?::\$?[A-Z]{1,3}\$?[1-9][0-9]{0,6})?(?!\w)"
 )
+# Lời tự sinh của thao tác chọn vùng: địa chỉ lấy từ chính khối nên không lệch khi đổi bố cục
+_AUTO_SELECT = re.compile(r"Chọn vùng [A-Z]{1,3}[0-9]+(:[A-Z]{1,3}[0-9]+)?\.")
 _KEY_PREFIX = re.compile(r"(phím|bấm|nhấn|ấn)\s*$", re.IGNORECASE)
 _NUMBER = re.compile(r"(?<![\w.,])\d[\d.,]*\d|(?<![\w.,])\d(?![\w.,])")
 NOT_ADDRESSES = frozenset({"A3", "A4", "A5", "B4", "B5"})  # khổ giấy
@@ -28,7 +30,7 @@ def _texts(step: Mapping[str, Any]) -> Iterator[str]:
     yield step["task"]
     for hint in step["hints"]:
         yield hint["text"]
-        yield from hint.get("actions", [])
+        yield from (text for text in hint.get("actions", []) if not _AUTO_SELECT.fullmatch(text))
         if "alternative" in hint:
             yield hint["alternative"]
 
@@ -96,7 +98,7 @@ def hint_text_issues(
                 yield {
                     "step_id": step["id"],
                     "text": address,
-                    "issue": "có địa chỉ ô trong chữ (đã có overlay chỉ)",
+                    "issue": "lời viết có ghi địa chỉ ô, nên bỏ vì gia sư đã khoanh sẵn",
                 }
             for token, value in _significant_numbers(text):
                 if not _number_in(value, step_pool):

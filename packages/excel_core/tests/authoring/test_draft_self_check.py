@@ -122,6 +122,8 @@ def test_step_already_done_on_starter_is_a_finding_on_the_step():
     assert [(f.level, f.path) for f in report.findings if "đạt sẵn trên file đề" in f.message] == [
         ("error", "/groups/0/steps/0")
     ]
+    # Câu cho người soạn không kèm mã bước: đường dẫn đã chỉ đúng bước
+    assert any(f.message.startswith("Mọi điều kiện đã đạt sẵn") for f in report.findings)
 
 
 def test_unreadable_file_is_a_whole_exercise_finding(tmp_path: Path):

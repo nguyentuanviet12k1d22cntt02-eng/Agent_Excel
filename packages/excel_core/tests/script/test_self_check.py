@@ -169,3 +169,10 @@ def test_dialog_example_passes_self_check():
     assert report.ok, report.errors
     assert all(c.passes_on_solution for c in report.checks)
     assert report.hint_text_issues == ()
+
+
+def test_generated_select_action_is_not_a_written_address(b22_snapshots):
+    def generated(s: dict) -> None:
+        s["steps"][0]["hints"][3]["actions"][0] = "Chọn vùng B17:H18."
+
+    assert run_mutated(b22_snapshots, generated).hint_text_issues == ()

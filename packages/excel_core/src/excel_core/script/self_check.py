@@ -13,6 +13,7 @@
 - Chữ gợi ý không ghi địa chỉ ô (overlay đã chỉ, quyết định 8 GĐ2) và không có số liệu không có trong bài.
 """
 
+import re
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -48,6 +49,17 @@ from excel_core.snapshot import (
 
 type Script = Mapping[str, Any]
 
+# Tên hiện cho người soạn trong nhận xét về thay đổi chưa kiểm
+KIND_NAMES = {
+    "value": "giá trị",
+    "formula": "công thức",
+    "number_format": "định dạng số",
+    "font": "phông chữ",
+    "fill": "màu nền",
+    "border": "đường viền",
+    "alignment": "căn lề",
+    "merged": "gộp ô",
+}
 # Loại thay đổi → các loại điều kiện kiểm được thay đổi đó (để tính độ phủ diff)
 COVERING_CHECKS: dict[ChangeKind, frozenset[str]] = {
     ChangeKind.VALUE: frozenset({"value_equals", "value_type", "layout_matches", "sorted_by"}),
@@ -302,7 +314,10 @@ def self_check(script: Script, starter: WorkbookSnapshot, solution: WorkbookSnap
     errors = procedure_errors + errors
     coverage, uncovered = _coverage(diff_workbooks(starter, solution), script)
     if uncovered:
-        warnings.append(f"độ phủ diff {coverage:.0%}: chưa kiểm {', '.join(uncovered)}")
+        named = [re.sub(r"\((\w+)\)$", lambda m: f"({KIND_NAMES.get(m[1], m[1])})", u) for u in uncovered]
+        warnings.append(
+            f"còn thay đổi so với đề chưa có điều kiện kiểm (mới kiểm {coverage:.0%}): {', '.join(named)}"
+        )
     hint_issues = tuple(hint_text_issues(script, starter, solution))
     grouped: dict[tuple[str, str], dict[str, None]] = {}
     for issue in hint_issues:
