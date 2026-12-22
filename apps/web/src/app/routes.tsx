@@ -20,6 +20,7 @@ import { NotFoundPage } from "./NotFoundPage";
 
 export interface RouteHandle {
   wide?: boolean; // trang cần cả bề ngang màn hình (trình sửa kịch bản)
+  hideTopbar?: boolean; // ẩn thanh điều hướng chung để trình soạn vừa khít 100vh
 }
 
 export const routes: RouteObject[] = [
@@ -41,7 +42,7 @@ export const routes: RouteObject[] = [
                 <ManualScriptEditorPage />
               </Suspense>
             ),
-            handle: { wide: true } satisfies RouteHandle,
+            handle: { wide: true, hideTopbar: true } satisfies RouteHandle,
           },
           { path: "textbooks", element: <TextbooksPage /> },
           { path: "classes", element: <ClassesPage /> },
@@ -57,7 +58,7 @@ export const routes: RouteObject[] = [
                 <ScriptEditorPage />
               </Suspense>
             ),
-            handle: { wide: true } satisfies RouteHandle,
+            handle: { wide: true, hideTopbar: true } satisfies RouteHandle,
           },
           { path: "*", element: <NotFoundPage /> },
         ],

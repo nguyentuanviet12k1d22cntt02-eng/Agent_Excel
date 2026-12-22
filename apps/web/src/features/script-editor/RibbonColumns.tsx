@@ -10,7 +10,9 @@ import {
   TAB_CATEGORY_LABELS,
 } from "./ribbonCatalog";
 
-/** Vị trí đang duyệt: thẻ › nhóm › chuỗi chức năng đã mở (theo khóa node). */
+import "./ribbonPicker.css";
+
+/** Vị trí đang duyệt: thẻ › nhóm › chuỗi chức năng đã mở (theo khóa mục). */
 export interface RibbonBrowse {
   tabId: string | null;
   groupId: string | null;
@@ -24,7 +26,6 @@ interface ColumnItem {
   /** Có cột con mở ra bên phải khi bấm. */
   opens: boolean;
   count?: number;
-  code?: string;
   verified?: boolean;
   /** Tiêu đề nhỏ phía trên mục (dùng để chia loại thẻ). */
   section?: string;
@@ -48,6 +49,7 @@ function Column({
   activeKey,
   selectedKey,
   lang,
+  disabled,
   onPick,
 }: {
   title: string;
@@ -55,6 +57,7 @@ function Column({
   activeKey: string | null;
   selectedKey?: string | null;
   lang: CatalogLanguage;
+  disabled?: boolean;
   onPick: (key: string) => void;
 }) {
   return (
@@ -75,7 +78,7 @@ function Column({
                 className="ribbon-cols__item"
                 data-active={active ? "true" : "false"}
                 data-selected={selected ? "true" : "false"}
-                title={item.code}
+                disabled={disabled}
                 onClick={() => onPick(item.key)}
               >
                 <span className="ribbon-cols__text">
@@ -103,7 +106,7 @@ function Column({
 }
 
 /**
- * Bộ chọn dạng cột nối tiếp: Thẻ › Nhóm › Chức năng › Chức năng con...
+ * Bộ chọn nút lệnh dạng cột nối tiếp: Thẻ › Nhóm › Chức năng › Chức năng con...
  * Bấm một mục để mở cột kế tiếp; bấm chức năng để chọn nó cho khối.
  */
 export function RibbonColumns({
@@ -111,6 +114,7 @@ export function RibbonColumns({
   lang,
   selectedControl,
   selectedTab,
+  readOnly = false,
   onBrowse,
   onPick,
 }: {
@@ -118,6 +122,7 @@ export function RibbonColumns({
   lang: CatalogLanguage;
   selectedControl: string;
   selectedTab?: string;
+  readOnly?: boolean;
   onBrowse: (next: RibbonBrowse) => void;
   onPick: (node: RibbonNode) => void;
 }) {
@@ -150,7 +155,6 @@ export function RibbonColumns({
       labelEn: n.labelEn,
       opens: n.children.length > 0,
       count: n.children.length > 0 ? n.children.length : undefined,
-      code: n.id,
       verified: n.verified,
     }));
 
@@ -166,7 +170,7 @@ export function RibbonColumns({
     const found = list.find((n) => n.key === key);
     if (!found) return;
     onBrowse({ ...browse, path: [...browse.path.slice(0, level), key] });
-    onPick(found);
+    if (!readOnly) onPick(found);
   }
 
   return (
@@ -207,6 +211,7 @@ export function RibbonColumns({
             activeKey={active}
             selectedKey={picked}
             lang={lang}
+            disabled={readOnly}
             onPick={(key) => pickNode(level, list, key)}
           />
         );

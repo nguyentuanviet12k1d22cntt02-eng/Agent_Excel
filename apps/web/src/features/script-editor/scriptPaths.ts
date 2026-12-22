@@ -55,10 +55,10 @@ const SEGMENT_NAMES: Record<string, string> = {
   references: "Nguồn trích",
   global_checks: "Điều kiện toàn bài",
   notices: "Thông báo",
-  checkpoints: "Red Flag",
+  checkpoints: "Điểm kiểm tra",
   checks_ids: "Tiêu chí",
-  pass_message: "Câu báo khi PASS",
-  fail_message: "Câu dẫn sửa khi FAIL",
+  pass_message: "Câu báo khi đạt",
+  fail_message: "Câu dẫn sửa khi chưa đạt",
   task_anchor: "Vị trí thẻ yêu cầu",
   anchor: "Vị trí thông báo",
   confirm_text: "Câu nhắc Đã xong",
@@ -79,7 +79,7 @@ const INDEXED_NAMES: Record<string, (n: number) => string> = {
   criteria: (n) => `Tiêu chí ${n}`,
   references: (n) => `Nguồn trích ${n}`,
   notices: (n) => `Thông báo ${n}`,
-  checkpoints: (n) => `Red Flag ${n}`,
+  checkpoints: (n) => `Điểm kiểm tra ${n}`,
 };
 
 /** "/steps/1/hints/3/actions/0" → "Bước 2 “Tên bước” › Gợi ý cấp 4 › Thao tác 1". */

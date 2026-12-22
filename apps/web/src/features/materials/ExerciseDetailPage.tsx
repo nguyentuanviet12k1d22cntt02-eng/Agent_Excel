@@ -6,6 +6,7 @@ import { Alert } from "@/components/Alert";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { ErrorAlert } from "@/components/ErrorAlert";
 import { Loading } from "@/components/Loading";
+import { Menu, type MenuItem } from "@/components/Menu";
 import { PageHeader } from "@/components/PageHeader";
 import { AssignDialog } from "@/features/accounts/AssignDialog";
 import { VersionHistory } from "@/features/publishing/VersionHistory";
@@ -29,6 +30,24 @@ export function ExerciseDetailPage() {
   if (exercise.error) return <ErrorAlert error={exercise.error} />;
   const data = exercise.data;
 
+  const moreItems: MenuItem[] = [
+    {
+      id: "edit",
+      label: "Sửa thông tin",
+      onSelect: () => setEditing(true),
+    },
+    {
+      id: "delete",
+      label: "Xóa bài",
+      danger: true,
+      separatorBefore: true,
+      onSelect: () => {
+        remove.reset();
+        setDeleting(true);
+      },
+    },
+  ];
+
   return (
     <>
       <PageHeader
@@ -46,7 +65,7 @@ export function ExerciseDetailPage() {
             </Link>
             {ai.data?.available && (
               <Link
-                className="btn btn--primary"
+                className="btn"
                 to={`/exercises/${data.id}/compose`}
                 state={{ aiCompose: true }}
                 title="AI soạn quy trình từ file đề và file đáp án rồi mở trình soạn để sửa"
@@ -57,19 +76,13 @@ export function ExerciseDetailPage() {
             <button type="button" className="btn" onClick={() => setAssigning(true)}>
               Giao cho lớp
             </button>
-            <button type="button" className="btn" onClick={() => setEditing(true)}>
-              Sửa thông tin
-            </button>
-            <button
-              type="button"
-              className="btn btn--danger"
-              onClick={() => {
-                remove.reset();
-                setDeleting(true);
-              }}
-            >
-              Xóa bài
-            </button>
+            <Menu
+              trigger={<span aria-hidden="true">⋯</span>}
+              triggerLabel="Thao tác khác"
+              menuLabel="Thao tác bài tập"
+              items={moreItems}
+              align="right"
+            />
           </>
         }
       />

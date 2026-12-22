@@ -166,7 +166,7 @@ test("xem trạng thái sau thao tác: lấy số đo theo đáp án và thêm R
 
   await user.click(within(region).getByRole("button", { name: "Dùng số đo theo đáp án" }));
   expect(latest().sizes).toEqual({ I: 14.92, J: 14.92 });
-  await user.click(within(region).getByRole("button", { name: "Thêm Red Flag với 2 điều kiện" }));
+  await user.click(within(region).getByRole("button", { name: "Thêm Điểm kiểm tra với 2 điều kiện" }));
   expect(inserted).toEqual([
     expect.objectContaining({
       kind: "checkpoint",

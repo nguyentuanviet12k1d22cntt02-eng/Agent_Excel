@@ -123,12 +123,13 @@ test("soạn Format Cells → Number → Currency rồi đổi sang Sort", async
   expect(screen.getByRole("option", { name: "Nút OK — OK" })).toBeInTheDocument();
   await user.selectOptions(control, "category_currency");
   expect(latest()).toMatchObject({ dialog: "FormatCells", tab: "number", control: "category_currency" });
+  await user.click(screen.getByRole("button", { name: /Tùy chọn nâng cao/ }));
   expect(
     screen.getByText("Để trống: “Trong hộp thoại Format Cells, tab Number: chọn Currency.”"),
   ).toBeInTheDocument();
-  expect(
-    screen.getByRole("option", { name: "Số chữ số thập phân — Decimal places (hiện sau khi loại tiền tệ)" }),
-  ).toBeInTheDocument();
+  expect(screen.getByRole("option", { name: "Số chữ số thập phân — Decimal places" })).toBeInTheDocument();
+  await user.selectOptions(control, "decimal_places");
+  expect(screen.getByText("Chỉ hiện sau khi loại tiền tệ.")).toBeInTheDocument();
 
   // Đổi sang tab khác: điều khiển không thuộc tab đó bị bỏ chọn
   await user.selectOptions(screen.getByLabelText("Tab"), "border");

@@ -2,13 +2,16 @@
  * Chọn vùng ô trên lưới xem trước file đề hoặc file đáp án (bước 2.4): kéo chuột từ ô đầu tới ô cuối, hoặc bấm
  * ô đầu rồi ô cuối (dùng được bằng bàn phím: Tab tới ô, Enter). Ô nhập địa chỉ A1 ở biểu mẫu vẫn dùng song song.
  */
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import { ErrorAlert } from "@/components/ErrorAlert";
+import { HelpTip } from "@/components/HelpTip";
 import { Loading } from "@/components/Loading";
 import { cellAddress, colLetter, parseRange } from "@/lib/a1";
 
 import { type PreviewFile, useSheetPreview } from "./scriptApi";
+
+import "./sheetPicker.css";
 
 /** Lưới hiện tối đa chừng này dòng, cột (API trả tối đa 200 × 30; lưới cuộn được). */
 const GRID_ROWS = 60;
@@ -31,12 +34,14 @@ export function SheetPicker({
   range,
   readOnly,
   onPick,
+  onClose,
 }: {
   exerciseId: string;
   sheet: string;
   range: string;
   readOnly: boolean;
   onPick: (range: string) => void;
+  onClose?: () => void;
 }) {
   const [file, setFile] = useState<PreviewFile>("starter");
   const preview = useSheetPreview(exerciseId, file, sheet || undefined);
@@ -59,6 +64,16 @@ export function SheetPicker({
   const outside =
     box !== null && preview.data !== undefined && (box.r2 > preview.data.rows || box.c2 > preview.data.cols);
 
+  // Lưới mở ở dưới ô nhập nên thường nằm dưới mép cột: cuộn tới lưới khi vừa tải xong
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const gridReady = preview.data !== undefined && !wrongSheet;
+  useEffect(() => {
+    const grid = scrollRef.current;
+    if (gridReady && grid && typeof grid.scrollIntoView === "function") {
+      grid.scrollIntoView({ block: "nearest" });
+    }
+  }, [gridReady]);
+
   function finish(to: Cell) {
     if (!drag) return;
     onPick(toAddress(drag.from, to));
@@ -78,8 +93,8 @@ export function SheetPicker({
   }
 
   return (
-    <div className="node-config__sheet-wrap" onMouseLeave={() => setDrag(null)}>
-      <div className="row node-config__picker-head" role="group" aria-label="File xem trước">
+    <div className="sheet-picker" onMouseLeave={() => setDrag(null)}>
+      <div className="sheet-picker__head" role="group" aria-label="File xem trước">
         {(
           [
             ["starter", "File đề"],
@@ -96,12 +111,21 @@ export function SheetPicker({
             {label}
           </button>
         ))}
-        <span className="muted small node-config__picker-hint" aria-live="polite">
+        <HelpTip label="Cách chọn vùng trên bảng">
+          Kéo chuột từ ô đầu tới ô cuối, giữ Shift rồi bấm để mở rộng vùng, hoặc dùng phím Tab tới ô và bấm
+          Enter ở ô đầu rồi ô cuối.
+        </HelpTip>
+        {onClose && (
+          <button type="button" className="btn btn--small btn--ghost spacer" onClick={onClose}>
+            Xong
+          </button>
+        )}
+        <span className="muted small sheet-picker__hint" aria-live="polite">
           {drag
             ? `Đang chọn ${toAddress(drag.from, drag.to)} — thả chuột để chốt.`
             : anchor
               ? `Từ ${cellAddress(anchor.c, anchor.r)} — bấm ô cuối để chốt vùng.`
-              : "Kéo chuột từ ô đầu tới ô cuối (Shift + bấm để mở rộng), hoặc Tab tới ô và Enter ở ô đầu, ô cuối."}
+              : "Kéo chuột trên bảng để chọn ô hoặc vùng ô."}
         </span>
       </div>
       {preview.isPending && <Loading />}
@@ -124,9 +148,9 @@ export function SheetPicker({
         </p>
       )}
       {preview.data && !wrongSheet && (
-        <div className="node-config__sheet-scroll">
+        <div ref={scrollRef} className="sheet-picker__scroll">
           <table
-            className="node-config__sheet-grid"
+            className="sheet-picker__grid"
             aria-label={`Lưới ${sheet} · ${file === "starter" ? "đề" : "đáp án"}`}
           >
             <thead>

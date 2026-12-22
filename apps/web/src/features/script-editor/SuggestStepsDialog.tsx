@@ -87,8 +87,7 @@ export function SuggestStepsDialog({
                 <label className="suggest-step">
                   <input type="checkbox" checked={!unchecked.has(index)} onChange={() => toggle(index)} />
                   <span>
-                    <strong>{item.title}</strong>{" "}
-                    <span className="node-config__badge">{TASK_LABELS[item.task]}</span>
+                    <strong>{item.title}</strong> <span className="badge">{TASK_LABELS[item.task]}</span>
                     <span className="small muted">
                       {" "}
                       · trang “{item.sheet ?? defaultSheet}” · {criteria} điều kiện

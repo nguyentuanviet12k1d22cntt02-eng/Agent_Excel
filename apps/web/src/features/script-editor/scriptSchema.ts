@@ -347,7 +347,7 @@ function workflowIssues(script: Script): ScriptIssue[] {
         if (action === "select_sheet") {
           add(
             `${path}/${String(i)}`,
-            "Chọn trang tính phải đứng đầu quy trình hoặc ngay sau một khối Red Flag.",
+            "Chọn trang tính phải đứng đầu quy trình hoặc ngay sau một khối Điểm kiểm tra.",
           );
           return;
         }
@@ -357,7 +357,7 @@ function workflowIssues(script: Script): ScriptIssue[] {
         if (!returns) {
           add(
             `${path}/${String(i)}`,
-            "Lần chọn vùng này cần một khối Red Flag ngay trước nó (gia sư chỉ dẫn vùng mới khi đã kiểm xong các thao tác trước).",
+            "Lần chọn vùng này cần một khối Điểm kiểm tra ngay trước nó (gia sư chỉ dẫn vùng mới khi đã kiểm xong các thao tác trước).",
           );
         } else if (!types.includes("number_format")) {
           add(path, "Thêm điều kiện Định dạng số để biết khi nào quay lại vùng nhập.");
@@ -446,10 +446,10 @@ function stepRuleIssues(script: Script, step: Step, index: number, add: AddIssue
     if (checkpoint.after > total) {
       add(
         `${at}/after`,
-        `Cờ đặt sau thao tác ${String(checkpoint.after)} nhưng bước chỉ có ${String(total)} thao tác.`,
+        `Điểm kiểm tra đặt sau thao tác ${String(checkpoint.after)} nhưng bước chỉ có ${String(total)} thao tác.`,
       );
     }
-    if (checkpoint.after < previous) add(`${at}/after`, "Các cờ phải theo thứ tự trong luồng.");
+    if (checkpoint.after < previous) add(`${at}/after`, "Các điểm kiểm tra phải theo thứ tự trong luồng.");
     previous = checkpoint.after;
     // Cờ kiểm gộp ô / căn lề / kẻ khung / tô nền ngay sau chọn vùng: luồng thiếu khối Chức năng (ví dụ Trộn)
     const before = step.guide?.[checkpoint.after - 1]?.action;
@@ -461,14 +461,17 @@ function stepRuleIssues(script: Script, step: Step, index: number, add: AddIssue
     ) {
       add(
         at,
-        "Cờ kiểm gộp ô / căn lề / kẻ khung / tô nền nhưng đặt ngay sau khối Chọn vùng: gia sư dẫn tới chọn vùng rồi không còn gì để dẫn. Thêm khối Chức năng (ví dụ Trộn) trước cờ.",
+        "Điểm kiểm tra gộp ô / căn lề / kẻ khung / tô nền nhưng đặt ngay sau khối Chọn vùng: gia sư dẫn tới chọn vùng rồi không còn gì để dẫn. Thêm khối Chức năng (ví dụ Trộn) trước điểm kiểm tra.",
       );
     }
     checkpoint.checks.forEach((id, i) => {
       const check = byId.get(id);
       if (!check) add(`${at}/checks/${String(i)}`, `Không có điều kiện ${id} trong bước.`);
       else if (check.type === "observation_only") {
-        add(`${at}/checks/${String(i)}`, "Cờ không dựa vào xác nhận Đã xong vì không kiểm chứng được.");
+        add(
+          `${at}/checks/${String(i)}`,
+          "Điểm kiểm tra không dựa vào xác nhận Đã xong vì không kiểm chứng được.",
+        );
       }
     });
   });

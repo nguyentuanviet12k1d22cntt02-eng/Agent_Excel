@@ -1,12 +1,13 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-import { installFakeApi, problem } from "@/test/fakeApi";
+import { installFakeApi, json, problem } from "@/test/fakeApi";
 import { exercise, EXERCISE_ID, fixtureXlsx, textbook, versionSummary } from "@/test/fixtures";
 import { renderApp, signIn } from "@/test/renderApp";
 
-test("danh sách bài tập hiện trạng thái kịch bản và tìm theo tên", async () => {
+test("danh sách bài tập hiện trạng thái kịch bản, bài chưa có bản, bấm dòng mở chỗ làm tiếp và tìm theo tên", async () => {
   const api = installFakeApi();
+  const DRAFT_ONLY_ID = "12121212-1212-4121-8121-121212121212";
   api.on("GET", "/exercises", (request) =>
     new URL(request.url).searchParams.get("q") === "zzz"
       ? []
@@ -16,21 +17,37 @@ test("danh sách bài tập hiện trạng thái kịch bản và tìm theo tên
             published_version: versionSummary({ revision: 1, status: "published" }),
             warnings: ["Bố cục lệch ở dòng 12"],
           }),
+          exercise({
+            id: DRAFT_ONLY_ID,
+            code: "b01-nhap-lieu",
+            title: "Bài mới chưa soạn",
+          }),
         ],
   );
+  api.on("GET", "/exercises/:id", exercise({ id: DRAFT_ONLY_ID, title: "Bài mới chưa soạn" }));
+  api.on("GET", "/exercises/:id/script-draft", () => json(null));
+  api.on("GET", "/exercises/:id/sheet-preview", { sheet_names: ["Bài 01"] });
   signIn();
-  renderApp("/exercises");
+  const { router } = renderApp("/exercises");
+  const user = userEvent.setup();
 
   expect(await screen.findByRole("link", { name: "Hàm tính tổng SUM" })).toHaveAttribute(
     "href",
     `/exercises/${EXERCISE_ID}`,
   );
   expect(screen.getByText("Chờ duyệt")).toBeInTheDocument();
+  expect(screen.getByText("Đã phát hành")).toBeInTheDocument();
   expect(screen.getByText("Bản 1")).toBeInTheDocument();
   expect(screen.getByText("1 cảnh báo")).toBeInTheDocument();
+  expect(screen.getByText("Chưa có bản")).toBeInTheDocument();
 
-  await userEvent.type(screen.getByLabelText("Tìm bài tập"), "zzz");
+  await user.type(screen.getByLabelText("Tìm bài tập"), "zzz");
   expect(await screen.findByText("Không có bài nào khớp.")).toBeInTheDocument();
+
+  await user.click(screen.getByRole("button", { name: "Xóa tìm kiếm" }));
+  // Bấm vào dòng bài chưa có bản -> mở thẳng trang soạn kịch bản
+  await user.click(await screen.findByText("Chưa có bản"));
+  await waitFor(() => expect(router.state.location.pathname).toBe(`/exercises/${DRAFT_ONLY_ID}/compose`));
 });
 
 test("tạo bài: chọn sheet từ file đề, gợi ý mã bài, gửi đủ trường rồi mở trang bài", async () => {
@@ -103,7 +120,8 @@ test("sửa thông tin và xóa bài", async () => {
   const user = userEvent.setup();
 
   expect(await screen.findByText("Ô H5 có ở đáp án nhưng không có ở đề")).toBeInTheDocument();
-  await user.click(screen.getByRole("button", { name: "Sửa thông tin" }));
+  await user.click(screen.getByRole("button", { name: "Thao tác khác" }));
+  await user.click(screen.getByRole("menuitem", { name: "Sửa thông tin" }));
   const dialog = screen.getByRole("dialog", { name: "Sửa thông tin bài" });
   await user.clear(within(dialog).getByLabelText("Tên bài"));
   await user.type(within(dialog).getByLabelText("Tên bài"), "Hàm SUM (sửa)");
@@ -113,7 +131,8 @@ test("sửa thông tin và xóa bài", async () => {
     title: "Hàm SUM (sửa)",
   });
 
-  await user.click(screen.getByRole("button", { name: "Xóa bài" }));
+  await user.click(screen.getByRole("button", { name: "Thao tác khác" }));
+  await user.click(screen.getByRole("menuitem", { name: "Xóa bài" }));
   await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Xóa bài" }));
   await waitFor(() => expect(router.state.location.pathname).toBe("/exercises"));
 });

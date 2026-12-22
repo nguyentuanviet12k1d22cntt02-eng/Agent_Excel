@@ -1,9 +1,13 @@
 import { useState } from "react";
 
 import type { Check, Step } from "@/api/types";
+import { Accordion, type AccordionItem } from "@/components/Accordion";
+import { EmptyState } from "@/components/EmptyState";
 import { Field } from "@/components/Field";
+import { Tabs, type TabItem } from "@/components/Tabs";
 import { parseRange } from "@/lib/a1";
 
+import { ArgumentsField } from "./ArgumentsField";
 import {
   CRITERION_GROUPS,
   CRITERION_TYPES,
@@ -18,17 +22,22 @@ import {
   summarizeCriterion,
   text,
 } from "./criteriaCatalog";
-import { ArgumentsField } from "./ArgumentsField";
+import { describeCriterionSentence } from "./criterionSummary";
+import { AdvancedSection, NodeFormHeader } from "./NodeFormParts";
 import type { NodeField } from "./saveReadiness";
 import { useWorkbookSuggestions } from "./scriptApi";
-import { CHANGE_LABELS } from "./stepSuggestions";
 import {
   type CheckpointNode,
-  type VerifyNode,
   type FunctionNode,
   normalizeCheckpoint,
   type StepContentNode,
+  type VerifyNode,
 } from "./stepContentNodes";
+import { CHANGE_LABELS } from "./stepSuggestions";
+import type { CriteriaAddMode, EditorUiState } from "./useEditorUiState";
+import { hintWithRequired, useFieldReveal } from "./useFieldReveal";
+
+import "./checkpointForm.css";
 
 /** Mô tả ngắn một điều kiện sẵn có để giảng viên chọn làm bằng chứng. */
 function describeCheck(check: Check): string {
@@ -36,9 +45,7 @@ function describeCheck(check: Check): string {
   return `${check.description ?? check.type}${where}`;
 }
 
-type AddMode = "solution" | "function" | "manual";
-
-/** Bảng cấu hình khối Red Flag: danh sách tiêu chí (dựng từ danh mục), cách thêm tiêu chí, câu báo. */
+/** Bảng cấu hình khối Điểm kiểm tra / Kiểm chứng kết quả: danh sách tiêu chí dạng Accordion, thêm tiêu chí, thông điệp. */
 export function CheckpointNodeConfig({
   node: rawNode,
   errors = {},
@@ -47,20 +54,29 @@ export function CheckpointNodeConfig({
   exerciseId,
   sheets,
   readOnly,
+  pristine = false,
+  uiState,
+  onRequestExpand,
+  revealSignal = 0,
   onChange,
 }: {
-  /** Red Flag (cổng giữa luồng) hoặc Kiểm chứng kết quả (bước đạt khi mọi điều kiện đạt): cùng biểu mẫu tiêu chí. */
+  /** Điểm kiểm tra (giữa/cuối bước) hoặc Kiểm chứng kết quả (bước đạt khi mọi điều kiện đạt). */
   node: CheckpointNode | VerifyNode;
   /** Ô thiếu / sai (tô đỏ). */
   errors?: Partial<Record<NodeField, string>>;
   step?: Step;
-  /** Các khối của bước theo thứ tự luồng (để gợi ý theo khối Chức năng đứng trước cờ). */
+  /** Các khối của bước theo thứ tự luồng (để gợi ý theo khối Chức năng đứng trước). */
   nodes?: StepContentNode[];
   exerciseId?: string;
   sheets: string[];
   readOnly: boolean;
+  pristine?: boolean;
+  uiState?: EditorUiState;
+  onRequestExpand?: () => void;
+  revealSignal?: number;
   onChange: (updated: CheckpointNode | VerifyNode) => void;
 }) {
+  const { fieldState } = useFieldReveal(pristine, revealSignal);
   const isVerify = rawNode.kind === "verify";
   const node = normalizeCheckpoint(
     rawNode.kind === "verify"
@@ -80,12 +96,50 @@ export function CheckpointNodeConfig({
           }
         : updated,
     );
-  const [open, setOpen] = useState<number | null>(null);
-  const [mode, setMode] = useState<AddMode>("solution");
+
+  const firstInvalidIndex = node.criteria.findIndex((c) => criterionIssues(c).length > 0);
+  const [openIds, setOpenIds] = useState<string[]>(() =>
+    revealSignal > 0 && firstInvalidIndex >= 0 ? [String(firstInvalidIndex)] : [],
+  );
+  const [localAdd, setLocalAdd] = useState<{ mode: CriteriaAddMode; autoFetch: boolean } | null>(null);
+  const [lastSignal, setLastSignal] = useState(revealSignal);
+
+  const activeTool =
+    uiState && uiState.blockTool?.kind === "criteria" && uiState.blockTool.blockId === node.id
+      ? uiState.blockTool
+      : null;
+  const addOpen = uiState ? activeTool !== null : localAdd !== null;
+  const addMode: CriteriaAddMode = activeTool?.mode ?? localAdd?.mode ?? "solution";
+  const autoFetchSolution = activeTool?.autoFetch ?? localAdd?.autoFetch ?? false;
+
+  if (revealSignal !== lastSignal) {
+    setLastSignal(revealSignal);
+    if (firstInvalidIndex >= 0) {
+      const targetId = String(firstInvalidIndex);
+      if (!openIds.includes(targetId)) setOpenIds([targetId]);
+    }
+  }
+
+  function openAddPanel(mode: CriteriaAddMode, autoFetch: boolean) {
+    if (uiState) uiState.setBlockTool({ kind: "criteria", blockId: node.id, mode, autoFetch });
+    else setLocalAdd({ mode, autoFetch });
+    onRequestExpand?.();
+  }
+
+  function changeAddMode(mode: CriteriaAddMode) {
+    const autoFetch = mode === "solution";
+    if (uiState) uiState.setBlockTool({ kind: "criteria", blockId: node.id, mode, autoFetch });
+    else setLocalAdd({ mode, autoFetch });
+  }
+
+  function closeAddPanel() {
+    if (uiState) uiState.setBlockTool(null);
+    else setLocalAdd(null);
+  }
+
   const rangeBox = parseRange(node.range.trim());
   const allSheets = [...new Set([...sheets, node.sheet].filter(Boolean))];
   const scope = { sheet: node.sheet, range: node.range };
-  // Điều kiện có mã của các khối khác trong bước (Red Flag khác, Kiểm chứng, Câu hỏi...) dùng thêm làm bằng chứng
   const own = `${node.id}_`;
   const existing = (step?.checks ?? [])
     .filter((check): check is typeof check & { id: string } => typeof check.id === "string")
@@ -107,7 +161,7 @@ export function CheckpointNodeConfig({
     const fresh = items.filter((item) => !node.criteria.some((c) => sameCriterion(c, item)));
     if (fresh.length === 0) return;
     setCriteria([...node.criteria, ...fresh]);
-    if (expand) setOpen(node.criteria.length);
+    if (expand) setOpenIds([String(node.criteria.length)]);
   }
 
   function toggleExisting(id: string, on: boolean) {
@@ -115,49 +169,127 @@ export function CheckpointNodeConfig({
     emit({ ...node, existing: [...new Set(next)] });
   }
 
-  return (
-    <div className="node-config">
-      <header className="node-config__header">
-        <div>
-          <span className="node-config__badge node-config__badge--checkpoint">
-            {isVerify ? "✓ Kiểm chứng kết quả" : "🚩 Red Flag — Điểm kiểm tra"}
+  const accordionItems: AccordionItem[] = node.criteria.map((criterion, index) => {
+    const entry = criterionType(criterion.type);
+    const issues = criterionIssues(criterion);
+    const title = describeCriterionSentence(criterion);
+    return {
+      id: String(index),
+      title,
+      hasError: issues.length > 0,
+      badge:
+        entry?.desktopOnly || issues.length > 0 ? (
+          <span className="checkpoint-badges">
+            {entry?.desktopOnly && <span className="checkpoint-tag">Chỉ Desktop</span>}
+            {issues.length > 0 && <span className="checkpoint-tag checkpoint-tag--error">Cần sửa</span>}
           </span>
-          <h3>{isVerify ? "Điều kiện bước phải đạt" : "Cổng kiểm soát luồng của bước"}</h3>
-        </div>
-      </header>
+        ) : undefined,
+      actions: !readOnly ? (
+        <button
+          type="button"
+          className="btn btn--small btn--ghost"
+          aria-label={`Xóa tiêu chí ${title}`}
+          onClick={() => {
+            setCriteria(node.criteria.filter((_, i) => i !== index));
+            setOpenIds([]);
+          }}
+        >
+          Xóa
+        </button>
+      ) : undefined,
+      content: (
+        <CriterionForm
+          criterion={criterion}
+          draftPrefix={`list:${node.id}:${String(index)}`}
+          uiState={uiState}
+          sheets={allSheets}
+          readOnly={readOnly}
+          issues={issues}
+          onChange={(updated) => setCriteria(node.criteria.map((c, i) => (i === index ? updated : c)))}
+        />
+      ),
+    };
+  });
 
-      {isVerify ? (
-        <p className="muted small">
-          Bước đạt khi mọi điều kiện ở đây đạt; khác Red Flag, khối này không chặn hay dẫn lại thao tác giữa
-          luồng.
-        </p>
-      ) : (
-        <details className="node-config__gate-rules" aria-label="Cách điểm kiểm tra hoạt động">
-          <summary>Cách cờ hoạt động (PASS · FAIL · CHƯA KIỂM CHỨNG)</summary>
-          <p>
-            <strong className="node-config__gate-pass">PASS</strong> Mọi tiêu chí chấm được và đạt → không dẫn
-            lại các thao tác (Vùng, Chức năng) đứng trước cờ trên sơ đồ. Cờ ở cuối luồng đạt → hoàn thành bước
-            ngay, dừng hướng dẫn và gợi ý.
-          </p>
-          <p>
-            <strong className="node-config__gate-fail">FAIL</strong> Cờ cuối luồng chỉ được chấm khi học viên
-            đã làm tới đoạn cuối (mọi cờ giữa đã đạt) và đã thao tác ở đoạn đó; chưa đạt → khoanh đỏ đúng ô
-            sai và dẫn sửa chỗ đó, không làm lại cả quy trình. Cờ giữa chưa đạt thì gia sư dẫn tiếp như bình
-            thường.
-          </p>
-          <p>
-            <strong className="node-config__gate-wait">CHƯA KIỂM CHỨNG</strong> Chưa chấm được → không bao giờ
-            tự tính là đạt.
-          </p>
-        </details>
-      )}
+  const addTabs: TabItem<CriteriaAddMode>[] = [
+    {
+      id: "solution",
+      label: "Lấy từ đáp án",
+      content: (
+        <SolutionSuggestions
+          blockId={node.id}
+          exerciseId={exerciseId}
+          sheet={node.sheet}
+          range={rangeBox ? node.range.trim() : ""}
+          criteria={node.criteria}
+          autoFetch={autoFetchSolution}
+          uiState={uiState}
+          onAdd={(items) => add(items)}
+        />
+      ),
+    },
+    {
+      id: "function",
+      label: `Theo chức năng (${String(functions.length)})`,
+      content: (
+        <FunctionSuggestions
+          functions={functions}
+          scope={scope}
+          criteria={node.criteria}
+          onAdd={(items) => add(items)}
+        />
+      ),
+    },
+    {
+      id: "manual",
+      label: "Thêm thủ công",
+      content: <ManualPicker onPick={(type) => add([newCriterion(type, scope)], true)} />,
+    },
+  ];
 
-      <div className="node-config__search-row">
+  const passField = fieldState("passMessage", errors.passMessage, !node.passMessage.trim());
+  const hasAdvancedValues = Boolean(node.failMessage.trim()) || node.existing.length > 0;
+
+  return (
+    <div className="node-form" data-readonly={readOnly ? "true" : undefined}>
+      <NodeFormHeader
+        kindLabel={isVerify ? "Kiểm chứng kết quả" : "Điểm kiểm tra"}
+        title={isVerify ? "Điều kiện bước phải đạt" : "Điểm kiểm tra kết quả"}
+        summary={
+          isVerify
+            ? "Bước hoàn thành khi mọi điều kiện dưới đây đều đạt."
+            : "Kiểm tra kết quả tại thời điểm này để biết học viên đã làm đúng hay cần sửa."
+        }
+        help={
+          isVerify
+            ? undefined
+            : {
+                label: "Cách điểm kiểm tra hoạt động",
+                content: (
+                  <div className="checkpoint-help">
+                    <p>
+                      <strong>Khi đạt:</strong> Mọi tiêu chí đều đúng → gia sư bỏ qua các thao tác trước đó;
+                      nếu đặt ở cuối bước thì hoàn thành bước ngay.
+                    </p>
+                    <p>
+                      <strong>Khi chưa đạt:</strong> Điểm kiểm tra cuối bước khoanh đỏ đúng ô sai để học viên
+                      sửa; điểm giữa bước vẫn tiếp tục dẫn từng thao tác.
+                    </p>
+                    <p>
+                      <strong>Chưa kiểm chứng được:</strong> Hệ thống không bao giờ tự tính là đạt.
+                    </p>
+                  </div>
+                ),
+              }
+        }
+      />
+
+      <div className="node-form__body">
         <Field label="Trang tính mặc định">
           {(props) => (
             <select
               {...props}
-              className="input"
+              className="input node-form__input--select"
               disabled={readOnly}
               value={node.sheet}
               onChange={(e) => emit({ ...node, sheet: e.target.value })}
@@ -170,16 +302,17 @@ export function CheckpointNodeConfig({
             </select>
           )}
         </Field>
+
         <Field
           label="Vùng kiểm mặc định"
-          hint={rangeBox ? "Dùng cho tiêu chí mới và “Lấy từ đáp án”." : "Ví dụ: E7:E10"}
+          hint={rangeBox ? "Dùng sẵn khi thêm tiêu chí mới hoặc lấy từ đáp án." : "Ví dụ: E7:E10"}
           error={node.range.trim() && !rangeBox ? "Địa chỉ ô không hợp lệ (ví dụ E7:E10)." : undefined}
         >
           {(props) => (
             <input
               {...props}
               type="text"
-              className="input"
+              className="input node-form__input--a1"
               disabled={readOnly}
               value={node.range}
               onChange={(e) => emit({ ...node, range: e.target.value.toUpperCase() })}
@@ -187,204 +320,171 @@ export function CheckpointNodeConfig({
             />
           )}
         </Field>
-      </div>
 
-      <div className="flag-layout">
-        <section className="flag-criteria" aria-label="Tiêu chí của cờ">
-          <h4 className={errors.criteria ? "flag-criteria__title--error" : undefined}>
-            Tiêu chí ({String(node.criteria.length)}){" "}
-            <span className="muted small">· mọi tiêu chí phải đạt</span>
-          </h4>
+        <section className="checkpoint-section" aria-label="Tiêu chí kiểm tra">
+          <div
+            className={`checkpoint-section__head${errors.criteria ? " checkpoint-section__head--error" : ""}`}
+          >
+            <h4>Tiêu chí ({String(node.criteria.length)})</h4>
+            <span className="muted small">Mọi tiêu chí phải đạt</span>
+          </div>
+
           {errors.criteria && (
             <p className="field__error" role="alert">
               {errors.criteria}
             </p>
           )}
-          {node.criteria.length === 0 && (
-            <p className="muted small flag-empty">Chưa có tiêu chí. Thêm ở khung bên cạnh.</p>
-          )}
-          <ul className="flag-criteria__list">
-            {node.criteria.map((criterion, index) => {
-              const entry = criterionType(criterion.type);
-              const issues = criterionIssues(criterion);
-              const expanded = open === index;
-              return (
-                <li
-                  key={index}
-                  className={`flag-criterion${issues.length > 0 ? " flag-criterion--invalid" : ""}${
-                    expanded ? " flag-criterion--open" : ""
-                  }`}
-                >
-                  <div className="flag-criterion__head">
-                    <button
-                      type="button"
-                      className="flag-criterion__toggle"
-                      aria-expanded={expanded}
-                      onClick={() => setOpen(expanded ? null : index)}
-                    >
-                      <span className="flag-criterion__group">
-                        {CRITERION_GROUPS.find(([g]) => g === entry?.group)?.[1] ?? "Khác"}
-                      </span>
-                      <span className="flag-criterion__summary">{summarizeCriterion(criterion)}</span>
-                      {entry?.desktopOnly && <span className="flag-tag">Chỉ Desktop</span>}
-                      {issues.length > 0 && <span className="flag-tag flag-tag--error">Cần sửa</span>}
-                    </button>
-                    {!readOnly && (
-                      <button
-                        type="button"
-                        className="btn btn--small btn--ghost"
-                        aria-label={`Xóa tiêu chí ${summarizeCriterion(criterion)}`}
-                        onClick={() => {
-                          setCriteria(node.criteria.filter((_, i) => i !== index));
-                          setOpen(null);
-                        }}
-                      >
-                        Xóa
-                      </button>
-                    )}
-                  </div>
-                  {expanded && (
-                    <CriterionForm
-                      criterion={criterion}
-                      sheets={allSheets}
-                      readOnly={readOnly}
-                      issues={issues}
-                      onChange={(updated) =>
-                        setCriteria(node.criteria.map((c, i) => (i === index ? updated : c)))
-                      }
-                    />
-                  )}
-                </li>
-              );
-            })}
-          </ul>
 
-          {!isVerify && existing.length > 0 && (
-            <fieldset className="node-config__criteria" disabled={readOnly}>
-              <legend>Dùng thêm điều kiện sẵn có của bước</legend>
-              {existing.map(({ check, id }) => (
-                <label key={id}>
-                  <input
-                    type="checkbox"
-                    checked={node.existing.includes(id)}
-                    onChange={(e) => toggleExisting(id, e.target.checked)}
-                  />
-                  {describeCheck(check)}
-                </label>
-              ))}
-            </fieldset>
+          {node.criteria.length === 0 ? (
+            <EmptyState
+              compact
+              title="Chưa có tiêu chí nào"
+              description="Lấy tiêu chí từ file đáp án hoặc thêm thủ công để hệ thống chấm bước này."
+            />
+          ) : (
+            <Accordion
+              items={accordionItems}
+              openIds={openIds}
+              onOpenChange={setOpenIds}
+              multiple={false}
+              keepMounted
+              headingLevel={4}
+            />
+          )}
+
+          {!readOnly && !addOpen && (
+            <div className="checkpoint-add-bar">
+              <button
+                type="button"
+                className="btn btn--primary btn--small"
+                onClick={() => openAddPanel("solution", true)}
+              >
+                Lấy từ đáp án
+              </button>
+              <button
+                type="button"
+                className="btn btn--small"
+                onClick={() => openAddPanel("function", false)}
+              >
+                Theo chức năng ({String(functions.length)})
+              </button>
+              <button type="button" className="btn btn--small" onClick={() => openAddPanel("manual", false)}>
+                Thêm thủ công
+              </button>
+            </div>
+          )}
+
+          {!readOnly && addOpen && (
+            <section className="checkpoint-add" aria-label="Thêm tiêu chí">
+              <div className="checkpoint-add__head">
+                <strong>Thêm tiêu chí</strong>
+                <button type="button" className="btn btn--small btn--ghost" onClick={closeAddPanel}>
+                  Thu gọn
+                </button>
+              </div>
+              {/* Dựng lại thẻ mỗi lần chuyển để "Lấy từ đáp án" tự tìm ngay; mục đã tick nằm ở uiState */}
+              <Tabs
+                label="Cách thêm tiêu chí"
+                items={addTabs}
+                value={addMode}
+                onChange={changeAddMode}
+                keepMounted={false}
+              />
+            </section>
           )}
         </section>
 
-        {!readOnly && (
-          <section className="flag-add" aria-label="Thêm tiêu chí">
-            <div className="flag-add__tabs" role="tablist" aria-label="Cách thêm tiêu chí">
-              {(
-                [
-                  ["solution", "Lấy từ đáp án"],
-                  ["function", `Theo chức năng (${String(functions.length)})`],
-                  ["manual", "Thêm thủ công"],
-                ] as const
-              ).map(([value, label]) => (
-                <button
-                  key={value}
-                  type="button"
-                  role="tab"
-                  aria-selected={mode === value}
-                  className={`flag-add__tab${mode === value ? " flag-add__tab--active" : ""}`}
-                  onClick={() => setMode(value)}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-            <div role="tabpanel" className="flag-add__panel">
-              {mode === "solution" && (
-                <SolutionSuggestions
-                  exerciseId={exerciseId}
-                  sheet={node.sheet}
-                  range={rangeBox ? node.range.trim() : ""}
-                  criteria={node.criteria}
-                  onAdd={(items) => add(items)}
-                />
-              )}
-              {mode === "function" && (
-                <FunctionSuggestions
-                  functions={functions}
-                  scope={scope}
-                  criteria={node.criteria}
-                  onAdd={(items) => add(items)}
-                />
-              )}
-              {mode === "manual" && (
-                <ManualPicker onPick={(type) => add([newCriterion(type, scope)], true)} />
-              )}
-            </div>
-          </section>
-        )}
-      </div>
-
-      {!isVerify && (
-        <div className="flag-messages">
+        {!isVerify && (
           <Field
-            label="Câu báo khi PASS"
-            hint="Hiện cho học viên khi kết quả đã đúng."
-            error={errors.passMessage}
+            label="Câu báo khi đạt"
+            hint={hintWithRequired(passField.needsFill, "Hiện cho học viên khi kết quả đã đúng.")}
+            error={passField.error}
           >
             {(props) => (
               <textarea
                 {...props}
-                className="input textarea"
+                className="input textarea node-form__input--text"
                 rows={2}
                 disabled={readOnly}
                 value={node.passMessage}
+                onBlur={passField.onBlur}
                 onChange={(e) => emit({ ...node, passMessage: e.target.value })}
                 placeholder="Ví dụ: Định dạng số đã đúng, bước này hoàn thành."
               />
             )}
           </Field>
-          <Field
-            label="Câu dẫn sửa khi FAIL (tùy chọn)"
-            hint="Để trống: dùng phản hồi theo mã lỗi hoặc câu mặc định chỉ ô sai."
-            error={errors.failMessage}
+        )}
+
+        {!isVerify && (
+          <AdvancedSection
+            hasNonDefault={hasAdvancedValues}
+            hasError={Boolean(errors.failMessage)}
+            revealSignal={revealSignal}
           >
-            {(props) => (
-              <textarea
-                {...props}
-                className="input textarea"
-                rows={2}
-                disabled={readOnly}
-                value={node.failMessage}
-                onChange={(e) => emit({ ...node, failMessage: e.target.value })}
-                placeholder="Ví dụ: Vùng E7:E10 chưa đúng định dạng Số, sửa các ô được khoanh đỏ."
-              />
+            <Field
+              label="Câu dẫn sửa khi chưa đạt"
+              hint="Để trống để dùng lời phản hồi theo tình huống sai hoặc câu mặc định."
+              error={errors.failMessage}
+            >
+              {(props) => (
+                <textarea
+                  {...props}
+                  className="input textarea node-form__input--text"
+                  rows={2}
+                  disabled={readOnly}
+                  value={node.failMessage}
+                  onChange={(e) => emit({ ...node, failMessage: e.target.value })}
+                  placeholder="Ví dụ: Vùng E7:E10 chưa đúng định dạng Số, sửa các ô được khoanh đỏ."
+                />
+              )}
+            </Field>
+
+            {existing.length > 0 && (
+              <fieldset className="checkpoint-existing" disabled={readOnly}>
+                <legend>Dùng thêm điều kiện sẵn có của bước</legend>
+                {existing.map(({ check, id }) => (
+                  <label key={id}>
+                    <input
+                      type="checkbox"
+                      checked={node.existing.includes(id)}
+                      onChange={(e) => toggleExisting(id, e.target.checked)}
+                    />
+                    <span>{describeCheck(check)}</span>
+                  </label>
+                ))}
+              </fieldset>
             )}
-          </Field>
-        </div>
-      )}
-      <p
-        className={`small node-config__gate-status${ready || (isVerify && total > 0) ? "" : " node-config__gate-status--off"}`}
-      >
-        {isVerify
-          ? `Bước cần đạt ${String(total)} điều kiện.`
-          : ready
-            ? `Đang bật: ${String(total)} tiêu chí làm bằng chứng.`
-            : "Chưa bật: cần ít nhất một tiêu chí hợp lệ và câu báo khi PASS."}
-        {invalid > 0 && ` ${String(invalid)} tiêu chí còn lỗi sẽ không được lưu.`}
-      </p>
+          </AdvancedSection>
+        )}
+
+        <p
+          className={`checkpoint-status${ready || (isVerify && total > 0) ? "" : " checkpoint-status--off"}`}
+        >
+          {isVerify
+            ? `Bước cần đạt ${String(total)} điều kiện.`
+            : ready
+              ? `Đang bật: ${String(total)} tiêu chí kiểm tra.`
+              : "Chưa đủ thông tin: cần ít nhất một tiêu chí hợp lệ và câu báo khi đạt."}
+          {invalid > 0 && ` ${String(invalid)} tiêu chí còn lỗi sẽ không được lưu.`}
+        </p>
+      </div>
     </div>
   );
 }
 
-/** Form một tiêu chí, dựng từ mô tả trường trong danh mục. */
+/** Form một tiêu chí, dựng từ mô tả trường trong danh mục (1 cột, nhãn trên ô nhập). */
 function CriterionForm({
   criterion,
+  draftPrefix,
+  uiState,
   sheets,
   readOnly,
   issues,
   onChange,
 }: {
   criterion: Criterion;
+  draftPrefix: string;
+  uiState?: EditorUiState;
   sheets: string[];
   readOnly: boolean;
   issues: { path: string; message: string }[];
@@ -416,15 +516,15 @@ function CriterionForm({
   const general = issues.filter((issue) => !known.has(issue.path.split("/")[1] ?? "") || issue.path === "");
 
   return (
-    <fieldset className="flag-form" disabled={readOnly}>
-      <p className="muted small flag-form__desc">{entry?.desc}</p>
-      <div className="flag-form__grid">
+    <fieldset className="criterion-form" disabled={readOnly}>
+      {entry?.desc && <p className="muted small criterion-form__desc">{entry.desc}</p>}
+      <div className="criterion-form__fields">
         {entry?.fields.length !== 0 && (
           <Field label="Trang tính">
             {(props) => (
               <select
                 {...props}
-                className="input"
+                className="input node-form__input--select"
                 value={typeof criterion.sheet === "string" ? criterion.sheet : ""}
                 onChange={(e) => set("sheet", e.target.value)}
               >
@@ -443,6 +543,9 @@ function CriterionForm({
             key={field.key}
             field={field}
             criterion={criterion}
+            draftKey={`${draftPrefix}:${field.key}`}
+            uiState={uiState}
+            readOnly={readOnly}
             error={errorOf(
               field.kind === "axis" ? (typeof criterion.rows === "string" ? "rows" : "cols") : field.key,
             )}
@@ -452,7 +555,7 @@ function CriterionForm({
         ))}
       </div>
       {general.length > 0 && (
-        <ul className="flag-form__issues">
+        <ul className="criterion-form__issues">
           {general.map((issue, i) => (
             <li key={i}>{issue.message}</li>
           ))}
@@ -465,12 +568,18 @@ function CriterionForm({
 function CriterionField({
   field,
   criterion,
+  draftKey,
+  uiState,
+  readOnly,
   error,
   set,
   replace,
 }: {
   field: FieldSpec;
   criterion: Criterion;
+  draftKey: string;
+  uiState?: EditorUiState;
+  readOnly: boolean;
   error?: string;
   set: (key: string, value: unknown) => void;
   replace: (updated: Criterion) => void;
@@ -484,7 +593,7 @@ function CriterionField({
             <input
               {...props}
               type="text"
-              className="input"
+              className="input node-form__input--a1"
               value={typeof value === "string" ? value : ""}
               placeholder="A1:E1"
               onChange={(e) => set(field.key, e.target.value.toUpperCase().trim())}
@@ -499,7 +608,7 @@ function CriterionField({
           {(props) => (
             <select
               {...props}
-              className="input"
+              className="input node-form__input--select"
               value={text(value)}
               onChange={(e) =>
                 set(field.key, boolean && e.target.value ? e.target.value === "true" : e.target.value)
@@ -522,7 +631,7 @@ function CriterionField({
           {(props) => (
             <select
               {...props}
-              className="input"
+              className="input node-form__input--select"
               value={value === true ? "yes" : value === false ? "no" : ""}
               onChange={(e) => set(field.key, e.target.value ? e.target.value === "yes" : undefined)}
             >
@@ -535,23 +644,26 @@ function CriterionField({
       );
     case "flag":
       return (
-        <label className="flag-form__check">
+        <label className="node-form__check">
           <input
             type="checkbox"
             checked={value === true}
             onChange={(e) => set(field.key, e.target.checked ? true : undefined)}
           />
-          {field.label}
+          <span>{field.label}</span>
           {error && <span className="field__error">{error}</span>}
         </label>
       );
     case "multi": {
       const selected = Array.isArray(value) ? (value as string[]) : [];
       return (
-        <fieldset className="flag-form__multi field--full">
+        <fieldset className="criterion-form__multi">
           <legend>{field.label}</legend>
           {field.options.map(([v, label]) => (
-            <label key={v} className={selected.includes(v) ? "flag-chip flag-chip--on" : "flag-chip"}>
+            <label
+              key={v}
+              className={selected.includes(v) ? "criterion-chip criterion-chip--on" : "criterion-chip"}
+            >
               <input
                 type="checkbox"
                 checked={selected.includes(v)}
@@ -573,7 +685,7 @@ function CriterionField({
             <input
               {...props}
               type="number"
-              className="input"
+              className="input node-form__input--num"
               min={field.min}
               max={field.max}
               step={field.step ?? "any"}
@@ -585,12 +697,12 @@ function CriterionField({
       );
     case "text":
       return (
-        <Field label={field.label} error={error} full={field.multiline}>
+        <Field label={field.label} error={error}>
           {(props) =>
             field.multiline ? (
               <textarea
                 {...props}
-                className="input textarea"
+                className="input textarea node-form__input--text"
                 rows={2}
                 value={typeof value === "string" ? value : ""}
                 onChange={(e) => set(field.key, e.target.value)}
@@ -599,7 +711,7 @@ function CriterionField({
               <input
                 {...props}
                 type="text"
-                className="input"
+                className="input node-form__input--select"
                 placeholder={field.placeholder}
                 value={typeof value === "string" ? value : ""}
                 onChange={(e) => set(field.key, field.upper ? e.target.value.toUpperCase() : e.target.value)}
@@ -609,22 +721,31 @@ function CriterionField({
         </Field>
       );
     case "list":
-      return <ListField field={field} value={value} error={error} set={set} />;
+      return (
+        <ListField
+          field={field}
+          value={value}
+          draftKey={draftKey}
+          uiState={uiState}
+          error={error}
+          set={set}
+        />
+      );
     case "color": {
       const any = value === "any";
       const color = typeof value === "string" && !any ? value : "";
       return (
         <Field label={field.label} error={error}>
           {(props) => (
-            <span className="flag-form__color">
+            <span className="criterion-form__color">
               {field.allowAny && (
-                <label className="flag-form__check">
+                <label className="node-form__check">
                   <input
                     type="checkbox"
                     checked={any}
                     onChange={(e) => set(field.key, e.target.checked ? "any" : "#FFFF00")}
                   />
-                  Màu bất kỳ
+                  <span>Màu bất kỳ</span>
                 </label>
               )}
               {!any && (
@@ -638,7 +759,7 @@ function CriterionField({
                   <input
                     {...props}
                     type="text"
-                    className="input"
+                    className="input node-form__input--a1"
                     placeholder="#RRGGBB"
                     value={color}
                     onChange={(e) => set(field.key, e.target.value.trim())}
@@ -653,12 +774,12 @@ function CriterionField({
     case "expected": {
       const expected = (value ?? { from: "solution" }) as { from: string; range?: string; value?: unknown };
       return (
-        <div className="flag-form__expected field--full">
+        <div className="criterion-form__group">
           <Field label={field.label} error={error}>
             {(props) => (
               <select
                 {...props}
-                className="input"
+                className="input node-form__input--select"
                 value={expected.from}
                 onChange={(e) => {
                   const from = e.target.value;
@@ -672,8 +793,8 @@ function CriterionField({
                   );
                 }}
               >
-                <option value="solution">Giá trị trong file đáp án</option>
-                <option value="range">Giá trị một vùng khác trong bài</option>
+                <option value="solution">Theo file đáp án</option>
+                <option value="range">Theo một vùng khác trong bài</option>
                 <option value="literal">Một giá trị cố định</option>
               </select>
             )}
@@ -684,7 +805,7 @@ function CriterionField({
                 <input
                   {...props}
                   type="text"
-                  className="input"
+                  className="input node-form__input--a1"
                   value={expected.range ?? ""}
                   onChange={(e) =>
                     set("expected", { ...expected, range: e.target.value.toUpperCase().trim() })
@@ -699,14 +820,14 @@ function CriterionField({
                 <input
                   {...props}
                   type="text"
-                  className="input"
+                  className="input node-form__input--short"
                   value={text(expected.value)}
                   onChange={(e) => {
-                    const text = e.target.value;
-                    const number = Number(text);
+                    const raw = e.target.value;
+                    const number = Number(raw);
                     set("expected", {
                       from: "literal",
-                      value: text.trim() !== "" && Number.isFinite(number) ? number : text,
+                      value: raw.trim() !== "" && Number.isFinite(number) ? number : raw,
                     });
                   }}
                 />
@@ -727,12 +848,12 @@ function CriterionField({
         replace(next);
       };
       return (
-        <div className="flag-form__axis">
+        <div className="criterion-form__group">
           <Field label={field.label}>
             {(props) => (
               <select
                 {...props}
-                className="input"
+                className="input node-form__input--select"
                 value={axis}
                 onChange={(e) => update(e.target.value as "rows" | "cols", "")}
               >
@@ -746,7 +867,7 @@ function CriterionField({
               <input
                 {...props}
                 type="text"
-                className="input"
+                className="input node-form__input--a1"
                 placeholder={axis === "cols" ? "C:D" : "5:7"}
                 value={span}
                 onChange={(e) => update(axis, e.target.value.toUpperCase().trim())}
@@ -761,6 +882,7 @@ function CriterionField({
         <ArgumentsField
           label={field.label}
           value={value}
+          readOnly={readOnly}
           error={error}
           onChange={(next) => set(field.key, next)}
         />
@@ -774,14 +896,14 @@ function CriterionField({
         ["right", "Phải"],
       ] as const;
       return (
-        <fieldset className="flag-form__multi field--full">
+        <fieldset className="criterion-form__multi">
           <legend>{field.label}</legend>
           {sides.map(([side, label]) => (
-            <label key={side} className="flag-form__margin">
+            <label key={side} className="criterion-form__margin">
               {label}
               <input
                 type="number"
-                className="input"
+                className="input node-form__input--num"
                 min={0}
                 step={0.1}
                 value={margins[side] ?? ""}
@@ -805,35 +927,43 @@ function CriterionField({
 
 /** Mức chặt của đề xuất cho ô công thức ("Mức 1: dùng hàm SUM."), do Backend ghi trong `description`. */
 function strictness(check: Record<string, unknown>): string {
-  const text = typeof check.description === "string" ? check.description : "";
-  return /^Mức \d/.test(text) ? text.replace(/\.$/, "") : "";
+  const description = typeof check.description === "string" ? check.description : "";
+  return /^Mức \d/.test(description) ? description.replace(/\.$/, "") : "";
 }
 
 /** Ô nhập danh sách cách nhau dấu phẩy: giữ chữ đang gõ, lưu thành mảng. */
 function ListField({
   field,
   value,
+  draftKey,
+  uiState,
   error,
   set,
 }: {
   field: Extract<FieldSpec, { kind: "list" }>;
   value: unknown;
+  draftKey: string;
+  uiState?: EditorUiState;
   error?: string;
   set: (key: string, value: unknown) => void;
 }) {
-  const [text, setText] = useState(Array.isArray(value) ? value.join(", ") : "");
+  const initial = Array.isArray(value) ? value.join(", ") : "";
+  const savedDraft = uiState?.getTextDraft(draftKey);
+  const [localText, setLocalText] = useState(() => savedDraft ?? initial);
+  const currentText = savedDraft ?? localText;
   return (
     <Field label={field.label} error={error}>
       {(props) => (
         <input
           {...props}
           type="text"
-          className="input"
+          className="input node-form__input--select"
           placeholder={field.placeholder}
-          value={text}
+          value={currentText}
           onChange={(e) => {
             const raw = field.upper ? e.target.value.toUpperCase() : e.target.value;
-            setText(raw);
+            setLocalText(raw);
+            uiState?.setTextDraft(draftKey, raw);
             set(field.key, [
               ...new Set(
                 raw
@@ -849,23 +979,38 @@ function ListField({
   );
 }
 
-/** "Lấy từ đáp án": so file đề với file đáp án trong vùng của cờ, đề xuất tiêu chí đã kiểm trên hai file. */
+/** "Lấy từ đáp án": so file đề với file đáp án trong vùng mặc định, đề xuất tiêu chí chấm được. */
 function SolutionSuggestions({
+  blockId,
   exerciseId,
   sheet,
   range,
   criteria,
+  autoFetch,
+  uiState,
   onAdd,
 }: {
+  blockId: string;
   exerciseId?: string;
   sheet: string;
   range: string;
   criteria: Criterion[];
+  autoFetch: boolean;
+  uiState?: EditorUiState;
   onAdd: (items: Criterion[]) => void;
 }) {
-  const [requested, setRequested] = useState<string | null>(null);
-  const [picked, setPicked] = useState<Set<string>>(new Set());
   const key = `${sheet}|${range}`;
+  const [requested, setRequested] = useState<string | null>(() => (autoFetch ? key : null));
+  const [localPicked, setLocalPicked] = useState<readonly string[]>([]);
+  const pickedList = uiState ? uiState.getSolutionPicked(blockId) : localPicked;
+  const picked = new Set(pickedList);
+
+  function setPicked(next: Set<string>) {
+    const arr = [...next];
+    if (uiState) uiState.setSolutionPicked(blockId, arr);
+    else setLocalPicked(arr);
+  }
+
   const query = useWorkbookSuggestions(requested === key ? exerciseId : undefined, sheet, 0, range);
 
   if (!exerciseId) {
@@ -873,11 +1018,10 @@ function SolutionSuggestions({
   }
   if (requested !== key) {
     return (
-      <div className="flag-add__intro">
+      <div className="checkpoint-add__intro">
         <p className="small">
           So file đề với file đáp án trong vùng <strong>{range || "(cả trang tính)"}</strong> của trang tính{" "}
-          <strong>{sheet || "(của bài)"}</strong>, rồi đề xuất tiêu chí cho đúng những gì đã thay đổi (gộp ô,
-          chữ đậm, định dạng %…).
+          <strong>{sheet || "(của bài)"}</strong> để đề xuất tiêu chí cho các ô đã thay đổi.
         </p>
         <button
           type="button"
@@ -908,7 +1052,7 @@ function SolutionSuggestions({
 
   if (rows.length === 0) {
     return (
-      <div className="flag-add__intro">
+      <div className="checkpoint-add__intro">
         <p className="muted small">
           Không thấy thay đổi nào chấm được trong vùng này giữa file đề và đáp án. Kiểm lại vùng mặc định hoặc
           thêm thủ công.
@@ -921,11 +1065,11 @@ function SolutionSuggestions({
   }
 
   return (
-    <div className="flag-suggest">
-      <ul className="flag-suggest__list">
+    <div className="checkpoint-suggest">
+      <ul className="checkpoint-suggest__list">
         {rows.map(({ change, items }) => (
           <li key={change.index}>
-            <p className="flag-suggest__change">
+            <p className="checkpoint-suggest__change">
               <strong>{CHANGE_LABELS[change.kind] ?? change.kind}</strong>
               {change.range && <code>{change.range}</code>}
               <span className="muted">
@@ -935,7 +1079,7 @@ function SolutionSuggestions({
             {items.map(({ check, id }) => {
               const added = criteria.some((c) => sameCriterion(c, check));
               return (
-                <label key={id} className="flag-suggest__item">
+                <label key={id} className="checkpoint-suggest__item">
                   <input
                     type="checkbox"
                     disabled={added}
@@ -947,9 +1091,11 @@ function SolutionSuggestions({
                       setPicked(next);
                     }}
                   />
-                  {summarizeCriterion(check)}
-                  {strictness(check) && <span className="flag-tag flag-tag--level">{strictness(check)}</span>}
-                  {added && <span className="flag-tag">Đã thêm</span>}
+                  <span>{summarizeCriterion(check)}</span>
+                  {strictness(check) && (
+                    <span className="checkpoint-tag checkpoint-tag--level">{strictness(check)}</span>
+                  )}
+                  {added && <span className="checkpoint-tag">Đã thêm</span>}
                 </label>
               );
             })}
@@ -961,7 +1107,7 @@ function SolutionSuggestions({
           Còn {String(query.data.total - query.data.changes.length)} thay đổi nữa: thu hẹp vùng để xem.
         </p>
       )}
-      <div className="flag-suggest__actions">
+      <div className="checkpoint-suggest__actions">
         <button
           type="button"
           className="btn btn--primary btn--small"
@@ -985,7 +1131,7 @@ function SolutionSuggestions({
   );
 }
 
-/** Gợi ý theo các khối Chức năng đứng trước cờ: nút Ribbon → tiêu chí thường dùng để kiểm kết quả. */
+/** Gợi ý theo các khối Chọn chức năng đứng trước điểm kiểm tra trong bước. */
 function FunctionSuggestions({
   functions,
   scope,
@@ -1000,35 +1146,33 @@ function FunctionSuggestions({
   if (functions.length === 0) {
     return (
       <p className="muted small">
-        Chưa có khối <strong>Chọn chức năng</strong> nào đứng trước cờ này trên sơ đồ. Đặt cờ sau các khối
-        chức năng để nhận gợi ý tiêu chí theo nút đã bấm.
+        Chưa có khối <strong>Chọn chức năng</strong> nào đứng trước điểm kiểm tra này trong bước.
       </p>
     );
   }
   return (
-    <ul className="flag-suggest__list">
+    <ul className="checkpoint-suggest__list">
       {functions.map((fn) => {
         const items = criteriaForControl(fn.control.trim(), scope);
         const fresh = items.filter((item) => !criteria.some((c) => sameCriterion(c, item)));
         return (
           <li key={fn.id}>
-            <p className="flag-suggest__change">
+            <p className="checkpoint-suggest__change">
               <strong>{fn.label.trim() || fn.control}</strong>
-              <code>{fn.control}</code>
             </p>
             {items.length === 0 ? (
               <p className="muted small">
                 Chưa có gợi ý cho nút này: dùng “Lấy từ đáp án” hoặc thêm thủ công.
               </p>
             ) : (
-              <div className="flag-suggest__chips">
+              <div className="checkpoint-suggest__chips">
                 {items.map((item, i) => {
                   const added = !fresh.includes(item);
                   return (
                     <button
                       key={i}
                       type="button"
-                      className="flag-chip"
+                      className="criterion-chip"
                       disabled={added}
                       onClick={() => onAdd([item])}
                     >
@@ -1055,28 +1199,28 @@ function FunctionSuggestions({
 function ManualPicker({ onPick }: { onPick: (type: string) => void }) {
   const [group, setGroup] = useState<CriterionGroup>("data");
   return (
-    <div className="flag-manual">
-      <div className="flag-manual__groups" role="listbox" aria-label="Nhóm tiêu chí">
+    <div className="checkpoint-manual">
+      <div className="checkpoint-manual__groups" role="listbox" aria-label="Nhóm tiêu chí">
         {CRITERION_GROUPS.map(([value, label]) => (
           <button
             key={value}
             type="button"
             role="option"
             aria-selected={group === value}
-            className={`flag-manual__group${group === value ? " flag-manual__group--active" : ""}`}
+            className={`checkpoint-manual__group${group === value ? " checkpoint-manual__group--active" : ""}`}
             onClick={() => setGroup(value)}
           >
             {label}
           </button>
         ))}
       </div>
-      <ul className="flag-manual__types" aria-label="Loại tiêu chí">
+      <ul className="checkpoint-manual__types" aria-label="Loại tiêu chí">
         {CRITERION_TYPES.filter((entry) => entry.group === group).map((entry) => (
           <li key={entry.type}>
-            <button type="button" className="flag-manual__type" onClick={() => onPick(entry.type)}>
+            <button type="button" className="checkpoint-manual__type" onClick={() => onPick(entry.type)}>
               <strong>
-                + {entry.label}
-                {entry.desktopOnly && <span className="flag-tag">Chỉ Desktop</span>}
+                <span>+ {entry.label}</span>
+                {entry.desktopOnly && <span className="checkpoint-tag">Chỉ Desktop</span>}
               </strong>
               <span className="muted small">{entry.desc}</span>
             </button>

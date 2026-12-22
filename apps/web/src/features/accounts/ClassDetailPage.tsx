@@ -3,8 +3,10 @@ import { Link, useParams } from "react-router";
 
 import { errorMessage } from "@/api/errors";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
+import { EmptyState } from "@/components/EmptyState";
 import { ErrorAlert } from "@/components/ErrorAlert";
 import { Loading } from "@/components/Loading";
+import { Menu } from "@/components/Menu";
 import { PageHeader } from "@/components/PageHeader";
 import { useCurrentUser } from "@/features/auth/authContext";
 import { formatDateTime } from "@/lib/format";
@@ -49,6 +51,11 @@ export function ClassDetailPage() {
         back={<Link to="/classes">← Lớp học</Link>}
         title={info.name}
         subtitle={`Giảng viên: ${info.teacher_name ?? "—"} · ${String(info.member_count ?? 0)} học viên`}
+        actions={
+          <button type="button" className="btn btn--primary" onClick={() => setDialog("assign")}>
+            Giao bài
+          </button>
+        }
       />
       <section className="card">
         <div className="card__title">
@@ -60,8 +67,8 @@ export function ClassDetailPage() {
           )}
         </div>
         <p className="muted small">
-          Nhóm thực nghiệm làm bài có gia sư hướng dẫn; nhóm đối chứng chỉ ghi nhật ký, không có gợi ý (để so
-          sánh công bằng). Hiện có {counts.experimental} thực nghiệm, {counts.control} đối chứng.
+          Nhóm thực nghiệm làm bài có gia sư hướng dẫn; nhóm đối chứng chỉ ghi nhật ký, không có gợi ý. Hiện
+          có {counts.experimental} thực nghiệm, {counts.control} đối chứng.
         </p>
         {members.isPending && <Loading />}
         <ErrorAlert error={members.error} />
@@ -87,21 +94,34 @@ export function ClassDetailPage() {
             </table>
           </div>
         )}
-        {members.data?.length === 0 && <p className="muted">Lớp chưa có học viên.</p>}
+        {members.data?.length === 0 && (
+          <EmptyState
+            compact
+            title="Lớp chưa có học viên."
+            description={
+              isAdmin
+                ? "Bấm “Sửa danh sách và nhóm” để thêm học viên vào lớp."
+                : "Liên hệ quản trị viên để thêm học viên vào lớp."
+            }
+          />
+        )}
       </section>
 
       <section className="card">
         <div className="card__title">
           <h2>Bài đã giao</h2>
-          <button type="button" className="btn btn--primary" onClick={() => setDialog("assign")}>
-            Giao bài
-          </button>
         </div>
         {assignments.isPending && <Loading />}
         <ErrorAlert error={assignments.error} />
-        {assignments.data?.length === 0 && <p className="muted">Chưa giao bài nào.</p>}
+        {assignments.data?.length === 0 && (
+          <EmptyState
+            compact
+            title="Chưa giao bài nào."
+            description="Bấm “Giao bài” ở góc trên để giao bài thực hành cho lớp này."
+          />
+        )}
         {assignments.data && assignments.data.length > 0 && (
-          <div className="table-wrap">
+          <div className="table-wrap table-wrap--menu">
             <table className="table table--compact">
               <thead>
                 <tr>
@@ -118,27 +138,38 @@ export function ClassDetailPage() {
                   <tr key={a.exercise_id}>
                     <td>
                       <Link to={`/exercises/${a.exercise_id}`}>{a.title}</Link>{" "}
-                      <code className="small">{a.code}</code>
+                      <code className="small muted">{a.code}</code>
                     </td>
                     <td className="nowrap">{formatDateTime(a.due_at)}</td>
                     <td>
                       {a.published_revision != null ? (
-                        `Đang phát hành bản ${String(a.published_revision)}`
+                        <span className="badge badge--green">
+                          Đang phát hành bản {String(a.published_revision)}
+                        </span>
                       ) : (
                         <span className="text-warning">Chưa phát hành: học viên chưa làm được</span>
                       )}
                     </td>
                     <td className="actions">
-                      <button
-                        type="button"
-                        className="btn btn--ghost btn--small"
-                        onClick={() => {
-                          unassign.reset();
-                          setRemoving({ id: a.exercise_id, title: a.title });
-                        }}
-                      >
-                        Gỡ
-                      </button>
+                      <Menu
+                        trigger={<span aria-hidden="true">⋯</span>}
+                        triggerLabel={`Thao tác bài ${a.title}`}
+                        menuLabel={`Thao tác bài ${a.title}`}
+                        variant="ghost"
+                        size="small"
+                        align="right"
+                        items={[
+                          {
+                            id: "remove",
+                            label: "Gỡ",
+                            danger: true,
+                            onSelect: () => {
+                              unassign.reset();
+                              setRemoving({ id: a.exercise_id, title: a.title });
+                            },
+                          },
+                        ]}
+                      />
                     </td>
                   </tr>
                 ))}

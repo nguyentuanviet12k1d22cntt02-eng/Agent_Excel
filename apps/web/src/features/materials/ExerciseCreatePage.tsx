@@ -71,11 +71,11 @@ export function ExerciseCreatePage() {
       <PageHeader
         back={<Link to="/exercises">← Bài tập</Link>}
         title="Tạo bài tập"
-        subtitle="File đáp án là file đề đã làm xong, lưu bằng Excel (để có giá trị đã tính của công thức)."
+        subtitle="File đáp án là file đề đã làm xong và lưu bằng Excel để có sẵn giá trị công thức."
       />
-      <form className="card" onSubmit={handleSubmit} noValidate>
-        <ErrorAlert error={create.error} title="Chưa tạo được bài tập" />
-        <div className="form-grid">
+      <form className="card card--narrow" onSubmit={handleSubmit} noValidate>
+        <div className="form-single">
+          <ErrorAlert error={create.error} title="Chưa tạo được bài tập" />
           <Field label="Tên bài">
             {(p) => (
               <input
@@ -91,7 +91,7 @@ export function ExerciseCreatePage() {
           <Field
             label="Mã bài"
             error={codeError}
-            hint="Chữ thường không dấu, số, gạch nối; 3–64 ký tự. Được nhúng vào file đề để Desktop nhận ra bài, không đổi được sau khi phát hành."
+            hint="Chữ thường không dấu, số, gạch nối; 3–64 ký tự. Nhúng vào file đề để ứng dụng Desktop nhận ra bài, không đổi sau khi phát hành."
           >
             {(p) => (
               <input
@@ -140,7 +140,7 @@ export function ExerciseCreatePage() {
             hint="Mặc định là trang đầu tiên của file đề."
             error={
               errors.sheet_name ??
-              (sheets.status === "error" ? `${sheets.message}. Gõ tên sheet bằng tay.` : undefined)
+              (sheets.status === "error" ? `${sheets.message}. Gõ tên trang tính bằng tay.` : undefined)
             }
           >
             {(p) =>
@@ -165,38 +165,41 @@ export function ExerciseCreatePage() {
               )
             }
           </Field>
-          <Field label="Đề bài dạng file (tùy chọn)" hint="PDF hoặc ảnh, để giảng viên khác xem lại.">
-            {(p) => (
-              <input
-                {...p}
-                type="file"
-                accept={PROMPT_ACCEPT}
-                onChange={(e) => setPromptFile(e.target.files?.[0] ?? null)}
-              />
-            )}
-          </Field>
-          <Field label="Đề bài dạng chữ (tùy chọn)" full>
-            {(p) => (
-              <textarea
-                {...p}
-                rows={4}
-                maxLength={20000}
-                value={promptText}
-                onChange={(e) => setPromptText(e.target.value)}
-              />
-            )}
-          </Field>
-          <div className="field--full">
+
+          <div className="form-section">
+            <h2 className="form-section__title">Thông tin tùy chọn</h2>
+            <Field label="Đề bài dạng file (tùy chọn)" hint="PDF hoặc ảnh, để giảng viên khác xem lại.">
+              {(p) => (
+                <input
+                  {...p}
+                  type="file"
+                  accept={PROMPT_ACCEPT}
+                  onChange={(e) => setPromptFile(e.target.files?.[0] ?? null)}
+                />
+              )}
+            </Field>
+            <Field label="Đề bài dạng chữ (tùy chọn)">
+              {(p) => (
+                <textarea
+                  {...p}
+                  rows={4}
+                  maxLength={20000}
+                  value={promptText}
+                  onChange={(e) => setPromptText(e.target.value)}
+                />
+              )}
+            </Field>
             <TextbookPicker value={textbookIds} onChange={setTextbookIds} />
           </div>
-        </div>
-        <div className="form-actions">
-          <Link to="/exercises" className="btn">
-            Hủy
-          </Link>
-          <button type="submit" className="btn btn--primary" disabled={!canSubmit || create.isPending}>
-            {create.isPending ? "Đang kiểm file và tạo…" : "Tạo bài tập"}
-          </button>
+
+          <div className="form-actions">
+            <Link to="/exercises" className="btn">
+              Hủy
+            </Link>
+            <button type="submit" className="btn btn--primary" disabled={!canSubmit || create.isPending}>
+              {create.isPending ? "Đang kiểm file và tạo…" : "Tạo bài tập"}
+            </button>
+          </div>
         </div>
       </form>
     </>

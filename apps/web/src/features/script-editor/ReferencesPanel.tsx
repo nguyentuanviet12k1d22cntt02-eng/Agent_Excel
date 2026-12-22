@@ -1,6 +1,8 @@
 import { type SubmitEvent, useState } from "react";
 
+import { Accordion, type AccordionItem } from "@/components/Accordion";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
+import { EmptyState } from "@/components/EmptyState";
 import { ErrorAlert } from "@/components/ErrorAlert";
 import { Field } from "@/components/Field";
 import { Loading } from "@/components/Loading";
@@ -26,27 +28,51 @@ import {
   removeReference,
   updateReference,
 } from "./references";
+import type { PassageSearchDraft } from "./useEditorUiState";
+
+import "./editorPanels.css";
 
 const PREVIEW_CHARS = 300;
 
+function revealedRefId(references: readonly Reference[], path?: string): string[] {
+  const match = path ? /\/references\/(\d+)(\/|$)/.exec(path) : null;
+  if (!match?.[1]) return [];
+  const ref = references[Number(match[1])];
+  return ref ? [ref.id] : [];
+}
+
 /**
- * Nguồn trích dẫn của bài (GĐ7 bước 7.1): tìm đoạn giáo trình đã lập chỉ mục qua `/textbooks/search` để thêm,
- * hoặc nhập tay khi giáo trình chưa lập chỉ mục. Sửa nguồn thì mọi bước, cấp gợi ý đang dùng thấy ngay; xóa
- * nguồn thì gỡ khỏi mọi nơi dùng. Lỗi của Backend lấy theo đường dẫn `/references/<i>/…`.
+ * Nguồn trích dẫn của bài (GĐ4): tìm đoạn giáo trình để thêm, hoặc nhập tay; danh sách nguồn dạng Accordion.
  */
 export function ReferencesPanel({
   doc,
   readOnly,
   issues = [],
+  search,
+  revealTarget = null,
+  onSearchChange,
   onChange,
 }: {
   doc: AuthoringDoc;
   readOnly: boolean;
   issues?: AuthoringIssue[];
+  search?: PassageSearchDraft;
+  /** Từ nút "Đến chỗ sửa": tự mở dòng nguồn trích dẫn chứa lỗi. */
+  revealTarget?: { seq: number; path: string } | null;
+  onSearchChange?: (next: PassageSearchDraft) => void;
   onChange: (change: (doc: AuthoringDoc) => AuthoringDoc) => void;
 }) {
   const references = docReferences(doc);
+  const [openIds, setOpenIds] = useState<string[]>(() => revealedRefId(references, revealTarget?.path));
+  const [lastRevealSeq, setLastRevealSeq] = useState(revealTarget?.seq ?? 0);
   const [deleting, setDeleting] = useState<Reference | null>(null);
+
+  if (revealTarget && revealTarget.seq !== lastRevealSeq) {
+    setLastRevealSeq(revealTarget.seq);
+    const target = revealedRefId(references, revealTarget.path);
+    if (target.length > 0) setOpenIds(target);
+  }
+
   const full = references.length >= MAX_REFERENCES;
   const deletingUses = deleting ? referenceUses(doc, deleting.id) : [];
 
@@ -55,65 +81,116 @@ export function ReferencesPanel({
     else onChange((current) => removeReference(current, ref.id));
   }
 
+  function addManual() {
+    const id = newReferenceId(doc);
+    onChange((current) => addReference(current, { id, kind: "teacher_note" }));
+    setOpenIds([id]);
+  }
+
+  const accordionItems: AccordionItem[] = references.map((ref, index) => {
+    const name = referenceLabel(ref);
+    const uses = referenceUses(doc, ref.id).map(describeUse);
+    const refIssues = issues.filter((issue) =>
+      new RegExp(`^/references/${String(index)}(/|$)`).test(issue.path),
+    );
+    const hasError = refIssues.some((issue) => issue.level === "error");
+    const kindLabel = ref.kind ? REFERENCE_KINDS[ref.kind] : undefined;
+
+    return {
+      id: ref.id,
+      title: name,
+      summary: uses.length > 0 ? `Dùng ở: ${uses.join(", ")}.` : "Chưa gắn vào bước hay cấp gợi ý nào.",
+      hasError,
+      badge: hasError ? (
+        <span className="editor-pill editor-pill--error">Cần sửa</span>
+      ) : kindLabel ? (
+        <span className="editor-pill">{kindLabel}</span>
+      ) : undefined,
+      actions: !readOnly ? (
+        <button
+          type="button"
+          className="btn btn--small btn--ghost"
+          aria-label={`Xóa nguồn ${name}`}
+          onClick={() => remove(ref)}
+        >
+          Xóa
+        </button>
+      ) : undefined,
+      content: (
+        <ReferenceBody
+          reference={ref}
+          uses={uses}
+          readOnly={readOnly}
+          issues={refIssues}
+          onChange={(patch) => onChange((current) => updateReference(current, ref.id, patch))}
+        />
+      ),
+    };
+  });
+
   return (
     <section
       id="references-panel"
-      className="node-config-panel references-panel"
+      className="editor-panel"
+      data-readonly={readOnly ? "true" : undefined}
       aria-label="Nguồn trích dẫn của bài"
     >
-      <header className="node-config__header">
-        <div>
-          <span className="node-config__badge">Toàn bài</span>
-          <h3>Nguồn trích dẫn</h3>
-          <p className="muted small">
-            Đoạn giáo trình hoặc ghi chú gia sư dẫn ra khi giải thích. Thêm nguồn ở đây rồi gắn vào bước hoặc
-            từng cấp gợi ý (phần Gợi ý 4 cấp của bước).
-          </p>
-        </div>
+      <header className="editor-panel__head">
+        <h3>Nguồn trích dẫn</h3>
+        <p className="muted small">
+          Đoạn giáo trình hoặc ghi chú gia sư dẫn ra khi giải thích; sau khi thêm có thể gắn vào thẻ Gợi ý của
+          từng bước.
+        </p>
       </header>
 
-      <PassageFinder
-        doc={doc}
-        readOnly={readOnly || full}
-        onAdd={(passage) =>
-          onChange((current) => addReference(current, referenceFromPassage(passage, newReferenceId(current))))
-        }
-      />
-
-      {references.length === 0 ? (
-        <p className="small muted">Bài chưa có nguồn trích dẫn nào.</p>
-      ) : (
-        <ol className="references-panel__list" aria-label="Các nguồn của bài">
-          {references.map((ref, index) => (
-            <ReferenceCard
-              key={ref.id}
-              reference={ref}
-              uses={referenceUses(doc, ref.id).map(describeUse)}
-              readOnly={readOnly}
-              issues={issues.filter((issue) =>
-                new RegExp(`^/references/${String(index)}(/|$)`).test(issue.path),
-              )}
-              onChange={(patch) => onChange((current) => updateReference(current, ref.id, patch))}
-              onRemove={() => remove(ref)}
-            />
-          ))}
-        </ol>
-      )}
-      <div>
-        <button
-          type="button"
-          className="btn btn--small"
-          disabled={readOnly || full}
-          title={full ? `Mỗi bài tối đa ${String(MAX_REFERENCES)} nguồn.` : undefined}
-          onClick={() =>
+      {!readOnly && (
+        <PassageFinder
+          doc={doc}
+          disabled={full}
+          search={search}
+          onSearchChange={onSearchChange}
+          onAdd={(passage) =>
             onChange((current) =>
-              addReference(current, { id: newReferenceId(current), kind: "teacher_note" }),
+              addReference(current, referenceFromPassage(passage, newReferenceId(current))),
             )
           }
-        >
-          + Nguồn nhập tay
-        </button>
-      </div>
+        />
+      )}
+
+      {references.length === 0 ? (
+        <EmptyState
+          compact
+          title="Bài chưa có nguồn trích dẫn nào"
+          description={
+            readOnly
+              ? "Phiên bản này không gắn nguồn trích dẫn."
+              : "Tìm đoạn giáo trình ở trên hoặc bấm + Nguồn nhập tay để thêm."
+          }
+        />
+      ) : (
+        <Accordion
+          items={accordionItems}
+          openIds={openIds}
+          onOpenChange={setOpenIds}
+          multiple={false}
+          keepMounted
+          headingLevel={4}
+        />
+      )}
+
+      {!readOnly && (
+        <div>
+          <button
+            type="button"
+            className="btn btn--small"
+            disabled={full}
+            title={full ? `Mỗi bài tối đa ${String(MAX_REFERENCES)} nguồn.` : undefined}
+            onClick={addManual}
+          >
+            + Nguồn nhập tay
+          </button>
+        </div>
+      )}
 
       {deleting && (
         <ConfirmDialog
@@ -141,88 +218,76 @@ export function ReferencesPanel({
   );
 }
 
-function ReferenceCard({
+function ReferenceBody({
   reference,
   uses,
   readOnly,
   issues,
   onChange,
-  onRemove,
 }: {
   reference: Reference;
   uses: string[];
   readOnly: boolean;
   issues: AuthoringIssue[];
   onChange: (patch: Partial<Reference>) => void;
-  onRemove: () => void;
 }) {
-  const name = referenceLabel(reference);
   const fieldError = (field: string) =>
     issues.find((issue) => issue.level === "error" && issue.path.endsWith(`/${field}`))?.message;
   const other = issues.filter(
     (issue) => issue.level === "error" && !/\/(kind|title|location|quote)$/.test(issue.path),
   );
   return (
-    <li
-      className="references-panel__item"
-      data-invalid={issues.some((i) => i.level === "error") || undefined}
-    >
-      <div className="references-panel__row">
-        <Field label="Loại nguồn" error={fieldError("kind")}>
-          {(props) => (
-            <select
-              {...props}
-              className="input"
-              disabled={readOnly}
-              value={reference.kind ?? ""}
-              onChange={(event) => onChange({ kind: (event.target.value || undefined) as ReferenceKind })}
-            >
-              {!reference.kind && <option value="">— Chọn loại —</option>}
-              {Object.entries(REFERENCE_KINDS).map(([kind, label]) => (
-                <option key={kind} value={kind}>
-                  {label}
-                </option>
-              ))}
-            </select>
-          )}
-        </Field>
-        <Field label="Tên nguồn" error={fieldError("title")}>
-          {(props) => (
-            <input
-              {...props}
-              className="input"
-              disabled={readOnly}
-              maxLength={MAX_TITLE}
-              value={reference.title ?? ""}
-              placeholder="Ví dụ: Giáo trình Tin học văn phòng"
-              onChange={(event) => onChange({ title: event.target.value })}
-            />
-          )}
-        </Field>
-        <Field label="Vị trí (tùy chọn)" error={fieldError("location")}>
-          {(props) => (
-            <input
-              {...props}
-              className="input"
-              disabled={readOnly}
-              maxLength={MAX_LOCATION}
-              value={reference.location ?? ""}
-              placeholder="Chương, mục, trang hoặc sheet/ô"
-              onChange={(event) => onChange({ location: event.target.value })}
-            />
-          )}
-        </Field>
-        <button
-          type="button"
-          className="btn btn--small btn--danger"
-          aria-label={`Xóa nguồn ${name}`}
-          disabled={readOnly}
-          onClick={onRemove}
-        >
-          Xóa
-        </button>
-      </div>
-      <Field label="Đoạn trích (tùy chọn)" error={fieldError("quote")} full>
+    <div className="editor-panel__stack">
+      <Field label="Loại nguồn" error={fieldError("kind")}>
+        {(props) => (
+          <select
+            {...props}
+            className="input node-form__input--select"
+            disabled={readOnly}
+            value={reference.kind ?? ""}
+            onChange={(event) => onChange({ kind: (event.target.value || undefined) as ReferenceKind })}
+          >
+            {!reference.kind && <option value="">— Chọn loại —</option>}
+            {Object.entries(REFERENCE_KINDS).map(([kind, label]) => (
+              <option key={kind} value={kind}>
+                {label}
+              </option>
+            ))}
+          </select>
+        )}
+      </Field>
+
+      <Field label="Tên nguồn" error={fieldError("title")}>
+        {(props) => (
+          <input
+            {...props}
+            type="text"
+            className="input"
+            disabled={readOnly}
+            maxLength={MAX_TITLE}
+            value={reference.title ?? ""}
+            placeholder="Ví dụ: Giáo trình Tin học văn phòng"
+            onChange={(event) => onChange({ title: event.target.value })}
+          />
+        )}
+      </Field>
+
+      <Field label="Vị trí (tùy chọn)" error={fieldError("location")}>
+        {(props) => (
+          <input
+            {...props}
+            type="text"
+            className="input"
+            disabled={readOnly}
+            maxLength={MAX_LOCATION}
+            value={reference.location ?? ""}
+            placeholder="Chương, mục, trang hoặc trang tính/ô"
+            onChange={(event) => onChange({ location: event.target.value })}
+          />
+        )}
+      </Field>
+
+      <Field label="Đoạn trích (tùy chọn)" error={fieldError("quote")}>
         {(props) => (
           <textarea
             {...props}
@@ -236,50 +301,62 @@ function ReferenceCard({
           />
         )}
       </Field>
+
       <p className="small muted">
-        {uses.length > 0 ? `Dùng ở: ${uses.join(", ")}.` : "Chưa gắn vào bước hay cấp gợi ý nào."}
+        {uses.length > 0 ? `Đang gắn vào: ${uses.join(", ")}.` : "Chưa gắn vào bước hay cấp gợi ý nào."}
         {reference.textbook_chunk_id ? " Lấy từ giáo trình đã lập chỉ mục." : ""}
       </p>
+
       {other.map((issue) => (
         <p key={`${issue.path}:${issue.code}`} className="field__error" role="alert">
           {issue.message}
         </p>
       ))}
-    </li>
+    </div>
   );
 }
 
 function PassageFinder({
   doc,
-  readOnly,
+  disabled,
+  search,
+  onSearchChange,
   onAdd,
 }: {
   doc: AuthoringDoc;
-  readOnly: boolean;
+  disabled: boolean;
+  search?: PassageSearchDraft;
+  onSearchChange?: (next: PassageSearchDraft) => void;
   onAdd: (passage: Parameters<typeof referenceFromPassage>[0]) => void;
 }) {
-  const [input, setInput] = useState("");
-  const [query, setQuery] = useState("");
-  const result = useSearchPassages(query);
+  const [internal, setInternal] = useState<PassageSearchDraft>({ input: "", query: "" });
+  const current = search ?? internal;
+  const setSearch = onSearchChange ?? setInternal;
+  const result = useSearchPassages(current.query);
 
   function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
-    setQuery(input.trim());
+    setSearch({ ...current, query: current.input.trim() });
   }
 
   return (
     <div className="references-panel__finder">
-      <form className="row" onSubmit={handleSubmit} role="search" aria-label="Tìm đoạn giáo trình">
+      <form
+        className="references-panel__search"
+        onSubmit={handleSubmit}
+        role="search"
+        aria-label="Tìm đoạn giáo trình"
+      >
         <input
           type="search"
-          className="input grow"
+          className="input"
           aria-label="Từ khóa tìm trong giáo trình"
           placeholder="Tìm trong giáo trình, ví dụ “hàm SUM”"
           maxLength={500}
-          value={input}
-          onChange={(event) => setInput(event.target.value)}
+          value={current.input}
+          onChange={(event) => setSearch({ ...current, input: event.target.value })}
         />
-        <button type="submit" className="btn btn--small" disabled={!input.trim()}>
+        <button type="submit" className="btn btn--small" disabled={!current.input.trim()}>
           Tìm
         </button>
       </form>
@@ -305,7 +382,7 @@ function PassageFinder({
                   <button
                     type="button"
                     className="btn btn--small"
-                    disabled={readOnly || added !== undefined}
+                    disabled={disabled || added !== undefined}
                     aria-label={`Thêm làm nguồn: ${passage.heading}`}
                     onClick={() => onAdd(passage)}
                   >

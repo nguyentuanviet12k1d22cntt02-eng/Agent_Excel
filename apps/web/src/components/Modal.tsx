@@ -1,5 +1,7 @@
 import { useEffect, useId, useRef, type ReactNode } from "react";
 
+import { isTopDialog, registerDialog } from "./dialogStack";
+
 /**
  * Hộp thoại nổi. Esc hoặc bấm ra ngoài để đóng (trừ khi đang xử lý); mở thì đưa con trỏ vào hộp thoại,
  * đóng thì trả con trỏ về chỗ cũ.
@@ -20,26 +22,35 @@ export function Modal({
   wide?: boolean;
 }) {
   const titleId = useId();
+  const dialogId = useId();
   const panel = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
+    const unregister = registerDialog(dialogId);
     const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const first = panel.current?.querySelector<HTMLElement>(
       "input, textarea, select, button:not(.modal__close)",
     );
     (first ?? panel.current)?.focus();
-    return () => previous?.focus();
-  }, []);
+    return () => {
+      unregister();
+      previous?.focus();
+    };
+  }, [dialogId]);
 
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
-      if (event.key === "Escape" && !busy) onClose();
+      if (event.defaultPrevented || !isTopDialog(dialogId)) return;
+      if (event.key === "Escape" && !busy) {
+        event.preventDefault();
+        onClose();
+      }
     }
     document.addEventListener("keydown", onKey);
     return () => {
       document.removeEventListener("keydown", onKey);
     };
-  }, [busy, onClose]);
+  }, [busy, onClose, dialogId]);
 
   return (
     <div

@@ -24,11 +24,13 @@ function withMode(item: ArgumentSpec, mode: Mode): ArgumentSpec {
 export function ArgumentsField({
   label,
   value,
+  readOnly = false,
   error,
   onChange,
 }: {
   label: string;
   value: unknown;
+  readOnly?: boolean;
   error?: string;
   onChange: (next: ArgumentSpec[]) => void;
 }) {
@@ -37,28 +39,30 @@ export function ArgumentsField({
     onChange(items.map((old, i) => (i === index ? item : old)));
   const next = items.reduce((max, item) => Math.max(max, item.position), 0) + 1;
   return (
-    <fieldset className="flag-form__multi field--full" aria-invalid={error ? true : undefined}>
+    <fieldset className="arguments-field" aria-invalid={error ? true : undefined}>
       <legend>{label}</legend>
       {items.map((item, index) => {
         const mode = modeOf(item);
         const n = String(index + 1);
         return (
-          <div key={index} className="flag-form__argument">
-            <label>
-              Tham số thứ
+          <div key={index} className="arguments-field__row">
+            <label className="arguments-field__pos">
+              <span>Tham số thứ</span>
               <input
                 type="number"
-                className="input"
+                className="input node-form__input--num"
                 min={1}
                 max={255}
                 aria-label={`Vị trí tham số ${n}`}
+                disabled={readOnly}
                 value={item.position}
                 onChange={(e) => set(index, { ...item, position: Math.max(1, Number(e.target.value) || 1) })}
               />
             </label>
             <select
-              className="input"
+              className="input formula-form__arg-type"
               aria-label={`Loại tham số ${n}`}
+              disabled={readOnly}
               value={mode}
               onChange={(e) => set(index, withMode(item, e.target.value as Mode))}
             >
@@ -70,48 +74,55 @@ export function ArgumentsField({
             {mode === "range" && (
               <>
                 <input
-                  className="input"
+                  type="text"
+                  className="input node-form__input--a1"
                   aria-label={`Vùng của tham số ${n}`}
-                  placeholder="$H$4:$I$6 (tính ở ô đầu vùng)"
+                  disabled={readOnly}
+                  placeholder="$H$4:$I$6"
                   value={item.range ?? ""}
                   onChange={(e) => set(index, { ...item, range: e.target.value.trim().toUpperCase() })}
                 />
-                <label className="flag-form__check">
+                <label className="node-form__check">
                   <input
                     type="checkbox"
+                    disabled={readOnly}
                     checked={item.absolute ?? false}
                     onChange={(e) => {
-                      const next: ArgumentSpec = { ...item };
-                      if (e.target.checked) next.absolute = true;
-                      else delete next.absolute;
-                      set(index, next);
+                      const updated: ArgumentSpec = { ...item };
+                      if (e.target.checked) updated.absolute = true;
+                      else delete updated.absolute;
+                      set(index, updated);
                     }}
                   />
-                  Bắt buộc dấu $
+                  <span>Bắt buộc dấu $</span>
                 </label>
               </>
             )}
             {mode === "number" && (
               <input
                 type="number"
-                className="input"
+                className="input node-form__input--num"
                 aria-label={`Giá trị của tham số ${n}`}
+                disabled={readOnly}
                 value={typeof item.value === "number" ? item.value : 0}
                 onChange={(e) => set(index, { position: item.position, value: Number(e.target.value) })}
               />
             )}
             {mode === "text" && (
               <input
-                className="input"
+                type="text"
+                className="input node-form__input--short"
                 aria-label={`Giá trị của tham số ${n}`}
+                disabled={readOnly}
                 value={typeof item.value === "string" ? item.value : ""}
                 onChange={(e) => set(index, { position: item.position, value: e.target.value })}
               />
             )}
             {mode === "boolean" && (
               <select
-                className="input"
+                className="input node-form__input--short"
                 aria-label={`Giá trị của tham số ${n}`}
+                disabled={readOnly}
                 value={item.value === true ? "true" : "false"}
                 onChange={(e) => set(index, { position: item.position, value: e.target.value === "true" })}
               >
@@ -119,24 +130,30 @@ export function ArgumentsField({
                 <option value="true">TRUE</option>
               </select>
             )}
-            <button
-              type="button"
-              className="btn btn--small"
-              aria-label={`Xóa tham số ${n}`}
-              onClick={() => onChange(items.filter((_, i) => i !== index))}
-            >
-              ✕
-            </button>
+            {!readOnly && (
+              <button
+                type="button"
+                className="btn btn--small btn--ghost"
+                aria-label={`Xóa tham số ${n}`}
+                onClick={() => onChange(items.filter((_, i) => i !== index))}
+              >
+                ✕
+              </button>
+            )}
           </div>
         );
       })}
-      <button
-        type="button"
-        className="btn btn--small"
-        onClick={() => onChange([...items, { position: next, range: "" }])}
-      >
-        + Thêm tham số
-      </button>
+      {!readOnly && (
+        <div>
+          <button
+            type="button"
+            className="btn btn--small"
+            onClick={() => onChange([...items, { position: next, range: "" }])}
+          >
+            + Thêm tham số
+          </button>
+        </div>
+      )}
       {error && <p className="field__error">{error}</p>}
     </fieldset>
   );

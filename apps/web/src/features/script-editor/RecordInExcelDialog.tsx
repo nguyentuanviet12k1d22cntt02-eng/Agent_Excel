@@ -75,14 +75,14 @@ export function RecordInExcelDialog({
           Sửa tên bước và lời yêu cầu rồi lưu, làm tiếp bước sau.
         </li>
         <li>
-          Ghi xong thì bấm nút dưới đây để thấy các bước mới trên sơ đồ; sau đó có thể bấm “Soạn bằng AI” để
-          viết lời gợi ý.
+          Ghi xong thì bấm nút dưới đây để thấy các bước mới trong danh sách bước; sau đó có thể bấm “Soạn
+          bằng AI” để viết lời gợi ý.
         </li>
       </ol>
       <p className="muted small">
         Phím tắt (Ctrl+B, Ctrl+1…) không được ghi thành thao tác dẫn, nhưng kết quả của nó vẫn có trong điều
-        kiện chấm. Đừng sửa sơ đồ ở trang này trong lúc ghi: hai nơi cùng lưu thì trang này sẽ hỏi tải bản mới
-        nhất.
+        kiện chấm. Đừng sửa kịch bản ở trang này trong lúc ghi: hai nơi cùng lưu thì trang này sẽ hỏi tải bản
+        mới nhất.
       </p>
     </Modal>
   );

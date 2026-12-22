@@ -37,14 +37,13 @@ export function SubmissionEvidence({
   }
 
   return (
-    <section className="node-config-panel submission-evidence" aria-label="Bằng chứng gửi duyệt">
-      <header className="node-config__header">
+    <section className="card submission-evidence" aria-label="Bằng chứng gửi duyệt">
+      <div className="card__title">
         <div>
-          <span className="node-config__badge">Duyệt</span>
           <h3>Bằng chứng gửi duyệt</h3>
           {submittedAt && <p className="muted small">Gửi duyệt lúc {TIME.format(new Date(submittedAt))}.</p>}
         </div>
-      </header>
+      </div>
       {check.isLoading && <p className="small muted">Đang kiểm lại trên file đề, đáp án…</p>}
       <ErrorAlert error={check.error} />
       {data && facts && (

@@ -37,6 +37,7 @@ export default defineConfig({
   use: {
     ...devices["Desktop Chrome"],
     baseURL: `http://127.0.0.1:${String(WEB_PORT)}`,
+    actionTimeout: 10_000,
     trace: "retain-on-failure",
     // Khối có lỗi nhấp nhô liên tục; người dùng chọn giảm chuyển động thì CSS tắt hiệu ứng (editor.css)
     reducedMotion: "reduce",

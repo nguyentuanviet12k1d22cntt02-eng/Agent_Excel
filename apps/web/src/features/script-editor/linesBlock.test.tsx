@@ -99,7 +99,7 @@ test("biểu mẫu: gõ cột không liền nhau, giữ chữ đang gõ, đổi 
   expect(screen.getByText("✓ 3 cột: D, E, H")).toBeInTheDocument();
   await user.type(input, ", 7");
   expect(screen.getByText(/Không đọc được: 7/)).toBeInTheDocument();
-  await user.selectOptions(screen.getByLabelText("Chọn theo"), "rows");
+  await user.click(screen.getByRole("radio", { name: "Dòng" }));
   await user.clear(screen.getByLabelText("Các dòng cần chọn"));
   await user.type(screen.getByLabelText("Các dòng cần chọn"), "3-4");
   expect(latest).toMatchObject({ axis: "rows", lines: ["3", "4"] });

@@ -1,13 +1,17 @@
 import { Link } from "react-router";
 
+import { EmptyState } from "@/components/EmptyState";
+
 export function NotFoundPage() {
   return (
-    <div className="empty">
-      <h1>Không có trang này</h1>
-      <p className="muted">Đường dẫn có thể đã cũ hoặc gõ sai.</p>
-      <Link to="/" className="btn">
-        Về trang chính
-      </Link>
-    </div>
+    <EmptyState
+      title="Không có trang này"
+      description="Đường dẫn có thể đã cũ hoặc gõ sai."
+      action={
+        <Link to="/" className="btn btn--primary">
+          Về trang chính
+        </Link>
+      }
+    />
   );
 }

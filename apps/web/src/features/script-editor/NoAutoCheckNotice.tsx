@@ -32,8 +32,8 @@ export function NoAutoCheckNotice({
         ))}
       </ul>
       <p className="small">
-        Thêm khối Kiểm chứng hoặc Red Flag nếu bước có kết quả trên trang tính; bước chỉ để đọc, quan sát thì
-        giữ nguyên.
+        Thêm khối Kiểm chứng hoặc Điểm kiểm tra nếu bước có kết quả trên trang tính; bước chỉ để đọc, quan sát
+        thì giữ nguyên.
       </p>
     </div>
   );

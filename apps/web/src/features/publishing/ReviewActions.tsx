@@ -26,6 +26,7 @@ export function ReviewActions({
   withoutAutoCheck = [],
   steps = [],
   onOpenStep,
+  submitPrimary = true,
 }: {
   version: ScriptVersion;
   exercise: Exercise;
@@ -36,6 +37,8 @@ export function ReviewActions({
   steps?: readonly StepRef[];
   /** Mở một bước trên sơ đồ (từ hộp thoại gửi duyệt). */
   onOpenStep?: (stepId: string) => void;
+  /** Khi bản nháp chưa chạy thử, nút chính là Chạy thử và Gửi duyệt là nút phụ. */
+  submitPrimary?: boolean;
 }) {
   const review = useReviewAction(version);
   const [dialog, setDialog] = useState<"submit" | "reject" | "publish" | null>(null);
@@ -54,7 +57,7 @@ export function ReviewActions({
       {version.status === "draft" && (
         <button
           type="button"
-          className="btn btn--primary"
+          className={submitPrimary ? "btn btn--primary" : "btn"}
           disabled={blocked}
           title={hint}
           onClick={() => setDialog("submit")}

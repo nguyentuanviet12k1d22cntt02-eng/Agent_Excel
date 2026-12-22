@@ -133,7 +133,7 @@ export function nodeProblems(node: StepContentNode): NodeProblem[] {
   if (invalid > 0) {
     problems.push({ field: "criteria", message: `${String(invalid)} tiêu chí còn lỗi (nhãn “Cần sửa”).` });
   }
-  if (!flag.passMessage.trim()) problems.push({ field: "passMessage", message: "Thiếu câu báo khi PASS." });
+  if (!flag.passMessage.trim()) problems.push({ field: "passMessage", message: "Thiếu câu báo khi đạt." });
   return problems;
 }
 

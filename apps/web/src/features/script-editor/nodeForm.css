@@ -1,0 +1,518 @@
+/* Kiểu dùng chung cho biểu mẫu 1 cột của 13 loại khối + khối chỉ đọc (GĐ3). Chỉ dùng biến --color-*. */
+
+.node-config-panel {
+  min-width: 0;
+}
+
+.node-config-panel--empty {
+  padding: 16px;
+  border: 1px dashed var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-surface-muted);
+  text-align: center;
+}
+
+.node-config-panel--empty p {
+  margin: 0;
+}
+
+.node-form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+/* Đầu form: chỉ loại khối (kèm HelpTip nếu có) và tên khối */
+.node-form__header {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.node-form__kind-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.node-form__kind {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--color-muted);
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+.node-form__title {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--color-text);
+  overflow-wrap: anywhere;
+}
+
+.node-form__lead {
+  margin: 2px 0 0;
+  font-size: 0.84rem;
+  color: var(--color-muted);
+}
+
+.node-form__meta {
+  margin: 2px 0 0;
+  font-size: 0.8rem;
+  color: var(--color-muted);
+  overflow-wrap: anywhere;
+}
+
+.node-form__body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+/* Giới hạn độ rộng ô nhập theo nội dung, kể cả trong ngăn kéo 720px */
+.node-form input[type="text"],
+.node-form input[type="search"],
+.node-form textarea {
+  max-width: 640px;
+}
+
+.node-form select {
+  max-width: 320px;
+}
+
+.node-form__input--a1 {
+  max-width: 152px !important;
+  font-family: var(--font-mono);
+}
+
+.node-form__input--num {
+  max-width: 120px !important;
+}
+
+.node-form__input--short {
+  max-width: 240px !important;
+}
+
+.node-form__input--select {
+  max-width: 320px !important;
+}
+
+.node-form__input--text {
+  max-width: 640px !important;
+}
+
+.node-form__inline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.node-form__inline > .input {
+  flex: 1 1 120px;
+}
+
+.node-form__inline > .node-form__input--a1 {
+  flex: 0 1 152px;
+}
+
+.node-form__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Chế độ chỉ đọc: nhìn rõ ô đã khóa */
+.node-form[data-readonly="true"] input,
+.node-form[data-readonly="true"] select,
+.node-form[data-readonly="true"] textarea {
+  background: var(--color-surface-muted);
+  border-color: var(--color-border);
+  color: var(--color-muted);
+  cursor: not-allowed;
+}
+
+.node-form[data-readonly="true"] label {
+  cursor: default;
+}
+
+/* Nhãn và ô có lỗi */
+.node-form .field:has(.field__error) > label {
+  color: var(--color-danger);
+}
+
+.node-form .input[aria-invalid="true"] {
+  border-color: var(--color-danger);
+  background: var(--color-danger-soft);
+}
+
+/* Tùy chọn nâng cao (mặc định đóng, giữ nội dung trong DOM bằng hidden) */
+.node-advanced {
+  border-top: 1px solid var(--color-border);
+  padding-top: 10px;
+}
+
+.node-advanced__toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 6px 4px;
+  border: 0;
+  border-radius: var(--radius-small);
+  background: transparent;
+  color: var(--color-text);
+  font: inherit;
+  font-size: 0.88rem;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.node-advanced__toggle:hover {
+  background: var(--color-surface-muted);
+}
+
+.node-advanced__toggle-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.node-advanced__chevron {
+  display: inline-flex;
+  color: var(--color-muted);
+  transition: transform 120ms ease;
+}
+
+.node-advanced__toggle[aria-expanded="true"] .node-advanced__chevron {
+  transform: rotate(90deg);
+}
+
+.node-advanced__tag {
+  font-size: 0.74rem;
+  font-weight: 500;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--color-surface-muted);
+  color: var(--color-muted);
+}
+
+.node-advanced__tag--error {
+  background: var(--color-danger-soft);
+  color: var(--color-danger);
+  font-weight: 600;
+}
+
+.node-advanced__body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding-top: 12px;
+}
+
+.node-advanced__body[hidden] {
+  display: none;
+}
+
+/* Nhóm tùy chọn vào luồng dẫn / khoanh vùng */
+.node-form__flow {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-small);
+  background: var(--color-surface-muted);
+}
+
+.node-form__flow legend {
+  padding: 0 4px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--color-muted);
+}
+
+.node-form__check {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 0.88rem;
+  line-height: 1.4;
+  cursor: pointer;
+}
+
+.node-form__check input[type="checkbox"] {
+  margin-top: 3px;
+  flex-shrink: 0;
+}
+
+/* Xem trước lời nhắn gia sư */
+.node-form__preview {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-surface-muted);
+  max-width: 640px;
+}
+
+.node-form__preview-label {
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: var(--color-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.node-form__preview-bubble {
+  padding: 10px 12px;
+  border-radius: var(--radius-small);
+  border: 1px solid var(--color-border);
+  border-left: 3px solid var(--color-primary);
+  background: var(--color-surface);
+}
+
+.node-form__preview-bubble strong {
+  display: block;
+  margin-bottom: 4px;
+  color: var(--color-text);
+  font-size: 0.9rem;
+}
+
+.node-form__preview-bubble p {
+  margin: 0;
+  white-space: pre-wrap;
+  font-size: 0.88rem;
+  line-height: 1.45;
+}
+
+/* Khối chỉ đọc từ bản cũ */
+.node-form__locked {
+  margin: 0;
+  padding: 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-small);
+  background: var(--color-surface-muted);
+  color: var(--color-muted);
+  font-size: 0.82rem;
+  overflow-x: auto;
+  max-width: 640px;
+}
+
+/* Thao tác cấu trúc */
+.operation-form__sizes {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-small);
+  max-width: 360px;
+}
+
+.operation-form__sizes legend {
+  padding: 0 4px;
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--color-text);
+}
+
+.operation-form__size-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 0.88rem;
+}
+
+.operation-form__preview {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-surface-muted);
+  max-width: 640px;
+}
+
+.operation-form__preview ul {
+  margin: 0;
+  padding-left: 20px;
+  font-size: 0.86rem;
+}
+
+/* Khối Nhập công thức: gợi ý hàm, tham số, hàm con, ý nghĩa tham số */
+.formula-form__matches {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 6px;
+  list-style: none;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-small);
+  background: var(--color-surface-muted);
+  max-width: 640px;
+}
+
+.formula-form__match {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 8px;
+}
+
+.formula-form__args {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-small);
+}
+
+.formula-form__args legend {
+  padding: 0 4px;
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: var(--color-text);
+}
+
+.formula-form__arg {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--color-surface-muted);
+}
+
+.formula-form__arg:last-of-type {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.formula-form__arg-name {
+  font-family: var(--font-mono);
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--color-text);
+}
+
+.formula-form__arg-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.formula-form__arg-type {
+  max-width: 140px !important;
+  flex: 0 1 130px;
+}
+
+.formula-form__nested {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-left: 12px;
+  padding-left: 10px;
+  border-left: 2px solid var(--color-border);
+}
+
+.formula-form__notes {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-small);
+  max-width: 640px;
+}
+
+.formula-form__notes legend {
+  padding: 0 4px;
+  font-size: 0.84rem;
+  font-weight: 600;
+}
+
+.formula-form__note-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.86rem;
+}
+
+/* Hộp thoại chọn loại khối để thêm (StepBlocksList) */
+.add-kind-list {
+  display: grid;
+  gap: 8px;
+}
+
+.add-kind-option {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: var(--radius);
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  cursor: pointer;
+  transition:
+    border-color 120ms ease,
+    background-color 120ms ease;
+}
+
+.add-kind-option:hover {
+  border-color: var(--color-primary);
+  background: var(--color-surface-muted);
+}
+
+.add-kind-option[data-selected="true"] {
+  border-color: var(--color-primary);
+  background: var(--color-primary-soft);
+}
+
+.add-kind-option:has(input:disabled) {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.add-kind-option input[type="radio"] {
+  margin-top: 3px;
+}
+
+.add-kind-option p {
+  margin: 2px 0 0;
+}
+
+/* Chữ nhắc nhẹ "Cần điền" cho ô bắt buộc của khối vừa thêm */
+.field__required {
+  display: inline-block;
+  font-size: 0.78rem;
+  color: var(--color-muted);
+  font-weight: 500;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .node-advanced__chevron,
+  .add-kind-option {
+    transition: none;
+  }
+}

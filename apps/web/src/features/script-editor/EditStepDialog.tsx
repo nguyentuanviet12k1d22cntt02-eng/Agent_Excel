@@ -80,8 +80,8 @@ export function EditStepDialog({
           </Field>
         )}
         <p className="muted small">
-          Vùng ô và yêu cầu của bước sửa trong sơ đồ nội dung (khối Chọn vùng, khối Yêu cầu bước). Chuyển bước
-          sang nhóm khác thì vùng mục tiêu của bước chuyển sang trang tính của nhóm đó.
+          Vùng ô và yêu cầu của bước sửa ở thẻ Nội dung (khối Chọn vùng, khối Lời nhắn cho học viên). Chuyển
+          bước sang nhóm khác thì vùng mục tiêu của bước chuyển sang trang tính của nhóm đó.
         </p>
       </form>
     </Modal>

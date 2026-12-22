@@ -7,6 +7,8 @@ import { type AuthoringDoc, issueStepIndex } from "./authoring";
 import { criterionType } from "./criteriaCatalog";
 import { describeCode } from "./errorCodes";
 
+import "./editorPanels.css";
+
 export type DraftTryOut = components["schemas"]["DraftTryOut"];
 type TryOutReport = components["schemas"]["TryOutReport"];
 type Graded = components["schemas"]["CheckGrade"];
@@ -17,10 +19,15 @@ const STATUS_TEXT: Record<Graded["status"], string> = {
   not_evaluable: "◎ Không chấm được trên file",
 };
 
+const STATUS_PRIORITY: Record<Graded["status"], number> = {
+  failed: 0,
+  not_evaluable: 1,
+  passed: 2,
+};
+
 /**
- * Chấm thử file bài làm theo bản đang soạn (GĐ8 bước 8.2), như Desktop sẽ chấm: giảng viên mở file đề bằng
- * Excel, làm vài bước như học viên, lưu rồi chọn file ở đây. Thấy bước học viên đang làm, điều kiện chưa đạt
- * với mã lỗi và các ô sai, phản hồi gia sư sẽ nói. Không lưu file, không chặn lưu.
+ * Chấm thử file bài làm theo bản đang soạn (GĐ4): kết quả xếp theo từng bước,
+ * đưa bước và điều kiện chưa đạt lên trước kèm nút "Đến chỗ sửa".
  */
 export function TryOutPanel({
   doc,
@@ -28,6 +35,8 @@ export function TryOutPanel({
   result,
   error,
   stale,
+  file: controlledFile,
+  onFileChange,
   onRun,
   onOpen,
 }: {
@@ -38,26 +47,27 @@ export function TryOutPanel({
   error: unknown;
   /** Bản đang soạn đã sửa sau lần chấm này. */
   stale: boolean;
+  file?: File | null;
+  onFileChange?: (file: File | null) => void;
   onRun: (file: File) => void;
-  /** Mở bước `stepIndex`, chọn khối `blockId` (không có: điều kiện toàn bài ở cuối trang). */
+  /** Mở bước `stepIndex`, chọn khối `blockId` (không có: điều kiện toàn bài). */
   onOpen: (stepIndex: number | undefined, blockId: string | null | undefined) => void;
 }) {
   const inputId = useId();
-  const [file, setFile] = useState<File | null>(null);
+  const [internalFile, setInternalFile] = useState<File | null>(null);
+  const file = controlledFile !== undefined ? controlledFile : internalFile;
+  const setFile = onFileChange ?? setInternalFile;
   const report = result?.report ?? null;
 
   return (
-    <section className="node-config-panel try-out" aria-label="Chấm thử file bài làm" id="try-out-panel">
-      <header className="node-config__header">
-        <div>
-          <span className="node-config__badge">Chấm thử</span>
-          <h3>Chấm thử file bài làm</h3>
-          <p className="muted small">
-            Mở file đề bằng Excel, làm vài bước như học viên (cả làm sai), lưu lại rồi chọn file ở đây để xem
-            gia sư chấm thế nào: bước đang làm, mã lỗi, ô sai và phản hồi sẽ hiện. File không được lưu.
-          </p>
-        </div>
+    <section className="editor-panel" aria-label="Chấm thử file bài làm" id="try-out-panel">
+      <header className="editor-panel__head">
+        <h3>Chấm thử file bài làm</h3>
+        <p className="muted small">
+          Chọn một file bài làm (.xlsx) để xem gia sư chấm từng bước, lỗi phát hiện được và phản hồi sẽ hiện.
+        </p>
       </header>
+
       <form
         className="row"
         onSubmit={(event) => {
@@ -74,22 +84,26 @@ export function TryOutPanel({
           accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
           onChange={(event) => setFile(event.target.files?.[0] ?? null)}
         />
-        <button type="submit" className="btn btn--small" disabled={!file || busy}>
+        <button type="submit" className="btn btn--primary btn--small" disabled={!file || busy}>
           {busy ? "Đang chấm…" : "Chấm thử"}
         </button>
       </form>
+
       <ErrorAlert error={error} />
+
       {stale && result && (
-        <p className="hints-editor__warning">
-          ⚠ Bản đang soạn đã sửa sau lần chấm này: chấm lại để xem kết quả mới.
+        <p className="editor-warning">
+          Bản đang soạn đã sửa sau lần chấm này: bấm Chấm thử lại để xem kết quả mới.
         </p>
       )}
+
       {result && !result.compiled && (
         <p className="field__error" role="alert">
           Bản đang soạn còn {result.issues.length} lỗi nên chưa chấm được: sửa các chỗ trong danh sách lỗi rồi
           chấm lại.
         </p>
       )}
+
       {report && <TryOutResult report={report} doc={doc} onOpen={onOpen} />}
     </section>
   );
@@ -106,6 +120,11 @@ function TryOutResult({
 }) {
   const current = report.steps.find((step) => step.step_id === report.current_step_id);
   const failedGlobals = report.global_checks.filter((check) => check.status === "failed");
+  // Đưa các bước chưa đạt lên trước để giảng viên rà ngay chỗ sai
+  const orderedSteps = report.steps
+    .map((step, order) => ({ step, order }))
+    .sort((a, b) => STATUS_PRIORITY[a.step.status] - STATUS_PRIORITY[b.step.status] || a.order - b.order);
+
   return (
     <div className="try-out__result">
       <p role="status">
@@ -117,34 +136,50 @@ function TryOutResult({
           <>✓ Bài làm đạt mọi bước: gia sư báo hoàn thành.</>
         )}
       </p>
+
       {failedGlobals.length > 0 && (
         <div className="try-out__step" data-status="failed">
-          <strong>Điều kiện toàn bài</strong> (gia sư báo thay đổi phá dữ liệu)
+          <div className="try-out__step-head">
+            <span className="try-out__status">✕ Chưa đạt</span>
+            <strong>Điều kiện toàn bài</strong>
+            <span className="muted small">Gia sư báo thay đổi làm hỏng dữ liệu gốc</span>
+          </div>
           <GradedList checks={failedGlobals} onOpen={(check) => onOpen(undefined, check.block_id)} />
         </div>
       )}
+
       <ol className="try-out__steps" aria-label="Kết quả chấm từng bước">
-        {report.steps.map((step) => (
-          <li key={step.step_id} className="try-out__step" data-status={step.status}>
-            <span className="try-out__status">{STATUS_TEXT[step.status]}</span> <strong>{step.title}</strong>
-            {step.status !== "passed" && (
-              <GradedList
-                checks={step.checks.filter((check) => check.status !== "passed")}
-                onOpen={(check) => onOpen(issueStepIndex(doc, check.path ?? ""), check.block_id)}
-              />
-            )}
-            {step.feedback.length > 0 && (
-              <ul className="try-out__feedback" aria-label={`Phản hồi gia sư ở bước ${step.title}`}>
-                {step.feedback.map((item) => (
-                  <li key={item.code}>
-                    Gia sư nói: “{item.message}”{" "}
-                    <span className="muted small">({describeCode(item.code)})</span>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </li>
-        ))}
+        {orderedSteps.map(({ step, order }) => {
+          const unresolved = step.checks
+            .filter((check) => check.status !== "passed")
+            .sort((a, b) => STATUS_PRIORITY[a.status] - STATUS_PRIORITY[b.status]);
+          return (
+            <li key={step.step_id} className="try-out__step" data-status={step.status}>
+              <div className="try-out__step-head">
+                <span className="try-out__status">{STATUS_TEXT[step.status]}</span>
+                <strong>
+                  Bước {order + 1}: {step.title}
+                </strong>
+              </div>
+              {step.status !== "passed" && unresolved.length > 0 && (
+                <GradedList
+                  checks={unresolved}
+                  onOpen={(check) => onOpen(issueStepIndex(doc, check.path ?? ""), check.block_id)}
+                />
+              )}
+              {step.feedback.length > 0 && (
+                <ul className="try-out__feedback" aria-label={`Phản hồi gia sư ở bước ${step.title}`}>
+                  {step.feedback.map((item) => (
+                    <li key={item.code}>
+                      Gia sư nói: “{item.message}”{" "}
+                      <span className="muted small">({describeCode(item.code)})</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </li>
+          );
+        })}
       </ol>
     </div>
   );
@@ -154,21 +189,27 @@ function GradedList({ checks, onOpen }: { checks: Graded[]; onOpen: (check: Grad
   return (
     <ul className="try-out__checks">
       {checks.map((check) => (
-        <li key={`${check.path ?? ""}:${String(check.index)}`} data-status={check.status}>
-          {STATUS_TEXT[check.status]} · {criterionType(check.type)?.label ?? check.type}
-          {check.code && (
-            <>
-              : <code>{check.code}</code> — {describeCode(check.code)}
-            </>
-          )}
-          {check.cells.length > 0 && <> · ô {check.cells.join(", ")}</>}
+        <li
+          key={`${check.path ?? ""}:${String(check.index)}`}
+          className="try-out__check-row"
+          data-status={check.status}
+        >
+          <span className="try-out__check-copy">
+            <strong>{criterionType(check.type)?.label ?? check.type}</strong>
+            {check.code && (
+              <>
+                : {describeCode(check.code)}{" "}
+                <span className="editor-code-muted">
+                  <code>{check.code}</code>
+                </span>
+              </>
+            )}
+            {check.cells.length > 0 && <> · ô {check.cells.join(", ")}</>}
+          </span>
           {check.path && (
-            <>
-              {" "}
-              <button type="button" className="btn btn--small" onClick={() => onOpen(check)}>
-                {check.block_id ? "Mở khối" : "Mở phần"}
-              </button>
-            </>
+            <button type="button" className="btn btn--small" onClick={() => onOpen(check)}>
+              Đến chỗ sửa
+            </button>
           )}
         </li>
       ))}

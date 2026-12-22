@@ -1,11 +1,13 @@
 import { useState } from "react";
 
+import { errorMessage } from "@/api/errors";
 import type { Textbook } from "@/api/types";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
+import { EmptyState } from "@/components/EmptyState";
 import { ErrorAlert } from "@/components/ErrorAlert";
 import { Loading } from "@/components/Loading";
+import { Menu } from "@/components/Menu";
 import { PageHeader } from "@/components/PageHeader";
-import { errorMessage } from "@/api/errors";
 
 import { useDeleteTextbook, useTextbooks } from "./materialsApi";
 import { PassageSearch } from "./PassageSearch";
@@ -31,7 +33,7 @@ export function TextbooksPage() {
     <>
       <PageHeader
         title="Giáo trình"
-        subtitle="Tải lên và tra cứu các đoạn giáo trình."
+        subtitle="Tải lên giáo trình PDF hoặc DOCX để tra cứu và trích dẫn khi soạn kịch bản."
         actions={
           <button type="button" className="btn btn--primary" onClick={() => setUploading(true)}>
             Tải giáo trình lên
@@ -41,13 +43,18 @@ export function TextbooksPage() {
       {textbooks.isPending && <Loading />}
       <ErrorAlert error={textbooks.error} />
       {textbooks.data?.length === 0 && (
-        <div className="card empty">
-          <p>Chưa có giáo trình nào.</p>
-          <p className="muted small">Tải lên file PDF hoặc DOCX có tiêu đề chương, mục rõ ràng.</p>
-        </div>
+        <EmptyState
+          title="Chưa có giáo trình nào."
+          description="Tải lên file PDF hoặc DOCX có tiêu đề chương, mục rõ ràng để hệ thống lập chỉ mục."
+          action={
+            <button type="button" className="btn" onClick={() => setUploading(true)}>
+              Tải giáo trình đầu tiên
+            </button>
+          }
+        />
       )}
       {textbooks.data && textbooks.data.length > 0 && (
-        <div className="table-wrap">
+        <div className="table-wrap table-wrap--menu">
           <table className="table">
             <thead>
               <tr>
@@ -71,16 +78,25 @@ export function TextbooksPage() {
                     )}
                   </td>
                   <td className="actions">
-                    <button
-                      type="button"
-                      className="btn btn--danger btn--small"
-                      onClick={() => {
-                        remove.reset();
-                        setDeleting(textbook);
-                      }}
-                    >
-                      Xóa
-                    </button>
+                    <Menu
+                      trigger={<span aria-hidden="true">⋯</span>}
+                      triggerLabel={`Thao tác giáo trình ${textbook.title}`}
+                      menuLabel={`Thao tác giáo trình ${textbook.title}`}
+                      variant="ghost"
+                      size="small"
+                      align="right"
+                      items={[
+                        {
+                          id: "delete",
+                          label: "Xóa",
+                          danger: true,
+                          onSelect: () => {
+                            remove.reset();
+                            setDeleting(textbook);
+                          },
+                        },
+                      ]}
+                    />
                   </td>
                 </tr>
               ))}

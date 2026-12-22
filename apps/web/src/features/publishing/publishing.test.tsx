@@ -51,7 +51,8 @@ test("lịch sử bản trên trang bài: người tạo, người duyệt, so s
   expect(screen.queryByRole("button", { name: "Sinh kịch bản" })).not.toBeInTheDocument();
   expect(await screen.findByText("Trưởng Bộ Môn")).toBeInTheDocument();
   expect(screen.getByText("AI sinh, giảng viên sửa")).toBeInTheDocument();
-  await user.click(screen.getByRole("button", { name: "So với bản 1" }));
+  await user.click(screen.getByRole("button", { name: "Thao tác bản 2" }));
+  await user.click(screen.getByRole("menuitem", { name: "So với bản 1" }));
 
   const dialog = await screen.findByRole("dialog", { name: "So sánh bản 1 → bản 2" });
   expect(await within(dialog).findByText("2 chỗ khác, ở 2/3 bước.")).toBeInTheDocument();
@@ -94,8 +95,11 @@ test("xóa bản kịch bản nháp trong danh sách các bản kịch bản và
   renderApp(`/exercises/${EXERCISE_ID}`);
   const user = userEvent.setup();
 
-  expect(await screen.findByRole("button", { name: "Xóa bản 2" })).toBeDisabled();
-  await user.click(screen.getByRole("button", { name: "Xóa bản 1" }));
+  await user.click(await screen.findByRole("button", { name: "Thao tác bản 2" }));
+  expect(screen.getByRole("menuitem", { name: /Xóa bản 2/ })).toBeDisabled();
+  await user.keyboard("{Escape}");
+  await user.click(screen.getByRole("button", { name: "Thao tác bản 1" }));
+  await user.click(screen.getByRole("menuitem", { name: "Xóa bản 1" }));
 
   const dialog = within(screen.getByRole("dialog", { name: "Xóa bản kịch bản" }));
   expect(dialog.getByText(/Bản 1/)).toBeInTheDocument();

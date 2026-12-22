@@ -151,6 +151,8 @@ test("bộ chọn nguồn của bước và cấp gợi ý; nguồn đã xóa hi
 
   await user.click(ofStep.getByRole("checkbox", { name: "Giáo trình — trang 41" }));
   expect(ofStep.getByRole("checkbox", { name: "Giáo trình — trang 41" })).toBeChecked();
+  const level1Button = screen.getByRole("button", { name: /^Cấp 1 ·/ });
+  if (level1Button.getAttribute("aria-expanded") !== "true") await user.click(level1Button);
   const level1 = within(screen.getByRole("group", { name: "Nguồn trích dẫn của gợi ý cấp 1" }));
   expect(level1.getByRole("checkbox", { name: "Ghi chú" })).not.toBeChecked();
   // Lỗi nguồn của bước không lặp lại ở thẻ cấp gợi ý

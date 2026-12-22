@@ -129,17 +129,38 @@ async function canvas() {
   return within(await screen.findByRole("region", { name: "Sơ đồ kịch bản" }, { timeout: 5000 }));
 }
 
+async function openMoreMenu(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(screen.getByRole("button", { name: "Thao tác khác" }));
+  return within(screen.getByRole("menu", { name: "Thao tác khác" }));
+}
+
+async function openAddStepMenu(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(screen.getByRole("button", { name: /Thêm bước/ }));
+  return within(screen.getByRole("menu", { name: "Thêm bước" }));
+}
+
+async function openStepMenu(
+  diagram: Awaited<ReturnType<typeof canvas>>,
+  user: ReturnType<typeof userEvent.setup>,
+  name: RegExp,
+) {
+  await user.click(diagram.getByRole("button", { name }));
+  return within(screen.getByRole("menu"));
+}
+
 async function saveNow(server: Server, user: ReturnType<typeof userEvent.setup>) {
   const before = server.saves;
-  await user.click(screen.getByRole("button", { name: "Lưu ngay" }));
+  const menu = await openMoreMenu(user);
+  await user.click(menu.getByRole("menuitem", { name: "Lưu ngay" }));
   await waitFor(() => expect(server.saves).toBeGreaterThan(before));
-  await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Đã lưu trên máy chủ."));
+  await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Đã lưu"));
 }
 
 const stepIds = (doc: AuthoringDoc | null) => (doc ? flatSteps(doc).map(({ step }) => step.id) : []);
 
 async function addStep(user: ReturnType<typeof userEvent.setup>, title = "Quan sát dữ liệu") {
-  await user.click(screen.getByRole("button", { name: "Thêm bước" }));
+  const menu = await openAddStepMenu(user);
+  await user.click(menu.getByRole("menuitem", { name: /Bước trống/ }));
   const modal = within(screen.getByRole("dialog", { name: "Thêm bước vào quy trình" }));
   await user.type(modal.getByLabelText("Tên bước"), title);
   await user.type(modal.getByLabelText("Vùng ô"), "F16");
@@ -149,7 +170,7 @@ async function addStep(user: ReturnType<typeof userEvent.setup>, title = "Quan s
 
 async function openStep(diagram: Awaited<ReturnType<typeof canvas>>, name: RegExp, index: number) {
   await userEvent.setup().click(diagram.getByRole("button", { name }));
-  return within(screen.getByRole("region", { name: new RegExp(`^Sơ đồ nội dung bước ${String(index)}`) }));
+  return within(screen.getByRole("region", { name: `Nội dung bước ${String(index)}` }));
 }
 
 test("mở bản đang soạn trên máy chủ: chỉ đọc, không ghi gì khi chỉ mở và không dùng localStorage", async () => {
@@ -159,7 +180,7 @@ test("mở bản đang soạn trên máy chủ: chỉ đọc, không ghi gì khi
   const diagram = await canvas();
   expect(diagram.getByRole("button", { name: /^1\. Tổng tiền/ })).toBeInTheDocument();
   expect(diagram.getByRole("button", { name: /^3\. Dòng TỔNG CỘNG/ })).toBeInTheDocument();
-  expect(screen.getByRole("status")).toHaveTextContent("Đã lưu trên máy chủ.");
+  expect(screen.getByRole("status")).toHaveTextContent("Đã lưu");
   const reads = api.callsTo("GET", `/exercises/${EXERCISE_ID}/script-draft`);
   expect(reads[0]?.search).toContain("as_authoring=true");
   expect(
@@ -198,8 +219,8 @@ test("thêm bước: có sẵn khối Yêu cầu bước và Chọn vùng, lưu 
   await canvas();
   const user = userEvent.setup();
   await addStep(user);
-  const detail = within(screen.getByRole("region", { name: /^Sơ đồ nội dung bước 4/ }));
-  expect(detail.getByText("2 khối quy trình")).toBeInTheDocument();
+  const detail = within(screen.getByRole("region", { name: "Nội dung bước 4" }));
+  expect(detail.getAllByRole("button", { name: /^\d+\. / })).toHaveLength(2);
   expect(detail.getByRole("button", { name: /^2\. Chọn vùng: F16/ })).toBeInTheDocument();
   await saveNow(server, user);
   const created = flatSteps(server.doc as AuthoringDoc).at(-1)?.step;
@@ -218,22 +239,24 @@ test("sửa Yêu cầu bước chỉ đổi đúng khối đó; khối Kiểm ch
   const diagram = await canvas();
   const user = userEvent.setup();
   const detail = await openStep(diagram, /^1\. Tổng tiền/, 1);
-  const stepFrame = diagram.getByRole("button", { name: /^1\. Tổng tiền/ }).closest("li");
-  expect(stepFrame).toContainElement(screen.getByRole("region", { name: /^Sơ đồ nội dung bước 1/ }));
-  expect(detail.getByText("5 khối quy trình")).toBeInTheDocument();
+  expect(detail.getAllByRole("button", { name: /^\d+\. / })).toHaveLength(5);
+  // Khối Chọn vùng không ghi riêng trang tính vẫn hiện tên trang tính của bước thay vì "Chưa chọn trang tính"
+  expect(detail.getAllByText("Trang Bài 01").length).toBeGreaterThan(0);
+  expect(detail.queryByText("Chưa chọn trang tính")).not.toBeInTheDocument();
 
   await user.click(detail.getByRole("button", { name: /^5\. Kiểm chứng kết quả: 3 điều kiện/ }));
-  const verify = within(screen.getByRole("region", { name: "Cấu hình node bước 1" }));
+  const verify = within(screen.getByRole("region", { name: "Cấu hình khối bước 1" }));
   expect(verify.getByText("Bước cần đạt 3 điều kiện.")).toBeInTheDocument();
+  expect(verify.queryByLabelText("Câu báo khi đạt")).not.toBeInTheDocument();
   expect(verify.queryByLabelText("Câu báo khi PASS")).not.toBeInTheDocument();
 
-  await user.click(detail.getByRole("button", { name: /^1\. Thông báo thường:/ }));
-  const config = within(screen.getByRole("region", { name: "Cấu hình node bước 1" }));
+  await user.click(detail.getByRole("button", { name: /^1\. Lời nhắn cho học viên:/ }));
+  const config = within(screen.getByRole("region", { name: "Cấu hình khối bước 1" }));
   const message = config.getByLabelText("Nội dung thông báo");
   await user.clear(message);
   await user.type(message, "Tính Tổng tiền bằng hàm SUM cho ngày đầu tiên.");
   expect(
-    detail.getByRole("button", { name: /^1\. Thông báo thường: Tính Tổng tiền bằng hàm SUM/ }),
+    detail.getByRole("button", { name: /^1\. Lời nhắn cho học viên: Tính Tổng tiền bằng hàm SUM/ }),
   ).toBeInTheDocument();
   await saveNow(server, user);
   const before = flatSteps(draftDoc())[0]?.step.blocks ?? [];
@@ -248,32 +271,38 @@ test("thêm 3 loại node và cấu hình riêng dưới trang rồi xóa khối
   const diagram = await canvas();
   const user = userEvent.setup();
   const detail = await openStep(diagram, /^1\. Tổng tiền/, 1);
-  await user.click(detail.getByRole("button", { name: "Thêm" }));
+  await user.click(detail.getByRole("button", { name: "Thêm khối" }));
   const addDialog = within(screen.getByRole("dialog", { name: "Thêm khối mới vào Bước 1" }));
-  expect(addDialog.getByRole("radio", { name: /Hiển thị thông báo thường/ })).toBeInTheDocument();
+  expect(addDialog.getByRole("radio", { name: /Lời nhắn cho học viên/ })).toBeInTheDocument();
   expect(addDialog.getByRole("radio", { name: /Chọn vùng/ })).toBeInTheDocument();
   await user.click(addDialog.getByRole("radio", { name: /Chọn chức năng/ }));
   await user.click(addDialog.getByRole("button", { name: "Thêm khối" }));
 
-  const configRegion = within(screen.getByRole("region", { name: "Cấu hình node bước 1" }));
-  await user.click(configRegion.getByRole("button", { name: "Tiếng Anh" }));
+  const configRegion = within(screen.getByRole("region", { name: "Cấu hình khối bước 1" }));
+  // Bấm "Duyệt nút lệnh" tự mở ngăn kéo rộng với bộ chọn Ribbon hiện ngay
+  await user.click(configRegion.getByRole("button", { name: "Duyệt nút lệnh" }));
+  const wideDrawer = within(screen.getByRole("dialog", { name: "Khối đang chọn" }));
+  const expandedConfig = within(wideDrawer.getByRole("region", { name: "Cấu hình khối bước 1" }));
+  await user.click(expandedConfig.getByRole("radio", { name: "Tiếng Anh" }));
   expect(
-    within(configRegion.getByRole("listbox", { name: "Tab" })).getByRole("option", { name: "Home" }),
+    within(expandedConfig.getByRole("listbox", { name: "Tab" })).getByRole("option", { name: "Home" }),
   ).toBeInTheDocument();
-  await user.click(configRegion.getByRole("button", { name: "Tiếng Việt" }));
-  const searchInput = configRegion.getByLabelText("Tìm chức năng Excel");
+  await user.click(expandedConfig.getByRole("radio", { name: "Tiếng Việt" }));
+  const searchInput = expandedConfig.getByLabelText("Tìm chức năng Excel");
   await user.type(searchInput, "In đậm");
-  await user.click(configRegion.getByRole("button", { name: /Bold/ }));
+  const results = within(expandedConfig.getByRole("listbox", { name: "Kết quả tìm chức năng" }));
+  await user.click(results.getByRole("button", { name: /^In đậm .*Trang đầu › Phông chữ/ }));
+  await user.click(wideDrawer.getByRole("button", { name: "Đóng" }));
   expect(detail.getByRole("button", { name: /Chọn chức năng: In đậm/ })).toBeInTheDocument();
 
-  await user.click(detail.getByRole("button", { name: "Xóa" }));
+  await user.click(detail.getByRole("button", { name: "Xóa khối 6: Chọn chức năng" }));
   await user.click(
     within(screen.getByRole("dialog", { name: "Xóa Chọn chức năng" })).getByRole("button", {
       name: "Xóa khối",
     }),
   );
   expect(detail.queryByRole("button", { name: /Chọn chức năng: In đậm/ })).not.toBeInTheDocument();
-  expect(detail.getByText("5 khối quy trình")).toBeInTheDocument();
+  expect(detail.getAllByRole("button", { name: /^\d+\. / })).toHaveLength(5);
 });
 
 test("thêm Red Flag và cấu hình tiêu chí; cờ lưu thành khối checkpoint có tiêu chí", async () => {
@@ -299,22 +328,26 @@ test("thêm Red Flag và cấu hình tiêu chí; cờ lưu thành khối checkpo
   const diagram = await canvas();
   const user = userEvent.setup();
   const detail = await openStep(diagram, /^1\. Tổng tiền/, 1);
-  await user.click(detail.getByRole("button", { name: "Thêm" }));
+  await user.click(detail.getByRole("button", { name: "Thêm khối" }));
   const dialog = within(screen.getByRole("dialog", { name: "Thêm khối mới vào Bước 1" }));
-  await user.click(dialog.getByRole("radio", { name: /Red Flag · Điểm kiểm tra/ }));
+  await user.click(dialog.getByRole("radio", { name: /^\d+\. Điểm kiểm tra/ }));
   await user.click(dialog.getByRole("button", { name: "Thêm khối" }));
 
-  const config = within(screen.getByRole("region", { name: "Cấu hình node bước 1" }));
+  const config = within(screen.getByRole("region", { name: "Cấu hình khối bước 1" }));
   expect(config.getByText(/Đang bật: 1 tiêu chí/)).toBeInTheDocument();
-  await user.click(config.getByRole("tab", { name: "Thêm thủ công" }));
-  await user.click(config.getByRole("option", { name: "Công thức" }));
-  await user.click(config.getByRole("button", { name: /\+ Là công thức/ }));
-  expect(config.getByText(/Đang bật: 2 tiêu chí/)).toBeInTheDocument();
-  await user.click(config.getByRole("tab", { name: "Lấy từ đáp án" }));
-  await user.click(config.getByRole("button", { name: "Tìm thay đổi trong vùng" }));
-  await user.click(await config.findByRole("checkbox", { name: /Gộp ô · A1:E1/ }));
-  await user.click(config.getByRole("button", { name: "Thêm 1 tiêu chí đã chọn" }));
-  expect(config.getByText(/Đang bật: 3 tiêu chí/)).toBeInTheDocument();
+  // Tiêu chí hiển thị bằng câu tiếng Việt dạng Accordion
+  expect(config.getByRole("button", { name: /^Ô F9 có giá trị khớp đáp án/ })).toBeInTheDocument();
+  await user.click(config.getByRole("button", { name: "Thêm thủ công" }));
+  const wideDrawer = within(screen.getByRole("dialog", { name: "Khối đang chọn" }));
+  const expanded = within(wideDrawer.getByRole("region", { name: "Cấu hình khối bước 1" }));
+  await user.click(expanded.getByRole("option", { name: "Công thức" }));
+  await user.click(expanded.getByRole("button", { name: /\+ Là công thức/ }));
+  expect(expanded.getByText(/Đang bật: 2 tiêu chí/)).toBeInTheDocument();
+  await user.click(expanded.getByRole("tab", { name: "Lấy từ đáp án" }));
+  await user.click(await expanded.findByRole("checkbox", { name: /Gộp ô · A1:E1/ }));
+  await user.click(expanded.getByRole("button", { name: "Thêm 1 tiêu chí đã chọn" }));
+  expect(expanded.getByText(/Đang bật: 3 tiêu chí/)).toBeInTheDocument();
+  await user.click(wideDrawer.getByRole("button", { name: "Đóng" }));
 
   await saveNow(server, user);
   const flag = flatSteps(server.doc as AuthoringDoc)[0]?.step.blocks.find((b) => b.kind === "checkpoint");
@@ -366,17 +399,19 @@ test("lấy từ đáp án cho ô công thức: ba mức chặt có nhãn, chọ
   const diagram = await canvas();
   const user = userEvent.setup();
   const detail = await openStep(diagram, /^1\. Tổng tiền/, 1);
-  await user.click(detail.getByRole("button", { name: "Thêm" }));
+  await user.click(detail.getByRole("button", { name: "Thêm khối" }));
   const dialog = within(screen.getByRole("dialog", { name: "Thêm khối mới vào Bước 1" }));
-  await user.click(dialog.getByRole("radio", { name: /Red Flag · Điểm kiểm tra/ }));
+  await user.click(dialog.getByRole("radio", { name: /^\d+\. Điểm kiểm tra/ }));
   await user.click(dialog.getByRole("button", { name: "Thêm khối" }));
-  const config = within(screen.getByRole("region", { name: "Cấu hình node bước 1" }));
-  await user.click(config.getByRole("tab", { name: "Lấy từ đáp án" }));
-  await user.click(config.getByRole("button", { name: "Tìm thay đổi trong vùng" }));
-  expect(await config.findByText("Mức 1: dùng hàm SUM")).toBeInTheDocument();
-  expect(config.getByText("Mức 2: sao chép công thức đồng nhất")).toBeInTheDocument();
-  await user.click(config.getByRole("checkbox", { name: /Đúng hàm và tham số · F9:F19 · SUM\(C9:E9\)/ }));
-  await user.click(config.getByRole("button", { name: "Thêm 1 tiêu chí đã chọn" }));
+  const config = within(screen.getByRole("region", { name: "Cấu hình khối bước 1" }));
+  await user.click(config.getByRole("button", { name: "Lấy từ đáp án" }));
+  const wideDrawer = within(screen.getByRole("dialog", { name: "Khối đang chọn" }));
+  const expanded = within(wideDrawer.getByRole("region", { name: "Cấu hình khối bước 1" }));
+  expect(await expanded.findByText("Mức 1: dùng hàm SUM")).toBeInTheDocument();
+  expect(expanded.getByText("Mức 2: sao chép công thức đồng nhất")).toBeInTheDocument();
+  await user.click(expanded.getByRole("checkbox", { name: /Đúng hàm và tham số · F9:F19 · SUM\(C9:E9\)/ }));
+  await user.click(expanded.getByRole("button", { name: "Thêm 1 tiêu chí đã chọn" }));
+  await user.click(wideDrawer.getByRole("button", { name: "Đóng" }));
 
   await saveNow(server, user);
   const flag = flatSteps(server.doc as AuthoringDoc)[0]?.step.blocks.find((b) => b.kind === "checkpoint");
@@ -393,11 +428,11 @@ test("nút + chèn khối mới vào giữa hai khối", async () => {
   const total = detail.getAllByRole("button", { name: /^\d+\. / }).length;
   await user.click(detail.getByRole("button", { name: "Chèn khối giữa khối 1 và 2" }));
   const dialog = within(screen.getByRole("dialog", { name: "Thêm khối mới vào Bước 1" }));
-  await user.click(dialog.getByRole("radio", { name: /Red Flag · Điểm kiểm tra/ }));
+  await user.click(dialog.getByRole("radio", { name: /^\d+\. Điểm kiểm tra/ }));
   await user.click(dialog.getByRole("button", { name: "Thêm khối" }));
   const cards = detail.getAllByRole("button", { name: /^\d+\. / });
   expect(cards).toHaveLength(total + 1);
-  expect(cards[1]).toHaveAccessibleName(/^2\. Red Flag/);
+  expect(cards[1]).toHaveAccessibleName(/^2\. Điểm kiểm tra/);
 });
 
 test("khối thông báo có ô nhập vị trí hiển thị", async () => {
@@ -406,11 +441,12 @@ test("khối thông báo có ô nhập vị trí hiển thị", async () => {
   const diagram = await canvas();
   const user = userEvent.setup();
   const detail = await openStep(diagram, /^1\. Tổng tiền/, 1);
-  await user.click(detail.getByRole("button", { name: "Thêm" }));
+  await user.click(detail.getByRole("button", { name: "Thêm khối" }));
   const addDialog = within(screen.getByRole("dialog", { name: "Thêm khối mới vào Bước 1" }));
-  await user.click(addDialog.getByRole("radio", { name: /Hiển thị thông báo thường/ }));
+  await user.click(addDialog.getByRole("radio", { name: /Lời nhắn cho học viên/ }));
   await user.click(addDialog.getByRole("button", { name: "Thêm khối" }));
-  const config = within(screen.getByRole("region", { name: "Cấu hình node bước 1" }));
+  const config = within(screen.getByRole("region", { name: "Cấu hình khối bước 1" }));
+  await user.click(config.getByRole("button", { name: /Tùy chọn nâng cao/ }));
   const position = config.getByLabelText("Vị trí thông báo");
   await user.type(position, "zz");
   expect(config.getByText(/Địa chỉ ô không hợp lệ/)).toBeInTheDocument();
@@ -450,11 +486,13 @@ test("xóa bước có hộp xác nhận; sửa tên bước bằng bút chì", 
   renderApp(COMPOSE);
   const diagram = await canvas();
   const user = userEvent.setup();
-  await user.click(diagram.getByRole("button", { name: /^Xóa bước 2/ }));
+  let stepMenu = await openStepMenu(diagram, user, /^Thao tác bước 2/);
+  await user.click(stepMenu.getByRole("menuitem", { name: "Xóa bước" }));
   const modal = within(screen.getByRole("dialog", { name: "Xóa bước khỏi kịch bản?" }));
   await user.click(modal.getByRole("button", { name: "Hủy" }));
   expect(diagram.getByRole("button", { name: /^2\. Sao chép công thức/ })).toBeInTheDocument();
-  await user.click(diagram.getByRole("button", { name: /^Xóa bước 2/ }));
+  stepMenu = await openStepMenu(diagram, user, /^Thao tác bước 2/);
+  await user.click(stepMenu.getByRole("menuitem", { name: "Xóa bước" }));
   await user.click(
     within(screen.getByRole("dialog", { name: "Xóa bước khỏi kịch bản?" })).getByRole("button", {
       name: "Xóa bước",
@@ -462,7 +500,8 @@ test("xóa bước có hộp xác nhận; sửa tên bước bằng bút chì", 
   );
   expect(diagram.getByRole("button", { name: /^2\. Dòng TỔNG CỘNG/ })).toBeInTheDocument();
 
-  await user.click(diagram.getByRole("button", { name: /^Sửa bước 2/ }));
+  stepMenu = await openStepMenu(diagram, user, /^Thao tác bước 2/);
+  await user.click(stepMenu.getByRole("menuitem", { name: "Sửa tên" }));
   const edit = within(screen.getByRole("dialog", { name: "Sửa bước 2" }));
   await user.clear(edit.getByLabelText("Tên bước"));
   await user.type(edit.getByLabelText("Tên bước"), "Cộng cả cột");
@@ -481,7 +520,7 @@ test("đổi trang tính ở khối Chọn vùng thì bước sang nhóm trang �
   const user = userEvent.setup();
   const detail = await openStep(diagram, /^2\. Sao chép công thức/, 2);
   await user.click(detail.getAllByRole("button", { name: /Chọn vùng/ })[0]!);
-  const select = within(screen.getByRole("region", { name: "Cấu hình node bước 2" })).getByLabelText(
+  const select = within(screen.getByRole("region", { name: "Cấu hình khối bước 2" })).getByLabelText(
     "Trang tính làm việc",
   );
   await within(select).findByRole("option", { name: "Bài 02" });
@@ -526,7 +565,8 @@ test("nhân bản bước: đứng ngay sau bước gốc, mã bước, mã kh�
   renderApp(COMPOSE);
   const diagram = await canvas();
   const user = userEvent.setup();
-  await user.click(diagram.getByRole("button", { name: /^Nhân bản bước 1/ }));
+  const stepMenu = await openStepMenu(diagram, user, /^Thao tác bước 1/);
+  await user.click(stepMenu.getByRole("menuitem", { name: "Nhân bản" }));
   expect(diagram.getByRole("button", { name: /^2\. Tổng tiền ngày đầu tiên \(bản sao\)/ })).toHaveAttribute(
     "aria-current",
     "true",
@@ -561,18 +601,20 @@ test("bàn phím: Alt+↓ đổi thứ tự bước, Delete hỏi xóa; chọn n
 
   // Tạo nhóm Bài 02 rồi chuyển bước 3 sang đó bằng hộp sửa bước (chỉ bàn phím)
   await addStep(user, "Ở trang 2");
-  await user.click(diagram.getByRole("button", { name: /^Sửa bước 4/ }));
+  let stepMenu = await openStepMenu(diagram, user, /^Thao tác bước 4/);
+  await user.click(stepMenu.getByRole("menuitem", { name: "Sửa tên" }));
   const edit = within(screen.getByRole("dialog", { name: "Sửa bước 4" }));
   expect(edit.queryByLabelText("Nhóm trang tính")).not.toBeInTheDocument(); // một nhóm thì không có lựa chọn
   await user.click(edit.getByRole("button", { name: "Hủy" }));
   const detail = await openStep(diagram, /^4\. Ở trang 2/, 4);
   await user.click(detail.getAllByRole("button", { name: /Chọn vùng/ })[0]!);
-  const select = within(screen.getByRole("region", { name: "Cấu hình node bước 4" })).getByLabelText(
+  const select = within(screen.getByRole("region", { name: "Cấu hình khối bước 4" })).getByLabelText(
     "Trang tính làm việc",
   );
   await within(select).findByRole("option", { name: "Bài 02" });
   await user.selectOptions(select, "Bài 02");
-  await user.click(diagram.getByRole("button", { name: /^Sửa bước 3/ }));
+  stepMenu = await openStepMenu(diagram, user, /^Thao tác bước 3/);
+  await user.click(stepMenu.getByRole("menuitem", { name: "Sửa tên" }));
   const move = within(screen.getByRole("dialog", { name: "Sửa bước 3" }));
   await user.selectOptions(move.getByLabelText("Nhóm trang tính"), "Bài 02");
   await user.click(move.getByRole("button", { name: "Lưu" }));
@@ -606,12 +648,12 @@ test("lỗi Backend gắn khối: khoanh bước và khối, Lưu thành bản k
   expect(diagram.getByRole("button", { name: /^2\. Sao chép công thức/ }).closest("li")).toHaveAttribute(
     "data-invalid",
   );
-  await user.click(screen.getByRole("button", { name: /Lưu thành bản kịch bản/ }));
+  await user.click(screen.getByRole("button", { name: "Lưu thành bản kịch bản" }));
   expect(api.callsTo("POST", `/exercises/${EXERCISE_ID}/script-draft/finalize`)).toEqual([]);
   const problems = within(screen.getByRole("region", { name: "Chỗ cần sửa để lưu thành bản kịch bản" }));
   expect(problems.getByText(/không phải một ô hoặc vùng liền kề/)).toBeInTheDocument();
-  await user.click(problems.getByRole("button", { name: "Mở chỗ cần sửa" }));
-  const detail = within(screen.getByRole("region", { name: /^Sơ đồ nội dung bước 2/ }));
+  await user.click(problems.getByRole("button", { name: "Đến chỗ sửa" }));
+  const detail = within(screen.getByRole("region", { name: "Nội dung bước 2" }));
   expect(detail.getByRole("button", { name: /^2\. Chọn vùng/ }).closest("li")).toHaveAttribute(
     "data-invalid",
   );
@@ -622,9 +664,9 @@ test("lưu thành bản kịch bản: gửi nốt phần chưa lưu, chốt bằ
   const { router } = renderApp(COMPOSE);
   const diagram = await canvas();
   const user = userEvent.setup();
-  await user.click(diagram.getByRole("button", { name: /^1\. Tổng tiền/ }));
-  await user.click(diagram.getByRole("button", { name: "Sau →" }));
-  await user.click(screen.getByRole("button", { name: /Lưu thành bản kịch bản/ }));
+  const stepMenu = await openStepMenu(diagram, user, /^Thao tác bước 1/);
+  await user.click(stepMenu.getByRole("menuitem", { name: "Chuyển xuống" }));
+  await user.click(screen.getByRole("button", { name: "Lưu thành bản kịch bản" }));
   await waitFor(() => expect(router.state.location.pathname).toBe(`/scripts/${NEW_VERSION_ID}`));
   expect(server.saves).toBe(1);
   const finalize = api.callsTo("POST", `/exercises/${EXERCISE_ID}/script-draft/finalize`)[0]?.body;
@@ -638,9 +680,10 @@ test("xung đột hai cửa sổ: ghi đè bằng bản đang thấy hoặc tả
   const diagram = await canvas();
   const user = userEvent.setup();
   server.token = "token-cua-so-khac"; // cửa sổ khác vừa lưu
-  await user.click(diagram.getByRole("button", { name: /^1\. Tổng tiền/ }));
-  await user.click(diagram.getByRole("button", { name: "Sau →" }));
-  await user.click(screen.getByRole("button", { name: "Lưu ngay" }));
+  let stepMenu = await openStepMenu(diagram, user, /^Thao tác bước 1/);
+  await user.click(stepMenu.getByRole("menuitem", { name: "Chuyển xuống" }));
+  let more = await openMoreMenu(user);
+  await user.click(more.getByRole("menuitem", { name: "Lưu ngay" }));
   const modal = within(
     await screen.findByRole("dialog", { name: "Bản đang soạn đã thay đổi ở cửa sổ khác" }),
   );
@@ -651,13 +694,15 @@ test("xung đột hai cửa sổ: ghi đè bằng bản đang thấy hoặc tả
   // Lần này cửa sổ khác đổi tên bài: tải bản mới nhất thì bỏ phần đang sửa ở đây
   server.token = "token-khac-nua";
   server.doc = { ...draftDoc(), exercise: { ...draftDoc().exercise, title: "Bản từ cửa sổ khác" } };
-  await user.click(diagram.getByRole("button", { name: "Trước ←".replace("Trước ←", "← Trước") }));
-  await user.click(screen.getByRole("button", { name: "Lưu ngay" }));
+  stepMenu = await openStepMenu(diagram, user, /^Thao tác bước 2/);
+  await user.click(stepMenu.getByRole("menuitem", { name: "Chuyển lên" }));
+  more = await openMoreMenu(user);
+  await user.click(more.getByRole("menuitem", { name: "Lưu ngay" }));
   const again = within(
     await screen.findByRole("dialog", { name: "Bản đang soạn đã thay đổi ở cửa sổ khác" }),
   );
   await user.click(again.getByRole("button", { name: "Tải bản mới nhất" }));
-  await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Đã lưu trên máy chủ."));
+  await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Đã lưu"));
   expect(diagram.getByRole("button", { name: /^1\. Tổng tiền/ })).toBeInTheDocument();
   expect(server.doc.exercise.title).toBe("Bản từ cửa sổ khác");
 });
@@ -685,15 +730,16 @@ test("mất kết nối khi lưu: báo đang thử lại, giữ nguyên sơ đ�
   renderApp(COMPOSE);
   const diagram = await canvas();
   const user = userEvent.setup();
-  await user.click(diagram.getByRole("button", { name: /^1\. Tổng tiền/ }));
-  await user.click(diagram.getByRole("button", { name: "Sau →" }));
-  await user.click(screen.getByRole("button", { name: "Lưu ngay" }));
+  const stepMenu = await openStepMenu(diagram, user, /^Thao tác bước 1/);
+  await user.click(stepMenu.getByRole("menuitem", { name: "Chuyển xuống" }));
+  const more = await openMoreMenu(user);
+  await user.click(more.getByRole("menuitem", { name: "Lưu ngay" }));
   expect(await screen.findByText(/Lưu chưa được/)).toBeVisible();
   expect(diagram.getByRole("button", { name: /^2\. Tổng tiền/ })).toBeVisible();
   down = false;
   await user.click(screen.getByRole("button", { name: "Thử lại ngay" }));
   await waitFor(() => expect(server.saves).toBe(1));
-  expect(screen.getByRole("status")).toHaveTextContent("Đã lưu trên máy chủ.");
+  expect(screen.getByRole("status")).toHaveTextContent("Đã lưu");
 });
 
 test("bản kiểu cũ còn dở: báo rõ và cho bỏ để soạn lại từ đầu", async () => {
@@ -714,7 +760,7 @@ test("dọn dữ liệu trình soạn cũ trong trình duyệt và báo một l�
   setup();
   renderApp(COMPOSE);
   await canvas();
-  expect(screen.getByText(/Sơ đồ giờ được lưu trên máy chủ/)).toBeVisible();
+  expect(screen.getByText(/Kịch bản giờ được lưu trên máy chủ/)).toBeVisible();
   expect(localStorage.getItem(`tutor-step-nodes-v2:draft:${EXERCISE_ID}`)).toBeNull();
 });
 
@@ -740,13 +786,13 @@ test("trang phiên bản chỉ xem; Sửa bản này mở bản đang soạn (h�
   });
   const { router } = renderApp(`/scripts/${VERSION_ID}`);
   const diagram = await canvas();
-  expect(diagram.getByRole("button", { name: "Thêm bước" })).toBeDisabled();
+  expect(diagram.queryByRole("button", { name: /Thêm bước/ })).not.toBeInTheDocument();
   expect(screen.getByRole("status")).toHaveTextContent("Bản 1 (chỉ xem)");
   const user = userEvent.setup();
   // Bản cũ chưa có tài liệu soạn: vẫn xem được các khối suy ra từ kịch bản
   const detail = await openStep(diagram, /^1\. Tổng tiền/, 1);
   expect(detail.getAllByRole("button", { name: /Chọn vùng/ }).length).toBeGreaterThan(0);
-  expect(detail.queryByRole("button", { name: "Thêm" })).not.toBeInTheDocument();
+  expect(detail.queryByRole("button", { name: "Thêm khối" })).not.toBeInTheDocument();
 
   await user.click(screen.getByRole("button", { name: "Sửa bản này" }));
   const ask = within(await screen.findByRole("dialog", { name: "Thay bản đang soạn?" }));
@@ -777,7 +823,8 @@ test("ghi thao tác trên Excel: nút mở app đã cài, ghi xong tải các b�
   renderApp(COMPOSE);
   const diagram = await canvas();
   const user = userEvent.setup();
-  await user.click(screen.getByRole("button", { name: "Ghi thao tác trên Excel" }));
+  const addMenu = await openAddStepMenu(user);
+  await user.click(addMenu.getByRole("menuitem", { name: /Ghi thao tác trên Excel/ }));
   const dialog = within(screen.getByRole("dialog", { name: "Ghi thao tác trên Excel" }));
   expect(dialog.getByRole("link", { name: "Mở ứng dụng để ghi thao tác" })).toHaveAttribute(
     "href",
@@ -811,10 +858,11 @@ test("sửa rồi trả về đúng nội dung đã lưu thì không gửi lại
   renderApp(COMPOSE);
   const diagram = await canvas();
   const user = userEvent.setup();
-  await user.click(diagram.getByRole("button", { name: /^1\. Tổng tiền/ }));
-  await user.click(diagram.getByRole("button", { name: "Sau →" }));
-  await user.click(diagram.getByRole("button", { name: "← Trước" }));
-  await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Đã lưu trên máy chủ."), {
+  let stepMenu = await openStepMenu(diagram, user, /^Thao tác bước 1/);
+  await user.click(stepMenu.getByRole("menuitem", { name: "Chuyển xuống" }));
+  stepMenu = await openStepMenu(diagram, user, /^Thao tác bước 2/);
+  await user.click(stepMenu.getByRole("menuitem", { name: "Chuyển lên" }));
+  await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Đã lưu"), {
     timeout: 4000,
   });
   expect(server.saves).toBe(0);
@@ -825,11 +873,11 @@ test("hoàn tác và làm lại bằng nút; hoàn tác về đúng bản đã l
   renderApp(COMPOSE);
   const diagram = await canvas();
   const user = userEvent.setup();
-  const undo = screen.getByRole("button", { name: /Hoàn tác/ });
-  const redo = screen.getByRole("button", { name: /Làm lại/ });
+  const undo = screen.getByRole("button", { name: "Hoàn tác" });
+  const redo = screen.getByRole("button", { name: "Làm lại" });
   expect(undo).toBeDisabled();
-  await user.click(diagram.getByRole("button", { name: /^1\. Tổng tiền/ }));
-  await user.click(diagram.getByRole("button", { name: "Sau →" }));
+  const stepMenu = await openStepMenu(diagram, user, /^Thao tác bước 1/);
+  await user.click(stepMenu.getByRole("menuitem", { name: "Chuyển xuống" }));
   expect(diagram.getByRole("button", { name: /^2\. Tổng tiền/ })).toBeInTheDocument();
   await user.click(undo);
   expect(diagram.getByRole("button", { name: /^1\. Tổng tiền/ })).toBeInTheDocument();
@@ -837,7 +885,7 @@ test("hoàn tác và làm lại bằng nút; hoàn tác về đúng bản đã l
   await user.click(redo);
   expect(diagram.getByRole("button", { name: /^2\. Tổng tiền/ })).toBeInTheDocument();
   await user.click(undo);
-  await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Đã lưu trên máy chủ."), {
+  await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Đã lưu"), {
     timeout: 4000,
   });
   expect(server.saves).toBe(0);
@@ -848,7 +896,8 @@ test("Ctrl+Z hoàn tác trên sơ đồ, còn trong ô nhập thì để ô nh�
   renderApp(COMPOSE);
   const diagram = await canvas();
   const user = userEvent.setup();
-  await user.click(diagram.getByRole("button", { name: /^Xóa bước 2/ }));
+  const stepMenu = await openStepMenu(diagram, user, /^Thao tác bước 2/);
+  await user.click(stepMenu.getByRole("menuitem", { name: "Xóa bước" }));
   await user.click(
     within(screen.getByRole("dialog", { name: "Xóa bước khỏi kịch bản?" })).getByRole("button", {
       name: "Xóa bước",
@@ -862,8 +911,8 @@ test("Ctrl+Z hoàn tác trên sơ đồ, còn trong ô nhập thì để ô nh�
   await user.keyboard("{Control>}z{/Control}");
 
   const detail = await openStep(diagram, /^1\. Tổng tiền/, 1);
-  await user.click(detail.getByRole("button", { name: /^1\. Thông báo thường:/ }));
-  const message = within(screen.getByRole("region", { name: "Cấu hình node bước 1" })).getByLabelText(
+  await user.click(detail.getByRole("button", { name: /^1\. Lời nhắn cho học viên:/ }));
+  const message = within(screen.getByRole("region", { name: "Cấu hình khối bước 1" })).getByLabelText(
     "Nội dung thông báo",
   );
   const original = (message as HTMLTextAreaElement).value;
@@ -871,12 +920,12 @@ test("Ctrl+Z hoàn tác trên sơ đồ, còn trong ô nhập thì để ô nh�
   // Ctrl+Z trong ô nhập: sơ đồ không hoàn tác (chữ vẫn còn trên khối)
   await user.keyboard("{Control>}z{/Control}");
   expect(detail.getByRole("button", { name: /Dùng SUM\./ })).toBeInTheDocument();
-  await user.click(screen.getByRole("button", { name: /Hoàn tác/ }));
-  expect(detail.getByRole("button", { name: /^1\. Thông báo thường:/ })).toHaveAccessibleName(
+  await user.click(screen.getByRole("button", { name: "Hoàn tác" }));
+  expect(detail.getByRole("button", { name: /^1\. Lời nhắn cho học viên:/ })).toHaveAccessibleName(
     new RegExp(original.slice(0, 20)),
   );
   expect(detail.queryByRole("button", { name: /Dùng SUM\./ })).not.toBeInTheDocument();
-  await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Đã lưu trên máy chủ."), {
+  await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Đã lưu"), {
     timeout: 4000,
   });
   expect(server.saves).toBe(0);
@@ -899,22 +948,21 @@ test("Mở chỗ cần sửa đưa con trỏ vào đúng ô lỗi; xóa khối l
   renderApp(COMPOSE);
   await canvas();
   const user = userEvent.setup();
+  await user.click(screen.getByRole("button", { name: /1 lỗi cần sửa/ }));
   const problems = within(screen.getByRole("region", { name: "Chỗ cần sửa để lưu thành bản kịch bản" }));
-  await user.click(problems.getByRole("button", { name: "Mở chỗ cần sửa" }));
-  const config = within(screen.getByRole("region", { name: "Cấu hình node bước 2" }));
+  await user.click(problems.getByRole("button", { name: "Đến chỗ sửa" }));
+  const config = within(screen.getByRole("region", { name: "Cấu hình khối bước 2" }));
   const field = config.getByLabelText("Địa chỉ vùng ô (A1)");
   expect(field).toHaveAttribute("aria-invalid", "true");
   await waitFor(() => expect(field).toHaveFocus());
 
-  const detail = within(screen.getByRole("region", { name: /^Sơ đồ nội dung bước 2/ }));
-  await user.click(detail.getByRole("button", { name: /^Xóa$/ }));
+  const detail = within(screen.getByRole("region", { name: "Nội dung bước 2" }));
+  await user.click(detail.getByRole("button", { name: "Xóa khối 2: Chọn vùng" }));
   await user.click(
     within(screen.getByRole("dialog", { name: /^Xóa / })).getByRole("button", { name: "Xóa khối" }),
   );
   await saveNow(server, user);
-  expect(
-    screen.queryByRole("region", { name: "Chỗ cần sửa để lưu thành bản kịch bản" }),
-  ).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: /lỗi cần sửa/ })).not.toBeInTheDocument();
 });
 
 test("nhân bản khối: bản sao đứng ngay sau, mã khối mới; khối Yêu cầu bước không nhân bản được", async () => {
@@ -925,7 +973,7 @@ test("nhân bản khối: bản sao đứng ngay sau, mã khối mới; khối Y
   const detail = await openStep(diagram, /^1\. Tổng tiền/, 1);
   expect(detail.queryByRole("button", { name: "Nhân bản khối 1" })).not.toBeInTheDocument();
   await user.click(detail.getByRole("button", { name: "Nhân bản khối 2" }));
-  expect(detail.getByText("6 khối quy trình")).toBeInTheDocument();
+  expect(detail.getAllByRole("button", { name: /^\d+\. / })).toHaveLength(6);
   await saveNow(server, user);
   const blocks = flatSteps(server.doc as AuthoringDoc)[0]?.step.blocks ?? [];
   const [, original, copy] = blocks;
@@ -941,11 +989,11 @@ test("biểu mẫu Câu hỏi, Xác nhận, Kiểm chứng và tùy chọn vào 
   const user = userEvent.setup();
   const detail = await openStep(diagram, /^3\. Dòng TỔNG CỘNG/, 3);
   const add = async (kind: RegExp) => {
-    await user.click(detail.getByRole("button", { name: "Thêm" }));
+    await user.click(detail.getByRole("button", { name: "Thêm khối" }));
     const dialog = within(screen.getByRole("dialog", { name: "Thêm khối mới vào Bước 3" }));
     await user.click(dialog.getByRole("radio", { name: kind }));
     await user.click(dialog.getByRole("button", { name: "Thêm khối" }));
-    return within(screen.getByRole("region", { name: "Cấu hình node bước 3" }));
+    return within(screen.getByRole("region", { name: "Cấu hình khối bước 3" }));
   };
 
   let config = await add(/Câu hỏi trả lời trên Desktop/);
@@ -964,7 +1012,7 @@ test("biểu mẫu Câu hỏi, Xác nhận, Kiểm chứng và tùy chọn vào 
 
   // Vùng nguồn C9:F19 không vào luồng; bật "dẫn học viên chọn vùng này"
   await user.click(detail.getByRole("button", { name: /^3\. Chọn vùng: C9:F19/ }));
-  config = within(screen.getByRole("region", { name: "Cấu hình node bước 3" }));
+  config = within(screen.getByRole("region", { name: "Cấu hình khối bước 3" }));
   const guided = config.getByRole("checkbox", { name: /Dẫn học viên chọn vùng này/ });
   expect(guided).not.toBeChecked();
   await user.click(guided);
@@ -993,7 +1041,7 @@ test("phiên bản có kịch bản sai lược đồ (không có tài liệu so
   const { api } = setup();
   api.on("GET", "/scripts/:id", version({ authoring: null }));
   renderApp(`/scripts/${VERSION_ID}`);
-  expect(await screen.findByText(/không vẽ được thành sơ đồ/)).toBeVisible();
+  expect(await screen.findByText(/không mở được trên trình soạn/)).toBeVisible();
   expect(screen.queryByRole("region", { name: "Sơ đồ kịch bản" })).not.toBeInTheDocument();
 });
 
@@ -1013,6 +1061,8 @@ test("nguồn trích dẫn: thêm đoạn giáo trình, gắn vào gợi ý cấ
   renderApp(COMPOSE);
   const diagram = await canvas();
   const user = userEvent.setup();
+  await user.click(diagram.getByRole("button", { name: /Cả bài/ }));
+  await user.click(screen.getByRole("tab", { name: /Nguồn trích dẫn/ }));
   const panel = within(screen.getByRole("region", { name: "Nguồn trích dẫn của bài" }));
   expect(panel.getByText("Dùng ở: Bước 1, Bước 2, Bước 3.")).toBeInTheDocument();
 
@@ -1024,6 +1074,9 @@ test("nguồn trích dẫn: thêm đoạn giáo trình, gắn vào gợi ý cấ
   );
 
   await openStep(diagram, /^1\. Tổng tiền/, 1);
+  await user.click(screen.getByRole("tab", { name: /Gợi ý/ }));
+  const level2Btn = screen.getByRole("button", { name: /^Cấp 2 ·/ });
+  if (level2Btn.getAttribute("aria-expanded") !== "true") await user.click(level2Btn);
   const level2 = within(screen.getByRole("group", { name: "Nguồn trích dẫn của gợi ý cấp 2" }));
   await user.click(
     level2.getByRole("checkbox", { name: "Giáo trình Excel cơ bản — Chương 3 > Bài 22. Hàm SUM, trang 41" }),
@@ -1037,7 +1090,10 @@ test("nguồn trích dẫn: thêm đoạn giáo trình, gắn vào gợi ý cấ
   });
   expect(flatSteps(saved)[0]?.step.hints?.["2"]?.reference_ids).toEqual(["ref_2"]);
 
-  await user.click(panel.getByRole("button", { name: /^Xóa nguồn Yêu cầu của đề/ }));
+  await user.click(diagram.getByRole("button", { name: /Cả bài/ }));
+  await user.click(screen.getByRole("tab", { name: /Nguồn trích dẫn/ }));
+  const panelAgain = within(screen.getByRole("region", { name: "Nguồn trích dẫn của bài" }));
+  await user.click(panelAgain.getByRole("button", { name: /^Xóa nguồn Yêu cầu của đề/ }));
   const dialog = within(screen.getByRole("dialog", { name: "Xóa nguồn đang được dùng?" }));
   expect(dialog.getAllByRole("listitem").map((item) => item.textContent)).toEqual([
     "Bước 1",
@@ -1057,17 +1113,23 @@ test("nguồn trích dẫn khi giáo trình chưa lập chỉ mục: tìm không
   renderApp(COMPOSE);
   const diagram = await canvas();
   const user = userEvent.setup();
+  await user.click(diagram.getByRole("button", { name: /Cả bài/ }));
+  await user.click(screen.getByRole("tab", { name: /Nguồn trích dẫn/ }));
   const panel = within(screen.getByRole("region", { name: "Nguồn trích dẫn của bài" }));
   await user.type(panel.getByLabelText("Từ khóa tìm trong giáo trình"), "định dạng số");
   await user.click(panel.getByRole("button", { name: "Tìm" }));
   expect(await panel.findByText(/Không tìm thấy đoạn nào/)).toBeInTheDocument();
 
   await user.click(panel.getByRole("button", { name: "+ Nguồn nhập tay" }));
-  const added = within(panel.getAllByRole("listitem").at(-1) as HTMLElement);
+  const addedTrigger = panel.getByRole("button", { name: /^Nguồn chưa có tên/ });
+  const addedPanel = document.getElementById(addedTrigger.getAttribute("aria-controls") ?? "");
+  if (!addedPanel) throw new Error("thiếu phần nội dung nguồn vừa thêm");
+  const added = within(addedPanel);
   expect(added.getByLabelText("Loại nguồn")).toHaveValue("teacher_note");
   await user.type(added.getByLabelText("Tên nguồn"), "Ghi chú của giảng viên");
   await user.type(added.getByLabelText("Đoạn trích (tùy chọn)"), "SUM bỏ qua ô chữ.");
   await openStep(diagram, /^3\. Dòng TỔNG CỘNG/, 3);
+  await user.click(screen.getByRole("tab", { name: /Gợi ý/ }));
   await user.click(
     within(screen.getByRole("group", { name: "Nguồn trích dẫn của bước" })).getByRole("checkbox", {
       name: "Ghi chú của giảng viên",
@@ -1103,8 +1165,10 @@ test("điều kiện toàn bài: thêm giữ công thức, lỗi vùng của Bac
       ),
   });
   renderApp(COMPOSE);
-  await canvas();
+  const diagram = await canvas();
   const user = userEvent.setup();
+  await user.click(diagram.getByRole("button", { name: /Cả bài/ }));
+  await user.click(screen.getByRole("tab", { name: /Điều kiện toàn bài/ }));
   const panel = within(screen.getByRole("region", { name: "Điều kiện toàn bài" }));
   expect(panel.getByLabelText("Vùng của điều kiện 1")).toHaveValue("C9:E19");
   expect(panel.getByLabelText("Loại điều kiện 1")).toHaveDisplayValue("Dữ liệu gốc không bị sửa");
@@ -1115,9 +1179,10 @@ test("điều kiện toàn bài: thêm giữ công thức, lỗi vùng của Bac
   expect(
     await panel.findByText("Địa chỉ 'F9:F' không phải một ô hoặc vùng liền kề kiểu A1."),
   ).toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: /1 lỗi cần sửa/ }));
   const problems = within(screen.getByRole("region", { name: "Chỗ cần sửa để lưu thành bản kịch bản" }));
-  expect(problems.getByText(/Mở phần Điều kiện toàn bài ở cuối trang/)).toBeInTheDocument();
-  expect(problems.getByRole("button", { name: "Mở phần Điều kiện toàn bài" })).toBeInTheDocument();
+  expect(problems.getByText(/Điều kiện toàn bài trong mục Cả bài/)).toBeInTheDocument();
+  await user.click(problems.getByRole("button", { name: "Đến chỗ sửa" }));
 
   await user.type(panel.getByLabelText("Vùng của điều kiện 2"), "19");
   await saveNow(server, user);
@@ -1162,6 +1227,7 @@ test("tổng quan bài, kỹ năng của bước và màn hình hoàn thành so�
   const diagram = await canvas();
   const user = userEvent.setup();
 
+  await user.click(diagram.getByRole("button", { name: /Cả bài/ }));
   const overview = within(screen.getByRole("region", { name: "Tổng quan bài" }));
   expect(overview.getByLabelText("Tên bài")).toHaveValue("Hàm tính tổng SUM");
   expect(overview.getByTestId("exercise-sheet")).toHaveTextContent("Trang tính mặc định của bài: Bài 01");
@@ -1171,26 +1237,31 @@ test("tổng quan bài, kỹ năng của bước và màn hình hoàn thành so�
   await user.clear(overview.getByLabelText("Ghi chú cho người duyệt (tùy chọn)"));
 
   await openStep(diagram, /^1\. Tổng tiền/, 1);
+  await user.click(screen.getByRole("tab", { name: /Khác/ }));
   const stepSkills = within(screen.getByRole("region", { name: "Kỹ năng của bước 1" }));
   expect(stepSkills.getByText(/Đang dùng kỹ năng của bài: Nhập liệu, Công thức cơ bản/)).toBeInTheDocument();
   await user.click(stepSkills.getByRole("checkbox", { name: "Hàm toán học và thống kê" }));
 
+  await user.click(diagram.getByRole("button", { name: /Cả bài/ }));
+  await user.click(screen.getByRole("tab", { name: /Màn hình hoàn thành/ }));
   const completion = within(screen.getByRole("region", { name: "Màn hình hoàn thành" }));
+  const firstCriterion = completion.getByRole("button", { name: /^Tính Tổng tiền bằng hàm SUM/ });
+  if (firstCriterion.getAttribute("aria-expanded") !== "true") await user.click(firstCriterion);
   expect(completion.getByLabelText("Tiêu chí 1")).toHaveValue("Tính Tổng tiền bằng hàm SUM");
   await user.click(completion.getByRole("button", { name: "+ Thêm tiêu chí" }));
-  const fourth = within(completion.getAllByRole("listitem").at(-1) as HTMLElement);
+  const fourth = within(completion.getByRole("group", { name: "Các bước của tiêu chí 4" }));
   await user.click(fourth.getByRole("checkbox", { name: "3. Dòng TỔNG CỘNG" }));
   await user.click(fourth.getByRole("checkbox", { name: /^1\. Tổng tiền/ }));
   await saveNow(server, user);
   expect(await completion.findByText("Chưa nhập nội dung tiêu chí hoàn thành.")).toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: /1 lỗi cần sửa/ }));
   expect(
     within(screen.getByRole("region", { name: "Chỗ cần sửa để lưu thành bản kịch bản" })).getByRole(
       "button",
-      {
-        name: "Mở phần Màn hình hoàn thành",
-      },
+      { name: "Đến chỗ sửa" },
     ),
   ).toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: "Đóng danh sách lỗi" }));
 
   await user.type(completion.getByLabelText("Tiêu chí 4"), "Không gõ tay kết quả");
   await saveNow(server, user);
@@ -1263,14 +1334,15 @@ test("kiểm trên đề và đáp án: lưu ngay rồi kiểm, kết quả theo
     return report;
   });
   renderApp(COMPOSE);
-  await canvas();
+  const diagram = await canvas();
   const user = userEvent.setup();
 
-  // Có thay đổi chưa lưu: bấm kiểm thì lưu trước, kiểm đúng lần lưu đó
+  // Có thay đổi chưa lưu: bấm Kiểm tra thì lưu trước, kiểm đúng lần lưu đó và mở khu vực Chấm thử
+  await user.click(diagram.getByRole("button", { name: /Cả bài/ }));
   await user.click(
     within(screen.getByRole("region", { name: "Tổng quan bài" })).getByRole("checkbox", { name: "Lọc" }),
   );
-  await user.click(screen.getByRole("button", { name: "Kiểm trên đề và đáp án" }));
+  await user.click(screen.getByRole("button", { name: "Kiểm tra" }));
   const panel = within(await screen.findByRole("region", { name: "Kết quả kiểm trên đề và đáp án" }));
   expect(server.saves).toBe(1);
   expect(api.callsTo("POST", `/exercises/${EXERCISE_ID}/script-draft/self-check`)).toHaveLength(1);
@@ -1287,20 +1359,28 @@ test("kiểm trên đề và đáp án: lưu ngay rồi kiểm, kết quả theo
     "◎ Cần kiểm trên Excel Bước 2 “Sao chép công thức xuống các ngày còn lại” · Đã chọn đúng vùng",
   ]);
 
+  // Mở khối từ danh sách: bước 1, thẻ khối Kiểm chứng mang kết quả tự kiểm của nó
+  await user.click(within(rows[1] as HTMLElement).getByRole("button", { name: "Đến chỗ sửa" }));
+  const detail = within(screen.getByRole("region", { name: "Nội dung bước 1" }));
+  expect(detail.getByText("Tự kiểm: 1 Không đủ dữ liệu · 1 Đạt")).toBeInTheDocument();
+
   // Điều kiện toàn bài: kết quả ngay trên thẻ của điều kiện
+  await user.click(diagram.getByRole("button", { name: /Cả bài/ }));
+  await user.click(screen.getByRole("tab", { name: /Điều kiện toàn bài/ }));
   const globals = within(screen.getByRole("region", { name: "Điều kiện toàn bài" }));
   expect(globals.getByText(/không đạt trên file đề \(changed\)/)).toBeInTheDocument();
 
-  // Mở khối từ danh sách: bước 1, thẻ khối Kiểm chứng mang kết quả tự kiểm của nó
-  await user.click(within(rows[1] as HTMLElement).getByRole("button", { name: "Mở khối" }));
-  const detail = within(screen.getByRole("region", { name: /^Sơ đồ nội dung bước 1/ }));
-  expect(detail.getByText("Tự kiểm: 1 Không đủ dữ liệu · 1 Đạt")).toBeInTheDocument();
-
   // Sửa sau lần kiểm: kết quả đánh dấu đã cũ; lưu vẫn chạy bình thường
+  await user.click(screen.getByRole("tab", { name: /Tổng quan/ }));
   await user.click(
     within(screen.getByRole("region", { name: "Tổng quan bài" })).getByRole("checkbox", { name: "Lọc" }),
   );
-  expect(panel.getByText(/đã sửa sau lần kiểm này/)).toBeInTheDocument();
+  await user.click(diagram.getByRole("button", { name: /Chấm thử/ }));
+  expect(
+    within(screen.getByRole("region", { name: "Kết quả kiểm trên đề và đáp án" })).getByText(
+      /đã sửa sau lần kiểm này/,
+    ),
+  ).toBeInTheDocument();
   await saveNow(server, user);
   expect(server.saves).toBe(2);
 });
@@ -1319,7 +1399,7 @@ test("kiểm trên đề và đáp án khi bản đang soạn còn lỗi biên d
   });
   renderApp(COMPOSE);
   await canvas();
-  await userEvent.setup().click(screen.getByRole("button", { name: "Kiểm trên đề và đáp án" }));
+  await userEvent.setup().click(screen.getByRole("button", { name: "Kiểm tra" }));
   const panel = within(await screen.findByRole("region", { name: "Kết quả kiểm trên đề và đáp án" }));
   expect(panel.getByRole("alert")).toHaveTextContent("còn 1 lỗi nên chưa kiểm được trên file");
 });
@@ -1372,8 +1452,10 @@ test("chấm thử file bài làm theo bản đang soạn: bước đang làm, m
     };
   });
   renderApp(COMPOSE);
-  await canvas();
+  const diagram = await canvas();
   const user = userEvent.setup();
+  await user.click(diagram.getByRole("button", { name: /Chấm thử/ }));
+  await user.click(screen.getByRole("tab", { name: /Chấm thử file bài làm/ }));
   const panel = within(screen.getByRole("region", { name: "Chấm thử file bài làm" }));
   expect(panel.getByRole("button", { name: "Chấm thử" })).toBeDisabled();
   await user.upload(
@@ -1394,8 +1476,8 @@ test("chấm thử file bài làm theo bản đang soạn: bước đang làm, m
   // Điều kiện đã đạt không liệt kê
   expect(first.queryByText(/Dùng hàm/)).not.toBeInTheDocument();
 
-  await user.click(first.getByRole("button", { name: "Mở khối" }));
-  expect(screen.getByRole("region", { name: /^Sơ đồ nội dung bước 1/ })).toBeInTheDocument();
+  await user.click(first.getByRole("button", { name: "Đến chỗ sửa" }));
+  expect(screen.getByRole("region", { name: "Nội dung bước 1" })).toBeInTheDocument();
 });
 
 test("trang phiên bản: các lần chạy thử trên Excel và khối nào đã kiểm trên Excel", async () => {
@@ -1445,6 +1527,9 @@ test("trang phiên bản: các lần chạy thử trên Excel và khối nào đ
     ]),
   ]);
   renderApp(`/scripts/${VERSION_ID}`);
+  const diagram = await canvas();
+  const user = userEvent.setup();
+  await user.click(diagram.getByRole("button", { name: /Chạy thử/ }));
   const panel = within(await screen.findByRole("region", { name: "Chạy thử trên Excel" }));
   expect(await panel.findByText(/Đã đạt trên Excel/)).toHaveTextContent(
     "Đã đạt trên Excel: 4/12 điều kiện qua 2 lần chạy thử.",
@@ -1453,15 +1538,14 @@ test("trang phiên bản: các lần chạy thử trên Excel và khối nào đ
   expect(runs[0]).toHaveTextContent("70 phút · Excel 16.0.20326, giao diện tiếng Anh · qua 1/3 bước");
   expect(runs[1]).toHaveTextContent("qua 0/1 bước");
 
-  const diagram = await canvas();
-  await userEvent.setup().click(diagram.getByRole("button", { name: /^1\. Tổng tiền/ }));
+  await user.click(diagram.getByRole("button", { name: /^1\. Tổng tiền/ }));
   // Đạt ở lần sau thì tính đã kiểm, dù lần trước chưa đạt
   expect(
-    within(screen.getByRole("region", { name: /^Sơ đồ nội dung bước 1/ })).getByText("Trên Excel: 3 Đạt"),
+    within(screen.getByRole("region", { name: "Nội dung bước 1" })).getByText("Trên Excel: 3 Đạt"),
   ).toBeInTheDocument();
-  await userEvent.setup().click(diagram.getByRole("button", { name: /^2\. Sao chép/ }));
+  await user.click(diagram.getByRole("button", { name: /^2\. Sao chép/ }));
   expect(
-    within(screen.getByRole("region", { name: /^Sơ đồ nội dung bước 2/ })).getByText(
+    within(screen.getByRole("region", { name: "Nội dung bước 2" })).getByText(
       "Trên Excel: 1 Chưa đạt · 1 Đạt",
     ),
   ).toBeInTheDocument();
@@ -1499,7 +1583,8 @@ test("lưu bước đang chọn thành mẫu: chỉ bước đó và nguồn bư
   const diagram = await canvas();
   const user = userEvent.setup();
   await openStep(diagram, /^1\. Tổng tiền/, 1);
-  await user.click(screen.getByRole("button", { name: "Lưu thành mẫu" }));
+  const more = await openMoreMenu(user);
+  await user.click(more.getByRole("menuitem", { name: "Lưu thành mẫu" }));
   const dialog = screen.getByRole("dialog", { name: "Lưu thành mẫu" });
   expect(within(dialog).getByLabelText("Tên mẫu")).toHaveValue("Tổng tiền ngày đầu tiên");
   await user.click(within(dialog).getByRole("button", { name: "Lưu mẫu" }));
@@ -1530,7 +1615,8 @@ test("dùng mẫu bước: chèn bản sao vào cuối nhóm với mã mới, m�
   renderApp(COMPOSE);
   await canvas();
   const user = userEvent.setup();
-  await user.click(screen.getByRole("button", { name: "Dùng mẫu" }));
+  const addMenu = await openAddStepMenu(user);
+  await user.click(addMenu.getByRole("menuitem", { name: /Dùng mẫu/ }));
   const dialog = screen.getByRole("dialog", { name: "Dùng mẫu" });
   expect(await within(dialog).findByText("Dòng tổng cộng")).toBeInTheDocument();
   expect(dialog).toHaveTextContent("1 bước · Giảng Viên B");
@@ -1554,7 +1640,8 @@ test("dùng mẫu cả bài khi đã có bước: hỏi lại, đồng ý thì b
   renderApp(COMPOSE);
   await canvas();
   const user = userEvent.setup();
-  await user.click(screen.getByRole("button", { name: "Dùng mẫu" }));
+  const addMenu = await openAddStepMenu(user);
+  await user.click(addMenu.getByRole("menuitem", { name: /Dùng mẫu/ }));
   await user.click(await screen.findByRole("button", { name: "Dùng mẫu Khung bài SUM" }));
   const confirm = await screen.findByRole("dialog", { name: "Thay bản đang soạn bằng mẫu?" });
   await user.click(within(confirm).getByRole("button", { name: "Thay bằng mẫu" }));
@@ -1634,7 +1721,7 @@ test("nhập JSON của bài khác lệch trang tính: báo đúng từng chỗ,
   const user = userEvent.setup();
   const source = draftDoc();
   await user.upload(
-    screen.getByLabelText("File JSON tài liệu soạn"),
+    screen.getByLabelText("Tệp kịch bản"),
     new File([JSON.stringify(source)], "bai-a.json", { type: "application/json" }),
   );
   const dialog = within(await screen.findByRole("dialog", { name: "Rà trước khi đưa vào bài này" }));
@@ -1688,7 +1775,7 @@ test("nhập file không phải tài liệu soạn thì báo lỗi, không mở 
   await canvas();
   const user = userEvent.setup();
   await user.upload(
-    screen.getByLabelText("File JSON tài liệu soạn"),
+    screen.getByLabelText("Tệp kịch bản"),
     new File([JSON.stringify(b22)], "kich-ban.json", { type: "application/json" }),
   );
   expect(await screen.findByRole("alert")).toHaveTextContent(
@@ -1705,13 +1792,16 @@ test("xuất JSON bản đang soạn và bản đã lưu", async () => {
   const view = renderApp(COMPOSE);
   await canvas();
   const user = userEvent.setup();
-  await user.click(screen.getByRole("button", { name: "Xuất JSON" }));
+  let more = await openMoreMenu(user);
+  await user.click(more.getByRole("menuitem", { name: "Xuất tệp kịch bản" }));
   expect((click.mock.contexts[0] as HTMLAnchorElement).download).toBe("b22-ham-tinh-tong-tai-lieu-soan.json");
   expect(JSON.parse(await saved.mock.calls[0]![0].text())).toEqual(draftDoc());
   view.unmount();
 
   renderApp(`/scripts/${VERSION_ID}`);
-  await user.click(await screen.findByRole("button", { name: "Xuất JSON" }));
+  await canvas();
+  more = await openMoreMenu(user);
+  await user.click(more.getByRole("menuitem", { name: "Xuất tệp kịch bản" }));
   expect((click.mock.contexts[1] as HTMLAnchorElement).download).toBe(
     "b22-ham-tinh-tong-ban-1-tai-lieu-soan.json",
   );
@@ -1732,8 +1822,10 @@ test("sao chép phiên bản sang bài khác: chọn bài, trang soạn của b�
   );
   api.on("GET", "/exercises/:id/script-draft", () => json(null));
   const { router } = renderApp(`/scripts/${VERSION_ID}`);
+  await canvas();
   const user = userEvent.setup();
-  await user.click(await screen.findByRole("button", { name: "Sao chép sang bài khác" }));
+  const more = await openMoreMenu(user);
+  await user.click(more.getByRole("menuitem", { name: "Sao chép sang bài khác" }));
   const picker = within(screen.getByRole("dialog", { name: "Sao chép sang bài khác" }));
   expect(await picker.findByText("Bài B")).toBeInTheDocument();
   expect(picker.queryByText(exercise().title)).not.toBeInTheDocument();
@@ -1796,7 +1888,8 @@ test("gợi ý từ đề/đáp án: bỏ chọn bước không cần, thêm ph�
   renderApp(COMPOSE);
   await canvas();
   const user = userEvent.setup();
-  await user.click(screen.getByRole("button", { name: "Gợi ý từ đề/đáp án" }));
+  const addMenu = await openAddStepMenu(user);
+  await user.click(addMenu.getByRole("menuitem", { name: /Gợi ý từ đề\/đáp án/ }));
   const dialog = within(screen.getByRole("dialog", { name: "Gợi ý bước từ đề và đáp án" }));
   const list = within(await dialog.findByRole("list", { name: "Bước gợi ý" }));
   expect(list.getAllByRole("checkbox")).toHaveLength(3);
@@ -1872,7 +1965,8 @@ test("soạn bằng AI: nút cạnh Soạn thủ công, bản trống thì AI so
   await user.click(screen.getByRole("button", { name: "Đóng" }));
   expect(screen.queryByText(/đã soạn 2 bước/)).not.toBeInTheDocument();
   api.on("GET", "/exercises/:id/step-suggestions", { total_changes: 0, steps: [], skipped: [] });
-  await user.click(screen.getByRole("button", { name: "Gợi ý từ đề/đáp án" }));
+  const addMenu = await openAddStepMenu(user);
+  await user.click(addMenu.getByRole("menuitem", { name: /Gợi ý từ đề\/đáp án/ }));
   const dialog = within(screen.getByRole("dialog", { name: "Gợi ý bước từ đề và đáp án" }));
   await dialog.findByText(/không khác nhau/);
   expect(dialog.queryByRole("button", { name: /AI/ })).not.toBeInTheDocument();
@@ -1922,8 +2016,464 @@ test("đề và đáp án giống nhau thì không có gì để thêm", async (
   api.on("GET", "/exercises/:id/step-suggestions", { total_changes: 0, steps: [], skipped: [] });
   renderApp(COMPOSE);
   await canvas();
-  await userEvent.setup().click(screen.getByRole("button", { name: "Gợi ý từ đề/đáp án" }));
+  const user = userEvent.setup();
+  const addMenu = await openAddStepMenu(user);
+  await user.click(addMenu.getByRole("menuitem", { name: /Gợi ý từ đề\/đáp án/ }));
   const dialog = within(screen.getByRole("dialog", { name: "Gợi ý bước từ đề và đáp án" }));
   expect(await dialog.findByText(/không khác nhau/)).toBeInTheDocument();
   expect(dialog.getByRole("button", { name: "Thêm 0 bước" })).toBeDisabled();
+});
+
+// ------------------------------------------------------------ khung 3 cột & giữ state (GĐ2)
+
+test("Đến chỗ sửa mở đúng thẻ Gợi ý, Phản hồi khi sai và Cả bài rồi đặt con trỏ vào ô lỗi", async () => {
+  const issues: AuthoringIssue[] = [
+    {
+      level: "error",
+      code: "field_missing",
+      path: "/groups/0/steps/0/hints/1/text",
+      message: "Thiếu lời gợi ý cấp 1.",
+    },
+    {
+      level: "error",
+      code: "field_missing",
+      path: "/global_checks/0/range",
+      message: "Vùng điều kiện toàn bài trống.",
+    },
+  ];
+  setup({ issues });
+  renderApp(COMPOSE);
+  await canvas();
+  const user = userEvent.setup();
+
+  await user.click(screen.getByRole("button", { name: /2 lỗi cần sửa/ }));
+  const problems = within(screen.getByRole("region", { name: "Chỗ cần sửa để lưu thành bản kịch bản" }));
+  const buttons = problems.getAllByRole("button", { name: "Đến chỗ sửa" });
+  await user.click(buttons[0]!);
+  expect(screen.getByRole("tab", { name: /Gợi ý/ })).toHaveAttribute("aria-selected", "true");
+  await waitFor(() => expect(screen.getByLabelText("Lời gợi ý cấp 1")).toHaveFocus());
+
+  await user.click(screen.getByRole("button", { name: /2 lỗi cần sửa/ }));
+  const problemsAgain = within(screen.getByRole("region", { name: "Chỗ cần sửa để lưu thành bản kịch bản" }));
+  await user.click(problemsAgain.getAllByRole("button", { name: "Đến chỗ sửa" })[1]!);
+  expect(screen.getByRole("tab", { name: /Điều kiện toàn bài/ })).toHaveAttribute("aria-selected", "true");
+  await waitFor(() => expect(screen.getByLabelText("Vùng của điều kiện 1")).toHaveFocus());
+});
+
+test("đổi thẻ và đổi khối không làm mất chữ đang gõ trong ô tìm Hàm và file Chấm thử", async () => {
+  setup();
+  renderApp(COMPOSE);
+  const diagram = await canvas();
+  const user = userEvent.setup();
+
+  const detail = await openStep(diagram, /^1\. Tổng tiền/, 1);
+  await user.click(detail.getByRole("button", { name: "Thêm khối" }));
+  const dialog = within(screen.getByRole("dialog", { name: "Thêm khối mới vào Bước 1" }));
+  await user.click(dialog.getByRole("radio", { name: /Nhập công thức/ }));
+  await user.click(dialog.getByRole("button", { name: "Thêm khối" }));
+
+  const config = within(screen.getByRole("region", { name: "Cấu hình khối bước 1" }));
+  await user.type(config.getByLabelText("Hàm"), "VLOO");
+
+  // Đổi sang khối khác rồi quay lại khối Nhập công thức: chữ "VLOO" vẫn còn
+  await user.click(detail.getByRole("button", { name: /^1\. Lời nhắn cho học viên:/ }));
+  await user.click(detail.getByRole("button", { name: /^6\. Nhập công thức:/ }));
+  expect(
+    within(screen.getByRole("region", { name: "Cấu hình khối bước 1" })).getByLabelText("Hàm"),
+  ).toHaveValue("VLOO");
+
+  // Đổi sang thẻ Gợi ý rồi quay lại Nội dung: chữ "VLOO" vẫn còn
+  await user.click(screen.getByRole("tab", { name: /Gợi ý/ }));
+  await user.click(screen.getByRole("tab", { name: /Nội dung/ }));
+  expect(
+    within(screen.getByRole("region", { name: "Cấu hình khối bước 1" })).getByLabelText("Hàm"),
+  ).toHaveValue("VLOO");
+});
+
+test("trang chỉ xem hiện đủ 4 thẻ bước + Cả bài chỉ đọc, và đổi nút chính theo lần chạy thử", async () => {
+  const { api } = setup();
+  const view = renderApp(`/scripts/${VERSION_ID}`);
+  const diagram = await canvas();
+  const user = userEvent.setup();
+
+  // Chưa chạy thử: Chạy thử trên Desktop là nút chính, Gửi duyệt là nút phụ cạnh bên
+  expect(screen.getByRole("button", { name: "Chạy thử trên Desktop" })).toHaveClass("btn--primary");
+  expect(screen.getByRole("button", { name: "Gửi duyệt" })).not.toHaveClass("btn--primary");
+  expect(screen.getByText("Học viên chưa thấy bài này")).toBeInTheDocument();
+
+  // Đủ 4 thẻ của bước ở chế độ chỉ đọc và không có nút thêm/xóa
+  await user.click(screen.getByRole("tab", { name: /Gợi ý/ }));
+  const level1Trigger = screen.getByRole("button", { name: /^Cấp 1 ·/ });
+  if (level1Trigger.getAttribute("aria-expanded") !== "true") await user.click(level1Trigger);
+  expect(screen.getByLabelText("Lời gợi ý cấp 1")).toBeDisabled();
+  await user.click(screen.getByRole("tab", { name: /Phản hồi khi sai/ }));
+  expect(
+    screen.getByRole("region", { name: "Phản hồi khi học viên làm sai của bước 1" }),
+  ).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "+ Viết phản hồi cho lỗi khác" })).not.toBeInTheDocument();
+  await user.click(screen.getByRole("tab", { name: /Khác/ }));
+  expect(screen.getByRole("region", { name: "Kỹ năng của bước 1" })).toBeInTheDocument();
+
+  // Mục Cả bài ở chế độ chỉ đọc: mọi nút thêm/xóa đều ẩn
+  await user.click(diagram.getByRole("button", { name: /Cả bài/ }));
+  expect(screen.getByLabelText("Tên bài")).toBeDisabled();
+  await user.click(screen.getByRole("tab", { name: /Điều kiện toàn bài/ }));
+  expect(screen.queryByRole("button", { name: /Xóa điều kiện toàn bài/ })).not.toBeInTheDocument();
+  await user.click(screen.getByRole("tab", { name: /Nguồn trích dẫn/ }));
+  expect(screen.queryByRole("button", { name: "+ Nguồn nhập tay" })).not.toBeInTheDocument();
+  await user.click(screen.getByRole("tab", { name: /Màn hình hoàn thành/ }));
+  expect(screen.queryByRole("button", { name: "+ Thêm tiêu chí" })).not.toBeInTheDocument();
+  view.unmount();
+
+  // Đã có 1 lần chạy thử: Gửi duyệt chuyển thành nút chính, Chạy thử thành nút phụ
+  api.on("GET", "/scripts/:id/preview-runs", [
+    {
+      id: "r1",
+      version_id: VERSION_ID,
+      user_id: null,
+      started_at: "2026-12-02T01:00:00Z",
+      finished_at: "2026-12-02T01:10:00Z",
+      excel_build: "16.0.20326",
+      ui_language: "en-US",
+      results: { finished: true, steps: [], global_checks: [] },
+    },
+  ]);
+  renderApp(`/scripts/${VERSION_ID}`);
+  await canvas();
+  await waitFor(() => expect(screen.getByRole("button", { name: "Gửi duyệt" })).toHaveClass("btn--primary"));
+  expect(screen.getByRole("button", { name: "Chạy thử trên Desktop" })).not.toHaveClass("btn--primary");
+});
+
+test("Soạn bằng AI trong menu Thêm bước chỉ hiện khi /ai/status bật, lỗi gọi API thì ẩn và không báo lỗi", async () => {
+  const { api } = setup();
+  // Chưa khai báo /ai/status (trả 404): không có mục Soạn bằng AI và không hiện thông báo lỗi
+  const view = renderApp(COMPOSE);
+  await canvas();
+  const user = userEvent.setup();
+  let menu = await openAddStepMenu(user);
+  expect(menu.queryByRole("menuitem", { name: /Soạn bằng AI/ })).not.toBeInTheDocument();
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  view.unmount();
+
+  // Khi máy chủ có cấu hình AI: hiện mục Soạn bằng AI trong menu Thêm bước
+  api.on("GET", "/ai/status", { available: true, model: "mo-hinh-thu" });
+  renderApp(COMPOSE);
+  await canvas();
+  menu = await openAddStepMenu(user);
+  expect(await menu.findByRole("menuitem", { name: /Soạn bằng AI/ })).toBeInTheDocument();
+});
+
+// ------------------------------------------------ form khối 1 cột, nâng cao, Accordion (GĐ3)
+
+test("Đến chỗ sửa mở Tùy chọn nâng cao đang đóng và focus đúng ô lỗi bên trong", async () => {
+  const doc = draftDoc();
+  const firstNotice = doc.groups[0]?.steps[0]?.blocks[0] as { id: string; anchor?: { range: string } };
+  firstNotice.anchor = { range: "ZZ" };
+  const issues: AuthoringIssue[] = [
+    {
+      level: "error",
+      code: "range_invalid",
+      path: "/groups/0/steps/0/blocks/0/anchor",
+      message: "Vị trí thông báo không hợp lệ.",
+      block_id: firstNotice.id,
+    },
+  ];
+  setup({ draft: doc, issues });
+  renderApp(COMPOSE);
+  await canvas();
+  const user = userEvent.setup();
+
+  const config = within(screen.getByRole("region", { name: "Cấu hình khối bước 1" }));
+  const advancedToggle = config.getByRole("button", { name: /Tùy chọn nâng cao/ });
+  // Có lỗi bên trong nên Tùy chọn nâng cao tự mở sẵn
+  expect(advancedToggle).toHaveAttribute("aria-expanded", "true");
+  // Giảng viên tự đóng Tùy chọn nâng cao lại (không mất dữ liệu đã nhập)
+  await user.click(advancedToggle);
+  expect(advancedToggle).toHaveAttribute("aria-expanded", "false");
+  expect(config.getByLabelText("Vị trí thông báo")).toHaveValue("ZZ");
+
+  // Bấm "Đến chỗ sửa" từ danh sách lỗi: tự mở lại Tùy chọn nâng cao và focus vào ô Vị trí thông báo
+  await user.click(screen.getByRole("button", { name: /1 lỗi cần sửa/ }));
+  const problems = within(screen.getByRole("region", { name: "Chỗ cần sửa để lưu thành bản kịch bản" }));
+  await user.click(problems.getByRole("button", { name: "Đến chỗ sửa" }));
+  expect(advancedToggle).toHaveAttribute("aria-expanded", "true");
+  await waitFor(() => expect(config.getByLabelText("Vị trí thông báo")).toHaveFocus());
+});
+
+test("Đến chỗ sửa mở dòng Accordion tiêu chí đang đóng của Kiểm chứng và focus ô lỗi bên trong", async () => {
+  const doc = draftDoc();
+  const verifyBlock = doc.groups[0]?.steps[0]?.blocks[4] as {
+    id: string;
+    criteria: Record<string, unknown>[];
+  };
+  verifyBlock.criteria.push({ type: "formula_uses_function", range: "F9", functions: [] });
+  const issues: AuthoringIssue[] = [
+    {
+      level: "error",
+      code: "field_missing",
+      path: "/groups/0/steps/0/blocks/4/criteria/3/functions",
+      message: "Chưa nhập hàm cần kiểm tra.",
+      block_id: verifyBlock.id,
+    },
+  ];
+  setup({ draft: doc, issues });
+  renderApp(COMPOSE);
+  await canvas();
+  const user = userEvent.setup();
+
+  // Đang đứng ở khối 1; bấm Đến chỗ sửa sẽ nhảy sang khối Kiểm chứng, mở đúng dòng Accordion bị lỗi và focus ô nhập
+  await user.click(screen.getByRole("button", { name: /1 lỗi cần sửa/ }));
+  const problems = within(screen.getByRole("region", { name: "Chỗ cần sửa để lưu thành bản kịch bản" }));
+  await user.click(problems.getByRole("button", { name: "Đến chỗ sửa" }));
+
+  const config = within(screen.getByRole("region", { name: "Cấu hình khối bước 1" }));
+  const badAccordion = config.getByRole("button", { name: /^Ô F9 dùng hàm yêu cầu/ });
+  expect(badAccordion).toHaveAttribute("aria-expanded", "true");
+  // Khối có hai tiêu chí cùng loại: ô được focus phải thuộc đúng dòng bị lỗi
+  const badPanel = document.getElementById(badAccordion.getAttribute("aria-controls") ?? "");
+  if (!badPanel) throw new Error("không thấy phần nội dung của dòng tiêu chí bị lỗi");
+  const fnInput = within(badPanel).getByLabelText("Các hàm (cách nhau dấu phẩy)");
+  await waitFor(() => expect(fnInput).toHaveFocus());
+
+  // Đóng dòng Accordion rồi bấm Đến chỗ sửa lại: phải tự mở lại và focus tiếp
+  await user.click(badAccordion);
+  expect(badAccordion).toHaveAttribute("aria-expanded", "false");
+  await user.click(screen.getByRole("button", { name: /1 lỗi cần sửa/ }));
+  const problemsAgain = within(screen.getByRole("region", { name: "Chỗ cần sửa để lưu thành bản kịch bản" }));
+  await user.click(problemsAgain.getByRole("button", { name: "Đến chỗ sửa" }));
+  expect(badAccordion).toHaveAttribute("aria-expanded", "true");
+  await waitFor(() => expect(fnInput).toHaveFocus());
+});
+
+test("đóng mở Tùy chọn nâng cao không làm mất dữ liệu và bấm Chọn trên bảng tự mở ngăn kéo rộng", async () => {
+  const { api } = setup();
+  api.on("GET", "/exercises/:id/sheet-preview", {
+    sheet: "Bài 01",
+    sheet_names: ["Bài 01", "Bài 02"],
+    range: "A1:F10",
+    rows: 10,
+    cols: 6,
+    truncated: false,
+    cells: [{ address: "F9", text: "100", bold: false, italic: false, number: true, wrap: false }],
+    merged: [],
+    col_widths: {},
+    row_heights: {},
+    hidden_rows: [],
+    hidden_cols: [],
+  });
+  renderApp(COMPOSE);
+  const diagram = await canvas();
+  const user = userEvent.setup();
+
+  const detail = await openStep(diagram, /^1\. Tổng tiền/, 1);
+  await user.click(detail.getByRole("button", { name: /^2\. Chọn vùng/ }));
+  const config = within(screen.getByRole("region", { name: "Cấu hình khối bước 1" }));
+
+  // Mở Tùy chọn nâng cao, nhập tên gọi gợi nhớ, đóng lại rồi mở lại: dữ liệu vẫn nguyên
+  const advanced = config.getByRole("button", { name: /Tùy chọn nâng cao/ });
+  if (advanced.getAttribute("aria-expanded") !== "true") await user.click(advanced);
+  const labelInput = config.getByLabelText("Tên gọi gợi nhớ");
+  await user.clear(labelInput);
+  await user.type(labelInput, "Ô kết quả ngày đầu");
+  await user.click(advanced);
+  expect(advanced).toHaveAttribute("aria-expanded", "false");
+  await user.click(advanced);
+  expect(config.getByLabelText("Tên gọi gợi nhớ")).toHaveValue("Ô kết quả ngày đầu");
+
+  // Bấm "Chọn trên bảng": tự mở ngăn kéo rộng với lưới Excel hiện ngay
+  await user.click(config.getByRole("button", { name: "Chọn trên bảng" }));
+  const wideDrawer = within(screen.getByRole("dialog", { name: "Khối đang chọn" }));
+  expect(await wideDrawer.findByRole("table", { name: /Lưới Bài 01 · đề/ })).toBeInTheDocument();
+});
+
+// ------------------------------------------------ Gợi ý, Phản hồi, Cả bài, Chấm thử, khối mới (GĐ4)
+
+test("khối mới thêm chưa tô đỏ ngay: hiện Cần điền, chỉ tô đỏ ô vừa rời hoặc khi bấm Kiểm tra", async () => {
+  const { api } = setup();
+  api.on("POST", "/exercises/:id/script-draft/self-check", {
+    compiled: true,
+    issues: [],
+    results: [],
+    findings: [],
+    diff_coverage: null,
+    counts: { passed: 0, failed: 0, needs_excel: 0, no_data: 0 },
+  });
+  renderApp(COMPOSE);
+  const diagram = await canvas();
+  const user = userEvent.setup();
+
+  const detail = await openStep(diagram, /^1\. Tổng tiền/, 1);
+  await user.click(detail.getByRole("button", { name: "Thêm khối" }));
+  const addDialog = within(screen.getByRole("dialog", { name: "Thêm khối mới vào Bước 1" }));
+  await user.click(addDialog.getByRole("radio", { name: /Câu hỏi trả lời trên Desktop/ }));
+  await user.click(addDialog.getByRole("button", { name: "Thêm khối" }));
+
+  const config = within(screen.getByRole("region", { name: "Cấu hình khối bước 1" }));
+  const promptInput = config.getByLabelText("Câu hỏi");
+  const answerInput = config.getByLabelText("Câu trả lời đúng");
+  // Khối mới chưa đụng tới: không tô đỏ, có nhãn nhỏ "Cần điền"
+  expect(promptInput).not.toHaveAttribute("aria-invalid", "true");
+  expect(answerInput).not.toHaveAttribute("aria-invalid", "true");
+  expect(config.getAllByText("Cần điền").length).toBeGreaterThanOrEqual(2);
+
+  // Rời ô Câu hỏi khi còn trống: chỉ ô Câu hỏi hiện đỏ, ô Câu trả lời đúng chưa đỏ
+  await user.click(promptInput);
+  await user.tab();
+  expect(promptInput).toHaveAttribute("aria-invalid", "true");
+  expect(answerInput).not.toHaveAttribute("aria-invalid", "true");
+
+  // Bấm Kiểm tra: bỏ trạng thái khối mới, quay lại khối Câu hỏi thì lộ toàn bộ lỗi còn trống
+  await user.click(screen.getByRole("button", { name: "Kiểm tra" }));
+  await screen.findByRole("region", { name: "Kết quả kiểm trên đề và đáp án" });
+  const detailAfter = await openStep(diagram, /^1\. Tổng tiền/, 1);
+  await user.click(detailAfter.getByRole("button", { name: /^6\. Câu hỏi trả lời trên Desktop/ }));
+  const configAfter = within(screen.getByRole("region", { name: "Cấu hình khối bước 1" }));
+  expect(configAfter.getByLabelText("Câu trả lời đúng")).toHaveAttribute("aria-invalid", "true");
+});
+
+test("danh sách khối cột giữa hiện đường dẫn tiếng Việt cho khối Chọn chức năng thay vì mã TabHome", async () => {
+  const doc = draftDoc();
+  doc.groups[0]?.steps[0]?.blocks.push({
+    id: "brib001",
+    kind: "ribbon",
+    control: "Bold",
+    tab: "TabHome",
+    label: "In đậm",
+  });
+  setup({ draft: doc });
+  renderApp(COMPOSE);
+  const diagram = await canvas();
+  const detail = await openStep(diagram, /^1\. Tổng tiền/, 1);
+  expect(detail.getByText("Trang đầu › Phông chữ")).toBeInTheDocument();
+  expect(detail.queryByText(/TabHome · Bold/)).not.toBeInTheDocument();
+});
+
+test("Đến chỗ sửa tự mở mục Accordion đang đóng ở Gợi ý, Phản hồi khi sai, Nguồn trích dẫn và Màn hình hoàn thành", async () => {
+  const doc = draftDoc();
+  const step0 = doc.groups[0]?.steps[0];
+  if (step0) {
+    step0.feedback = [
+      { code: "hardcoded_value", message: "Hãy dùng công thức." },
+      { code: "wrong_value", message: "" },
+    ];
+  }
+  const issues: AuthoringIssue[] = [
+    {
+      level: "error",
+      code: "field_missing",
+      path: "/groups/0/steps/0/hints/4/actions",
+      message: "Thiếu thao tác ở gợi ý cấp 4.",
+    },
+    {
+      level: "error",
+      code: "field_missing",
+      path: "/groups/0/steps/0/feedback/1/message",
+      message: "Chưa nhập lời phản hồi 2.",
+    },
+    {
+      level: "error",
+      code: "field_missing",
+      path: "/references/0/title",
+      message: "Chưa nhập tên nguồn trích dẫn.",
+    },
+    {
+      level: "error",
+      code: "field_missing",
+      path: "/completion/criteria/1/text",
+      message: "Chưa nhập nội dung tiêu chí 2.",
+    },
+  ];
+  setup({ draft: doc, issues });
+  renderApp(COMPOSE);
+  await canvas();
+  const user = userEvent.setup();
+
+  async function jumpTo(index: number) {
+    await user.click(screen.getByRole("button", { name: /4 lỗi cần sửa/ }));
+    const pop = within(screen.getByRole("region", { name: "Chỗ cần sửa để lưu thành bản kịch bản" }));
+    await user.click(pop.getAllByRole("button", { name: "Đến chỗ sửa" })[index]!);
+  }
+
+  // 1. Gợi ý cấp 4 (đang đóng mặc định)
+  await jumpTo(0);
+  expect(screen.getByRole("button", { name: /^Cấp 4 ·/ })).toHaveAttribute("aria-expanded", "true");
+  await waitFor(() => expect(screen.getByLabelText("Lời gợi ý cấp 4")).toHaveFocus());
+
+  // 2. Phản hồi khi sai mục 2 (đang đóng mặc định)
+  await jumpTo(1);
+  expect(screen.getByRole("button", { name: /Giá trị chưa đúng/ })).toHaveAttribute("aria-expanded", "true");
+  await waitFor(() => expect(screen.getByLabelText("Lời phản hồi 2")).toHaveFocus());
+
+  // 3. Nguồn trích dẫn mục 1 (đang đóng mặc định)
+  await jumpTo(2);
+  const refPanel = within(screen.getByRole("region", { name: "Nguồn trích dẫn của bài" }));
+  const refTrigger = refPanel.getByRole("button", { name: /^Yêu cầu của đề/ });
+  expect(refTrigger).toHaveAttribute("aria-expanded", "true");
+  await waitFor(() => expect(refPanel.getByLabelText("Tên nguồn")).toHaveFocus());
+
+  // 4. Màn hình hoàn thành tiêu chí 2 (đang đóng mặc định)
+  await jumpTo(3);
+  const compPanel = within(screen.getByRole("region", { name: "Màn hình hoàn thành" }));
+  const crit2Input = compPanel.getByLabelText("Tiêu chí 2");
+  expect(crit2Input.closest("[hidden]")).toBeNull();
+  await waitFor(() => expect(crit2Input).toHaveFocus());
+});
+
+test("chấm thử đưa bước chưa đạt lên trước bước đã đạt", async () => {
+  const { api } = setup();
+  api.on("POST", "/exercises/:id/script-draft/try-out", () => ({
+    compiled: true,
+    issues: [],
+    report: {
+      current_step_id: "s2_copy_down",
+      global_checks: [],
+      steps: [
+        {
+          step_id: "s1_first_total",
+          title: "Tổng tiền ngày đầu tiên",
+          path: "/groups/0/steps/0",
+          status: "passed",
+          checks: [],
+          feedback: [],
+        },
+        {
+          step_id: "s2_copy_down",
+          title: "Sao chép công thức",
+          path: "/groups/0/steps/1",
+          status: "failed",
+          checks: [
+            {
+              index: 0,
+              type: "formula_consistent",
+              status: "failed",
+              code: "inconsistent_formula",
+              cells: ["F12"],
+              detail: "",
+              path: "/groups/0/steps/1/blocks/2/criteria/0",
+              block_id: "b000008",
+            },
+          ],
+          feedback: [],
+        },
+      ],
+    },
+  }));
+  renderApp(COMPOSE);
+  const diagram = await canvas();
+  const user = userEvent.setup();
+  await user.click(diagram.getByRole("button", { name: /Chấm thử/ }));
+  await user.click(screen.getByRole("tab", { name: /Chấm thử file bài làm/ }));
+  const panel = within(screen.getByRole("region", { name: "Chấm thử file bài làm" }));
+  await user.upload(
+    panel.getByLabelText("File bài làm (.xlsx)"),
+    new File(["xlsx"], "bai-lam.xlsx", {
+      type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    }),
+  );
+  await user.click(panel.getByRole("button", { name: "Chấm thử" }));
+  const list = await panel.findByRole("list", { name: "Kết quả chấm từng bước" });
+  const items = Array.from(list.children);
+  expect(items[0]).toHaveTextContent("Bước 2: Sao chép công thức");
+  expect(items[0]).toHaveTextContent("Công thức không đồng nhất giữa các ô trong vùng");
+  expect(items[1]).toHaveTextContent("Bước 1: Tổng tiền ngày đầu tiên");
 });

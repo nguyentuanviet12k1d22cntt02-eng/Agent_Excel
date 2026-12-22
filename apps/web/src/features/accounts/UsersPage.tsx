@@ -1,27 +1,31 @@
 import { useState } from "react";
 
 import type { Role } from "@/api/types";
+import { EmptyState } from "@/components/EmptyState";
 import { ErrorAlert } from "@/components/ErrorAlert";
 import { Loading } from "@/components/Loading";
 import { PageHeader } from "@/components/PageHeader";
+import { SegmentedControl } from "@/components/SegmentedControl";
 import { ROLE_LABELS } from "@/features/auth/authContext";
 
 import { PAGE_SIZE, useUsers } from "./accountsApi";
 import { ImportUsersDialog } from "./ImportUsersDialog";
 import { UserCreateDialog } from "./UserCreateDialog";
 
-const FILTERS: { role: Role | undefined; label: string }[] = [
-  { role: undefined, label: "Tất cả" },
-  { role: "teacher", label: "Giảng viên" },
-  { role: "student", label: "Học viên" },
-  { role: "admin", label: "Quản trị viên" },
+type RoleFilter = "all" | Role;
+
+const FILTERS: readonly { value: RoleFilter; label: string }[] = [
+  { value: "all", label: "Tất cả" },
+  { value: "teacher", label: "Giảng viên" },
+  { value: "student", label: "Học viên" },
+  { value: "admin", label: "Quản trị viên" },
 ];
 
 export function UsersPage() {
-  const [role, setRole] = useState<Role | undefined>(undefined);
+  const [role, setRole] = useState<RoleFilter>("all");
   const [page, setPage] = useState(1);
   const [dialog, setDialog] = useState<"create" | "import" | null>(null);
-  const users = useUsers(role, page);
+  const users = useUsers(role === "all" ? undefined : role, page);
   const total = users.data?.total ?? 0;
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
 
@@ -42,25 +46,47 @@ export function UsersPage() {
         }
       />
       <div className="toolbar">
-        <div className="segmented" role="group" aria-label="Lọc theo vai trò">
-          {FILTERS.map((f) => (
-            <button
-              key={f.label}
-              type="button"
-              aria-pressed={role === f.role}
-              onClick={() => {
-                setRole(f.role);
-                setPage(1);
-              }}
-            >
-              {f.label}
-            </button>
-          ))}
-        </div>
+        <SegmentedControl
+          label="Lọc theo vai trò"
+          options={FILTERS}
+          value={role}
+          onChange={(next) => {
+            setRole(next);
+            setPage(1);
+          }}
+        />
       </div>
       {users.isPending && <Loading />}
       <ErrorAlert error={users.error} />
-      {users.data && (
+      {users.data && users.data.items.length === 0 && (
+        <EmptyState
+          title="Không có tài khoản nào."
+          description={
+            role === "all"
+              ? "Thêm từng tài khoản hoặc nhập nhanh danh sách học viên từ file CSV."
+              : "Không có tài khoản nào thuộc vai trò đang chọn."
+          }
+          action={
+            role === "all" ? (
+              <button type="button" className="btn" onClick={() => setDialog("import")}>
+                Nhập danh sách từ CSV
+              </button>
+            ) : (
+              <button
+                type="button"
+                className="btn"
+                onClick={() => {
+                  setRole("all");
+                  setPage(1);
+                }}
+              >
+                Xem tất cả vai trò
+              </button>
+            )
+          }
+        />
+      )}
+      {users.data && users.data.items.length > 0 && (
         <div className="table-wrap">
           <table className="table">
             <thead>
@@ -77,16 +103,15 @@ export function UsersPage() {
                   <td>{u.full_name}</td>
                   <td>{u.email}</td>
                   <td>{ROLE_LABELS[u.role]}</td>
-                  <td>{u.is_active === false ? <span className="badge">Đã khóa</span> : "Đang dùng"}</td>
-                </tr>
-              ))}
-              {users.data.items.length === 0 && (
-                <tr>
-                  <td colSpan={4} className="muted">
-                    Không có tài khoản nào.
+                  <td>
+                    {u.is_active === false ? (
+                      <span className="badge">Đã khóa</span>
+                    ) : (
+                      <span className="badge badge--green">Đang dùng</span>
+                    )}
                   </td>
                 </tr>
-              )}
+              ))}
             </tbody>
           </table>
         </div>

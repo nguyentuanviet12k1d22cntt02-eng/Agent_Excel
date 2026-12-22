@@ -32,8 +32,8 @@ export function RunInExcelDialog({
     >
       {dirty && (
         <Alert kind="warning">
-          Đang có thay đổi chưa lưu: ứng dụng chạy bản {version.revision} đã lưu. Bấm Lưu sơ đồ để tạo bản mới
-          rồi mở lại hộp thoại này để chạy thử bản mới.
+          Đang có thay đổi chưa lưu: ứng dụng chạy bản {version.revision} đã lưu. Bấm Lưu thành bản kịch bản
+          để tạo bản mới rồi mở lại hộp thoại này để chạy thử bản mới.
         </Alert>
       )}
       <p>
@@ -49,11 +49,11 @@ export function RunInExcelDialog({
         </li>
         <li>
           Làm bài trong Excel như một học viên. Cửa sổ gia sư hiện thẻ yêu cầu và thông báo của bước (khung
-          tím ở vị trí thông báo), dẫn theo các khối Vùng / Chức năng trên sơ đồ, tự chuyển bước khi làm đúng.
+          tím ở vị trí thông báo), dẫn theo các khối của bước, tự chuyển bước khi làm đúng.
         </li>
         <li>
-          Thử các cờ <strong>Red Flag</strong>: làm đúng tới cờ thì gia sư không dẫn lại các thao tác trước
-          cờ; cờ cuối đạt thì bước hoàn thành ngay; làm sai rồi sửa thì ô sai được khoanh đỏ.
+          Thử các <strong>Điểm kiểm tra</strong>: làm đúng tới điểm đó thì gia sư không dẫn lại các thao tác
+          trước đó; điểm cuối đạt thì bước hoàn thành ngay; làm sai rồi sửa thì ô sai được khoanh đỏ.
         </li>
         <li>
           Bấm <strong>Xin gợi ý</strong> để xem từng cấp; đánh dấu “Khoanh vùng của bước” để luôn thấy vùng

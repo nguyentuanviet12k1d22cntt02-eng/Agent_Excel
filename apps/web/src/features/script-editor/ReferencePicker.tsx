@@ -41,25 +41,25 @@ export function ReferencePicker({
 
   return (
     <fieldset
-      className="reference-picker"
+      className="editor-check-list"
       data-invalid={errors.length > 0 || missing.length > 0 || undefined}
     >
-      <legend className="small">{label}</legend>
+      <legend>{label}</legend>
       {references.map((ref) => (
-        <label key={ref.id} className="reference-picker__item" title={ref.quote}>
+        <label key={ref.id} className="editor-check-item" title={ref.quote}>
           <input
             type="checkbox"
             disabled={readOnly}
             checked={selected.includes(ref.id)}
             onChange={(event) => toggle(ref.id, event.target.checked)}
           />
-          {referenceLabel(ref)}
+          <span>{referenceLabel(ref)}</span>
         </label>
       ))}
       {missing.map((id) => (
-        <label key={id} className="reference-picker__item reference-picker__item--missing">
+        <label key={id} className="editor-check-item editor-check-item--missing">
           <input type="checkbox" disabled={readOnly} checked onChange={() => toggle(id, false)} />
-          Nguồn “{id}” không còn trong bài: bỏ chọn
+          <span>Nguồn “{id}” không còn trong bài: bỏ chọn</span>
         </label>
       ))}
       {errors.map((issue) => (

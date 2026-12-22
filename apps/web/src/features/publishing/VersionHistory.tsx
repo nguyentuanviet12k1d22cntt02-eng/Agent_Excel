@@ -4,8 +4,10 @@ import { Link } from "react-router";
 import { errorMessage } from "@/api/errors";
 import type { Exercise, ScriptVersionSummary } from "@/api/types";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
+import { EmptyState } from "@/components/EmptyState";
 import { ErrorAlert } from "@/components/ErrorAlert";
 import { Loading } from "@/components/Loading";
+import { Menu, type MenuItem } from "@/components/Menu";
 import { ScriptStatusBadge } from "@/components/ScriptStatusBadge";
 import { formatDateTime } from "@/lib/format";
 import { SCRIPT_ORIGIN_LABELS, SCRIPT_STATUS_LABELS } from "@/lib/scriptLabels";
@@ -23,7 +25,7 @@ function baseOf(
   return parent ?? all.find((v) => v.revision === version.revision - 1);
 }
 
-/** Lịch sử revision của bài (FR-W10): ai tạo, ai duyệt, lúc nào, góp ý; mở, so sánh, tải file đề. */
+/** Lịch sử các bản kịch bản của bài (FR-W10): ai tạo, ai duyệt, lúc nào, góp ý; mở, so sánh, tải file đề. */
 export function VersionHistory({ exercise }: { exercise: Exercise }) {
   const versions = useScriptVersions(exercise.id);
   const remove = useDeleteScriptVersion(exercise.id);
@@ -44,9 +46,15 @@ export function VersionHistory({ exercise }: { exercise: Exercise }) {
       </p>
       {versions.isPending && <Loading />}
       <ErrorAlert error={versions.error} />
-      {versions.data?.length === 0 && <p className="muted">Chưa có kịch bản cho bài này.</p>}
+      {versions.data?.length === 0 && (
+        <EmptyState
+          compact
+          title="Chưa có kịch bản cho bài này"
+          description="Bấm “Soạn thủ công” ở góc trên để tạo bản kịch bản đầu tiên."
+        />
+      )}
       {versions.data && versions.data.length > 0 && (
-        <div className="table-wrap">
+        <div className="table-wrap table-wrap--menu">
           <table className="table table--compact">
             <thead>
               <tr>
@@ -62,6 +70,29 @@ export function VersionHistory({ exercise }: { exercise: Exercise }) {
             <tbody>
               {versions.data.map((v) => {
                 const base = baseOf(v, versions.data);
+                const rowMenuItems: MenuItem[] = [
+                  ...(base
+                    ? [
+                        {
+                          id: "compare",
+                          label: `So với bản ${String(base.revision)}`,
+                          onSelect: () => setComparing([base, v]),
+                        } satisfies MenuItem,
+                      ]
+                    : []),
+                  {
+                    id: "delete",
+                    label: `Xóa bản ${String(v.revision)}`,
+                    description: v.status === "published" ? "Không xóa được bản đang phát hành" : undefined,
+                    danger: true,
+                    disabled: v.status === "published",
+                    separatorBefore: base !== undefined,
+                    onSelect: () => {
+                      remove.reset();
+                      setDeleting(v);
+                    },
+                  },
+                ];
                 return (
                   <tr key={v.id}>
                     <td>
@@ -91,35 +122,20 @@ export function VersionHistory({ exercise }: { exercise: Exercise }) {
                       )}
                     </td>
                     <td className="actions">
-                      {base && (
-                        <button
-                          type="button"
-                          className="btn btn--ghost btn--small"
-                          onClick={() => setComparing([base, v])}
-                        >
-                          So với bản {base.revision}
-                        </button>
-                      )}
-                      <Link to={`/scripts/${v.id}`} className="btn btn--small">
-                        Mở
-                      </Link>
-                      <button
-                        type="button"
-                        className="btn btn--danger btn--small"
-                        disabled={v.status === "published"}
-                        title={
-                          v.status === "published"
-                            ? "Không xóa được bản đang phát hành"
-                            : `Xóa bản ${String(v.revision)}`
-                        }
-                        aria-label={`Xóa bản ${String(v.revision)}`}
-                        onClick={() => {
-                          remove.reset();
-                          setDeleting(v);
-                        }}
-                      >
-                        Xóa
-                      </button>
+                      <span className="table__actions-row">
+                        <Link to={`/scripts/${v.id}`} className="btn btn--small">
+                          Mở
+                        </Link>
+                        <Menu
+                          trigger={<span aria-hidden="true">⋯</span>}
+                          triggerLabel={`Thao tác bản ${String(v.revision)}`}
+                          menuLabel={`Thao tác bản ${String(v.revision)}`}
+                          items={rowMenuItems}
+                          variant="ghost"
+                          size="small"
+                          align="right"
+                        />
+                      </span>
                     </td>
                   </tr>
                 );

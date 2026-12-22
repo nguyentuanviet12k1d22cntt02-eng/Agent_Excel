@@ -621,7 +621,7 @@ export function newCriterion(
 /** Lỗi lược đồ của một tiêu chí (rỗng là hợp lệ). */
 export function criterionIssues(criterion: Criterion): { path: string; message: string }[] {
   if (!criterionType(criterion.type))
-    return [{ path: "/type", message: "Loại tiêu chí không hỗ trợ trong Red Flag." }];
+    return [{ path: "/type", message: "Loại tiêu chí không hỗ trợ trong Điểm kiểm tra." }];
   // Số thao tác của "đã làm đủ chuỗi" do bộ biên dịch điền theo vị trí khối, tài liệu soạn không ghi
   const checked =
     criterion.type === "actions_done" && !("through" in criterion) ? { ...criterion, through: 1 } : criterion;

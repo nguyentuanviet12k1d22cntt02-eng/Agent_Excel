@@ -1,6 +1,7 @@
 import { useState, type SubmitEvent } from "react";
-import { Link } from "react-router";
+import { Link, useNavigate } from "react-router";
 
+import { EmptyState } from "@/components/EmptyState";
 import { ErrorAlert } from "@/components/ErrorAlert";
 import { Field } from "@/components/Field";
 import { Loading } from "@/components/Loading";
@@ -15,6 +16,7 @@ function formatDate(iso: string | undefined): string {
 }
 
 export function ClassesPage() {
+  const navigate = useNavigate();
   const user = useCurrentUser();
   const classes = useClasses();
   const [creating, setCreating] = useState(false);
@@ -26,8 +28,8 @@ export function ClassesPage() {
         title="Lớp học"
         subtitle={
           isAdmin
-            ? "Lớp, học viên, nhóm thực nghiệm / đối chứng và bài được giao."
-            : "Các lớp bạn phụ trách: học viên và bài được giao."
+            ? "Quản lý lớp, danh sách học viên, nhóm thực nghiệm / đối chứng và bài được giao."
+            : "Các lớp bạn phụ trách cùng danh sách học viên và bài đã giao."
         }
         actions={
           isAdmin && (
@@ -40,13 +42,21 @@ export function ClassesPage() {
       {classes.isPending && <Loading />}
       <ErrorAlert error={classes.error} />
       {classes.data?.length === 0 && (
-        <div className="card empty">
-          <p>
-            {isAdmin
-              ? "Chưa có lớp nào."
-              : "Bạn chưa phụ trách lớp nào. Liên hệ quản trị viên để được gán lớp."}
-          </p>
-        </div>
+        <EmptyState
+          title={isAdmin ? "Chưa có lớp nào." : "Bạn chưa phụ trách lớp nào."}
+          description={
+            isAdmin
+              ? "Tạo lớp học mới, thêm học viên và giao bài tập cho lớp."
+              : "Liên hệ quản trị viên để được gán lớp phụ trách."
+          }
+          action={
+            isAdmin ? (
+              <button type="button" className="btn" onClick={() => setCreating(true)}>
+                Tạo lớp đầu tiên
+              </button>
+            ) : undefined
+          }
+        />
       )}
       {classes.data && classes.data.length > 0 && (
         <div className="table-wrap">
@@ -61,7 +71,15 @@ export function ClassesPage() {
             </thead>
             <tbody>
               {classes.data.map((c) => (
-                <tr key={c.id}>
+                <tr
+                  key={c.id}
+                  className="table__row--clickable"
+                  onClick={(event) => {
+                    const target = event.target as HTMLElement | null;
+                    if (target?.closest("a, button")) return;
+                    void navigate(`/classes/${c.id}`);
+                  }}
+                >
                   <td>
                     <Link to={`/classes/${c.id}`}>{c.name}</Link>
                   </td>
@@ -155,16 +173,12 @@ function ClassCreateDialog({ onClose }: { onClose: () => void }) {
             </select>
           )}
         </Field>
-        <div className="form-grid">
-          <Field label="Ngày bắt đầu (tùy chọn)">
-            {(p) => (
-              <input {...p} type="date" value={startsOn} onChange={(e) => setStartsOn(e.target.value)} />
-            )}
-          </Field>
-          <Field label="Ngày kết thúc (tùy chọn)">
-            {(p) => <input {...p} type="date" value={endsOn} onChange={(e) => setEndsOn(e.target.value)} />}
-          </Field>
-        </div>
+        <Field label="Ngày bắt đầu (tùy chọn)">
+          {(p) => <input {...p} type="date" value={startsOn} onChange={(e) => setStartsOn(e.target.value)} />}
+        </Field>
+        <Field label="Ngày kết thúc (tùy chọn)">
+          {(p) => <input {...p} type="date" value={endsOn} onChange={(e) => setEndsOn(e.target.value)} />}
+        </Field>
       </form>
     </Modal>
   );

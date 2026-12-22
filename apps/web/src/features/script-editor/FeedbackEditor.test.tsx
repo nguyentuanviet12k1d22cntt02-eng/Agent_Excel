@@ -110,17 +110,18 @@ describe("biểu mẫu phản hồi theo mã", () => {
     const user = userEvent.setup();
     render(<Harness />);
     expect(screen.getByText(/Chưa có phản hồi riêng/)).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "+ Thêm phản hồi" }));
+    await user.click(screen.getByRole("button", { name: "+ Viết phản hồi cho lỗi khác" }));
     await user.type(screen.getByLabelText("Lời phản hồi 1"), "Tiêu đề chưa gộp.");
-    await user.click(screen.getByRole("button", { name: "+ Thêm phản hồi" }));
-    const second = screen.getByLabelText("Mã lỗi của phản hồi 2");
-    // Mã đã có phản hồi không hiện lại ở dòng khác
-    expect(within(second).queryByRole("option", { name: /^not_merged/ })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "+ Viết phản hồi cho lỗi khác" }));
+    const second = screen.getByLabelText("Tình huống lỗi 2");
+    // Tình huống đã có phản hồi không hiện lại ở dòng khác; chọn bằng câu tiếng Việt
+    expect(within(second).queryByRole("option", { name: /Vùng chưa được gộp ô/ })).not.toBeInTheDocument();
     expect(
-      within(second).getByRole("option", { name: /source_modified .*\(điều kiện chung\)/ }),
+      within(second).getByRole("option", { name: /Dữ liệu gốc của đề bị sửa.*\(điều kiện chung\)/ }),
     ).toBeInTheDocument();
     await user.selectOptions(second, "source_modified");
-    await user.selectOptions(screen.getByLabelText("Mức độ của phản hồi 2"), "info");
+    const severityGroup = screen.getByRole("radiogroup", { name: "Mức độ của phản hồi 2" });
+    await user.click(within(severityGroup).getByRole("radio", { name: "Nhắc nhẹ, vẫn cho qua" }));
     await user.type(screen.getByLabelText("Lời phản hồi 2"), "Đừng sửa dữ liệu gốc.");
     expect(latest).toEqual([
       { code: "not_merged", message: "Tiêu đề chưa gộp." },
@@ -133,18 +134,22 @@ describe("biểu mẫu phản hồi theo mã", () => {
   test("hết mã thì không thêm được nữa", async () => {
     const user = userEvent.setup();
     render(<Harness />);
-    for (let i = 0; i < 4; i++) await user.click(screen.getByRole("button", { name: "+ Thêm phản hồi" }));
+    for (let i = 0; i < 4; i++)
+      await user.click(screen.getByRole("button", { name: "+ Viết phản hồi cho lỗi khác" }));
     expect(latest.map((item) => item.code)).toEqual([
       "not_merged",
       "still_merged",
       "source_modified",
       "formula_overwritten",
     ]);
-    expect(screen.getByRole("button", { name: "+ Thêm phản hồi" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "+ Viết phản hồi cho lỗi khác" })).toBeDisabled();
   });
 
-  test("mã không thuộc bước (ví dụ sau khi xóa khối kiểm chứng) báo đỏ ngay trên dòng", () => {
+  test("mã không thuộc bước (ví dụ sau khi xóa khối kiểm chứng) báo đỏ ngay trên dòng", async () => {
+    const user = userEvent.setup();
     render(<Harness initial={[{ code: "wrong_value", message: "Sai giá trị." }]} />);
+    const trigger = screen.getByRole("button", { name: /Tình huống không còn thuộc bước \(wrong_value\)/ });
+    await user.click(trigger);
     expect(screen.getByRole("alert")).toHaveTextContent("Không điều kiện nào của bước trả mã wrong_value");
   });
 });

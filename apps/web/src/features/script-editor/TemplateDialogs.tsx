@@ -225,8 +225,7 @@ export function UseTemplateDialog({
           {templates.data.map((template) => (
             <li key={template.id} className="template-item">
               <div>
-                <strong>{template.title}</strong>{" "}
-                <span className="node-config__badge">{KIND_LABEL[template.kind]}</span>
+                <strong>{template.title}</strong> <span className="badge">{KIND_LABEL[template.kind]}</span>
                 <p className="small muted">
                   {template.step_count} bước · {template.created_by_name ?? "Không rõ người tạo"} ·{" "}
                   {DATE.format(new Date(template.created_at))}

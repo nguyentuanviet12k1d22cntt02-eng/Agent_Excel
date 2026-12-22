@@ -39,35 +39,38 @@ export const FORM_COVERAGE: Record<string, Coverage> = {
   "references[].quote": { form: "Nguồn trích dẫn: Đoạn trích" },
   "global_checks*": { form: "Điều kiện toàn bài (loại đối chiếu với GLOBAL_CHECK_TYPES)" },
   "completion*": { form: "Màn hình hoàn thành: lời chúc, tiêu chí chọn bước theo tên" },
-  "sheet_groups*": { form: "Sơ đồ kịch bản: nhóm trang tính, thứ tự bước trong nhóm" },
+  "sheet_groups*": { form: "Danh sách bước: nhóm trang tính, thứ tự bước trong nhóm" },
 
   // ------------------------------------------------------------ bước
-  steps: { form: "Sơ đồ kịch bản: Thêm bước, đổi thứ tự, xóa bước" },
+  steps: { form: "Danh sách bước: Thêm bước, đổi thứ tự, xóa bước" },
   "steps[].id": { system: "Trình soạn đặt mã bước khi thêm." },
   "steps[].title": { form: "Thêm bước / Sửa bước: Tên bước" },
-  "steps[].task": { form: "Khối Thông báo bước (yêu cầu của bước)", block: "notice" },
-  "steps[].task_anchor*": { form: "Khối Thông báo bước: vị trí hiển thị", block: "notice" },
-  "steps[].notices*": { form: "Khối Thông báo thường: nội dung, vị trí hiển thị", block: "notice" },
+  "steps[].task": { form: "Khối Lời nhắn cho học viên (yêu cầu chính của bước)", block: "notice" },
+  "steps[].task_anchor*": { form: "Khối Lời nhắn cho học viên: vị trí hiển thị", block: "notice" },
+  "steps[].notices*": { form: "Khối Lời nhắn cho học viên: nội dung, vị trí hiển thị", block: "notice" },
   "steps[].skills": { form: "Kỹ năng của bước" },
   "steps[].reference_ids": { form: "Gợi ý 4 cấp: Nguồn trích dẫn của bước" },
   "steps[].targets": { system: "Bộ biên dịch gom vùng mục tiêu từ khối Chọn vùng, công thức, chức năng." },
   "steps[].targets.cells*": { form: "Khối Chọn vùng: vùng, vai trò, tên gọi", block: "range" },
-  "steps[].targets.ui*": { form: "Khối Chọn chức năng: nút Ribbon, tên gọi", block: "function" },
+  "steps[].targets.ui*": { form: "Khối Chọn chức năng: nút lệnh Excel, tên gọi", block: "function" },
   "steps[].checks*": {
-    form: "Khối Kiểm chứng và Red Flag (loại và tham số đối chiếu với danh mục tiêu chí)",
+    form: "Khối Kiểm chứng kết quả và Điểm kiểm tra (loại và tham số đối chiếu với danh mục tiêu chí)",
     block: "verify",
   },
-  "steps[].checkpoints": { form: "Khối Red Flag", block: "checkpoint" },
-  "steps[].checkpoints[].after": { system: "Bộ biên dịch tính theo vị trí khối Red Flag trong luồng." },
+  "steps[].checkpoints": { form: "Khối Điểm kiểm tra", block: "checkpoint" },
+  "steps[].checkpoints[].after": { system: "Bộ biên dịch tính theo vị trí khối Điểm kiểm tra trong luồng." },
   "steps[].checkpoints[].checks": {
-    form: "Khối Red Flag: tiêu chí, điều kiện dùng thêm",
+    form: "Khối Điểm kiểm tra: tiêu chí, điều kiện dùng thêm",
     block: "checkpoint",
   },
-  "steps[].checkpoints[].pass_message": { form: "Khối Red Flag: câu báo khi đạt", block: "checkpoint" },
-  "steps[].checkpoints[].fail_message": { form: "Khối Red Flag: câu báo khi chưa đạt", block: "checkpoint" },
+  "steps[].checkpoints[].pass_message": { form: "Khối Điểm kiểm tra: câu báo khi đạt", block: "checkpoint" },
+  "steps[].checkpoints[].fail_message": {
+    form: "Khối Điểm kiểm tra: câu dẫn sửa khi chưa đạt",
+    block: "checkpoint",
+  },
   "steps[].operation*": { form: "Khối Thao tác cấu trúc", block: "operation" },
-  "steps[].feedback*": { form: "Phản hồi theo mã lỗi" },
-  "steps[].signals*": { form: "Tín hiệu của bước" },
+  "steps[].feedback*": { form: "Phản hồi khi sai" },
+  "steps[].signals*": { form: "Khi nào gia sư tự lên tiếng" },
 
   // Luồng thao tác: mỗi loại thao tác do một khối sinh ra; câu dẫn `text` là ô Lời dẫn của khối
   "steps[].guide": { system: "Bộ biên dịch dựng luồng thao tác theo thứ tự khối." },
@@ -110,7 +113,7 @@ export const FORM_COVERAGE: Record<string, Coverage> = {
 export const CHECKS_FROM_BLOCKS: Record<string, { block: StepNodeKind; params: Record<string, string> }> = {
   observation_only: {
     block: "confirm",
-    params: { confirm_text: "Khối Xác nhận: câu nhắc trước khi bấm Đã xong" },
+    params: { confirm_text: "Khối Học viên bấm Đã xong: câu nhắc cạnh nút Đã xong" },
   },
 };
 

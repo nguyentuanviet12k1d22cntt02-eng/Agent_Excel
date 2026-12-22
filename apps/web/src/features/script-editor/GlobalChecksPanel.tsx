@@ -1,3 +1,4 @@
+import { EmptyState } from "@/components/EmptyState";
 import { Field } from "@/components/Field";
 
 import type { AuthoringDoc, AuthoringIssue } from "./authoring";
@@ -14,9 +15,11 @@ import {
 import { type CheckResult, type DraftSelfCheck, globalResult } from "./selfCheck";
 import { StateTag } from "./SelfCheckPanel";
 
+import "./editorPanels.css";
+
 /**
- * Điều kiện toàn bài (GĐ7 bước 7.2): gia sư kiểm ở mọi bước, không đạt thì báo học viên đã làm hỏng dữ liệu.
- * Tự kiểm tầng 3 đòi điều kiện đạt trên cả file đề và file đáp án. Lỗi của Backend lấy theo `/global_checks/<i>/…`.
+ * Điều kiện toàn bài (GĐ4): gia sư kiểm ở mọi bước, không đạt thì báo học viên đã làm hỏng dữ liệu.
+ * Tự kiểm tầng 3 đòi điều kiện đạt trên cả file đề và file đáp án.
  */
 export function GlobalChecksPanel({
   doc,
@@ -27,7 +30,7 @@ export function GlobalChecksPanel({
   onChange,
 }: {
   doc: AuthoringDoc;
-  /** Kết quả "Kiểm trên đề và đáp án" gần nhất (GĐ8 bước 8.1). */
+  /** Kết quả "Kiểm trên đề và đáp án" gần nhất. */
   selfCheck?: DraftSelfCheck | null;
   /** Trang tính của file đề (để chọn trang tính khác trang tính của bài). */
   sheets: string[];
@@ -47,43 +50,47 @@ export function GlobalChecksPanel({
   return (
     <section
       id="global-checks-panel"
-      className="node-config-panel global-checks"
+      className="editor-panel"
+      data-readonly={readOnly ? "true" : undefined}
       aria-label="Điều kiện toàn bài"
     >
-      <header className="node-config__header">
-        <div>
-          <span className="node-config__badge">Toàn bài</span>
-          <h3>Điều kiện toàn bài</h3>
-          <p className="muted small">
-            Gia sư kiểm ở mọi bước: học viên sửa dữ liệu gốc hoặc gõ đè công thức có sẵn thì được nhắc ngay.
-            Điều kiện phải đạt trên cả file đề và file đáp án.
-          </p>
-        </div>
+      <header className="editor-panel__head">
+        <h3>Điều kiện toàn bài</h3>
+        <p className="muted small">
+          Gia sư kiểm ở mọi bước để nhắc ngay khi học viên sửa dữ liệu gốc hoặc gõ đè công thức có sẵn.
+        </p>
       </header>
 
-      {checks.length === 0 && <p className="small muted">Chưa có điều kiện toàn bài.</p>}
-      <ol className="global-checks__list" aria-label="Các điều kiện toàn bài">
-        {checks.map((check, index) => (
-          <GlobalCheckCard
-            key={index}
-            index={index}
-            check={check}
-            sheets={sheets}
-            exerciseSheet={exerciseSheet}
-            readOnly={readOnly}
-            issues={issues.filter((issue) =>
-              new RegExp(`^/global_checks/${String(index)}(/|$)`).test(issue.path),
-            )}
-            result={globalResult(selfCheck, index)}
-            onChange={(next) => set((all) => all.map((c, i) => (i === index ? next : c)))}
-            onRemove={() => set((all) => all.filter((_, i) => i !== index))}
-          />
-        ))}
-      </ol>
+      {checks.length === 0 ? (
+        <EmptyState
+          compact
+          title="Chưa có điều kiện toàn bài"
+          description="Thêm điều kiện để bảo vệ vùng dữ liệu gốc hoặc công thức sẵn có trong bài."
+        />
+      ) : (
+        <ol className="global-checks__list" aria-label="Các điều kiện toàn bài">
+          {checks.map((check, index) => (
+            <GlobalCheckCard
+              key={index}
+              index={index}
+              check={check}
+              sheets={sheets}
+              exerciseSheet={exerciseSheet}
+              readOnly={readOnly}
+              issues={issues.filter((issue) =>
+                new RegExp(`^/global_checks/${String(index)}(/|$)`).test(issue.path),
+              )}
+              result={globalResult(selfCheck, index)}
+              onChange={(next) => set((all) => all.map((c, i) => (i === index ? next : c)))}
+              onRemove={() => set((all) => all.filter((_, i) => i !== index))}
+            />
+          ))}
+        </ol>
+      )}
 
-      {suggestions.length > 0 && (
+      {!readOnly && suggestions.length > 0 && (
         <div className="global-checks__suggestions">
-          <span className="small muted">Đề xuất từ các vùng nguồn của bài:</span>
+          <span className="small muted">Đề xuất từ các vùng tham chiếu của bài:</span>
           <ul>
             {suggestions.map(({ sheet, range, step }) => (
               <li key={`${sheet ?? ""}!${range}`}>
@@ -94,7 +101,7 @@ export function GlobalChecksPanel({
                 <button
                   type="button"
                   className="btn btn--small"
-                  disabled={readOnly || full}
+                  disabled={full}
                   aria-label={`Thêm điều kiện giữ dữ liệu vùng ${range}`}
                   onClick={() =>
                     set((all) => [...all, { type: "data_unchanged", ...(sheet ? { sheet } : {}), range }])
@@ -108,20 +115,22 @@ export function GlobalChecksPanel({
         </div>
       )}
 
-      <div className="row">
-        {(Object.keys(GLOBAL_CHECK_TYPES) as GlobalCheckType[]).map((type) => (
-          <button
-            key={type}
-            type="button"
-            className="btn btn--small"
-            disabled={readOnly || full}
-            title={full ? `Mỗi bài tối đa ${String(MAX_GLOBAL_CHECKS)} điều kiện toàn bài.` : undefined}
-            onClick={() => set((all) => [...all, { type, range: "" }])}
-          >
-            + {GLOBAL_CHECK_TYPES[type].label}
-          </button>
-        ))}
-      </div>
+      {!readOnly && (
+        <div className="row">
+          {(Object.keys(GLOBAL_CHECK_TYPES) as GlobalCheckType[]).map((type) => (
+            <button
+              key={type}
+              type="button"
+              className="btn btn--small"
+              disabled={full}
+              title={full ? `Mỗi bài tối đa ${String(MAX_GLOBAL_CHECKS)} điều kiện toàn bài.` : undefined}
+              onClick={() => set((all) => [...all, { type, range: "" }])}
+            >
+              + {GLOBAL_CHECK_TYPES[type].label}
+            </button>
+          ))}
+        </div>
+      )}
     </section>
   );
 }
@@ -157,12 +166,26 @@ function GlobalCheckCard({
   );
   return (
     <li className="global-checks__item" data-invalid={errors.length > 0 || undefined}>
-      <div className="global-checks__row">
+      <div className="global-checks__head">
+        <strong>Điều kiện {n}</strong>
+        {!readOnly && (
+          <button
+            type="button"
+            className="btn btn--small btn--ghost"
+            aria-label={`Xóa điều kiện toàn bài ${n}`}
+            onClick={onRemove}
+          >
+            Xóa
+          </button>
+        )}
+      </div>
+
+      <div className="global-checks__fields">
         <Field label={`Loại điều kiện ${n}`} error={fieldError("type")}>
           {(props) => (
             <select
               {...props}
-              className="input"
+              className="input node-form__input--select"
               disabled={readOnly}
               value={check.type}
               onChange={(event) => onChange({ ...check, type: event.target.value })}
@@ -176,11 +199,12 @@ function GlobalCheckCard({
             </select>
           )}
         </Field>
+
         <Field label={`Trang tính của điều kiện ${n}`} error={fieldError("sheet")}>
           {(props) => (
             <select
               {...props}
-              className="input"
+              className="input node-form__input--select"
               disabled={readOnly}
               value={check.sheet ?? ""}
               onChange={(event) => onChange({ ...check, sheet: event.target.value })}
@@ -196,42 +220,41 @@ function GlobalCheckCard({
             </select>
           )}
         </Field>
-        <Field label={`Vùng của điều kiện ${n}`} error={fieldError("range")}>
+
+        <Field
+          label={`Vùng của điều kiện ${n}`}
+          hint={known ? GLOBAL_CHECK_TYPES[check.type as GlobalCheckType].desc : undefined}
+          error={fieldError("range")}
+        >
           {(props) => (
             <input
               {...props}
-              className="input"
+              type="text"
+              className="input node-form__input--a1"
               disabled={readOnly}
               value={check.range ?? ""}
-              placeholder="Ví dụ B17:I22"
+              placeholder="B17:I22"
               onChange={(event) => onChange({ ...check, range: event.target.value })}
             />
           )}
         </Field>
-        <button
-          type="button"
-          className="btn btn--small btn--danger"
-          aria-label={`Xóa điều kiện toàn bài ${n}`}
-          disabled={readOnly}
-          onClick={onRemove}
-        >
-          Xóa
-        </button>
+
+        <Field label={`Ghi chú cho người duyệt (điều kiện ${n})`} error={fieldError("description")}>
+          {(props) => (
+            <input
+              {...props}
+              type="text"
+              className="input"
+              disabled={readOnly}
+              maxLength={MAX_DESCRIPTION}
+              value={check.description ?? ""}
+              placeholder="Ví dụ: Không sửa bảng số liệu thô."
+              onChange={(event) => onChange({ ...check, description: event.target.value })}
+            />
+          )}
+        </Field>
       </div>
-      {known && <p className="small muted">{GLOBAL_CHECK_TYPES[check.type as GlobalCheckType].desc}</p>}
-      <Field label={`Ghi chú cho người duyệt (điều kiện ${n})`} error={fieldError("description")} full>
-        {(props) => (
-          <input
-            {...props}
-            className="input"
-            disabled={readOnly}
-            maxLength={MAX_DESCRIPTION}
-            value={check.description ?? ""}
-            placeholder="Ví dụ: Không sửa bảng số liệu thô."
-            onChange={(event) => onChange({ ...check, description: event.target.value })}
-          />
-        )}
-      </Field>
+
       {result && (
         <p className="small self-check__line" data-state={result.state}>
           <StateTag state={result.state} /> {result.message}

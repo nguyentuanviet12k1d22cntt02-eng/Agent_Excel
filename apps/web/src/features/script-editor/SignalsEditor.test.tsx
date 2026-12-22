@@ -57,7 +57,7 @@ describe("tín hiệu của bước", () => {
     render(<Harness />);
     await user.type(screen.getByLabelText("Dừng bao lâu thì gợi ý (giây)"), "30");
     await user.selectOptions(screen.getByLabelText("Cấp gợi ý cao nhất gia sư tự đưa"), "2");
-    await user.click(screen.getByLabelText(/^hardcoded_value/));
+    await user.click(screen.getByLabelText(/Ô chứa số gõ tay thay vì công thức.*hardcoded_value/));
     expect(latest).toEqual({ idle_seconds: 30, max_auto_level: 2, immediate_codes: ["hardcoded_value"] });
     expect(withSignals(STEP, latest).signals).toEqual(latest);
   });
@@ -70,14 +70,16 @@ describe("tín hiệu của bước", () => {
     await user.type(idle, "5");
     expect(screen.getByText(/Nhập số giây nguyên từ 15 đến 600/)).toBeInTheDocument();
     await user.clear(idle);
-    await user.click(screen.getByLabelText(/^empty/));
+    await user.click(screen.getByLabelText(/empty/));
     expect(withSignals(STEP, latest)).toEqual(STEP);
     expect(stepSignals(STEP)).toEqual({});
   });
 
   test("mã báo ngay không còn thuộc bước hiện đỏ để bỏ chọn", () => {
     render(<Harness initial={{ immediate_codes: ["wrong_value"] }} />);
-    expect(screen.getByLabelText(/^wrong_value — không điều kiện nào/)).toBeChecked();
+    expect(
+      screen.getByLabelText(/Không điều kiện nào của bước trả tình huống này.*wrong_value/),
+    ).toBeChecked();
   });
 
   test.each((conformance.cases as Case[]).filter((item) => item.name.startsWith("tin-hieu-")))(

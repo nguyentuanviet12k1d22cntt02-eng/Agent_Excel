@@ -121,7 +121,7 @@ export function SubmitDialog({
             <section className="submit-dialog__section" aria-label="Cần chạy thử trên Excel">
               <h3>Cần chạy thử trên Excel</h3>
               <p className="small muted">
-                Các điều kiện này chỉ chấm được khi chạy thử: bấm “▶ Chạy thử trên Desktop”, làm tới điều kiện
+                Các điều kiện này chỉ chấm được khi chạy thử: bấm “Chạy thử trên Desktop”, làm tới điều kiện
                 rồi đóng cửa sổ gia sư. Không miễn trừ được.
               </p>
               <ul className="submit-dialog__items">

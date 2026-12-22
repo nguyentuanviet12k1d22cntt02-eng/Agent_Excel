@@ -907,18 +907,18 @@ export function errorCountByStep(doc: AuthoringDoc, issues: AuthoringIssue[]): M
 
 /** Cách sửa theo mã lỗi (excel_core/authoring/issues.py). */
 export function fixHint(issue: AuthoringIssue): string {
-  // Phần toàn bài (cuối trang soạn): cách sửa theo phần, không theo khối
+  // Phần toàn bài (mục Cả bài): cách sửa theo phần, không theo khối
   if (issue.path.startsWith("/global_checks"))
-    return "Mở phần Điều kiện toàn bài ở cuối trang, chọn loại điều kiện và nhập vùng ô (ví dụ B17:I22).";
+    return "Mở thẻ Điều kiện toàn bài trong mục Cả bài, chọn loại điều kiện và nhập vùng ô (ví dụ B17:I22).";
   if (issue.path.startsWith("/references"))
-    return "Mở phần Nguồn trích dẫn ở cuối trang và nhập đủ loại, tên nguồn.";
+    return "Mở thẻ Nguồn trích dẫn trong mục Cả bài và nhập đủ loại, tên nguồn.";
   if (issue.path.startsWith("/completion"))
-    return "Mở phần Màn hình hoàn thành ở cuối trang: mỗi tiêu chí cần nội dung và ít nhất một bước còn trong bài.";
+    return "Mở thẻ Màn hình hoàn thành trong mục Cả bài: mỗi tiêu chí cần nội dung và ít nhất một bước còn trong bài.";
   if (/^\/(exercise|meta)(\/|$)/.test(issue.path))
-    return "Mở phần Tổng quan bài ở cuối trang và nhập tên bài.";
+    return "Mở thẻ Tổng quan trong mục Cả bài và nhập tên bài.";
   switch (issue.code) {
     case "task_missing":
-      return "Bấm + Thêm, chọn “Hiển thị thông báo thường” và nhập yêu cầu của bước.";
+      return "Bấm + Thêm khối, chọn “Lời nhắn cho học viên” và nhập yêu cầu của bước.";
     case "target_missing":
       return "Thêm khối Chọn vùng và nhập vùng ô làm bài (ví dụ E7:E10).";
     case "range_invalid":
@@ -928,11 +928,11 @@ export function fixHint(issue: AuthoringIssue): string {
         ? "Mở khối Trong hộp thoại, chọn lại hộp thoại, tab và điều khiển trong danh sách."
         : "Mở khối Chọn chức năng, chọn lại nút trên Ribbon.";
     case "checkpoint_empty":
-      return "Mở khối Red Flag, thêm ít nhất một tiêu chí.";
+      return "Mở khối Điểm kiểm tra, thêm ít nhất một tiêu chí.";
     case "too_many_guide_items":
       return "Bước có quá nhiều thao tác Chọn vùng / Chức năng: tách bớt sang một bước mới.";
     case "too_many_notices":
-      return "Mỗi bước tối đa 5 thông báo thường: gộp hoặc xóa bớt.";
+      return "Mỗi bước tối đa 5 lời nhắn cho học viên: gộp hoặc xóa bớt.";
     case "group_sheet_duplicate":
     case "step_id_duplicate":
     case "block_id_duplicate":
@@ -941,7 +941,7 @@ export function fixHint(issue: AuthoringIssue): string {
       return "Mở khối được khoanh đỏ và sửa tiêu chí có nhãn “Cần sửa”.";
     case "script_cross_reference":
       return issue.message.includes("nguồn trích dẫn")
-        ? "Mở bước, ở phần Gợi ý 4 cấp bỏ chọn nguồn không còn trong bài, hoặc thêm lại nguồn ở phần Nguồn trích dẫn."
+        ? "Mở bước, ở thẻ Gợi ý bỏ chọn nguồn không còn trong bài, hoặc thêm lại nguồn ở mục Cả bài."
         : "Kiểm lại vùng, nút và tiêu chí của khối được nêu cho khớp nhau.";
     default:
       return "Mở khối được nêu và nhập đủ các ô còn trống.";

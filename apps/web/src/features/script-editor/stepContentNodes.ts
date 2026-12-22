@@ -4,6 +4,7 @@ import { parseRange } from "@/lib/a1";
 import { type Criterion, newCriterion } from "./criteriaCatalog";
 import { findDialog, findDialogControl, findDialogTab } from "./dialogCatalog";
 import { type FormulaArgument, formulaText } from "./formulaText";
+import { findRibbonTab, locateRibbonCommand, ribbonLabel, viewTabFor } from "./ribbonCatalog";
 
 export type StepNodeKind =
   | "notice"
@@ -247,7 +248,7 @@ export const MAX_NOTICES = 5;
 
 export const NODE_KIND_META: Record<StepNodeKind, { label: string; shortDesc: string }> = {
   notice: {
-    label: "Hiển thị thông báo thường",
+    label: "Lời nhắn cho học viên",
     shortDesc: "Hiển thị lời nhắc, yêu cầu hoặc ghi chú bằng chữ cho học viên.",
   },
   sheet: {
@@ -266,7 +267,7 @@ export const NODE_KIND_META: Record<StepNodeKind, { label: string; shortDesc: st
   formula: {
     label: "Nhập công thức",
     shortDesc:
-      "Chọn ô, chọn hàm trong danh mục và từng tham số (vùng hoặc giá trị, có $); sinh lời dẫn và Red Flag.",
+      "Chọn ô, chọn hàm trong danh mục và từng tham số (vùng hoặc giá trị, có $); sinh lời dẫn và Điểm kiểm tra.",
   },
   fill: {
     label: "Sao chép công thức",
@@ -280,7 +281,7 @@ export const NODE_KIND_META: Record<StepNodeKind, { label: string; shortDesc: st
   operation: {
     label: "Thao tác cấu trúc",
     shortDesc:
-      "Ẩn, hiện, chèn, xóa hoặc đổi kích thước cột/dòng theo đề; xem trạng thái sau thao tác và đề xuất Red Flag.",
+      "Ẩn, hiện, chèn, xóa hoặc đổi kích thước cột/dòng theo đề; xem trạng thái sau thao tác và đề xuất Điểm kiểm tra.",
   },
   lines: {
     label: "Chọn cột/dòng",
@@ -288,14 +289,14 @@ export const NODE_KIND_META: Record<StepNodeKind, { label: string; shortDesc: st
       "Dẫn học viên chọn cả cột hoặc cả dòng (bấm tiêu đề), kể cả các cột không liền nhau như D, E, H.",
   },
   checkpoint: {
-    label: "Red Flag · Điểm kiểm tra",
+    label: "Điểm kiểm tra",
     shortDesc:
-      "Cổng kiểm soát luồng đặt giữa các khối: cờ đúng thì không dẫn lại các thao tác trước cờ; cờ cuối đúng thì kết thúc bước; sai thì chỉ đúng ô sai để sửa.",
+      "Điểm kiểm tra đặt giữa hoặc cuối các khối: đúng thì không dẫn lại các thao tác trước đó; điểm cuối đúng thì kết thúc bước; sai thì chỉ đúng ô sai để sửa.",
   },
   verify: {
     label: "Kiểm chứng kết quả",
     shortDesc:
-      "Điều kiện bước phải đạt (không chặn giữa luồng như Red Flag): bước xong khi mọi điều kiện đạt.",
+      "Điều kiện bước phải đạt (không chặn giữa luồng như Điểm kiểm tra): bước xong khi mọi điều kiện đạt.",
   },
   confirm: {
     label: "Học viên bấm Đã xong",
@@ -496,7 +497,10 @@ export const OPERATION_LABELS: Record<OperationAction, string> = {
 
 const LOCKED_LABELS: Record<LockedBlockKind, string> = { raw: "Phần giữ nguyên từ bản cũ" };
 
-export function summarizeNode(node: StepContentNode): { tag: string; title: string; meta: string } {
+export function summarizeNode(
+  node: StepContentNode,
+  defaultSheet?: string,
+): { tag: string; title: string; meta: string } {
   if (node.kind === "verify") {
     return {
       tag: "Kiểm chứng kết quả",
@@ -532,10 +536,10 @@ export function summarizeNode(node: StepContentNode): { tag: string; title: stri
   }
   if (node.kind === "notice") {
     return {
-      tag: "Thông báo thường",
+      tag: "Lời nhắn cho học viên",
       title: node.message.trim() || node.title || "(Chưa nhập nội dung thông báo)",
       meta: [
-        node.role === "task" ? "Thông báo bước" : node.title || "Thông báo thường",
+        node.role === "task" ? "Yêu cầu của bước" : node.title || "Lời nhắn cho học viên",
         node.anchor?.trim() ? `Tại ${node.sheet ? `${node.sheet}!` : ""}${node.anchor.trim()}` : null,
       ]
         .filter(Boolean)
@@ -602,27 +606,37 @@ export function summarizeNode(node: StepContentNode): { tag: string; title: stri
     };
   }
   if (node.kind === "function") {
-    const title = node.label.trim() || node.control.trim() || "(Chưa chọn chức năng)";
-    const tabPart = node.tab?.trim() ? `${node.tab.trim()} · ` : "";
+    const control = node.control.trim();
+    const hit = control ? locateRibbonCommand(control, node.tab) : undefined;
+    const title =
+      node.label.trim() || (hit ? ribbonLabel(hit.node, "vi") : control) || "(Chưa chọn chức năng)";
+    let meta = "Chưa chọn nút lệnh";
+    if (hit) {
+      meta = [hit.tab, hit.group, ...hit.ancestors].map((item) => ribbonLabel(item, "vi")).join(" › ");
+    } else if (control) {
+      const tabInfo = node.tab ? findRibbonTab(viewTabFor(node.tab) ?? node.tab) : undefined;
+      meta = tabInfo ? tabInfo.labelVi : control;
+    }
     return {
       tag: node.observe ? "Quan sát nút" : "Chọn chức năng",
       title,
-      meta: node.control.trim() ? `${tabPart}${node.control.trim()}` : "Chưa gắn mã lệnh",
+      meta,
     };
   }
   if (node.kind === "checkpoint") {
     const total = normalizeCheckpoint(node).criteria.length + node.existing.length;
     return {
-      tag: "Red Flag",
+      tag: "Điểm kiểm tra",
       title: "Điểm kiểm tra kết quả",
       meta: node.range.trim()
         ? `Kiểm ${node.range.trim()} · ${String(total)} tiêu chí`
         : `${String(total)} tiêu chí`,
     };
   }
+  const rangeSheet = node.sheet.trim() || defaultSheet?.trim() || "";
   return {
     tag: "Chọn vùng",
     title: node.range.trim() || "(Chưa chọn vùng)",
-    meta: node.sheet ? `Sheet: ${node.sheet}` : "Chưa chọn trang tính",
+    meta: rangeSheet ? `Trang ${rangeSheet}` : "Chưa chọn trang tính",
   };
 }

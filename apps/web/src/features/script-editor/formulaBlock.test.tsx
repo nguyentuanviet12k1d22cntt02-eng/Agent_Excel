@@ -108,7 +108,7 @@ test("soạn VLOOKUP: tìm hàm không dấu, tham số theo danh mục, cố đ
   expect(formulaText(latest().fn, latest().args)).toBe("=VLOOKUP(C4,$H$4:$I$6,2,FALSE)");
   expect(screen.getByRole("heading", { name: "=VLOOKUP(C4,$H$4:$I$6,2,FALSE)" })).toBeInTheDocument();
 
-  await user.click(screen.getByRole("button", { name: "Thêm Red Flag kiểm công thức" }));
+  await user.click(screen.getByRole("button", { name: "Thêm Điểm kiểm tra công thức" }));
   expect(inserted[0]).toMatchObject({
     kind: "checkpoint",
     range: "E4",
@@ -157,7 +157,7 @@ test("sao chép công thức: Red Flag kiểm sao chép đồng nhất trên c�
   }
   render(<Harness />);
   await user.type(screen.getByLabelText("Vùng đích"), "f10:f19");
-  await user.click(screen.getByRole("button", { name: "Thêm Red Flag kiểm sao chép" }));
+  await user.click(screen.getByRole("button", { name: "Thêm Điểm kiểm tra sao chép" }));
   expect(inserted[0]).toMatchObject({
     kind: "checkpoint",
     range: "F9:F19",
@@ -204,7 +204,7 @@ test("IF lồng AND: chọn hàm con, nhập biểu thức, gợi ý cấp 4 tá
     'Gõ "Chưa đạt" rồi gõ ) và Enter.',
   ]);
 
-  await user.click(screen.getByRole("button", { name: "Thêm Red Flag kiểm công thức" }));
+  await user.click(screen.getByRole("button", { name: "Thêm Điểm kiểm tra công thức" }));
   const criteria = (inserted[0] as { criteria: Record<string, unknown>[] }).criteria;
   expect(criteria[0]).toMatchObject({
     type: "formula_arguments",
@@ -242,7 +242,8 @@ test("dẫn từng bước khi gõ: mặc định bật, tắt thì ghi stepwise
   };
   const { latest } = setupFormula(node);
   const user = userEvent.setup();
-  const box = screen.getByRole("checkbox", { name: /Dẫn từng bước khi gõ trên Excel \(gõ =SUM\(/ });
+  await user.click(screen.getByRole("button", { name: /Tùy chọn nâng cao/ }));
+  const box = screen.getByRole("checkbox", { name: "Dẫn từng bước khi gõ trên Excel" });
   expect(box).toBeChecked();
   await user.click(box);
   expect(latest().stepwise).toBe(false);

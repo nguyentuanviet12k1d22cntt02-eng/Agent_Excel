@@ -29,7 +29,7 @@ test("quản trị: danh sách tài khoản lọc theo vai trò, thêm tài kho�
   const user = userEvent.setup();
 
   expect(await screen.findByText("Trần Thị B")).toBeInTheDocument();
-  await user.click(screen.getByRole("button", { name: "Giảng viên" }));
+  await user.click(screen.getByRole("radio", { name: "Giảng viên" }));
   await waitFor(() => expect(screen.queryByText("Trần Thị B")).toBeNull());
   expect(api.calls.at(-1)?.search).toContain("role=teacher");
 
@@ -163,7 +163,8 @@ test("lớp học: chia nhóm học viên, giao bài có hạn, gỡ bài", asyn
   const sent = api.callsTo("POST", `/classes/${CLASS_ID}/exercises`)[0]?.body as { due_at: string };
   expect(new Date(sent.due_at).getTime()).toBe(new Date("2027-01-10T17:00").getTime());
 
-  await user.click(screen.getByRole("button", { name: "Gỡ" }));
+  await user.click(screen.getByRole("button", { name: "Thao tác bài Hàm SUM" }));
+  await user.click(screen.getByRole("menuitem", { name: "Gỡ" }));
   await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Gỡ bài" }));
   expect(await screen.findByText("Chưa giao bài nào.")).toBeInTheDocument();
 });

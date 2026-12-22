@@ -14,12 +14,15 @@ export function Field({
   label,
   hint,
   error,
+  help,
   full = false,
   children,
 }: {
   label: ReactNode;
   hint?: ReactNode;
   error?: ReactNode;
+  /** Nút "?" cạnh nhãn (HelpTip); đặt ngoài thẻ label để không lẫn vào tên ô nhập */
+  help?: ReactNode;
   full?: boolean;
   children: (props: FieldControlProps) => ReactNode;
 }) {
@@ -29,7 +32,14 @@ export function Field({
   const describedBy = [errorId, hintId].filter(Boolean).join(" ") || undefined;
   return (
     <div className={full ? "field field--full" : "field"}>
-      <label htmlFor={id}>{label}</label>
+      {help ? (
+        <span className="field__label-row">
+          <label htmlFor={id}>{label}</label>
+          {help}
+        </span>
+      ) : (
+        <label htmlFor={id}>{label}</label>
+      )}
       {children({ id, "aria-describedby": describedBy, "aria-invalid": error ? true : undefined })}
       {error && (
         <span id={errorId} className="field__error">

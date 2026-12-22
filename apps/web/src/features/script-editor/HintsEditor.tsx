@@ -1,3 +1,6 @@
+import { useState } from "react";
+
+import { Accordion, type AccordionItem } from "@/components/Accordion";
 import { Field } from "@/components/Field";
 
 import type { AuthoringIssue, AuthoringStep } from "./authoring";
@@ -20,12 +23,29 @@ import {
 import { ReferencePicker } from "./ReferencePicker";
 import type { Reference } from "./references";
 
+import "./editorPanels.css";
+
 const REFERENCE_PATH = /\/reference_ids(\/|$)/;
 
+function isLevelEmpty(step: AuthoringStep, level: HintLevel): boolean {
+  const hint = stepHint(step, level);
+  const hasText = Boolean(hint.text?.trim());
+  if (level <= 2) return !hasText;
+  if (isAuto(hint)) return false;
+  if (level === 3) return !hasText && (hint.highlight?.length ?? 0) === 0;
+  return !hasText && (hint.actions?.length ?? 0) === 0;
+}
+
+function defaultOpenLevel(step: AuthoringStep, revealPath?: string): string[] {
+  const match = revealPath ? /\/hints\/([1-4])(\/|$)/.exec(revealPath) : null;
+  if (match?.[1]) return [match[1]];
+  const firstEmpty = HINT_LEVELS.find((level) => isLevelEmpty(step, level));
+  return [String(firstEmpty ?? 1)];
+}
+
 /**
- * Gợi ý 4 cấp của bước (GĐ3 bước 3.2). Cấp 1–2 giảng viên viết; cấp 3–4 tự sinh từ khối của bước, tắt
- * “Tự sinh” để tự soạn. Lỗi và cảnh báo lấy từ Backend theo đường dẫn `/…/hints/<cấp>`. Nguồn trích dẫn của
- * bài gắn được vào cả bước và từng cấp gợi ý (GĐ7 bước 7.1).
+ * Gợi ý 4 cấp của bước (GĐ4): 4 cấp dạng Accordion, tiêu đề nêu rõ vai trò từng cấp kèm trạng thái
+ * (Đã có / Tự sinh / Còn trống / Cần sửa), mặc định mở cấp đầu tiên còn trống.
  */
 export function HintsEditor({
   step,
@@ -33,6 +53,7 @@ export function HintsEditor({
   readOnly,
   issues = [],
   references = [],
+  revealTarget = null,
   onChange,
   onChangeReferences,
 }: {
@@ -43,26 +64,86 @@ export function HintsEditor({
   issues?: AuthoringIssue[];
   /** Nguồn trích dẫn của bài. */
   references?: Reference[];
+  /** Từ nút "Đến chỗ sửa": tự mở cấp gợi ý chứa lỗi. */
+  revealTarget?: { seq: number; path: string } | null;
   onChange: (level: HintLevel, hint: AuthoringHint) => void;
   /** Đổi nguồn của bước (`level` null) hoặc của một cấp gợi ý. */
   onChangeReferences?: (level: HintLevel | null, ids: string[]) => void;
 }) {
+  const [openIds, setOpenIds] = useState<string[]>(() => defaultOpenLevel(step, revealTarget?.path));
+  const [lastStepId, setLastStepId] = useState(step.id);
+  const [lastRevealSeq, setLastRevealSeq] = useState(revealTarget?.seq ?? 0);
+
+  if (step.id !== lastStepId) {
+    setLastStepId(step.id);
+    setOpenIds(defaultOpenLevel(step, revealTarget?.path));
+  }
+  if (revealTarget && revealTarget.seq !== lastRevealSeq) {
+    setLastRevealSeq(revealTarget.seq);
+    const match = /\/hints\/([1-4])(\/|$)/.exec(revealTarget.path);
+    if (match?.[1]) setOpenIds([match[1]]);
+  }
+
   const stepReferenceIssues = issues.filter((issue) => /\/steps\/\d+\/reference_ids(\/|$)/.test(issue.path));
+
+  const items: AccordionItem[] = HINT_LEVELS.map((level) => {
+    const meta = HINT_META[level];
+    const hint = stepHint(step, level);
+    const auto = isAuto(hint);
+    const text = hint.text ?? "";
+    const levelIssues = issues.filter((issue) => new RegExp(`/hints/${String(level)}(/|$)`).test(issue.path));
+    const hasError = levelIssues.some((issue) => issue.level === "error");
+    const empty = isLevelEmpty(step, level);
+
+    const badge = hasError ? (
+      <span className="editor-pill editor-pill--error">Cần sửa</span>
+    ) : empty ? (
+      <span className="editor-pill editor-pill--warn">Còn trống</span>
+    ) : level >= 3 && auto ? (
+      <span className="editor-pill">Tự sinh</span>
+    ) : (
+      <span className="editor-pill editor-pill--ok">Đã có</span>
+    );
+
+    const summary = text.trim()
+      ? text.trim()
+      : level >= 3 && auto
+        ? meta.purpose
+        : `Còn trống · ${meta.purpose}`;
+
+    return {
+      id: String(level),
+      title: meta.title,
+      summary,
+      badge,
+      hasError,
+      content: (
+        <HintLevelBody
+          level={level}
+          step={step}
+          readOnly={readOnly}
+          issues={levelIssues}
+          references={onChangeReferences ? references : undefined}
+          onChange={(next) => onChange(level, next)}
+          onChangeReferences={onChangeReferences && ((ids) => onChangeReferences(level, ids))}
+        />
+      ),
+    };
+  });
+
   return (
     <section
-      className="node-config-panel hints-editor"
+      className="editor-panel"
+      data-readonly={readOnly ? "true" : undefined}
       aria-label={`Gợi ý 4 cấp của bước ${String(stepIndex + 1)}`}
     >
-      <header className="node-config__header">
-        <div>
-          <span className="node-config__badge">Gợi ý</span>
-          <h3>Gợi ý 4 cấp khi học viên gặp khó</h3>
-          <p className="muted small">
-            Gia sư đưa lần lượt từ cấp 1 đến cấp 4. Cấp 1–2 do giảng viên viết; cấp 3–4 tự sinh từ các khối
-            của bước, tắt “Tự sinh” để tự soạn.
-          </p>
-        </div>
+      <header className="editor-panel__head">
+        <h3>Gợi ý 4 cấp khi học viên gặp khó</h3>
+        <p className="muted small">
+          Gia sư đưa lần lượt từ cấp 1 đến cấp 4; cấp 3 và 4 tự sinh từ các khối của bước.
+        </p>
       </header>
+
       {onChangeReferences && (
         <ReferencePicker
           label="Nguồn trích dẫn của bước"
@@ -70,29 +151,24 @@ export function HintsEditor({
           selected={step.reference_ids ?? []}
           readOnly={readOnly}
           issues={stepReferenceIssues}
-          emptyText="Bài chưa có nguồn trích dẫn: thêm ở phần Nguồn trích dẫn của bài rồi gắn vào bước hoặc cấp gợi ý."
+          emptyText="Bài chưa có nguồn trích dẫn: thêm ở thẻ Nguồn trích dẫn trong mục Cả bài."
           onChange={(ids) => onChangeReferences(null, ids)}
         />
       )}
-      <div className="hints-editor__levels">
-        {HINT_LEVELS.map((level) => (
-          <HintLevelCard
-            key={level}
-            level={level}
-            step={step}
-            readOnly={readOnly}
-            issues={issues.filter((issue) => new RegExp(`/hints/${String(level)}(/|$)`).test(issue.path))}
-            references={onChangeReferences ? references : undefined}
-            onChange={(hint) => onChange(level, hint)}
-            onChangeReferences={onChangeReferences && ((ids) => onChangeReferences(level, ids))}
-          />
-        ))}
-      </div>
+
+      <Accordion
+        items={items}
+        openIds={openIds}
+        onOpenChange={setOpenIds}
+        multiple={false}
+        keepMounted
+        headingLevel={4}
+      />
     </section>
   );
 }
 
-function HintLevelCard({
+function HintLevelBody({
   level,
   step,
   readOnly,
@@ -126,22 +202,21 @@ function HintLevelCard({
   }
 
   return (
-    <article className="hints-editor__card" data-level={level} data-empty={empty || undefined}>
-      <header className="hints-editor__card-head">
-        <h4>{meta.title}</h4>
+    <div className="editor-panel__stack" data-level={level}>
+      <div className="hints-panel__level-bar">
+        <p className="muted small">{meta.purpose}</p>
         {level >= 3 && (
-          <label className="hints-editor__auto">
+          <label className="editor-check-item">
             <input
               type="checkbox"
               checked={auto}
               disabled={readOnly}
               onChange={(event) => toggleAuto(event.target.checked)}
             />
-            Tự sinh từ khối
+            <span>Tự sinh từ khối</span>
           </label>
         )}
-      </header>
-      <p className="muted small">{meta.purpose}</p>
+      </div>
 
       <Field
         label={`Lời gợi ý cấp ${String(level)}`}
@@ -159,20 +234,23 @@ function HintLevelCard({
             className="input textarea"
             rows={level <= 2 ? 3 : 2}
             disabled={readOnly}
+            aria-invalid={errors.length > 0 ? true : undefined}
             value={text}
             placeholder={meta.fallback}
             onChange={(event) => onChange({ ...hint, text: event.target.value })}
           />
         )}
       </Field>
+
       {textWarning && empty && (
-        <p className="hints-editor__warning" role="status">
-          ⚠ Nên viết lời gợi ý riêng cho bước này thay cho câu mặc định.
+        <p className="editor-warning" role="status">
+          Nên viết lời gợi ý riêng cho bước này thay cho câu mặc định.
         </p>
       )}
 
       {level === 3 && <HighlightPart step={step} hint={hint} readOnly={readOnly} onChange={onChange} />}
       {level === 4 && <ActionsPart step={step} hint={hint} readOnly={readOnly} onChange={onChange} />}
+
       {references && onChangeReferences && (
         <ReferencePicker
           label={`Nguồn trích dẫn của gợi ý cấp ${String(level)}`}
@@ -189,7 +267,7 @@ function HintLevelCard({
           {issue.message}
         </p>
       ))}
-    </article>
+    </div>
   );
 }
 
@@ -207,7 +285,7 @@ function HighlightPart({
   if (isAuto(hint)) {
     const marks = autoHighlight(step);
     return (
-      <div className="hints-editor__preview">
+      <div className="hints-panel__preview">
         <span className="small muted">Gia sư sẽ khoanh:</span>
         {marks.length > 0 ? (
           <ul aria-label="Vị trí khoanh tự sinh">
@@ -235,18 +313,18 @@ function HighlightPart({
   }
 
   return (
-    <fieldset className="hints-editor__marks">
+    <fieldset className="hints-panel__marks">
       <legend className="small">Chọn vị trí cần khoanh (theo thứ tự khối)</legend>
       {options.length === 0 && <p className="small muted">Thêm khối Chọn vùng hoặc Chọn chức năng trước.</p>}
       {options.map((mark) => (
-        <label key={describeMark(mark)} className="hints-editor__mark">
+        <label key={describeMark(mark)} className="editor-check-item">
           <input
             type="checkbox"
             disabled={readOnly}
             checked={chosen.some((m) => sameMark(m, mark))}
             onChange={(event) => toggle(mark, event.target.checked)}
           />
-          {describeMark(mark)}
+          <span>{describeMark(mark)}</span>
         </label>
       ))}
     </fieldset>
@@ -267,11 +345,12 @@ function ActionsPart({
   const alternative = (
     <Field
       label="Cách làm khác (tùy chọn)"
-      hint="Ví dụ: dùng phím tắt hoặc hộp thoại thay cho nút trên Ribbon."
+      hint="Ví dụ: dùng phím tắt hoặc hộp thoại thay cho nút trên thanh công cụ."
     >
       {(props) => (
         <input
           {...props}
+          type="text"
           className="input"
           disabled={readOnly}
           value={hint.alternative ?? ""}
@@ -285,7 +364,7 @@ function ActionsPart({
     const overflow = guideOverflow(step);
     return (
       <>
-        <div className="hints-editor__preview">
+        <div className="hints-panel__preview">
           <span className="small muted">Các thao tác lấy từ lời dẫn của khối:</span>
           <ol aria-label="Thao tác tự sinh">
             {autoActions(step).map((action, i) => (
@@ -293,8 +372,8 @@ function ActionsPart({
             ))}
           </ol>
           {overflow > 0 && (
-            <p className="hints-editor__warning" role="status">
-              ⚠ Chỉ liệt kê {MAX_ACTIONS} thao tác đầu, bỏ {overflow} thao tác sau.
+            <p className="editor-warning" role="status">
+              Chỉ liệt kê {MAX_ACTIONS} thao tác đầu, bỏ {overflow} thao tác sau.
             </p>
           )}
         </div>
@@ -307,36 +386,44 @@ function ActionsPart({
   const set = (next: string[]) => onChange({ ...hint, actions: next });
   return (
     <>
-      <ol className="hints-editor__actions" aria-label="Thao tác tự soạn">
+      <ol className="hints-panel__actions" aria-label="Thao tác tự soạn">
         {actions.map((action, i) => (
           <li key={i}>
-            <input
-              className="input"
-              aria-label={`Thao tác ${String(i + 1)}`}
-              disabled={readOnly}
-              value={action}
-              onChange={(event) => set(actions.map((a, j) => (j === i ? event.target.value : a)))}
-            />
-            <button
-              type="button"
-              className="btn btn--small"
-              aria-label={`Xóa thao tác ${String(i + 1)}`}
-              disabled={readOnly}
-              onClick={() => set(actions.filter((_, j) => j !== i))}
-            >
-              ✕
-            </button>
+            <div className="hints-panel__action-row">
+              <input
+                type="text"
+                className="input"
+                aria-label={`Thao tác ${String(i + 1)}`}
+                disabled={readOnly}
+                value={action}
+                onChange={(event) => set(actions.map((a, j) => (j === i ? event.target.value : a)))}
+              />
+              {!readOnly && (
+                <button
+                  type="button"
+                  className="btn btn--small btn--ghost"
+                  aria-label={`Xóa thao tác ${String(i + 1)}`}
+                  onClick={() => set(actions.filter((_, j) => j !== i))}
+                >
+                  ✕
+                </button>
+              )}
+            </div>
           </li>
         ))}
       </ol>
-      <button
-        type="button"
-        className="btn btn--small"
-        disabled={readOnly || actions.length >= MAX_ACTIONS}
-        onClick={() => set([...actions, ""])}
-      >
-        + Thêm thao tác
-      </button>
+      {!readOnly && (
+        <div>
+          <button
+            type="button"
+            className="btn btn--small"
+            disabled={actions.length >= MAX_ACTIONS}
+            onClick={() => set([...actions, ""])}
+          >
+            + Thêm thao tác
+          </button>
+        </div>
+      )}
       {alternative}
     </>
   );

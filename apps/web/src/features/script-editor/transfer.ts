@@ -34,7 +34,7 @@ export function parseImport(text: string): AuthoringDoc | string {
   const doc = data as Partial<AuthoringDoc> & { schema_version?: unknown };
   if (doc.format !== AUTHORING_FORMAT) {
     return doc.schema_version !== undefined
-      ? "Đây là kịch bản chạy (tutor-script), không phải tài liệu soạn. Dùng “Xuất JSON” trên trang soạn hoặc trang phiên bản."
+      ? "Đây là kịch bản chạy (tutor-script), không phải tài liệu soạn. Dùng “Xuất tệp kịch bản” trên trang soạn hoặc trang phiên bản."
       : `File không phải tài liệu soạn ${AUTHORING_FORMAT}.`;
   }
   if (!Array.isArray(doc.groups) || typeof doc.exercise !== "object") return "Tài liệu soạn thiếu phần bước.";

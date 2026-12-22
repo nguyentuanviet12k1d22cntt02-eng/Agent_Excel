@@ -65,6 +65,7 @@ test("chuyển khối sang Thêm trang tính mới rồi gõ tên trang (tên ch
   await user.click(screen.getByRole("radio", { name: /Thêm trang tính mới/ }));
   await user.type(screen.getByRole("textbox", { name: "Tên trang tính cần thêm" }), SHEET);
   expect(changes.at(-1)).toMatchObject({ kind: "sheet", add: true, sheet: SHEET });
+  await user.click(screen.getByRole("button", { name: /Tùy chọn nâng cao/ }));
   expect(screen.getByRole("textbox", { name: "Lời dẫn" })).toHaveAttribute(
     "placeholder",
     `Bấm nút + cạnh các tab ở đáy cửa sổ Excel, nhấp đúp vào tab mới rồi gõ tên ${SHEET}.`,

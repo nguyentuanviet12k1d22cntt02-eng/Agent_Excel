@@ -172,7 +172,7 @@ export function TransferDialog({
                 <li key={loc.path} className={`transfer-item transfer-item--${loc.level}`}>
                   <div>
                     <strong>{describeLocation(loc, result.content)}</strong>{" "}
-                    <span className="node-config__badge">{LEVEL_LABEL[loc.level]}</span>
+                    <span className="badge">{LEVEL_LABEL[loc.level]}</span>
                     <p className="small">{loc.message}</p>
                   </div>
                   {editable(loc) && (

@@ -1,7 +1,10 @@
 import { Field } from "@/components/Field";
+import { HelpTip } from "@/components/HelpTip";
 
 import type { AuthoringIssue } from "./authoring";
 import { type CodeOption, IDLE_LIMITS, SIGNAL_DEFAULTS, type StepSignals } from "./feedback";
+
+import "./editorPanels.css";
 
 const LEVEL_LABELS: Record<number, string> = {
   1: "Cấp 1 · Định hướng",
@@ -11,8 +14,8 @@ const LEVEL_LABELS: Record<number, string> = {
 };
 
 /**
- * Tín hiệu của bước (GĐ3 bước 3.4, luat-goi-y.md): dừng bao lâu thì gia sư tự gợi ý, tự đưa tới cấp nào, mã
- * lỗi nào phải báo ngay. Bỏ trống là dùng mặc định của luật gợi ý.
+ * Tín hiệu của bước (GĐ4): dừng bao lâu thì gia sư tự gợi ý, tự đưa tới cấp nào,
+ * tình huống nào cần báo ngay (hiển thị câu tiếng Việt trước, mã nhỏ xám phía sau).
  */
 export function SignalsEditor({
   stepIndex,
@@ -49,29 +52,33 @@ export function SignalsEditor({
 
   return (
     <section
-      className="node-config-panel feedback-editor"
-      aria-label={`Tín hiệu của bước ${String(stepIndex + 1)}`}
+      className="editor-panel"
+      data-readonly={readOnly ? "true" : undefined}
+      aria-label={`Khi nào gia sư tự lên tiếng ở bước ${String(stepIndex + 1)}`}
     >
-      <header className="node-config__header">
-        <div>
-          <span className="node-config__badge">Tín hiệu</span>
-          <h3>Khi nào gia sư tự lên tiếng</h3>
-          <p className="muted small">
-            Học viên dừng quá lâu thì gia sư tự đưa gợi ý cấp kế tiếp, tối đa tới cấp đã chọn; cấp cao hơn chỉ
-            hiện khi học viên bấm trợ giúp. Bỏ trống để dùng mặc định.
-          </p>
-        </div>
+      <header className="editor-panel__head">
+        <h3>Khi nào gia sư tự lên tiếng</h3>
+        <p className="muted small">
+          Học viên dừng quá lâu thì gia sư tự gợi ý tới cấp tối đa đã chọn; bỏ trống để dùng mặc định.
+        </p>
       </header>
-      <div className="node-config__grid">
+
+      <div className="editor-panel__stack">
         <Field
           label="Dừng bao lâu thì gợi ý (giây)"
-          hint={`Mặc định ${String(SIGNAL_DEFAULTS.idle_seconds)} giây; sau mỗi gợi ý, dừng thêm 45 giây thì lên cấp tiếp.`}
+          help={
+            <HelpTip label="Giải thích thời gian tự gợi ý">
+              Sau mỗi lần gợi ý, nếu học viên tiếp tục dừng thêm 45 giây thì gia sư tự chuyển lên cấp gợi ý
+              tiếp theo (trong phạm vi cấp tối đa).
+            </HelpTip>
+          }
+          hint={`Mặc định ${String(SIGNAL_DEFAULTS.idle_seconds)} giây (từ ${String(IDLE_LIMITS.min)} đến ${String(IDLE_LIMITS.max)} giây).`}
           error={idleError ?? errorsAt("idle_seconds")[0]}
         >
           {(props) => (
             <input
               {...props}
-              className="input"
+              className="input node-form__input--num"
               type="number"
               min={IDLE_LIMITS.min}
               max={IDLE_LIMITS.max}
@@ -88,11 +95,12 @@ export function SignalsEditor({
             />
           )}
         </Field>
+
         <Field label="Cấp gợi ý cao nhất gia sư tự đưa" error={errorsAt("max_auto_level")[0]}>
           {(props) => (
             <select
               {...props}
-              className="input"
+              className="input node-form__input--select"
               disabled={readOnly}
               value={signals.max_auto_level ?? ""}
               onChange={(event) =>
@@ -111,29 +119,36 @@ export function SignalsEditor({
             </select>
           )}
         </Field>
+
+        <fieldset className="editor-check-list">
+          <legend>Tình huống cần báo ngay, không chờ</legend>
+          {[...codes.map((option) => option.code), ...stale].map((code) => {
+            const option = codes.find((o) => o.code === code);
+            return (
+              <label key={code} className="editor-check-item" data-invalid={!option || undefined}>
+                <input
+                  type="checkbox"
+                  disabled={readOnly}
+                  checked={immediate.includes(code)}
+                  onChange={(event) => toggle(code, event.target.checked)}
+                />
+                <span>
+                  {option ? option.description : "Không điều kiện nào của bước trả tình huống này"}{" "}
+                  <span className="editor-code-muted">
+                    <code>{code}</code>
+                  </span>
+                </span>
+              </label>
+            );
+          })}
+        </fieldset>
+
+        {errorsAt("immediate_codes").map((message) => (
+          <p key={message} className="field__error" role="alert">
+            {message}
+          </p>
+        ))}
       </div>
-      <fieldset className="hints-editor__marks">
-        <legend className="small">Mã lỗi cần báo ngay, không chờ (ví dụ gõ đè lên công thức)</legend>
-        {[...codes.map((option) => option.code), ...stale].map((code) => {
-          const option = codes.find((o) => o.code === code);
-          return (
-            <label key={code} className="hints-editor__mark" data-invalid={!option || undefined}>
-              <input
-                type="checkbox"
-                disabled={readOnly}
-                checked={immediate.includes(code)}
-                onChange={(event) => toggle(code, event.target.checked)}
-              />
-              {code} — {option ? option.description : "không điều kiện nào của bước trả mã này"}
-            </label>
-          );
-        })}
-      </fieldset>
-      {errorsAt("immediate_codes").map((message) => (
-        <p key={message} className="field__error" role="alert">
-          {message}
-        </p>
-      ))}
     </section>
   );
 }

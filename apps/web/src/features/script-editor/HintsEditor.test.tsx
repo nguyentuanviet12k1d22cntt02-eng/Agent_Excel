@@ -38,9 +38,15 @@ function Harness({ issues = [] }: { issues?: AuthoringIssue[] }) {
 
 function card(level: number) {
   const heading = screen.getByRole("heading", { name: new RegExp(`^Cấp ${String(level)} ·`) });
-  const article = heading.closest("article");
-  if (!article) throw new Error("thiếu thẻ gợi ý");
-  return within(article);
+  const item = heading.closest(".ui-accordion__item");
+  if (!item) throw new Error("thiếu thẻ gợi ý");
+  return within(item as HTMLElement);
+}
+
+async function openLevel(user: ReturnType<typeof userEvent.setup>, level: number) {
+  const trigger = screen.getByRole("button", { name: new RegExp(`^Cấp ${String(level)} ·`) });
+  if (trigger.getAttribute("aria-expanded") !== "true") await user.click(trigger);
+  return card(level);
 }
 
 beforeEach(() => {
@@ -48,6 +54,12 @@ beforeEach(() => {
 });
 
 describe("gợi ý 4 cấp", () => {
+  test("mặc định mở cấp đầu tiên còn trống", () => {
+    render(<Harness />);
+    expect(screen.getByRole("button", { name: /^Cấp 1 ·/ })).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByRole("button", { name: /^Cấp 2 ·/ })).toHaveAttribute("aria-expanded", "false");
+  });
+
   test("cấp 1–2 trống báo dùng câu mặc định; gõ vào thì ghi vào tài liệu", async () => {
     const user = userEvent.setup();
     render(<Harness />);
@@ -59,9 +71,11 @@ describe("gợi ý 4 cấp", () => {
     expect(latest.hints).toBeUndefined();
   });
 
-  test("cấp 3 tự sinh khoanh vùng làm bài và nút, bỏ vùng nguồn", () => {
+  test("cấp 3 tự sinh khoanh vùng làm bài và nút, bỏ vùng nguồn", async () => {
+    const user = userEvent.setup();
     render(<Harness />);
-    const marks = card(3).getByRole("list", { name: "Vị trí khoanh tự sinh" });
+    const level3 = await openLevel(user, 3);
+    const marks = level3.getByRole("list", { name: "Vị trí khoanh tự sinh" });
     expect(
       within(marks)
         .getAllByRole("listitem")
@@ -72,42 +86,45 @@ describe("gợi ý 4 cấp", () => {
   test("tắt tự sinh cấp 3 rồi bỏ khoanh vùng ô, chỉ khoanh nút", async () => {
     const user = userEvent.setup();
     render(<Harness />);
-    await user.click(card(3).getByLabelText("Tự sinh từ khối"));
+    const level3 = await openLevel(user, 3);
+    await user.click(level3.getByLabelText("Tự sinh từ khối"));
     expect(stepHint(latest, 3)).toMatchObject({ auto: false });
-    expect(card(3).getByLabelText("Vùng A1")).not.toBeChecked();
-    await user.click(card(3).getByLabelText("Vùng B2:F2"));
+    expect(level3.getByLabelText("Vùng A1")).not.toBeChecked();
+    await user.click(level3.getByLabelText("Vùng B2:F2"));
     expect(stepHint(latest, 3).highlight).toEqual([{ ui: { tab: "TabHome", control: "MergeCenter" } }]);
-    await user.click(card(3).getByLabelText("Vùng A1"));
+    await user.click(level3.getByLabelText("Vùng A1"));
     expect(stepHint(latest, 3).highlight).toEqual([
       { cells: { range: "A1", role: "source" } },
       { ui: { tab: "TabHome", control: "MergeCenter" } },
     ]);
-    await user.click(card(3).getByLabelText("Tự sinh từ khối"));
+    await user.click(level3.getByLabelText("Tự sinh từ khối"));
     expect(latest.hints).toBeUndefined();
   });
 
   test("cấp 4: xem trước thao tác theo thứ tự khối, tắt tự sinh để sửa từng thao tác", async () => {
     const user = userEvent.setup();
     render(<Harness />);
-    const list = card(4).getByRole("list", { name: "Thao tác tự sinh" });
+    const level4 = await openLevel(user, 4);
+    const list = level4.getByRole("list", { name: "Thao tác tự sinh" });
     expect(
       within(list)
         .getAllByRole("listitem")
         .map((li) => li.textContent),
     ).toEqual(["Chọn vùng dòng tiêu đề.", "Bấm Merge & Center."]);
-    await user.click(card(4).getByLabelText("Tự sinh từ khối"));
+    await user.click(level4.getByLabelText("Tự sinh từ khối"));
     expect(stepHint(latest, 4).actions).toEqual(["Chọn vùng dòng tiêu đề.", "Bấm Merge & Center."]);
-    await user.clear(card(4).getByLabelText("Thao tác 2"));
-    await user.type(card(4).getByLabelText("Thao tác 2"), "Bấm nút gộp.");
-    await user.click(card(4).getByRole("button", { name: "+ Thêm thao tác" }));
-    await user.type(card(4).getByLabelText("Thao tác 3"), "Kiểm tra lại.");
-    await user.click(card(4).getByRole("button", { name: "Xóa thao tác 1" }));
+    await user.clear(level4.getByLabelText("Thao tác 2"));
+    await user.type(level4.getByLabelText("Thao tác 2"), "Bấm nút gộp.");
+    await user.click(level4.getByRole("button", { name: "+ Thêm thao tác" }));
+    await user.type(level4.getByLabelText("Thao tác 3"), "Kiểm tra lại.");
+    await user.click(level4.getByRole("button", { name: "Xóa thao tác 1" }));
     expect(stepHint(latest, 4)).toEqual({ auto: false, actions: ["Bấm nút gộp.", "Kiểm tra lại."] });
-    await user.type(card(4).getByLabelText("Cách làm khác (tùy chọn)"), "Ctrl+1");
+    await user.type(level4.getByLabelText("Cách làm khác (tùy chọn)"), "Ctrl+1");
     expect(stepHint(latest, 4).alternative).toBe("Ctrl+1");
   });
 
-  test("hiện cảnh báo và lỗi của Backend đúng cấp", () => {
+  test("hiện cảnh báo và lỗi của Backend đúng cấp", async () => {
+    const user = userEvent.setup();
     render(
       <Harness
         issues={[
@@ -126,8 +143,10 @@ describe("gợi ý 4 cấp", () => {
         ]}
       />,
     );
-    expect(card(2).getByText(/Nên viết lời gợi ý riêng/)).toBeInTheDocument();
     expect(card(1).queryByText(/Nên viết lời gợi ý riêng/)).not.toBeInTheDocument();
-    expect(card(4).getByRole("alert")).toHaveTextContent("Thiếu các thao tác của gợi ý cấp 4.");
+    const level2 = await openLevel(user, 2);
+    expect(level2.getByText(/Nên viết lời gợi ý riêng/)).toBeInTheDocument();
+    const level4 = await openLevel(user, 4);
+    expect(level4.getByRole("alert")).toHaveTextContent("Thiếu các thao tác của gợi ý cấp 4.");
   });
 });

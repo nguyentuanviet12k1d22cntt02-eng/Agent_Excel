@@ -59,7 +59,8 @@ test("xóa giáo trình đang gắn với bài thì hiện lỗi của Backend",
   renderApp("/textbooks");
   const user = userEvent.setup();
 
-  await user.click(await screen.findByRole("button", { name: "Xóa" }));
+  await user.click(await screen.findByRole("button", { name: /^Thao tác giáo trình / }));
+  await user.click(screen.getByRole("menuitem", { name: "Xóa" }));
   await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Xóa" }));
 
   expect(await screen.findByRole("alert")).toHaveTextContent("Giáo trình đang gắn với 2 bài tập");
