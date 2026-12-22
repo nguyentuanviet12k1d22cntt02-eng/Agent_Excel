@@ -4,10 +4,12 @@ Dùng bộ dữ liệu thử 0.3 (`packages/excel_core/tests/fixtures/authoring/
 bài quan sát không có chỗ khác nhau.
 """
 
+from io import BytesIO
 from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
+from openpyxl import Workbook
 
 
 @pytest.fixture
@@ -79,3 +81,40 @@ def test_students_cannot_get_suggestions(client: TestClient, make_user, auth, te
     student = auth(make_user("student"))
     response = client.get(f"/api/v1/exercises/{exercise_id}/step-suggestions", headers=student)
     assert response.status_code == 403
+
+
+def test_inserted_rows_and_frozen_panes_are_suggested(client: TestClient, teacher):
+    """Mọi loại việc của excel_core phải đi qua được API (từng thiếu "structure", "freeze" nên lỗi 500)."""
+    rows = [["Mã", "Tên hàng", "Số lượng"], *[[f"H{i:02d}", f"Hàng {i}", i * 3] for i in range(1, 9)]]
+
+    def workbook(values: list[list[object]], freeze: str | None) -> bytes:
+        book = Workbook()
+        sheet = book.active
+        sheet.title = "Kho"
+        for row in values:
+            sheet.append(row)
+        sheet.freeze_panes = freeze
+        out = BytesIO()
+        book.save(out)
+        return out.getvalue()
+
+    mime = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+
+    def tasks(code: str, solution: bytes) -> list[str]:
+        created = client.post(
+            "/api/v1/exercises",
+            data={"code": code, "title": "Kho hàng", "sheet_name": "Kho"},
+            files={
+                "starter_file": ("de.xlsx", workbook(rows, None), mime),
+                "solution_file": ("dap-an.xlsx", solution, mime),
+            },
+            headers=teacher,
+        )
+        assert created.status_code == 201, created.json()
+        url = f"/api/v1/exercises/{created.json()['id']}/step-suggestions"
+        response = client.get(url, headers=teacher)
+        assert response.status_code == 200, response.json()
+        return [item["task"] for item in response.json()["steps"]]
+
+    assert "structure" in tasks("kho-chen-dong", workbook([*rows[:4], [], *rows[4:]], None))
+    assert tasks("kho-co-dinh", workbook(rows, "A2")) == ["freeze"]

@@ -49,9 +49,12 @@ def test_validation_error_lists_paths(app: FastAPI, client: TestClient):
     assert [e["path"] for e in body["errors"]] == ["/body/age"]
 
 
-def test_unexpected_error_hides_details(app: FastAPI):
+def test_unexpected_error_hides_details_and_stays_readable_in_the_browser(app: FastAPI):
+    """Có header CORS thì Web mới đọc được lỗi, không báo nhầm là mất kết nối máy chủ."""
     _add_probe_routes(app)
+    origin = app.state.settings.cors_origins[0]
     with TestClient(app, raise_server_exceptions=False) as client:
-        response = client.get("/__probe/crash")
+        response = client.get("/__probe/crash", headers={"Origin": origin})
+    assert response.headers["access-control-allow-origin"] == origin
     assert response.status_code == 500
     assert response.json() == {"code": "internal_error", "message": "Lỗi máy chủ, vui lòng thử lại sau"}

@@ -51,6 +51,7 @@ def create_app(
     app.state.engine = engine
     app.state.session_factory = create_session_factory(engine)
     app.state.jobs = jobs
+    install_error_handlers(app)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origins,
@@ -59,7 +60,6 @@ def create_app(
         allow_headers=["*"],
         expose_headers=["ETag"],
     )
-    install_error_handlers(app)
     app.include_router(health.router)
     app.include_router(api_router, prefix=API_PREFIX)
     return app

@@ -4,6 +4,8 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
+from excel_core.authoring.suggest import Task
+
 
 class WorkbookChange(BaseModel):
     index: int
@@ -35,7 +37,7 @@ class StepSuggestion(BaseModel):
     """Một bước gợi ý từ chỗ khác nhau giữa đề và đáp án (GĐ9 bước 9.3)."""
 
     sheet: str | None = Field(description="Trang tính của bước; null = trang tính mặc định của bài")
-    task: Literal["sheet", "type", "data", "formula", "sort", "format", "layout", "filter", "chart", "page"]
+    task: Task
     title: str
     changes: list[SuggestedChange]
     step: dict[str, Any] = Field(description="Bước của tài liệu soạn authoring/1")

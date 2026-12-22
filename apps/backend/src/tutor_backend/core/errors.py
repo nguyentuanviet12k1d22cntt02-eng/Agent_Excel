@@ -12,6 +12,7 @@ from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 logger = logging.getLogger(__name__)
 
@@ -107,7 +108,43 @@ _HTTP_CODES = {
 }
 
 
+class UnexpectedErrorMiddleware:
+    """Lỗi không lường trước thành `Problem` 500.
+
+    Đăng ký bằng `exception_handler(Exception)` thì Starlette trả lời ở ngoài CORS: trình duyệt chặn câu trả
+    lời và Web tưởng mất kết nối máy chủ. Middleware này đứng trong CORS nên Web đọc được lỗi thật.
+    """
+
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+        started = False
+
+        async def track(message: Message) -> None:
+            nonlocal started
+            started = started or message["type"] == "http.response.start"
+            await send(message)
+
+        try:
+            await self.app(scope, receive, track)
+        except Exception:
+            if started:
+                raise
+            logger.exception("Lỗi không lường trước ở %s %s", scope["method"], scope["path"])
+            response = problem(
+                HTTPStatus.INTERNAL_SERVER_ERROR, "internal_error", "Lỗi máy chủ, vui lòng thử lại sau"
+            )
+            await response(scope, receive, send)
+
+
 def install_error_handlers(app: FastAPI) -> None:
+    """Gọi trước khi thêm CORS: middleware thêm sau nằm ngoài."""
+    app.add_middleware(UnexpectedErrorMiddleware)
+
     @app.exception_handler(AppError)
     async def _app_error(_: Request, exc: AppError) -> JSONResponse:
         headers = {"WWW-Authenticate": "Bearer"} if exc.status_code == HTTPStatus.UNAUTHORIZED else None
@@ -126,10 +163,3 @@ def install_error_handlers(app: FastAPI) -> None:
     async def _http_error(_: Request, exc: StarletteHTTPException) -> JSONResponse:
         code, message = _HTTP_CODES.get(HTTPStatus(exc.status_code), ("http_error", str(exc.detail)))
         return problem(exc.status_code, code, message, headers=getattr(exc, "headers", None))
-
-    @app.exception_handler(Exception)
-    async def _unexpected(request: Request, exc: Exception) -> JSONResponse:
-        logger.exception("Lỗi không lường trước ở %s %s", request.method, request.url.path, exc_info=exc)
-        return problem(
-            HTTPStatus.INTERNAL_SERVER_ERROR, "internal_error", "Lỗi máy chủ, vui lòng thử lại sau"
-        )

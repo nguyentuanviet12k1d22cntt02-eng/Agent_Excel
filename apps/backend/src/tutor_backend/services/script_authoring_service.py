@@ -152,7 +152,7 @@ def step_suggestions(store: FileStore, exercise: Exercise) -> StepSuggestions:
         steps=[
             StepSuggestion(
                 sheet=item.sheet,
-                task=item.task.value,
+                task=item.task,
                 title=item.step["title"],
                 changes=[SuggestedChange(**_change_out(change)) for change in item.changes],
                 step=item.step,
