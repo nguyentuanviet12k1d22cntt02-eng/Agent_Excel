@@ -34,8 +34,10 @@ from excel_core.checks import (
     CheckContext,
     CheckResult,
     CheckStatus,
+    PrintJob,
     actions_done,
     code_descriptions,
+    dialog_opened,
     learner_answer,
     observation_only,
     printed_to_pdf,
@@ -72,7 +74,14 @@ NOTICE_LABEL_LIMIT = 60  # nhãn thông báo trên Excel: dài hơn thì rút g�
 # Điều kiện dựa vào thao tác trong phiên (bấm Đã xong, trả lời, chọn vùng, in): không chấm lại được trên file
 # nên không dùng để phát hiện bước đã xong bị phá.
 SESSION_CHECKS = frozenset(
-    {observation_only.TYPE, learner_answer.TYPE, range_selected.TYPE, printed_to_pdf.TYPE, actions_done.TYPE}
+    {
+        observation_only.TYPE,
+        learner_answer.TYPE,
+        range_selected.TYPE,
+        printed_to_pdf.TYPE,
+        dialog_opened.TYPE,
+        actions_done.TYPE,
+    }
 )
 
 type Script = Mapping[str, Any]
@@ -191,6 +200,8 @@ class PreviewSession:
         self.done: set[str] = set()
         self.changes_in_step = 0
         self.printed_to_pdf = False
+        self.print_job: PrintJob | None = None
+        self.opened_dialogs: set[str] = set()
         self._guard_turn = 0  # vị trí bắt đầu của phần điều kiện bước đã xong được đọc lượt này
         self.confirmed = False
         self.ready_to_confirm = False
@@ -244,6 +255,7 @@ class PreviewSession:
     def go_to(self, index: int) -> None:
         self.selection_epoch += 1
         self.selected_ranges.clear()
+        self.opened_dialogs.clear()
         self.index = max(0, min(index, len(self.steps)))
         self.hint_level = 0
         self.changes_in_step = 0
@@ -304,7 +316,7 @@ class PreviewSession:
 
     def restart(self) -> None:
         self.done.clear()
-        self.printed_to_pdf = False
+        self.printed_to_pdf, self.print_job = False, None
         self.go_to(0)
 
     # ------------------------------------------------------------ đọc và chấm
@@ -430,8 +442,33 @@ class PreviewSession:
         self.changes_in_step += 1
         self.idle.activity(self.clock())
 
-    def note_printed(self) -> None:
-        self.printed_to_pdf = True
+    def note_printed(self, job: PrintJob | None = None) -> None:
+        """Vừa in: in lại thì lần sau thay lần trước (in sai khoảng trang rồi in lại cho đúng)."""
+        self.printed_to_pdf, self.print_job = True, job
+        self.changes_in_step += 1  # in sai khoảng trang thì nhắc ngay
+        self.idle.activity(self.clock())
+
+    @property
+    def watched_dialogs(self) -> tuple[str, ...]:
+        """Hộp thoại bước hiện tại yêu cầu mở."""
+        step = self.current_step
+        checks = step["checks"] if step else ()
+        return tuple(dict.fromkeys(c["dialog"] for c in checks if c["type"] == dialog_opened.TYPE))
+
+    @property
+    def watches_printing(self) -> bool:
+        step = self.current_step
+        return step is not None and any(c["type"] == printed_to_pdf.TYPE for c in step["checks"])
+
+    def note_dialog(self, epoch: int, dialog: str) -> bool:
+        """Ghi nhận hộp thoại đang mở; bỏ tín hiệu còn trong hàng đợi từ bước trước."""
+        if epoch != self.selection_epoch or dialog in self.opened_dialogs:
+            return False
+        if dialog not in self.watched_dialogs:
+            return False
+        self.opened_dialogs.add(dialog)
+        self.idle.activity(self.clock())
+        return True
 
     @property
     def selection_sheets(self) -> tuple[str, ...]:
@@ -477,6 +514,8 @@ class PreviewSession:
             starter=self.starter,
             solution=self.solution,
             printed_to_pdf=self.printed_to_pdf,
+            print_job=self.print_job,
+            opened_dialogs=frozenset(self.opened_dialogs),
             learner_confirmed=self.confirmed,
             learner_answer=self.answer,
             selected_ranges=frozenset(self.selected_ranges),
@@ -541,6 +580,8 @@ class PreviewSession:
                 index, states, CheckStatus.PASSED, violations, None, True, self.finished, gate=gate
             )
         advanced = status == CheckStatus.PASSED and (self.question is None or self.confirmed)
+        if advanced and violations and self._next_index(index) >= len(self.steps):
+            advanced = False  # dữ liệu gốc còn bị hỏng: chưa báo hoàn thành bài, chờ học viên sửa lại
         if advanced:
             self.done.add(step["id"])
             self.go_to(self._next_index(index))
@@ -648,7 +689,8 @@ class PreviewSession:
             "sheets": sheets,
             "selected": frozenset(self.selected_ranges),
             "chain": self.chain.progress if self.chain is not None else None,
-            "printed": self.printed_to_pdf,
+            "printed": (self.printed_to_pdf, self.print_job),
+            "dialogs": frozenset(self.opened_dialogs),
             "answer": self.answer,
         }
 

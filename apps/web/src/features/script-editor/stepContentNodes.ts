@@ -454,7 +454,7 @@ export function createDefaultNode(
       id,
       kind: "verify",
       ...scope,
-      criteria: target?.range ? [newCriterion("value_equals", scope)] : [],
+      criteria: target?.range && !usesCommand(nodes) ? [newCriterion("value_equals", scope)] : [],
     };
   }
   if (kind === "checkpoint") {
@@ -464,9 +464,10 @@ export function createDefaultNode(
       kind: "checkpoint",
       sheet: target?.sheet ?? sheets[0] ?? "",
       range: target?.range ?? "",
-      criteria: target?.range
-        ? [newCriterion("value_equals", { sheet: target.sheet ?? sheets[0] ?? "", range: target.range })]
-        : [],
+      criteria:
+        target?.range && !usesCommand(nodes)
+          ? [newCriterion("value_equals", { sheet: target.sheet ?? sheets[0] ?? "", range: target.range })]
+          : [],
       existing: [],
       passMessage: "Kết quả đã đúng. Bước này hoàn thành.",
       failMessage: "",
@@ -483,6 +484,17 @@ export function createDefaultNode(
     label: firstCell?.label ?? "",
     instruction: "",
   };
+}
+
+/**
+ * Bước làm bằng nút lệnh, hộp thoại, thao tác dòng/cột (định dạng, sắp xếp, in…): giá trị ô không cho biết học viên
+ * đã làm hay chưa nên không đặt sẵn điều kiện "Giá trị khớp đáp án". Bước có nhập công thức thì vẫn đặt.
+ */
+function usesCommand(nodes: StepContentNode[]): boolean {
+  if (nodes.some((n) => n.kind === "formula" || n.kind === "fill")) return false;
+  // AutoSum, Insert Function cũng là nút nhưng cho ra giá trị
+  if (nodes.some((n) => n.kind === "function" && /^(AutoSum|Function)/.test(n.control))) return false;
+  return nodes.some((n) => ["function", "dialog", "operation", "lines", "sheet"].includes(n.kind));
 }
 
 export const MAX_CHECKPOINTS = 8;

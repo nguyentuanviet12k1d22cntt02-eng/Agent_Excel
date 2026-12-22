@@ -39,6 +39,7 @@ export const CHANGE_LABELS: Record<string, string> = {
 
 export const TASK_LABELS: Record<SuggestionTask, string> = {
   sheet: "Trang tính",
+  structure: "Dòng, cột",
   type: "Kiểu dữ liệu",
   data: "Nhập dữ liệu",
   formula: "Công thức",

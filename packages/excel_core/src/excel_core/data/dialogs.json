@@ -1,7 +1,8 @@
 {
-  "description": "Danh mục hộp thoại Excel trong phạm vi môn học (GĐ6 bước 6.1, spike S2): nút mở trên Ribbon (`openers`: idMso trong ribbon_catalog.json và thẻ chứa nút), lớp cửa sổ, tên tab và điều khiển để Desktop tìm qua UI Automation, nhãn tiếng Việt cho trình soạn. Điều khiển trong hộp thoại không có AutomationId: tìm theo loại UIA (`type`) và tên hiển thị (`uia_names`, đổi theo ngôn ngữ giao diện Office); `match: prefix` khi tên có thêm trạng thái (`Color Automatic`); `within` là mã điều khiển chứa nó (tìm trong điều khiển đó) khi tên trùng; `nth` là lần xuất hiện thứ mấy (từ 1) khi tên vẫn trùng; `after` là điều khiển phải chọn hoặc bấm trước thì điều khiển này mới hiện. `uia_names` chỉ ghi tên đã kiểm trên Excel thật (xem `verified`).",
+  "description": "Danh mục hộp thoại Excel trong phạm vi môn học (GĐ6 bước 6.1, spike S2): nút mở trên Ribbon (`openers`: idMso trong ribbon_catalog.json và thẻ chứa nút), lớp cửa sổ, tên tab và điều khiển để Desktop tìm qua UI Automation, nhãn tiếng Việt cho trình soạn. Điều khiển trong hộp thoại không có AutomationId: tìm theo loại UIA (`type`) và tên hiển thị (`uia_names`, đổi theo ngôn ngữ giao diện Office); `match: prefix` khi tên có thêm trạng thái (`Color Automatic`); `within` là mã điều khiển chứa nó (tìm trong điều khiển đó) khi tên trùng; `nth` là lần xuất hiện thứ mấy (từ 1) khi tên vẫn trùng; `after` là điều khiển phải chọn hoặc bấm trước thì điều khiển này mới hiện. `embedded`: không phải cửa sổ riêng mà nằm trong cửa sổ Excel (trang File → Print), nhận ra bằng lớp cửa sổ con và điều khiển đầu danh sách; `open_hint`: lời chỉ cách mở khi không có nút Ribbon mở thẳng. `uia_names` chỉ ghi tên đã kiểm trên Excel thật (xem `verified`).",
   "verified": [
-    {"version": "16.0", "build": "20326", "language": "en-US", "date": "2026-12-01", "dialogs": ["FormatCells", "Sort", "PageSetup", "InsertChart"]}
+    {"version": "16.0", "build": "20326", "language": "en-US", "date": "2026-12-01", "dialogs": ["FormatCells", "Sort", "PageSetup", "InsertChart"]},
+    {"version": "16.0", "build": "20326", "language": "en-US", "date": "2026-12-22", "dialogs": ["RowHeight", "ColumnWidth", "CustomFilter", "InsertFunction", "Print"]}
   ],
   "dialogs": [
     {
@@ -193,6 +194,89 @@
         {"id": "doughnut", "tab": "all", "type": "ListItemControl", "label": "Vành khuyên (Doughnut)", "uia_names": ["Doughnut"], "after": "type_pie"},
         {"id": "ok", "type": "ButtonControl", "label": "Nút OK", "uia_names": ["OK"]},
         {"id": "cancel", "type": "ButtonControl", "label": "Nút Hủy (Cancel)", "uia_names": ["Cancel"]}
+      ]
+    },
+    {
+      "id": "RowHeight",
+      "label": "Chiều cao dòng",
+      "class_name": "NUIDialog",
+      "uia_names": ["Row Height"],
+      "openers": [{"control": "RowHeight", "tab": "TabHome"}],
+      "tabs": [],
+      "controls": [
+        {"id": "height", "type": "EditControl", "label": "Ô nhập chiều cao (Row height)", "uia_names": ["Row height"]},
+        {"id": "ok", "type": "ButtonControl", "label": "Nút OK", "uia_names": ["OK"]},
+        {"id": "cancel", "type": "ButtonControl", "label": "Nút Hủy (Cancel)", "uia_names": ["Cancel"]}
+      ]
+    },
+    {
+      "id": "ColumnWidth",
+      "label": "Độ rộng cột",
+      "class_name": "NUIDialog",
+      "uia_names": ["Column Width"],
+      "openers": [{"control": "ColumnWidth", "tab": "TabHome"}],
+      "tabs": [],
+      "controls": [
+        {"id": "width", "type": "EditControl", "label": "Ô nhập độ rộng (Column width)", "uia_names": ["Column width"]},
+        {"id": "ok", "type": "ButtonControl", "label": "Nút OK", "uia_names": ["OK"]},
+        {"id": "cancel", "type": "ButtonControl", "label": "Nút Hủy (Cancel)", "uia_names": ["Cancel"]}
+      ]
+    },
+    {
+      "id": "CustomFilter",
+      "label": "Lọc tùy chỉnh",
+      "class_name": "NUIDialog",
+      "uia_names": ["Custom Autofilter"],
+      "open_hint": "Bấm mũi tên lọc ở tiêu đề cột, chọn Number Filters (hoặc Text Filters, Date Filters) rồi Custom Filter.",
+      "openers": [{"control": "Filter", "tab": "TabData"}],
+      "tabs": [],
+      "controls": [
+        {"id": "condition_1", "type": "ComboBoxControl", "label": "Phép so sánh 1", "uia_names": ["Filter Condition 1"]},
+        {"id": "value_1", "type": "ComboBoxControl", "label": "Giá trị 1", "uia_names": ["Filter Value 1"]},
+        {"id": "and", "type": "RadioButtonControl", "label": "Thỏa cả hai điều kiện (And)", "uia_names": ["And"]},
+        {"id": "or", "type": "RadioButtonControl", "label": "Thỏa một trong hai (Or)", "uia_names": ["Or"]},
+        {"id": "condition_2", "type": "ComboBoxControl", "label": "Phép so sánh 2", "uia_names": ["Filter Condition 2"]},
+        {"id": "value_2", "type": "ComboBoxControl", "label": "Giá trị 2", "uia_names": ["Filter Value 2"]},
+        {"id": "ok", "type": "ButtonControl", "label": "Nút OK", "uia_names": ["OK"]},
+        {"id": "cancel", "type": "ButtonControl", "label": "Nút Hủy (Cancel)", "uia_names": ["Cancel"]}
+      ]
+    },
+    {
+      "id": "InsertFunction",
+      "label": "Chèn hàm",
+      "class_name": "bosa_sdm_XL9",
+      "uia_names": ["Insert Function"],
+      "openers": [{"control": "FunctionWizard", "tab": "TabFormulas"}],
+      "tabs": [],
+      "controls": [
+        {"id": "search", "type": "EditControl", "label": "Ô tìm hàm", "uia_names": ["Search for a function:"]},
+        {"id": "go", "type": "ButtonControl", "label": "Nút tìm (Go)", "uia_names": ["Go"]},
+        {"id": "category", "type": "ComboBoxControl", "label": "Nhóm hàm", "uia_names": ["Or select a category:"]},
+        {"id": "function", "type": "ListControl", "label": "Danh sách hàm", "uia_names": ["Select a function:"]},
+        {"id": "ok", "type": "ButtonControl", "label": "Nút OK", "uia_names": ["OK"]},
+        {"id": "cancel", "type": "ButtonControl", "label": "Nút Hủy (Cancel)", "uia_names": ["Cancel"]}
+      ]
+    },
+    {
+      "id": "Print",
+      "label": "Trang in (File → Print)",
+      "class_name": "FullpageUIHost",
+      "uia_names": ["Print"],
+      "embedded": true,
+      "open_hint": "Nhấn Ctrl+P hoặc chọn thẻ File rồi chọn Print.",
+      "openers": [{"control": "PrintPreviewAndPrint", "tab": "TabPrint"}],
+      "tabs": [],
+      "controls": [
+        {"id": "copies", "type": "SpinnerControl", "label": "Số bản in (Copies)", "uia_names": ["Copies"]},
+        {"id": "printer", "type": "ComboBoxControl", "label": "Máy in (Printer)", "uia_names": ["Which Printer"]},
+        {"id": "print_what", "type": "ComboBoxControl", "label": "In phần nào (Print What)", "uia_names": ["Print What"]},
+        {"id": "from_page", "type": "SpinnerControl", "label": "Từ trang (Pages)", "uia_names": ["Pages"]},
+        {"id": "to_page", "type": "SpinnerControl", "label": "Đến trang (to)", "uia_names": ["to"]},
+        {"id": "orientation", "type": "ComboBoxControl", "label": "Hướng giấy", "uia_names": ["Orientation"]},
+        {"id": "paper_size", "type": "ComboBoxControl", "label": "Khổ giấy", "uia_names": ["Page Size"]},
+        {"id": "margins", "type": "ComboBoxControl", "label": "Lề trang", "uia_names": ["Margins"]},
+        {"id": "scaling", "type": "ComboBoxControl", "label": "Co giãn", "uia_names": ["Scale to Fit"]},
+        {"id": "ok", "type": "ButtonControl", "label": "Nút Print (in)", "uia_names": ["Print"]}
       ]
     }
   ]

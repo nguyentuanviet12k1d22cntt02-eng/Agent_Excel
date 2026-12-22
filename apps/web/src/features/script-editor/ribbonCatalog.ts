@@ -508,6 +508,18 @@ const ORPHAN_GROUP: Record<string, string> = {
   "TabView/MenuFocusCell_Dropdown": "GroupViewShowHide",
 };
 
+/** Nút có tên chuẩn chỉ bằng tiếng Anh: tên tiếng Việt để hiện trong trình soạn. */
+const FALLBACK_VI_NAMES: Record<string, string> = {
+  InsertCellstMenu: "Chèn (dòng, cột, ô)",
+  TableDeleteRowsAndColumnsMenu: "Xóa (dòng, cột, ô)",
+  CellsInsertSmart: "Chèn ô",
+  CellsInsertDialog: "Chèn ô…",
+  CellsDelete: "Xóa ô",
+  CellsDeleteSmart: "Xóa ô…",
+  SheetInsert: "Chèn trang tính",
+  SheetDelete: "Xóa trang tính",
+};
+
 const SKIPPED_KINDS = new Set(["tab", "group", "dialog"]);
 const MAX_DEPTH = 8;
 
@@ -695,7 +707,7 @@ function buildGroupNodes(
 ): { nodes: RibbonNode[]; total: number } {
   const nodes = rows.map((row): RibbonNode => {
     const nameEn = row.nameEn ?? FALLBACK_EN_NAMES[row.id];
-    const nameVi = namesVi[row.id];
+    const nameVi = namesVi[row.id] ?? FALLBACK_VI_NAMES[row.id];
     const generated = humanize(row.id);
     return {
       key: `${row.view}/${row.group}/${row.parent ?? ""}/${row.id}`,

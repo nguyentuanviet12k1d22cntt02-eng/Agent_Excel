@@ -23,6 +23,7 @@ from excel_core.authoring.suggest import (
     suggest_steps_from_files,
 )
 from excel_core.readers import read_workbook
+from excel_core.script import self_check_files
 from excel_core.snapshot import FrozenPanes
 
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures"
@@ -155,7 +156,9 @@ def test_sort_is_recognised_from_rows_that_only_moved():
         "key_column": "Lương",
         "order": "desc",
     }
-    assert steps[0].step["blocks"][0]["text"] == "Sắp xếp vùng A3:D9 theo cột Lương giảm dần."
+    assert steps[0].step["blocks"][0]["text"] == (
+        "Sắp xếp cả bảng theo cột Lương giảm dần, mỗi dòng dữ liệu vẫn giữ nguyên nội dung."
+    )
 
 
 def test_page_setup_changes_become_one_step_with_header_footer():
@@ -183,11 +186,11 @@ def test_page_setup_changes_become_one_step_with_header_footer():
 def test_data_type_is_formatted_before_entering_data_one_step_per_category():
     _, steps = suggested("nhap-lieu-dinh-dang")
     assert [step.step["title"] for step in steps] == [
-        "Định dạng kiểu Date",
-        "Định dạng kiểu Number",
-        "Định dạng kiểu Percentage",
+        "Định dạng cột Ngày nhập kiểu Date",
+        "Định dạng cột Số lượng kiểu Number",
+        "Định dạng cột Tỉ lệ hao hụt kiểu Percentage",
         "Nhập dữ liệu",
-        "Định dạng ô: phông chữ, màu nền, đường viền",
+        "Định dạng: in đậm, tô màu nền, kẻ đường viền",
     ]
     assert steps[0].step["blocks"][0]["text"] == (
         "Định dạng cột Ngày nhập kiểu Date trước khi nhập (Excel hiểu đúng ngày và tự căn phải)."
@@ -254,17 +257,73 @@ def _save(path: Path, rows: list[list[object]], *, extra_sheet: str | None = Non
     return path
 
 
-def test_inserted_rows_are_skipped_with_reason(tmp_path: Path):
+def _checked(result, starter: Path, solution: Path) -> list[str]:
+    """Biên dịch bài gợi ý rồi tự kiểm trên hai file; trả về lỗi."""
+    compiled = compile_authoring(result.doc("Bài thử", "Du_lieu"), "bai-thu")
+    assert compiled.ok, [issue.message for issue in compiled.issues if issue.level == "error"]
+    return list(self_check_files(compiled.script, starter, solution).errors)
+
+
+def test_inserted_and_deleted_rows_become_steps_and_later_changes_follow_the_new_layout(tmp_path: Path):
     rows: list[list[object]] = [["Tên", "Số", "Ghi chú"], *([f"Mục {i}", i, f"gc {i}"] for i in range(1, 9))]
     starter = _save(tmp_path / "de.xlsx", rows)
-    changed = [*rows[:4], [None, None, None], *rows[4:]]
+    changed = [*rows[:3], *rows[4:6], [None, None, None], [None, None, None], *rows[6:]]  # xóa Mục 3
     changed[-1] = ["Mục 8", 80, "gc 8"]
-    result = suggest_steps_from_files(starter, _save(tmp_path / "dap-an.xlsx", changed))
-    assert result.steps == ()
-    assert {(skip.change.kind, skip.reason) for skip in result.skipped} == {
-        ("row_inserted", LAYOUT_SKIP),
-        ("value", MOVED_SKIP),
-    }
+    solution = _save(tmp_path / "dap-an.xlsx", changed)
+    result = suggest_steps_from_files(starter, solution)
+
+    assert [(step.task, step.step["title"]) for step in result.steps] == [
+        (Task.STRUCTURE, "Xóa dòng 4"),
+        (Task.STRUCTURE, "Chèn 2 dòng vào trước dòng 6"),
+        (Task.DATA, "Nhập dữ liệu"),
+    ]
+    operations = [b for step in result.steps[:2] for b in step.step["blocks"] if b["kind"] == "operation"]
+    assert [(b["action"], b["lines"], b.get("count", 1)) for b in operations] == [
+        ("delete", ["4"], 1),
+        ("insert", ["6"], 2),
+    ]
+    assert result.steps[1].step["blocks"][1]["range"] == "A6:A7"  # chọn 2 dòng thì Excel chèn 2 dòng
+    assert result.skipped == ()
+    assert _checked(result, starter, solution) == []
+
+
+def test_rows_moved_without_a_check_stay_with_the_author(tmp_path: Path):
+    """Chèn dòng ở cuối bảng: không ô nào bị dời nên không tự kiểm được, để giảng viên soạn tay."""
+    skipped = {LAYOUT_SKIP, MOVED_SKIP}
+    rows: list[list[object]] = [["Tên"], *([None] for _ in range(4)), ["Ký tên"]]
+    starter = _save(tmp_path / "de.xlsx", rows)
+    result = suggest_steps_from_files(starter, _save(tmp_path / "dap-an.xlsx", [*rows[:3], *rows[5:]]))
+    assert all(skip.reason in skipped for skip in result.skipped)
+
+
+def test_sort_is_recognised_when_a_blank_row_moves_to_the_end(tmp_path: Path):
+    """THVP02 Bài 16: bảng có một dòng trống ở giữa, cột Thành tiền là công thức. Dòng đầu bảng đứng yên."""
+    data = [["An", 5, 2], ["Dũng", 1, 7], [None, None, None], ["Bình", 9, 1], ["Cúc", 4, 3]]
+    order = [0, 3, 4, 1, 2]
+
+    def table(numbers: list[int]) -> list[list[object]]:
+        return [["Tên hàng", "Số lượng", "Đơn giá"], *(data[n] for n in numbers)]
+
+    starter = _save(tmp_path / "de.xlsx", table([0, 1, 2, 3, 4]))
+    solution = _save(tmp_path / "dap-an.xlsx", table(order))
+    result = suggest_steps_from_files(starter, solution)
+    (step,) = result.steps
+    assert step.task == Task.SORT
+    (check,) = step.step["blocks"][-1]["criteria"]
+    assert (check["range"], check["key_column"], check["order"]) == ("A1:C6", "Tên hàng", "asc")
+    controls = [b["control"] for b in step.step["blocks"] if b["kind"] in {"ribbon", "dialog"}]
+    assert controls == ["SortDialog", "sort_by", "order", "ok"]
+    assert _checked(result, starter, solution) == []
+
+
+@pytest.mark.parametrize("group_id", sorted(g for g in GROUPS if EXPECTED[g]))
+def test_every_step_has_prepared_hints(group_id: str):
+    _, steps = suggested(group_id)
+    for step in steps:
+        first, second = (step.step["hints"].get(level, {}).get("text", "") for level in ("1", "2"))
+        assert first
+        # Bước có hàm: bộ biên dịch tự viết gợi ý cấp 2 theo danh mục hàm
+        assert second or step.task == Task.FORMULA
 
 
 def test_added_sheet_and_many_ranges_are_split(tmp_path: Path):
@@ -374,15 +433,18 @@ def test_each_table_on_a_sheet_gets_its_own_steps(tmp_path: Path):
     book.save(tmp_path / "dap-an.xlsx")
     result = suggest_steps_from_files(starter, tmp_path / "dap-an.xlsx")
     assert [(step.task, step.step["title"]) for step in result.steps] == [
-        (Task.TYPE, "Định dạng kiểu Text (dòng 2–3)"),
-        (Task.DATA, "Nhập dữ liệu (dòng 2–3)"),
-        (Task.TYPE, "Định dạng kiểu Number (dòng 9–10)"),
-        (Task.DATA, "Nhập dữ liệu (dòng 9–10)"),
+        (Task.TYPE, "Định dạng cột SĐT kiểu Text (dòng 2–3)"),
+        (Task.DATA, "Nhập dữ liệu cột SĐT, cột Ghi chú (dòng 2–3)"),
+        (Task.TYPE, "Định dạng cột Hệ số kiểu Number (dòng 9–10)"),
+        (Task.DATA, "Nhập dữ liệu cột Hệ số (dòng 9–10)"),
     ]
     assert result.steps[0].step["blocks"][0]["text"] == (
         "Định dạng cột SĐT kiểu Text trước khi nhập (ô Text giữ nguyên số 0 ở đầu, không đổi thành số)."
     )
-    assert result.steps[1].step["blocks"][0]["text"] == "Nhập dữ liệu vào cột SĐT, cột Ghi chú như đáp án."
+    assert (
+        result.steps[1].step["blocks"][0]["text"]
+        == "Nhập vào cột SĐT, cột Ghi chú: “0902”, “0903”, “gc 2”, “gc 3”."
+    )
     assert result.steps[2].step["blocks"][0]["text"] == "Định dạng cột Hệ số kiểu Number trước khi nhập."
     # Số có 0 ở đầu: phản hồi khi giá trị sai nhắc định dạng Text trước khi gõ
     feedback = {item["code"]: item["message"] for item in result.steps[1].step["feedback"]}

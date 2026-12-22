@@ -99,7 +99,7 @@ def test_wrong_draft_fails_the_wrong_criterion_and_still_saves(client, teacher, 
     assert [(r["path"], r["block_id"], r["type"]) for r in failed] == [
         (f"/groups/0/steps/0/blocks/2/criteria/{lookup}", "bverify", "formula_arguments")
     ]
-    assert "wrong_function" in failed[0]["message"]
+    assert "công thức không dùng đúng hàm" in failed[0]["message"]
     # Không chặn lưu: sửa tiếp và lưu bình thường
     again = save(client, draft_url, teacher, authoring_doc(GROUP["checks"]), draft["edit_token"])
     assert again["saved_count"] == draft["saved_count"] + 1

@@ -27,6 +27,7 @@ import win32event
 import win32process
 from PyQt6.QtCore import QThread, pyqtSignal
 
+from excel_core.checks import PrintJob
 from excel_core.dialog_catalog import dialog_catalog
 from excel_core.formula_steps import FormulaPart, current_part, formula_parts, with_notes
 from excel_core.ribbon_catalog import ribbon_locator
@@ -61,6 +62,7 @@ from tutor_desktop.monitor.excel_link import (
 logger = logging.getLogger(__name__)
 
 POLL_SECONDS = 1.5  # đọc lại định kỳ: đổi định dạng không phát sự kiện
+PRINT_JOB_SECONDS = 15  # lựa chọn đọc trên trang in còn dùng được chừng này khi sự kiện in tới
 RECT_SECONDS = 0.3  # khung chỉ dẫn bám theo cuộn, phóng to, di chuyển cửa sổ (NFR-02 ≤ 300 ms)
 LOOP_MS = 20  # đọc nút chuột khi theo dõi chuỗi thao tác; thức dậy ngay khi Excel gửi sự kiện COM
 OPEN_CHECK_SECONDS = 0.5  # kiểm file còn mở
@@ -119,14 +121,15 @@ class _AppEvents:
 
     def OnWorkbookBeforePrint(self, workbook: Any, _cancel: Any) -> None:  # noqa: N802
         if self._ours(workbook):
-            self.watcher.printed.emit()
+            self.watcher.note_print()
 
 
 class ExcelWatcher(QThread):
     opened = pyqtSignal(str)  # tên file
     snapshot_ready = pyqtSignal(object)  # WorkbookSnapshot
     changed = pyqtSignal()  # người làm vừa sửa ô
-    printed = pyqtSignal()
+    printed = pyqtSignal(object)  # PrintJob, None khi không đọc được số bản, khoảng trang
+    dialog_seen = pyqtSignal(int, str)  # lượt vào bước, mã hộp thoại đang mở
     marks_ready = pyqtSignal(int, int, str, list)  # phiên bản, vị trí, trang cần mở, list[MarkRect]
     foreground_changed = pyqtSignal(bool)
     guide_moved = pyqtSignal(int)  # chỗ đang dẫn trong chuỗi thao tác của bước
@@ -184,6 +187,9 @@ class ExcelWatcher(QThread):
         self._dialog_unfocused: set[int] = set()
         self._dialog_visited: set[int] = set()
         self._watch_clicks = False
+        self._dialog_watch: tuple[int, tuple[str, ...]] = (0, ())
+        self._watch_print = False
+        self._print_job: tuple[float, PrintJob] | None = None  # lựa chọn đọc gần nhất khi trang in đang mở
 
     # ------------------------------------------------------------ gọi từ luồng giao diện
     def set_request(self, request: ReadRequest, *, read_now: bool = True) -> None:
@@ -222,6 +228,18 @@ class ExcelWatcher(QThread):
         """Theo dõi điều kiện chọn vùng độc lập với việc bật hoặc tắt khoanh vùng."""
         with self._lock:
             self._selection_watch = (epoch, sheets)
+
+    def set_dialog_watch(self, epoch: int, dialogs: tuple[str, ...], printing: bool) -> None:
+        """Hộp thoại phải thấy đã mở ở bước hiện tại; `printing`: đọc số bản, khoảng trang trên trang in."""
+        with self._lock:
+            self._dialog_watch = (epoch, dialogs)
+            self._watch_print = printing
+
+    def note_print(self) -> None:
+        """Excel sắp in. Lúc này trang in đã đóng nên dùng lựa chọn đọc được ngay trước đó."""
+        seen, self._print_job = self._print_job, None
+        fresh = seen is not None and time.monotonic() - seen[0] <= PRINT_JOB_SECONDS
+        self.printed.emit(seen[1] if seen is not None and fresh else None)
 
     def mark_changed(self) -> None:
         self.changed.emit()
@@ -328,6 +346,7 @@ class ExcelWatcher(QThread):
                 last_open = now
             if now - last_marks >= RECT_SECONDS:
                 self._observe_selection(link)
+                self._observe_dialogs(link)
             if (read_now or now - last_read >= POLL_SECONDS) and not link.is_busy():
                 last_read = now
                 self._read(link, request)
@@ -353,6 +372,16 @@ class ExcelWatcher(QThread):
                 address = link.selection(sheet)
                 if address is not None:
                     self.selection_observed.emit(epoch, sheet, address)
+
+    def _observe_dialogs(self, link: ExcelLink) -> None:
+        """Hộp thoại bước cần thấy mở, lựa chọn trên trang in; đọc bằng Win32, UIA, không cần Excel rảnh."""
+        with self._lock:
+            (epoch, dialogs), printing = self._dialog_watch, self._watch_print
+        for dialog in dialogs:
+            if link.dialog_open(dialog):
+                self.dialog_seen.emit(epoch, dialog)
+        if printing and (job := link.print_job()) is not None:
+            self._print_job = (time.monotonic(), job)
 
     def _read(self, link: ExcelLink, request: ReadRequest) -> bool:
         """Một lượt đọc snapshot.
@@ -553,10 +582,12 @@ class ExcelWatcher(QThread):
             }.get(state.kind, f"{number}. {item.text}")
             return [MarkRect(state.rect, caption, "menu")]
         info = dialog_catalog().get(item.dialog or "")
-        if info is None or link.dialog_open(info.id):
-            return []  # hộp thoại đang mở nhưng không tìm thấy điều khiển (bản Excel khác danh mục)
+        if info is None or info.open_hint or link.dialog_open(info.id):
+            # Không có nút mở thẳng (lời dẫn đã chỉ cách mở), hoặc hộp thoại đang mở mà không tìm thấy điều
+            # khiển (bản Excel khác danh mục)
+            return []
         opener = info.openers[0]
-        target = link.ribbon_rect(opener.control, opener.tab)
+        target = link.ui_target(opener.control, opener.tab)
         if target is None:
             return []
         rect, kind = target

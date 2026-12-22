@@ -234,3 +234,36 @@ def test_dialog_blocks_example_guides_number_format_through_format_cells():
     report = self_check_files(result.script, fixtures / "de.xlsx", fixtures / "dap-an.xlsx")
     assert report.ok, report.errors
     assert all(c.passes_on_solution and c.fails_on_starter for c in report.checks)
+
+
+def test_print_step_without_cells_compiles_with_its_guide():
+    """Bước in dựng từ mẫu trên Web (printStep.ts): không có vùng ô, chỉ thao tác trên trang in."""
+    blocks = [
+        {"id": "b000001", "kind": "task", "text": "In trang tính ra file PDF: trang 1, 2 bản."},
+        {"id": "b000002", "kind": "dialog", "dialog": "Print", "control": "copies", "instruction": "Nhập 2."},
+        {"id": "b000003", "kind": "dialog", "dialog": "Print", "control": "ok"},
+        {
+            "id": "b000004",
+            "kind": "verify",
+            "criteria": [{"type": "printed_to_pdf", "from_page": 1, "to_page": 1, "copies": 2}],
+        },
+    ]
+    step = {
+        "id": "s1",
+        "title": "In trang 1 ra PDF",
+        "blocks": blocks,
+        "hints": {"1": {"text": "a"}, "2": {"text": "b"}},
+        "feedback": [{"code": "wrong_copies", "message": "Sai số bản."}],
+    }
+    doc = {
+        "format": "authoring/1",
+        "exercise": {"title": "In ấn", "sheet": "S"},
+        "groups": [{"id": "g1", "sheet": "S", "steps": [step]}],
+    }
+    result = compile_authoring(doc, "bai-in")
+    assert result.ok, result.issues
+    (compiled,) = result.script["steps"]
+    assert compiled["targets"] == {"cells": [], "sheet": "S"}
+    assert [item["text"] for item in compiled["guide"]] == ["Nhập 2.", "Trong trang Print: bấm Print."]
+    step["blocks"][3]["criteria"] = [{"type": "printed_to_pdf", "from_page": 3, "to_page": 1}]
+    assert not compile_authoring(doc, "bai-in").ok

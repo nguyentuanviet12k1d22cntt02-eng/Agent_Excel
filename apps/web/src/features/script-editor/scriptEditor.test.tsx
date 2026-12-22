@@ -1471,7 +1471,7 @@ test("chấm thử file bài làm theo bản đang soạn: bước đang làm, m
   expect(await panel.findByText(/Học viên đang ở bước/)).toHaveTextContent("Tổng tiền ngày đầu tiên");
   const steps = within(panel.getByRole("list", { name: "Kết quả chấm từng bước" }));
   const first = within(steps.getAllByRole("listitem")[0] as HTMLElement);
-  expect(first.getByText(/hardcoded_value/).closest("li")).toHaveTextContent("· ô F9");
+  expect(first.getByTitle(/hardcoded_value/).closest("li")).toHaveTextContent("· ô F9");
   expect(first.getByRole("list", { name: /Phản hồi gia sư/ })).toHaveTextContent(
     "Gia sư nói: “Hãy gõ công thức, đừng gõ kết quả.”",
   );

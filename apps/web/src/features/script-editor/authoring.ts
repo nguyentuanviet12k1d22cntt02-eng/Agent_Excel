@@ -627,6 +627,10 @@ export interface NewStep {
   groupIndex: number;
   /** Chèn trước bước có chỉ số này (phải thuộc nhóm); bỏ trống thì nối cuối nhóm. */
   beforeIndex?: number;
+  /** Khối dựng sẵn đứng sau khối Yêu cầu và Chọn vùng (bước từ mẫu); mã khối đặt lúc chèn. */
+  blocks?: Record<string, unknown>[];
+  /** Phần còn lại của bước từ mẫu (gợi ý, phản hồi). */
+  extra?: Partial<AuthoringStep>;
 }
 
 /** Thêm bước gồm khối Yêu cầu bước và Chọn vùng; trả về tài liệu mới và mã bước vừa tạo. */
@@ -643,15 +647,25 @@ export function insertStep(doc: AuthoringDoc, input: NewStep): { doc: AuthoringD
     title: input.title,
     blocks: [
       { id: task, kind: "task", text: input.task },
-      {
-        id: newBlockId([...taken, task]),
-        kind: "range",
-        sheet: input.sheet,
-        range: input.range,
-        role: "target",
-      },
+      // Bước chỉ dùng nút lệnh (in, thiết lập trang…) không có vùng ô
+      ...(input.range
+        ? [
+            {
+              id: newBlockId([...taken, task]),
+              kind: "range" as const,
+              sheet: input.sheet,
+              range: input.range,
+              role: "target" as const,
+            },
+          ]
+        : []),
     ],
+    ...input.extra,
   };
+  for (const block of input.blocks ?? []) {
+    const id = newBlockId([...taken, ...step.blocks.map((item) => item.id)]);
+    step.blocks.push({ ...block, id } as Block);
+  }
   const target =
     doc.groups[input.groupIndex] ??
     doc.groups.find((group) => (group.sheet ?? doc.exercise.sheet) === input.sheet);
@@ -920,7 +934,7 @@ export function fixHint(issue: AuthoringIssue): string {
     case "task_missing":
       return "Bấm + Thêm khối, chọn “Lời nhắn cho học viên” và nhập yêu cầu của bước.";
     case "target_missing":
-      return "Thêm khối Chọn vùng và nhập vùng ô làm bài (ví dụ E7:E10).";
+      return "Thêm khối Chọn vùng (ví dụ E7:E10), hoặc khối Chọn chức năng nếu bước chỉ dùng nút lệnh như In.";
     case "range_invalid":
       return "Mở khối được khoanh đỏ, nhập địa chỉ một ô hoặc một vùng liền kề (ví dụ B2 hoặc E7:E10).";
     case "control_invalid":
@@ -940,6 +954,8 @@ export function fixHint(issue: AuthoringIssue): string {
     case "script_schema":
       return "Mở khối được khoanh đỏ và sửa tiêu chí có nhãn “Cần sửa”.";
     case "script_cross_reference":
+      if (issue.message.includes("lần chọn này cần"))
+        return "Nếu khối Chọn vùng đứng trước không cần cho thao tác này thì xóa nó; nếu cần thì thêm khối Điểm kiểm tra giữa hai lần chọn.";
       return issue.message.includes("nguồn trích dẫn")
         ? "Mở bước, ở thẻ Gợi ý bỏ chọn nguồn không còn trong bài, hoặc thêm lại nguồn ở mục Cả bài."
         : "Kiểm lại vùng, nút và tiêu chí của khối được nêu cho khớp nhau.";

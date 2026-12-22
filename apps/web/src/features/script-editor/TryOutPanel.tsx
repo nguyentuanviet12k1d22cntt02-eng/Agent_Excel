@@ -132,6 +132,10 @@ function TryOutResult({
           <>
             Học viên đang ở bước <strong>{current.title}</strong>: gia sư chưa cho qua bước này.
           </>
+        ) : failedGlobals.length > 0 ? (
+          <>
+            Bài làm đạt mọi bước nhưng <strong>dữ liệu gốc bị sửa</strong>: gia sư chưa báo hoàn thành.
+          </>
         ) : (
           <>✓ Bài làm đạt mọi bước: gia sư báo hoàn thành.</>
         )}
@@ -198,10 +202,7 @@ function GradedList({ checks, onOpen }: { checks: Graded[]; onOpen: (check: Grad
             <strong>{criterionType(check.type)?.label ?? check.type}</strong>
             {check.code && (
               <>
-                : {describeCode(check.code)}{" "}
-                <span className="editor-code-muted">
-                  <code>{check.code}</code>
-                </span>
+                : <span title={`Mã lỗi: ${check.code}`}>{describeCode(check.code)}</span>
               </>
             )}
             {check.cells.length > 0 && <> · ô {check.cells.join(", ")}</>}

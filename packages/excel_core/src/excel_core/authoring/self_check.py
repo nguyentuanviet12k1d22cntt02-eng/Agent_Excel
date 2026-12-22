@@ -26,7 +26,7 @@ from openpyxl.utils.exceptions import InvalidFileException
 
 from excel_core.authoring.compile import CompileResult, block_at, compile_authoring
 from excel_core.authoring.issues import AuthoringIssue
-from excel_core.checks import LIVE_ONLY_TYPES, CheckStatus
+from excel_core.checks import LIVE_ONLY_TYPES, CheckStatus, code_descriptions
 from excel_core.script.self_check import CheckOutcome, SelfCheckReport, self_check_files
 from excel_core.snapshot import SheetNotFoundError, SnapshotMissingError
 
@@ -109,6 +109,12 @@ def step_of(message: str) -> str | None:
     return match.group(1) if match else None
 
 
+def _reason(code: str | None) -> str:
+    """Mô tả tiếng Việt của mã lỗi (chữ đầu viết thường để nối vào câu)."""
+    text = code_descriptions().get(code or "", "chưa đúng yêu cầu")
+    return text[0].lower() + text[1:]
+
+
 def check_state(outcome: CheckOutcome) -> tuple[CheckState, str]:
     """Trạng thái tự kiểm một điều kiện kèm lời giải thích (dùng cả khi gửi duyệt, GĐ8 bước 8.4)."""
     solution, starter = outcome.on_solution, outcome.on_starter
@@ -117,11 +123,12 @@ def check_state(outcome: CheckOutcome) -> tuple[CheckState, str]:
     if solution.status == CheckStatus.NOT_EVALUABLE:
         return CheckState.NO_DATA, f"Không chấm được trên file đáp án: {solution.detail or 'thiếu dữ liệu'}."
     if not outcome.passes_on_solution:
-        detail = f" ({solution.detail})" if solution.detail else ""
-        return CheckState.FAILED, f"Không đạt trên file đáp án: {solution.code}{detail}."
+        cells = (solution.detail or "").removeprefix(solution.code or "").removeprefix(": ")
+        detail = f" ({cells})" if cells else ""
+        return CheckState.FAILED, f"Không đạt trên file đáp án: {_reason(solution.code)}{detail}."
     if outcome.step_id is None:
         if not starter.passed:
-            return CheckState.FAILED, f"Điều kiện toàn bài không đạt trên file đề ({starter.code})."
+            return CheckState.FAILED, f"Điều kiện toàn bài không đạt trên file đề: {_reason(starter.code)}."
         return CheckState.PASSED, "Đạt trên cả file đề và file đáp án."
     if outcome.step_id is not None and starter.passed:
         return CheckState.PASSED, "Đạt trên đáp án; đạt sẵn cả trên file đề (điều kiện giữ?)."

@@ -103,8 +103,8 @@ def test_red_flag_already_passing_on_starter_is_an_error(b22_snapshots):
         ]
 
     errors = run_mutated(b22_snapshots, flags).errors
-    assert [e for e in errors if "Red Flag" in e] == [
-        "bước s1_first_total: cờ Red Flag 1 đã đạt sẵn trên file đề,"
+    assert [e for e in errors if "điểm kiểm tra" in e] == [
+        "bước s1_first_total: điểm kiểm tra 1 đã đạt sẵn trên file đề,"
         " không chứng minh được học viên đã làm (chọn tiêu chí khác)"
     ]
 

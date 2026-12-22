@@ -63,9 +63,11 @@ export function DialogNodeConfig({
         summary={`Gia sư khoanh điều khiển trong hộp thoại ${info ? displayName(info.uia_names) : "Excel"}.`}
         help={{
           label: "Cách hoạt động của khối Trong hộp thoại",
-          content: `Nếu hộp thoại chưa mở hoặc đã đóng, gia sư sẽ chỉ về nút mở hộp thoại${
-            opener ? ` (${opener.control} trên thẻ ${opener.tab.replace(/^Tab/, "")})` : ""
-          }. Nên đặt khối Chọn chức năng mở hộp thoại ngay trước khối này.`,
+          content: info?.open_hint
+            ? `Hộp thoại này không có nút Ribbon mở thẳng. Ghi cách mở vào lời dẫn: ${info.open_hint}`
+            : `Nếu hộp thoại chưa mở hoặc đã đóng, gia sư sẽ chỉ về nút mở hộp thoại${
+                opener ? ` (${opener.control} trên thẻ ${opener.tab.replace(/^Tab/, "")})` : ""
+              }. Nên đặt khối Chọn chức năng mở hộp thoại ngay trước khối này.`,
         }}
       />
 

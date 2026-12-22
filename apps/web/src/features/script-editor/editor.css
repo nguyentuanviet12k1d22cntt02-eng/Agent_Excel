@@ -57,8 +57,13 @@
 }
 
 .btn[data-blocked] {
-  border-color: #e3b4ae;
+  border-color: var(--color-danger);
+  background: var(--color-surface);
   color: var(--color-danger);
+}
+
+.btn[data-blocked]:hover:not(:disabled) {
+  background: var(--color-surface-muted);
 }
 
 /* Vào soạn bài đã có bản kịch bản: chọn sửa tiếp hay soạn mới */

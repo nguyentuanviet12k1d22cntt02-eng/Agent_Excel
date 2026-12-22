@@ -6,15 +6,16 @@ dạng, sắp xếp, dòng/cột, lọc, biểu đồ, trang in, thêm trang tí
 việc của một bảng thành một bước của tài liệu soạn (công thức: mỗi vùng một bước): khối Yêu cầu bước, vùng
 làm bài, khối Nhập công thức và Sao chép công thức khi có, khối Kiểm chứng chứa điều kiện của
 `suggest_checks` (đạt trên đáp án, chưa đạt trên đề).
-Gợi ý cấp 1–2 để trống cho giảng viên viết; cấp 3–4 bộ biên dịch tự sinh từ khối.
+Gợi ý cấp 1–2 có lời soạn sẵn theo loại việc (`suggest_wording`); cấp 3–4 bộ biên dịch tự sinh từ khối.
 
-Thay đổi không suy ra được điều kiện, chèn/xóa dòng/cột (cần khối Thao tác cấu trúc) và mọi thay đổi khác
-trên trang tính đó (tọa độ đã dời) được trả về trong `skipped` kèm lý do.
+Chèn, xóa dòng/cột thành các bước đầu của trang tính (`suggest_structure`), thay đổi khác so với trạng thái
+sau các bước đó. Thay đổi không suy ra được điều kiện được trả về trong `skipped` kèm lý do.
 
 Kèm điều kiện toàn bài "Dữ liệu gốc không bị sửa" cho các ô đề có sẵn mà đáp án giữ nguyên: thiếu nó thì bài
 làm ghi đè tiêu đề, số liệu của đề vẫn được chấm đạt.
 """
 
+import copy
 import json
 import re
 from collections import Counter
@@ -39,7 +40,17 @@ from excel_core.address import (
 from excel_core.authoring.compile import MAX_CHECKPOINTS, MAX_GUIDE_ITEMS
 from excel_core.authoring.decompile import formula_fields
 from excel_core.authoring.schema import FORMAT
-from excel_core.checks import CheckContext, CheckStatus, run_check
+from excel_core.authoring.suggest_sort import Sorting, find_sorts
+from excel_core.authoring.suggest_structure import StructureStep, structure_steps
+from excel_core.authoring.suggest_wording import (
+    FIXED_HINTS,
+    entry_words,
+    format_words,
+    formula_hints,
+    sort_hints,
+    structure_hints,
+)
+from excel_core.checks import CheckContext, run_check
 from excel_core.checks.formula_uses_function import AGGREGATE_FUNCTIONS
 from excel_core.diff import LAYOUT_KINDS, Change, ChangeKind, WorkbookDiff, diff_workbooks
 from excel_core.diff.workbook_diff import read_pair
@@ -60,6 +71,7 @@ class Task(StrEnum):
     """Loại việc của bước gợi ý."""
 
     SHEET = "sheet"
+    STRUCTURE = "structure"  # chèn, xóa dòng/cột, làm trước mọi việc khác của trang tính
     TYPE = "type"  # định dạng kiểu dữ liệu (Text, Date, Number…), làm trước khi nhập
     DATA = "data"
     FORMULA = "formula"
@@ -141,10 +153,13 @@ KEPT_FORMAT_SKIP = (
     "Điều kiện định dạng số không phân biệt được chỗ khác này (ký hiệu tiền tệ…): đã thêm điều kiện giữ định"
     " dạng vào bước nhập liệu của vùng."
 )
-LAYOUT_SKIP = "Chèn, xóa dòng/cột: thêm bằng khối Thao tác cấu trúc (có xem trước trạng thái sau thao tác)."
+LAYOUT_SKIP = "Chèn, xóa dòng/cột chưa tự kiểm được ở đây: thêm bằng khối Thao tác cấu trúc."
 MOVED_SKIP = "Trang tính có chèn, xóa dòng/cột nên tọa độ đã dời: soạn tay sau bước thao tác cấu trúc."
 REMOVED_SKIP = "Xóa trang tính chưa có điều kiện tự kiểm: soạn tay nếu cần."
 TOO_MANY_SKIP = f"Một bài tối đa {MAX_STEPS} bước: thêm phần còn lại sau khi gộp bớt bước."
+INSERTED_SKIP = (
+    "Định dạng của dòng, cột vừa chèn do Excel lấy theo dòng, cột bên cạnh, không phải việc của học viên."
+)
 NOISE_SKIP = (
     "Chiều cao dòng lệch nhỏ (≤ 2 pt), thường do file lưu trên máy khác (phông, độ phân giải), không phải"
     " việc của học viên: soạn tay nếu bài thật sự yêu cầu."
@@ -205,11 +220,21 @@ def suggest_steps(starter: WorkbookSnapshot, solution: WorkbookSnapshot) -> Step
         extra = [c for c in diff_workbooks(starter, solution) if c.sheet in added]
         diff = WorkbookDiff((*diff.changes, *extra))
     moved = {change.sheet for change in diff if change.kind in LAYOUT_KINDS}
+    structures: dict[str, tuple[StructureStep, ...]] = {}
+    for name in sorted(moved & starter.sheets.keys() & solution.sheets.keys()):
+        found = structure_steps(name, [c for c in diff if c.sheet == name], starter, solution)
+        if found is not None:
+            structures[name] = found.steps
+            starter = found.staged  # các bước sau làm trên bố cục đã chèn, xóa
+    if structures:
+        after = [c for c in diff_workbooks(starter, solution) if c.sheet in structures]
+        diff = WorkbookDiff((*(c for c in diff if c.sheet not in structures), *after))
+    shifted = moved - structures.keys()
     skipped: list[SkippedChange] = []
     # (trang tính, loại việc) → thay đổi kèm điều kiện, theo thứ tự xuất hiện
     buckets: dict[tuple[str | None, Task], list[tuple[Change, list[Json]]]] = {}
     sheets: list[str | None] = []
-    sorts: dict[str, Json] = {}
+    sorts: dict[str, list[Sorting]] = {}
     kept_formats: list[tuple[Change, Json]] = []
 
     def put(sheet: str | None, task: Task, change: Change, checks: list[Json]) -> None:
@@ -221,27 +246,30 @@ def suggest_steps(starter: WorkbookSnapshot, solution: WorkbookSnapshot) -> Step
     for change in diff:
         if change.kind in LAYOUT_KINDS:
             skipped.append(SkippedChange(change, LAYOUT_SKIP))
-        elif change.sheet in moved:
+        elif change.sheet in shifted:
             skipped.append(SkippedChange(change, MOVED_SKIP))
         elif change.kind == ChangeKind.SHEET_REMOVED:
             skipped.append(SkippedChange(change, REMOVED_SKIP))
         elif _height_noise(change):
             skipped.append(SkippedChange(change, NOISE_SKIP))
-        elif change.kind == ChangeKind.VALUE:
+        elif _inherited_format(change, structures.get(change.sheet, ()), solution):
+            skipped.append(SkippedChange(change, INSERTED_SKIP))
+        elif change.kind in {ChangeKind.VALUE, ChangeKind.FORMULA}:
             values.setdefault(change.sheet, []).append(change)
     for sheet, changes in values.items():
-        if (check := _sort_check(sheet, changes, starter, solution)) is not None:
-            sorts[sheet] = check
+        if found_sorts := find_sorts(sheet, changes, starter, solution):
+            sorts[sheet] = found_sorts
 
     for change in diff:
         if (
             change.kind in LAYOUT_KINDS
-            or change.sheet in moved
+            or change.sheet in shifted
             or change.kind == ChangeKind.SHEET_REMOVED
             or _height_noise(change)
+            or _inherited_format(change, structures.get(change.sheet, ()), solution)
         ):
             continue
-        if change.kind == ChangeKind.VALUE and change.sheet in sorts:
+        if any(sort.explains(change, starter, solution) for sort in sorts.get(change.sheet, [])):
             put(change.sheet, Task.SORT, change, [])
             continue
         base = original if change.kind == ChangeKind.SHEET_ADDED else starter
@@ -260,8 +288,12 @@ def suggest_steps(starter: WorkbookSnapshot, solution: WorkbookSnapshot) -> Step
     steps: list[StepSuggestion] = []
     ids = _Ids()
     # Thêm trang tính trước mọi việc khác: bước sau có thể làm trên trang mới
+    sheets += [name for name in structures if name not in sheets]
     sheets.sort(key=lambda sheet: sheet is not None)
     for sheet in sheets:
+        for item in structures.get(sheet or "", ()):
+            step = _structure_step(ids, sheet, item)
+            steps.append(StepSuggestion(sheet, Task.STRUCTURE, (item.change,), step))
         if items := buckets.get((sheet, Task.SHEET)):
             steps += _build(Task.SHEET, sheet, items, sorts, starter, solution, ids)
         banded = {task: buckets.get((sheet, task), []) for task in BAND_TASKS}
@@ -287,7 +319,8 @@ def suggest_steps(starter: WorkbookSnapshot, solution: WorkbookSnapshot) -> Step
         added_to_step = _keep_format(steps, change, check)
         skipped.append(SkippedChange(change, KEPT_FORMAT_SKIP if added_to_step else NO_CHECK))
     guards = _untouched_data(original, solution, moved) if steps else ()
-    return StepSuggestions(tuple(steps), tuple(skipped), len(diff.changes), guards)
+    total = len(diff.changes) + sum(len(items) for items in structures.values())
+    return StepSuggestions(tuple(steps), tuple(skipped), total, guards)
 
 
 def _keep_format(steps: list[StepSuggestion], change: Change, check: Json) -> bool:
@@ -426,6 +459,26 @@ def _height_noise(change: Change) -> bool:
         return False
 
 
+def _inherited_format(change: Change, steps: tuple[StructureStep, ...], solution: WorkbookSnapshot) -> bool:
+    """Định dạng ô trống nằm trong dòng, cột vừa chèn: Excel tự lấy theo dòng trên, cột trái."""
+    if change.kind not in FORMAT_KINDS and change.kind != ChangeKind.NUMBER_FORMAT:
+        return False
+    try:
+        area = parse_area(change.range or "")
+    except AddressError:
+        return False
+    if any(solution.sheets[change.sheet].cell(address).value not in (None, "") for address in area.cells()):
+        return False
+    for step in steps:
+        if step.inserting:
+            box = parse_range(step.target)
+            if step.is_col and box.min_col <= area.min_col and area.max_col <= box.max_col:
+                return True
+            if not step.is_col and box.min_row <= area.min_row and area.max_row <= box.max_row:
+                return True
+    return False
+
+
 def _rows(change: Change) -> tuple[int, int]:
     try:
         area = parse_area(change.range or "")
@@ -501,8 +554,10 @@ def _dedupe(checks: Iterable[Json]) -> list[Json]:
 
 
 def _step(ids: _Ids, task: Task, title: str, text: str, blocks: list[Json], checks: list[Json]) -> Json:
-    """Bước gợi ý: Yêu cầu bước, các khối thao tác, Kiểm chứng. Gợi ý cấp 1–2 để trống cho giảng viên viết."""
+    """Bước gợi ý: Yêu cầu bước, các khối thao tác, Kiểm chứng, gợi ý cấp 1–2 theo loại việc."""
+    prepared = {"hints": copy.deepcopy(FIXED_HINTS[task.value])} if task.value in FIXED_HINTS else {}
     return {
+        **prepared,
         "id": ids.step(task),
         "title": title[:120],
         "blocks": [
@@ -587,7 +642,7 @@ def _build(
     task: Task,
     sheet: str | None,
     items: list[tuple[Change, list[Json]]],
-    sorts: dict[str, Json],
+    sorts: dict[str, list[Sorting]],
     starter: WorkbookSnapshot,
     solution: WorkbookSnapshot,
     ids: _Ids,
@@ -598,7 +653,11 @@ def _build(
     if task == Task.FORMULA:
         return [one([change], _formula_step(ids, change, checks, solution)) for change, checks in items]
     if task == Task.SORT and sheet is not None:
-        return [one([change for change, _ in items], _sort_step(ids, sheet, sorts[sheet]))]
+        out = []
+        for sort in sorts[sheet]:
+            changes = [change for change, _ in items if sort.explains(change, starter, solution)]
+            out.append(one(changes, _sort_step(ids, sheet, sort.check)))
+        return out
     if task in {Task.TYPE, Task.DATA, Task.FORMAT, Task.LAYOUT}:
         ranged = _ranged_steps(task, sheet, items, starter, solution, ids)
         return [one(changes, step) for changes, step in ranged]
@@ -680,7 +739,7 @@ def _ranged_steps(
         parts = _guided_parts(members)
         for n, part in enumerate(parts, start=1):
             suffix = f" ({n}/{len(parts)})" if len(parts) > 1 else ""
-            title, text = _ranged_text(task, kind, part)
+            title, text = _ranged_text(task, kind, part, starter, solution)
             blocks, verify = _guided_blocks(ids, sheet, part)
             step = _step(ids, task, title + suffix, text, blocks, verify)
             feedback = _feedback(task, sheet, part, solution)
@@ -846,18 +905,29 @@ def _can_gate(unit: _Unit) -> bool:
     return bool(unit.actions) or not any(check["type"] in COMMAND_ONLY_CHECKS for check in unit.checks)
 
 
-def _ranged_text(task: Task, kind: str, units: list[_Unit]) -> tuple[str, str]:
-    names = _list(unit.name for unit in units)
+def _ranged_text(
+    task: Task, kind: str, units: list[_Unit], starter: WorkbookSnapshot, solution: WorkbookSnapshot
+) -> tuple[str, str]:
+    """Tên bước và yêu cầu. Vùng không có tiêu đề cột thì gọi là "vùng được khoanh" thay vì ghi địa chỉ."""
+    labels = list(dict.fromkeys(unit.label for unit in units))
+    names = (
+        _list(labels) if all(labels) else ("vùng được khoanh" if len(units) == 1 else "các vùng được khoanh")
+    )
+    where = f" {names}" if all(labels) and len(names) <= MAX_LABEL else ""
+    changes = [change for unit in units for change in unit.changes]
     if task == Task.TYPE:
         category = CATEGORY_NAMES.get(kind, kind)
         why = TYPE_REASONS.get(kind, "")
-        return f"Định dạng kiểu {category}", f"Định dạng {names} kiểu {category} trước khi nhập{why}."
+        text = f"Định dạng {names} kiểu {category} trước khi nhập{why}."
+        return f"Định dạng{where} kiểu {category}", text
     if task == Task.DATA:
-        return "Nhập dữ liệu", f"Nhập dữ liệu vào {names} như đáp án."
-    changes = [change for unit in units for change in unit.changes]
+        entry = entry_words(changes, solution)
+        return f"Nhập dữ liệu{where}", (
+            f"Nhập vào {names}: {entry}." if entry else f"Nhập dữ liệu vào {names} theo đề bài."
+        )
     if task == Task.FORMAT:
-        aspects = list(dict.fromkeys(FORMAT_KINDS[change.kind] for change in changes))
-        return "Định dạng ô: " + _list(aspects), f"Định dạng {names} như đáp án: {_list(aspects)}."
+        words = _list(format_words(changes, starter, solution, FORMAT_KINDS))
+        return f"Định dạng{where}: {words}", f"Định dạng {names}: {words}."
     return _layout_title(changes), _layout_text(changes)
 
 
@@ -1346,16 +1416,30 @@ def _layout_title(changes: list[Change]) -> str:
 
 
 def _layout_text(changes: list[Change]) -> str:
-    parts = []
+    """Các dòng (cột) đổi giống nhau gom vào một ý: "Đổi chiều cao dòng 17, 18, 19 thành 15."."""
+    groups: dict[str, list[str]] = {}
     for change in changes:
         axis = "dòng" if change.kind in {ChangeKind.ROW_HIDDEN, ChangeKind.ROW_HEIGHT} else "cột"
         if change.kind in {ChangeKind.ROW_HIDDEN, ChangeKind.COL_HIDDEN}:
-            parts.append(f"{'ẩn' if change.after == 'ẩn' else 'hiện'} {axis} {_span(change.range or '')}")
+            pattern = f"{'ẩn' if change.after == 'ẩn' else 'hiện'} {axis} {{}}"
         else:
             size = "chiều cao" if axis == "dòng" else "độ rộng"
-            parts.append(f"đổi {size} {axis} {_span(change.range or '')} thành {change.after}")
-    text = "; ".join(parts)
+            pattern = f"đổi {size} {axis} {{}} thành {change.after}"
+        groups.setdefault(pattern, []).append(_span(change.range or ""))
+    text = "; ".join(pattern.format(_list(spans)) for pattern, spans in groups.items())
     return text[:1].upper() + text[1:] + "."
+
+
+def _row_label(sheet: SheetSnapshot, area: CellRange) -> str:
+    """Chữ gần nhất bên trái ô kết quả đứng riêng ("Thuế GTGT", "Tổng cộng")."""
+    if area.size > 1:
+        return ""
+    for col in range(area.min_col - 1, 0, -1):
+        value = sheet.cell(cell_address(col, area.min_row)).value
+        if isinstance(value, str) and value.strip():
+            text = " ".join(value.split()).rstrip(":").strip()
+            return f"“{text}”" if text and len(text) <= MAX_LABEL else ""
+    return ""
 
 
 def _formula_step(ids: _Ids, change: Change, checks: list[Json], solution: WorkbookSnapshot) -> Json:
@@ -1378,7 +1462,7 @@ def _formula_step(ids: _Ids, change: Change, checks: list[Json], solution: Workb
         )
     name = next((c["functions"][0] for c in checks if c["type"] == "formula_uses_function"), None)
     label = _column_label(solution, change.sheet, area)
-    where = label or address
+    where = label or _row_label(sheet, area) or ("ô được khoanh" if area.size == 1 else "vùng được khoanh")
     using = f" bằng hàm {name}" if name else ""
     title = f"Tính {where}{using}"
     blocks: list[Json] = []
@@ -1398,10 +1482,11 @@ def _formula_step(ids: _Ids, change: Change, checks: list[Json], solution: Workb
         blocks.append(fill | {"range": _rest(area), **({"label": label} if label else {})})
         text = f"Tính {where}{using}: nhập công thức ở ô đầu rồi sao chép cho các ô còn lại."
     elif area.size > 1:
-        text = f"Tính {where}{using}: nhập công thức cho từng ô như đáp án."
+        text = f"Tính {where}{using}: nhập công thức cho từng ô."
     else:
         text = f"Tính {where}{using}."
     step = _step(ids, Task.FORMULA, title, text, blocks, criteria)
+    step["hints"] = formula_hints(name is not None)
     feedback = _formula_feedback(criteria, name, formula)
     if feedback:
         step["feedback"] = feedback
@@ -1496,54 +1581,97 @@ def _rest(area: CellRange) -> str:
     return str(area)
 
 
-def _sort_check(
-    sheet: str, changes: list[Change], starter: WorkbookSnapshot, solution: WorkbookSnapshot
-) -> Json | None:
-    """Thay đổi giá trị là sắp xếp khi các dòng của vùng chỉ đổi chỗ; tìm cột khóa và chiều sắp xếp sao cho
-    `sorted_by` đạt trên đáp án, trượt trên đề. Vùng gồm dòng tiêu đề ngay trên dữ liệu."""
-    if any(change.before in {"", "trống"} for change in changes):
-        return None
-    try:
-        box = parse_area(changes[0].range or "")
-        for change in changes[1:]:
-            box = box.union(parse_area(change.range or ""))
-    except AddressError:
-        return None
-    if box.min_row < 2 or sheet not in starter.sheets or sheet not in solution.sheets:
-        return None
-    rows = list(box.row_cells())
-
-    def table(snapshot: WorkbookSnapshot) -> list[tuple[Any, ...]]:
-        cells = snapshot.sheets[sheet]
-        return [tuple(cells.cell(address).value for address in row) for row in rows]
-
-    before, after = table(starter), table(solution)
-    if before == after or sorted(map(repr, before)) != sorted(map(repr, after)):
-        return None
-    header = solution.sheets[sheet]
-    table_range = str(CellRange(box.min_col, box.min_row - 1, box.max_col, box.max_row))
-    for col in box.cols():
-        name = header.cell(cell_address(col, box.min_row - 1)).value
-        if not isinstance(name, str) or not name.strip():
-            continue
-        for order in ("asc", "desc"):
-            check = {"type": "sorted_by", "sheet": sheet, "range": table_range, "key_column": name.strip()}
-            check["order"] = order
-            try:
-                passed = run_check(check, CheckContext(solution, sheet, starter, solution)).passed
-                status = run_check(check, CheckContext(starter, sheet, starter, solution)).status
-            except SnapshotMissingError:
-                return None
-            if passed and status == CheckStatus.FAILED:
-                return check
-    return None
-
-
 def _sort_step(ids: _Ids, sheet: str, check: Json) -> Json:
-    order = "giảm dần" if check["order"] == "desc" else "tăng dần"
-    text = f"Sắp xếp vùng {check['range']} theo cột {check['key_column']} {order}."
-    blocks = [_range_block(ids, sheet, check["range"])]
-    return _step(ids, Task.SORT, f"Sắp xếp theo {check['key_column']}", text, blocks, [check])
+    key, descending = check["key_column"], check["order"] == "desc"
+    order = "giảm dần" if descending else "tăng dần"
+    text = f"Sắp xếp cả bảng theo cột {key} {order}, mỗi dòng dữ liệu vẫn giữ nguyên nội dung."
+    ribbon = {
+        "id": ids.block(),
+        "kind": "ribbon",
+        "tab": "TabData",
+        "control": "SortDialog",
+        "label": "nút Sort",
+        "instruction": "Thẻ Data, nhóm Sort & Filter: bấm Sort để mở hộp thoại.",
+    }
+    choices = [
+        ("sort_by", f"Ở ô Sort by, chọn cột {key}."),
+        ("order", f"Ở ô Order, chọn thứ tự {order}."),
+        ("ok", "Bấm OK để sắp xếp."),
+    ]
+    dialog = [
+        {
+            "id": ids.block(),
+            "kind": "dialog",
+            "dialog": "Sort",
+            "control": control,
+            "instruction": instruction,
+        }
+        for control, instruction in choices
+    ]
+    blocks = [_range_block(ids, sheet, check["range"], "cả bảng, gồm dòng tiêu đề"), ribbon, *dialog]
+    step = _step(ids, Task.SORT, f"Sắp xếp theo {key} {order}", text, blocks, [check])
+    step["hints"] = sort_hints(key, descending)
+    step["feedback"] = [
+        {
+            "code": "not_sorted",
+            "message": f"Bảng chưa được sắp xếp theo cột {key}. Mở lại Sort và chọn cột này.",
+        },
+        {"code": "wrong_order", "message": f"Đúng cột rồi nhưng ngược chiều: đề yêu cầu {order}."},
+        {
+            "code": "rows_broken",
+            "message": "Dữ liệu các dòng đã bị lẫn vì chỉ sắp xếp một phần bảng. Nhấn Ctrl+Z để quay lại,"
+            " chọn cả bảng rồi sắp xếp.",
+        },
+    ]
+    return step
+
+
+def _structure_step(ids: _Ids, sheet: str | None, item: StructureStep) -> Json:
+    """Chèn, xóa dòng/cột: chọn đúng số dòng/cột, thẻ Home → Insert hoặc Delete → mục Sheet Rows/Columns."""
+    axis = "cột" if item.is_col else "dòng"
+    lines = "Columns" if item.is_col else "Rows"
+    how_many = f"{item.count} " if item.count > 1 else ""
+    # Các nút bấm lần lượt trên thẻ Home, nhóm Cells: (mã nút, tên nút trên Excel)
+    if item.action == "insert":
+        first = item.operation["lines"][0]
+        side = "bên trái" if item.is_col else "phía trên"
+        title = f"Chèn {how_many}{axis} vào trước {axis} {first}"
+        text = f"Chèn {item.count} {axis} trống vào {side} {axis} {first}."
+        buttons = [("InsertCellstMenu", "Insert"), (f"Sheet{lines}Insert", f"Insert Sheet {lines}")]
+    elif item.action == "delete":
+        title = f"Xóa {item.label}"
+        text = f"Xóa hẳn {item.label} khỏi bảng (không chỉ xóa nội dung)."
+        buttons = [
+            ("TableDeleteRowsAndColumnsMenu", "Delete"),
+            (f"Sheet{lines}Delete", f"Delete Sheet {lines}"),
+        ]
+    else:
+        hide = item.action == "hide"
+        title = f"{'Ẩn' if hide else 'Hiện lại'} {item.label}"
+        text = f"{title}{' (không xóa dữ liệu)' if hide else ''}."
+        word = "Hide" if hide else "Unhide"
+        buttons = [
+            ("FormatCellsMenu", "Format"),
+            ("HideAndUnhideMenu", "Hide & Unhide"),
+            (f"{lines}{word}", f"{word} {lines}"),
+        ]
+    blocks = [_range_block(ids, sheet, item.target, item.label)]
+    for number, (control, name) in enumerate(buttons):
+        instruction = f"Thẻ Home, nhóm Cells: bấm nút {name}." if number == 0 else f"Trong menu, chọn {name}."
+        blocks.append(
+            {
+                "id": ids.block(),
+                "kind": "ribbon",
+                "tab": "TabHome",
+                "control": control,
+                "label": f"nút {name} ở nhóm Cells" if number == 0 else name,
+                "instruction": instruction,
+            }
+        )
+    blocks.append({"id": ids.block(), "kind": "operation", **item.operation})
+    step = _step(ids, Task.STRUCTURE, title, text, blocks, list(item.checks))
+    step["hints"] = structure_hints(item.action, item.is_col)
+    return step
 
 
 def _filter_step(ids: _Ids, sheet: str | None, checks: list[Json]) -> Json:
@@ -1554,7 +1682,7 @@ def _filter_step(ids: _Ids, sheet: str | None, checks: list[Json]) -> Json:
         for check in filters
         if "column" in check
     ]
-    text = f"Lọc vùng {area}" + (f": {'; '.join(conditions)}." if conditions else ".")
+    text = "Bật lọc cho bảng" + (f" rồi chỉ hiện {'; '.join(conditions)}." if conditions else ".")
     return _step(ids, Task.FILTER, "Lọc dữ liệu", text, [_range_block(ids, sheet, area)], checks)
 
 
@@ -1573,7 +1701,7 @@ def _chart_step(ids: _Ids, sheet: str | None, checks: list[Json], solution: Work
     area = _union(refs) or "A1"
     kinds = [CHART_NAMES.get(kind, kind) for kind in chart.get("chart_types", [])]
     title = f"Vẽ biểu đồ {kinds[0]}" if kinds else "Vẽ biểu đồ"
-    text = f"{title} từ vùng {area}"
+    text = f"{title} từ vùng dữ liệu được khoanh"
     if chart.get("title_contains"):
         text += f", tiêu đề “{chart['title_contains']}”"
     return _step(ids, Task.CHART, title, text + ".", [_range_block(ids, sheet, area)], checks)
@@ -1622,7 +1750,7 @@ def _freeze_step(ids: _Ids, sheet: str | None, checks: list[Json], *, refreeze: 
         *([f"{cols} cột đầu (đến cột {column_letter(cols)})"] if cols else []),
     ]
     what = " và ".join(parts)
-    text = f"Cố định {what}: chọn ô {area}, vào thẻ View, bấm Freeze Panes rồi chọn Freeze Panes."
+    text = f"Cố định {what} để luôn nhìn thấy khi cuộn trang."
     undo = choose("FreezePanes", "Unfreeze Panes") if refreeze else []
     blocks = [*undo, _range_block(ids, sheet, area), *choose("FreezePanes", "Freeze Panes")]
     return _step(ids, Task.FREEZE, f"Cố định {what}", text, blocks, checks)
@@ -1641,8 +1769,8 @@ def _page_step(ids: _Ids, sheet: str | None, checks: list[Json]) -> Json:
     elif wide or tall:
         parts.append(f"vừa {wide} trang theo chiều ngang" if wide else f"vừa {tall} trang theo chiều dọc")
     if setup.get("print_area"):
-        parts.append(f"vùng in {setup['print_area']}")
-    text = "Thiết lập trang in như đáp án" + (f": {_list(parts)}." if parts else ".")
+        parts.append("chỉ in vùng được khoanh")
+    text = "Thiết lập trang in" + (f": {_list(parts)}." if parts else " theo đề bài.")
     # Vùng in chỉ là vùng mục tiêu (khoanh ở gợi ý cấp 3); luồng làm trong hộp thoại Page Setup. Trước đây
     # luồng chỉ có "Chọn vùng B1:H24": chọn xong gia sư đứng yên, học viên không biết làm gì tiếp (bài 14)
     area = setup.get("print_area") or "A1"

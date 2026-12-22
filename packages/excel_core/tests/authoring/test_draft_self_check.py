@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 
 from excel_core.authoring import CheckState, draft_self_check
+from excel_core.checks import code_descriptions
 
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures"
 CASES = json.loads((FIXTURES / "authoring_cases.json").read_text(encoding="utf-8"))["groups"]
@@ -80,7 +81,9 @@ def test_wrong_solution_file_fails_the_right_block_with_the_right_code(
     result = report.results[failure["check"]]
     assert result.state == CheckState.FAILED
     assert result.block_id == "bverify"
-    assert f": {failure['code']}" in result.message
+    reason = code_descriptions()[failure["code"]]
+    assert reason[1:] in result.message  # nói bằng tiếng Việt, không lộ mã lỗi
+    assert failure["code"] not in result.message
 
 
 def test_global_checks_are_attached_to_the_global_checks_panel():

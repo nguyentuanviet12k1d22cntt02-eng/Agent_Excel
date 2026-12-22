@@ -196,7 +196,9 @@ class FakeDialogLink:
         return self.address
 
     def ui_target(self, control: str, _tab: str | None) -> tuple[tuple[int, int, int, int], str] | None:
-        return ((400, 10, 420, 30), "control") if control == "FormatCellsNumberDialog" else None
+        if control != "FormatCellsNumberDialog":
+            return None
+        return ((400, 10, 420, 30), "control") if self.ribbon_tab_open else ((50, 0, 90, 20), "tab")
 
     def ribbon_rect(self, control: str, tab: str | None) -> tuple[tuple[int, int, int, int], str] | None:
         assert (control, tab) == ("FormatCellsNumberDialog", "TabHome")

@@ -122,6 +122,7 @@ def task_html(session: PreviewSession) -> tuple[str, str, str]:
         return "🎉 Hoàn thành bài", task, ""
     title = f"Bước {session.index + 1}/{len(session.steps)}: {escape(step['title'])}"
     sheets = dict.fromkeys(cell.get("sheet") or session.sheet for cell in step["targets"]["cells"])
+    sheets = sheets or {session.current_sheet: None}
     notices = "".join(f"<br>📌 {escape(text)}" for text in session.notices)
     task = f"<b>Trang tính {escape(', '.join(sheets))}</b><br>{escape(step['task'])}{notices}"
     check = session.confirmation

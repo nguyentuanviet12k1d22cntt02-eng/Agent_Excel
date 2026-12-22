@@ -56,6 +56,8 @@
 
 /* Form chi tiết một tiêu chí (1 cột, nhãn trên ô nhập) */
 .criterion-form {
+  min-width: 0;
+  overflow-wrap: anywhere;
   display: flex;
   flex-direction: column;
   gap: 12px;

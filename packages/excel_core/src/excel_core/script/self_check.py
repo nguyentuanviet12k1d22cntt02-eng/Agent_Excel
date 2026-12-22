@@ -194,7 +194,7 @@ def _checkpoint_errors(step: Mapping[str, Any], outcomes: list[CheckOutcome]) ->
         mine = [by_id[check_id] for check_id in checkpoint["checks"] if check_id in by_id]
         if mine and all(o.on_starter.passed for o in mine):
             errors.append(
-                f"bước {step['id']}: cờ Red Flag {number} đã đạt sẵn trên file đề,"
+                f"bước {step['id']}: điểm kiểm tra {number} đã đạt sẵn trên file đề,"
                 " không chứng minh được học viên đã làm (chọn tiêu chí khác)"
             )
     return errors
@@ -304,7 +304,10 @@ def self_check(script: Script, starter: WorkbookSnapshot, solution: WorkbookSnap
     if uncovered:
         warnings.append(f"độ phủ diff {coverage:.0%}: chưa kiểm {', '.join(uncovered)}")
     hint_issues = tuple(hint_text_issues(script, starter, solution))
-    warnings += [f"bước {i['step_id']}: {i['issue']} ({i['text']})" for i in hint_issues]
+    grouped: dict[tuple[str, str], dict[str, None]] = {}
+    for issue in hint_issues:
+        grouped.setdefault((issue["step_id"], issue["issue"]), {})[issue["text"]] = None
+    warnings += [f"bước {step}: {issue} ({', '.join(texts)})" for (step, issue), texts in grouped.items()]
     return SelfCheckReport(tuple(outcomes), coverage, uncovered, hint_issues, tuple(errors), tuple(warnings))
 
 

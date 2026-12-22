@@ -81,6 +81,7 @@ Tên loại (`check`, `signal`) viết tiếng Anh theo [bảng thuật ngữ](.
 | `type` | Ý nghĩa | Bài | Ghi chú |
 |---|---|---|---|
 | `printed_to_pdf` | Đã in ra file PDF, đúng trang, đúng số bản | b12, b13 | Không thấy trong trạng thái workbook. **Bắt bằng sự kiện `Application.WorkbookBeforePrint`** (T2.4: có báo khi in ra máy in PDF và khi Xuất PDF) + kiểm file PDF xuất hiện |
+| `dialog_opened` | Đã mở hộp thoại `dialog` trong bước (ví dụ chèn hàm bằng Insert Function) | b20 | File không lưu cách làm ra kết quả. Desktop thấy cửa sổ hộp thoại đang mở; nên đi kèm điều kiện kiểm kết quả |
 | `observation_only` | Bước chỉ để học viên quan sát hoặc nhận xét | b15 bài 06, b27 | Gia sư hiện hướng dẫn, học viên tự bấm "Đã xong" |
 | `learner_answer` | Học viên nhập câu trả lời đúng trong cửa sổ gia sư | b07 | Hiện phản hồi theo đáp án, học viên đọc phản hồi rồi bấm tiếp tục |
 
@@ -150,7 +151,8 @@ Code: `packages/excel_core/src/excel_core/checks/`, mỗi loại một file. Mã
 | `page_setup` | `wrong_orientation`, `wrong_paper_size`, `wrong_margins`, `wrong_fit`, `wrong_centering`, `wrong_print_area` |
 | `header_footer` | `wrong_position`, `missing_page_number`, `missing_header_footer` |
 | `chart` | `missing_chart`, `wrong_chart_type`, `wrong_data_range`, `missing_title` |
-| `printed_to_pdf` | `not_printed` |
+| `printed_to_pdf` | `not_printed`, `wrong_print_pages`, `wrong_copies` |
+| `dialog_opened` | `dialog_not_opened` |
 | `observation_only` | `not_confirmed` |
 | `learner_answer` | `answer_required`, `wrong_answer` |
 | `range_selected` | `range_not_selected` |
@@ -161,6 +163,11 @@ trong bước hiện tại. Không nhận vùng con, vùng lớn hơn hoặc cù
 ghi nhận cho đến khi rời bước, kể cả khi học viên chuyển vùng chọn để làm tiếp; quay lại hoặc làm lại
 bước phải chọn lại. Theo dõi vùng chọn vẫn hoạt động khi tắt khoanh vùng. Tự kiểm và chấm trên file trả
 `not_evaluable`, vì file lưu không chứng minh được thao tác chọn vùng trong phiên học.
+
+`printed_to_pdf` nhận thêm `from_page`, `to_page`, `copies` (đều không bắt buộc). Trang in đã đóng khi sự kiện
+`WorkbookBeforePrint` tới, nên Desktop đọc ô Copies, Pages, to lúc trang in còn mở rồi dùng lần đọc gần nhất. Không
+đọc được (in bằng lệnh khác, giao diện Excel khác danh mục) thì chỉ xét đã in hay chưa. Ô Pages để trống nghĩa là in
+hết, tính là sai khi đề yêu cầu khoảng trang. In lại thì lần sau thay lần trước.
 
 `actions_done` (T6.13, bước soạn bằng cách làm mẫu trên Excel) đạt khi học viên đã làm đúng `through` thao
 tác đầu của `guide` theo đúng thứ tự: chọn đúng vùng, bấm đúng nút Ribbon, mục menu, điều khiển hộp thoại đã

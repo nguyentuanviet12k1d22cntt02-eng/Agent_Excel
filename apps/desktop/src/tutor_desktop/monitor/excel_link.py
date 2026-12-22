@@ -41,11 +41,12 @@ import win32con
 import win32gui
 import win32process
 
-from excel_core.dialog_catalog import dialog_catalog
+from excel_core.checks import PrintJob
+from excel_core.dialog_catalog import DialogInfo, dialog_catalog
 from excel_core.readers.com_reader import read_workbook_com
 from excel_core.ribbon_catalog import MENU_ITEMS, RibbonLocator, ribbon_locator
 from excel_core.snapshot import ReadRequest, WorkbookSnapshot, find_sheet, same_sheet
-from tutor_desktop.monitor.dialog_locator import SELECTABLE, TOGGLE, is_done, locate
+from tutor_desktop.monitor.dialog_locator import SELECTABLE, TOGGLE, find_control, is_done, locate, walk
 
 logger = logging.getLogger(__name__)
 
@@ -100,6 +101,25 @@ def find_dialog(owner: int, class_name: str, names: Sequence[str]) -> int | None
 
     win32gui.EnumWindows(visit, None)
     return matches[0] if matches else None
+
+
+def dialog_element(owner: int, info: DialogInfo) -> auto.Control | None:
+    """Gốc của hộp thoại đang mở; None khi chưa mở. Trang in (File → Print) nằm trong cửa sổ Excel: tìm cửa sổ
+    con đúng lớp, có điều khiển đầu danh mục (thẻ File đang ở mục khác thì không có)."""
+    if not info.embedded:
+        hwnd = find_dialog(owner, info.class_name, info.uia_names)
+        return auto.ControlFromHandle(hwnd) if hwnd else None
+    hosts: list[int] = []
+
+    def visit(hwnd: int, _: object) -> bool:
+        if win32gui.IsWindowVisible(hwnd) and win32gui.GetClassName(hwnd) == info.class_name:
+            hosts.append(hwnd)
+        return True
+
+    with contextlib.suppress(pywintypes.error):
+        win32gui.EnumChildWindows(owner, visit, None)
+    root = auto.ControlFromHandle(hosts[0]) if hosts else None
+    return root if root is not None and find_control(root, info, info.controls[0]) is not None else None
 
 
 def context_menu(owner: int, names: Sequence[str]) -> auto.Control | None:
@@ -538,11 +558,9 @@ class ExcelLink:
         info = dialog_catalog().get(dialog)
         if info is None:
             return None
-        hwnd = find_dialog(self.hwnd, info.class_name, info.uia_names)
-        if hwnd is None:
-            return None
         try:
-            hit = locate(auto.ControlFromHandle(hwnd), info, tab, control, _selected)
+            root = dialog_element(self.hwnd, info)
+            hit = locate(root, info, tab, control, _selected) if root is not None else None
             if hit is None:
                 return None
             r = hit.node.BoundingRectangle
@@ -557,7 +575,30 @@ class ExcelLink:
 
     def dialog_open(self, dialog: str) -> bool:
         info = dialog_catalog().get(dialog)
-        return info is not None and find_dialog(self.hwnd, info.class_name, info.uia_names) is not None
+        if info is None:
+            return False
+        if not info.embedded:
+            return find_dialog(self.hwnd, info.class_name, info.uia_names) is not None
+        with contextlib.suppress(*UIA_ERRORS):
+            return dialog_element(self.hwnd, info) is not None
+        return False
+
+    def print_job(self) -> PrintJob | None:
+        """Số bản, khoảng trang đang nhập trên trang in; None khi trang in không mở hoặc không đọc được."""
+        info = dialog_catalog()["Print"]
+        try:
+            root = dialog_element(self.hwnd, info)
+            if root is None:
+                return None
+            texts = []
+            for name in ("copies", "from_page", "to_page"):
+                spinner = find_control(root, info, info.control(name))
+                box = next(c for c in walk(spinner or root, prune=True) if c.ControlTypeName == "EditControl")
+                texts.append(box.GetPattern(auto.PatternId.ValuePattern).Value.strip())
+        except (*UIA_ERRORS, StopIteration, AttributeError):
+            return None
+        numbers = [int(text) if text.isdecimal() else None for text in texts]
+        return PrintJob(*numbers)
 
     def _uia_window(self) -> auto.Control:
         if self._window is None:

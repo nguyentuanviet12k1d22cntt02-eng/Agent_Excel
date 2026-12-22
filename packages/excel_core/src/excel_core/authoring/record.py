@@ -133,7 +133,7 @@ def describe_block(block: Json) -> str:
             name = block.get("sheet")
             return f"Thêm trang tính {name}" if block.get("add") else f"Mở trang tính {name}"
         case "checkpoint":
-            return f"Red Flag: kiểm {len(block.get('criteria', []))} điều kiện của vùng vừa làm"
+            return f"Điểm kiểm tra: kiểm {len(block.get('criteria', []))} điều kiện của vùng vừa làm"
         case "verify":
             return f"Kiểm chứng: {len(block.get('criteria', []))} điều kiện"
         case kind:
@@ -655,8 +655,8 @@ def _gate(segments: list[_Segment], new_id: Callable[[], str]) -> tuple[list[Jso
                 where = next((b["range"] for b in segment.blocks if b["kind"] == "range"), "")
                 notes.append(
                     f"Từ {('vùng ' + where) if where else 'đây'} trở đi chỉ khoanh vùng, không dẫn: thao tác"
-                    " ngay trước đó không đổi gì trên file nên không đặt được Red Flag. Muốn dẫn thì ghi phần"
-                    " đó thành bước riêng."
+                    " ngay trước đó không đổi gì trên file nên không đặt được Điểm kiểm tra. Muốn dẫn thì ghi"
+                    " phần đó thành bước riêng."
                 )
         elif index:
             verify += segments[index - 1].criteria

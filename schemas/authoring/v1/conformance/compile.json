@@ -1094,7 +1094,7 @@
     "errors": [
      [
       "script_schema",
-      "/groups/0/steps/0/blocks/2/criteria/0"
+      "/groups/0/steps/0/blocks/2/criteria/0/merged"
      ]
     ],
     "warnings": []

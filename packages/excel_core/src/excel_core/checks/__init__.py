@@ -18,6 +18,7 @@ from excel_core.checks import (
     border,
     chart,
     data_unchanged,
+    dialog_opened,
     fill,
     font,
     formula_arguments,
@@ -50,6 +51,7 @@ from excel_core.checks.base import (
     CheckSpecError,
     CheckStatus,
     MissingReferenceError,
+    PrintJob,
     Read,
     Source,
 )
@@ -82,6 +84,7 @@ _MODULES: tuple[ModuleType, ...] = (
     header_footer,
     chart,
     printed_to_pdf,
+    dialog_opened,
     observation_only,
     learner_answer,
     range_selected,
@@ -102,7 +105,14 @@ DEFINITIONS: dict[str, CheckDefinition] = {
 }
 # Chỉ Desktop chấm được (sự kiện, xác nhận của học viên): tự kiểm trên file bỏ qua
 LIVE_ONLY_TYPES = frozenset(
-    {printed_to_pdf.TYPE, observation_only.TYPE, learner_answer.TYPE, range_selected.TYPE, actions_done.TYPE}
+    {
+        printed_to_pdf.TYPE,
+        observation_only.TYPE,
+        learner_answer.TYPE,
+        range_selected.TYPE,
+        dialog_opened.TYPE,
+        actions_done.TYPE,
+    }
 )
 
 
@@ -168,6 +178,7 @@ __all__ = [
     "Read",
     "Source",
     "check_reads",
+    "PrintJob",
     "code_descriptions",
     "codes_for",
     "read_requests",

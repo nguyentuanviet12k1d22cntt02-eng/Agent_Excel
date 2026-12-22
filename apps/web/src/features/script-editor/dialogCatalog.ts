@@ -31,6 +31,10 @@ export interface DialogInfo {
   openers: { control: string; tab: string }[];
   tabs: DialogTab[];
   controls: DialogControl[];
+  /** Trang File → Print: nằm trong cửa sổ Excel, không phải cửa sổ riêng. */
+  embedded?: boolean;
+  /** Cách mở khi không có nút Ribbon mở thẳng. */
+  open_hint?: string;
 }
 
 export const DIALOGS: DialogInfo[] = catalog.dialogs as DialogInfo[];
@@ -81,7 +85,7 @@ export function dialogInstruction(
   if (tabId && !findDialogTab(info, tabId)) return null;
   if (control && tabId && control.tab !== undefined && control.tab !== tabId) return null;
   const tab = findDialogTab(info, tabId ?? control?.tab);
-  const where = `Trong hộp thoại ${displayName(info.uia_names)}`;
+  const where = `Trong ${info.embedded ? "trang" : "hộp thoại"} ${displayName(info.uia_names)}`;
   if (!control) return tab ? `${where}, mở tab ${displayName(tab.uia_names)}.` : `${where}.`;
   const what = `${VERBS[control.type] ?? "đặt"} ${displayName(control.uia_names)}`;
   return tab ? `${where}, tab ${displayName(tab.uia_names)}: ${what}.` : `${where}: ${what}.`;

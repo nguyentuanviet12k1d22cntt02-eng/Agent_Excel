@@ -344,7 +344,7 @@
               "description": "Thao tác trong hộp thoại đang mở (GĐ6): chọn tab hoặc điều khiển. Desktop khoanh điều khiển trong hộp thoại; hộp thoại chưa mở hoặc đã đóng thì chỉ về nút mở trên Ribbon."
             },
             "dialog": {
-              "description": "Mã hộp thoại trong danh mục excel_core/data/dialogs.json (FormatCells, Sort, PageSetup, InsertChart).",
+              "description": "Mã hộp thoại trong danh mục excel_core/data/dialogs.json (FormatCells, Sort, PageSetup, Print…).",
               "type": "string",
               "pattern": "^[A-Z][A-Za-z0-9]*$"
             },
@@ -434,7 +434,12 @@
           "additionalProperties": false,
           "required": ["cells"],
           "properties": {
-            "cells": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/cell_target" } },
+            "cells": {
+              "description": "Vùng làm bài. Rỗng khi bước chỉ dùng nút lệnh (in, thiết lập trang…); khi đó ghi `sheet`.",
+              "type": "array",
+              "items": { "$ref": "#/$defs/cell_target" }
+            },
+            "sheet": { "description": "Trang tính của bước không có vùng ô.", "$ref": "#/$defs/sheet_name" },
             "ui": { "type": "array", "items": { "$ref": "#/$defs/ui_target" } }
           }
         },
@@ -537,8 +542,8 @@
         "text": true,
         "reference_ids": true,
         "highlight": {
+          "description": "Trống chỉ khi bước không có vùng ô và nút Ribbon nào để khoanh (ví dụ bước in).",
           "type": "array",
-          "minItems": 1,
           "items": {
             "type": "object",
             "additionalProperties": false,
@@ -670,6 +675,7 @@
         { "$ref": "#/$defs/check_observation_only" },
         { "$ref": "#/$defs/check_learner_answer" },
         { "$ref": "#/$defs/check_range_selected" },
+        { "$ref": "#/$defs/check_dialog_opened" },
         { "$ref": "#/$defs/check_actions_done" }
       ]
     },
@@ -1029,11 +1035,14 @@
       "additionalProperties": false
     },
     "check_printed_to_pdf": {
-      "description": "Học viên đã in ra PDF (sự kiện WorkbookBeforePrint, T2.4). Chỉ Desktop kiểm được. Mã lỗi: not_printed.",
+      "description": "Học viên đã in ra PDF (sự kiện WorkbookBeforePrint, T2.4), đúng khoảng trang và số bản nếu có ghi. Chỉ Desktop kiểm được. Mã lỗi: not_printed, wrong_print_pages, wrong_copies.",
       "type": "object",
       "required": ["type"],
       "properties": {
-        "type": { "const": "printed_to_pdf" }, "id": true, "sheet": true, "description": true
+        "type": { "const": "printed_to_pdf" }, "id": true, "sheet": true, "description": true,
+        "from_page": { "description": "Trang đầu phải nhập ở ô Pages.", "type": "integer", "minimum": 1, "maximum": 1000 },
+        "to_page": { "description": "Trang cuối phải nhập ở ô to.", "type": "integer", "minimum": 1, "maximum": 1000 },
+        "copies": { "description": "Số bản phải nhập ở ô Copies.", "type": "integer", "minimum": 1, "maximum": 100 }
       },
       "additionalProperties": false
     },
@@ -1045,6 +1054,16 @@
       "properties": {
         "type": { "const": "range_selected" }, "id": true, "sheet": true, "description": true,
         "range": { "description": "Vùng ô phải được chọn đúng toàn bộ trong bước hiện tại.", "$ref": "#/$defs/range" }
+      }
+    },
+    "check_dialog_opened": {
+      "description": "Học viên đã mở hộp thoại trong bước hiện tại (ví dụ chèn hàm bằng hộp Insert Function thay vì gõ tay). Chỉ chấm được trong phiên Desktop. Mã lỗi: dialog_not_opened.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "dialog"],
+      "properties": {
+        "type": { "const": "dialog_opened" }, "id": true, "sheet": true, "description": true,
+        "dialog": { "description": "Mã hộp thoại trong danh mục excel_core/data/dialogs.json.", "type": "string", "pattern": "^[A-Za-z][A-Za-z0-9]*$", "maxLength": 64 }
       }
     },
     "check_actions_done": {

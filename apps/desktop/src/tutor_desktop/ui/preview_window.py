@@ -108,6 +108,7 @@ class PreviewWindow(QWidget):
         watcher.excel_info.connect(self.recorder.set_excel)
         watcher.snapshot_ready.connect(self._on_snapshot)
         watcher.selection_observed.connect(self._on_selection)
+        watcher.dialog_seen.connect(self._on_dialog)
         watcher.selection_changed.connect(self._on_chain_selection)
         watcher.clicked.connect(self._on_chain_click)
         watcher.list_separator_ready.connect(self._on_list_separator)
@@ -338,8 +339,8 @@ class PreviewWindow(QWidget):
                 self.mascot_window.mascot.react("surprised")
             self._last_mascot_alert = alert
 
-    def _on_printed(self) -> None:
-        self.session.note_printed()
+    def _on_printed(self, job: Any) -> None:
+        self.session.note_printed(job)
         self.watcher.request_read()
 
     def _on_list_separator(self, separator: str) -> None:
@@ -367,6 +368,10 @@ class PreviewWindow(QWidget):
 
     def _on_selection(self, epoch: int, sheet: str, address: str) -> None:
         if self.session.note_selection(epoch, sheet, address):
+            self.watcher.request_read()
+
+    def _on_dialog(self, epoch: int, dialog: str) -> None:
+        if self.session.note_dialog(epoch, dialog):
             self.watcher.request_read()
 
     def _on_chain_selection(self, sheet: str, address: str) -> None:
@@ -562,6 +567,9 @@ class PreviewWindow(QWidget):
     def _sync_highlights(self) -> None:
         """Cập nhật khung theo bước và cuộn tới vùng đầu tiên khi cần."""
         self.watcher.set_selection_watch(self.session.selection_epoch, self.session.selection_sheets)
+        self.watcher.set_dialog_watch(
+            self.session.selection_epoch, self.session.watched_dialogs, self.session.watches_printing
+        )
         self.watcher.set_click_watch(self.session.chain is not None)
         show = self.show_targets.isChecked()
         detailed = self.session.hint_level == MAX_HINT_LEVEL

@@ -58,8 +58,8 @@ async function addRibbon(page: Page, step: number, control: string) {
 async function addFlagFromSolution(page: Page, step: number, suggestion: RegExp) {
   await addBlock(page, step, /^\d+\. Điểm kiểm tra/);
   const panel = blockConfig(page, step);
-  // Bỏ tiêu chí mặc định (Giá trị khớp đáp án), chỉ giữ tiêu chí lấy từ đáp án
-  await panel.getByRole("button", { name: /^Xóa tiêu chí / }).click();
+  // Sau lệnh định dạng không có sẵn tiêu chí "Giá trị khớp đáp án" (L07)
+  await expect(panel.getByRole("button", { name: /^Xóa tiêu chí / })).toHaveCount(0);
   // Bấm "Lấy từ đáp án" tự mở ngăn kéo rộng và so sánh đề/đáp án ngay
   await panel.getByRole("button", { name: "Lấy từ đáp án" }).click();
   const expanded = blockConfig(page, step);

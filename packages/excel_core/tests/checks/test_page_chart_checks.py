@@ -116,6 +116,28 @@ def test_learner_answer_is_checked_only_in_a_live_session(kit):
     assert kit.run(check, kit.book(), learner_answer=" b7 ").passed
 
 
+def test_printed_pages_and_copies(kit):
+    from excel_core.checks import PrintJob
+
+    check = {"type": "printed_to_pdf", "from_page": 1, "to_page": 2, "copies": 3}
+
+    def run(job):
+        return kit.run(check, kit.book(), printed_to_pdf=True, print_job=job)
+
+    assert run(PrintJob(copies=3, from_page=1, to_page=2)).passed
+    assert run(PrintJob(copies=3)).code == "wrong_print_pages"  # để trống: in hết
+    assert run(PrintJob(copies=3, from_page=1, to_page=1)).code == "wrong_print_pages"
+    assert run(PrintJob(copies=1, from_page=1, to_page=2)).code == "wrong_copies"
+    assert run(None).passed  # không đọc được trang in: chỉ xét đã in
+
+
+def test_dialog_opened(kit):
+    check = {"type": "dialog_opened", "dialog": "InsertFunction"}
+    assert kit.run(check, kit.book()).status == CheckStatus.NOT_EVALUABLE
+    assert kit.run(check, kit.book(), opened_dialogs=frozenset({"InsertFunction"})).passed
+    assert kit.run(check, kit.book(), opened_dialogs=frozenset({"Sort"})).code == "dialog_not_opened"
+
+
 # ---------------------------------------------------------------- freeze_panes
 def test_freeze_panes(kit):
     check = {"type": "freeze_panes", "frozen_rows": 5, "frozen_cols": 2}

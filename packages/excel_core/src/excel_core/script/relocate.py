@@ -22,6 +22,8 @@ _NOT_MOVABLE = frozenset({"formula_arguments", "formula_matches_r1c1", "data_unc
 def step_sheet(step: Mapping[str, Any], default_sheet: str) -> str:
     """Lấy trang tính của vùng thao tác chính, giống cách Desktop chọn trang khi vào bước."""
     cells = step["targets"]["cells"]
+    if not cells:
+        return step["targets"].get("sheet") or default_sheet  # bước chỉ dùng nút lệnh (in…)
     primary = next((cell for cell in cells if cell["role"] == "target"), cells[0])
     return primary.get("sheet") or default_sheet
 

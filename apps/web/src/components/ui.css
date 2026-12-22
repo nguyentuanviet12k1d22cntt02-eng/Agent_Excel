@@ -253,15 +253,14 @@
   font-weight: 600;
   font-size: 0.94rem;
   line-height: 1.35;
+  overflow-wrap: anywhere;
 }
 
 .ui-accordion__summary {
   color: var(--color-muted);
   font-size: 0.84rem;
   line-height: 1.4;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  overflow-wrap: anywhere;
 }
 
 .ui-accordion__right {

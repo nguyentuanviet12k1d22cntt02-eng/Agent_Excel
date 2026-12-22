@@ -62,6 +62,15 @@ class CheckResult:
 
 
 @dataclass(frozen=True)
+class PrintJob:
+    """Lựa chọn trên trang in lúc học viên bấm Print; `from_page`, `to_page` là None: để trống (in hết)."""
+
+    copies: int | None = None
+    from_page: int | None = None
+    to_page: int | None = None
+
+
+@dataclass(frozen=True)
 class CheckContext:
     """Dữ liệu để chấm: bài đang làm, file đề, file đáp án (có thể chỉ là snapshot tham chiếu)."""
 
@@ -70,9 +79,11 @@ class CheckContext:
     starter: WorkbookSnapshot | None = None
     solution: WorkbookSnapshot | None = None
     printed_to_pdf: bool | None = None  # None: không có sự kiện trực tiếp (đang chấm trên file)
+    print_job: PrintJob | None = None  # lần in gần nhất; None: chưa in hoặc không đọc được lựa chọn
     learner_confirmed: bool | None = None  # học viên đã bấm "Đã xong" (observation_only)
     learner_answer: str | None = None  # câu trả lời gửi trong phiên Desktop
     selected_ranges: frozenset[tuple[str, str]] | None = None  # vùng đã chọn trong bước hiện tại
+    opened_dialogs: frozenset[str] | None = None  # mã hộp thoại đã mở trong bước hiện tại
     # Số thao tác đầu của chuỗi dẫn đã làm đúng thứ tự, không gãy (None: không theo dõi, đang chấm trên file)
     guide_progress: int | None = None
 

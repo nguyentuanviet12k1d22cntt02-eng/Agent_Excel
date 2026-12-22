@@ -60,11 +60,12 @@ export function AddStepDialog({
       <form
         id={formId}
         className="stack"
+        noValidate
         onSubmit={(event) => {
           event.preventDefault();
           setSubmitted(true);
           const option = options[position];
-          if (!option || !title.trim() || !task.trim() || !parseRange(range)) return;
+          if (!option || !title.trim() || !task.trim() || (range && !parseRange(range))) return;
           onAdd({
             sheet: option.sheet,
             groupIndex: option.groupIndex,
@@ -75,7 +76,7 @@ export function AddStepDialog({
           });
         }}
       >
-        <Field label="Tên bước">
+        <Field label="Tên bước" error={submitted && !title.trim() ? "Nhập tên bước." : undefined}>
           {(props) => (
             <input
               {...props}
@@ -98,11 +99,14 @@ export function AddStepDialog({
               </select>
             )}
           </Field>
-          <Field label="Vùng ô" error={submitted && !parseRange(range) ? "Nhập vùng ô hợp lệ." : undefined}>
+          <Field
+            label="Vùng ô"
+            hint="Để trống nếu bước chỉ bấm nút lệnh, ví dụ In, hoặc chọn cả dòng, cột."
+            error={submitted && range && !parseRange(range) ? "Nhập vùng ô hợp lệ." : undefined}
+          >
             {(props) => (
               <input
                 {...props}
-                required
                 placeholder="Ví dụ B7 hoặc B16:B17"
                 value={range}
                 onChange={(e) => setRange(e.target.value.toUpperCase().replace(/\s/g, ""))}
@@ -110,7 +114,10 @@ export function AddStepDialog({
             )}
           </Field>
         </div>
-        <Field label="Yêu cầu dành cho học viên">
+        <Field
+          label="Yêu cầu dành cho học viên"
+          error={submitted && !task.trim() ? "Nhập yêu cầu của bước." : undefined}
+        >
           {(props) => (
             <textarea
               {...props}

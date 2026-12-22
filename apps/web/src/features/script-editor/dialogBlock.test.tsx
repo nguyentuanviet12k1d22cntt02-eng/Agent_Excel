@@ -11,8 +11,18 @@ import { nodeProblems } from "./saveReadiness";
 import { createDefaultNode, type DialogNode, summarizeNode } from "./stepContentNodes";
 
 describe("danh mục hộp thoại", () => {
-  test("đọc từ dữ liệu dùng chung: 4 hộp thoại đã kiểm trên Excel thật", () => {
-    expect(DIALOGS.map((d) => d.id)).toEqual(["FormatCells", "Sort", "PageSetup", "InsertChart"]);
+  test("đọc từ dữ liệu dùng chung: các hộp thoại đã kiểm trên Excel thật", () => {
+    expect(DIALOGS.map((d) => d.id)).toEqual([
+      "FormatCells",
+      "Sort",
+      "PageSetup",
+      "InsertChart",
+      "RowHeight",
+      "ColumnWidth",
+      "CustomFilter",
+      "InsertFunction",
+      "Print",
+    ]);
     expect(findDialog("FormatCells")?.openers[0]).toEqual({
       control: "FormatCellsNumberDialog",
       tab: "TabHome",
@@ -30,6 +40,7 @@ describe("danh mục hộp thoại", () => {
       "Trong hộp thoại Format Cells, mở tab Border.",
     );
     expect(dialogInstruction("Sort", undefined, "ok")).toBe("Trong hộp thoại Sort: bấm OK.");
+    expect(dialogInstruction("Print", undefined, "copies")).toBe("Trong trang Print: đặt Copies.");
     expect(dialogInstruction("FormatCells", "border", "category_currency")).toBeNull();
     expect(dialogInstruction("Khong", undefined, "ok")).toBeNull();
   });

@@ -99,9 +99,11 @@ export function describeCriterionSentence(criterion: Criterion): string {
     case "header_footer":
       return `Đầu/cuối trang${detail ? ` (${detail})` : ""}`;
     case "printed_to_pdf":
-      return "Học viên đã in ra PDF";
+      return `Học viên đã in ra PDF${detail ? ` (${detail})` : ""}`;
     case "range_selected":
       return `Đã chọn đúng ${subject.toLowerCase()}`;
+    case "dialog_opened":
+      return `Đã mở hộp thoại ${detail}`;
     case "actions_done":
       return "Đã làm đủ chuỗi thao tác";
     case "learner_answer":

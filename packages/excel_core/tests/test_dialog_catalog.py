@@ -15,9 +15,8 @@ def ribbon_ids() -> set[str]:
     return {row["id"] for row in data["controls"]}
 
 
-def test_catalog_has_the_four_dialogs_checked_on_real_excel():
-    assert set(verified_dialogs()["en-US"]) >= {"FormatCells", "Sort", "PageSetup", "InsertChart"}
-    assert set(verified_dialogs()["en-US"]) <= set(dialog_catalog())
+def test_catalog_only_lists_dialogs_checked_on_real_excel():
+    assert set(verified_dialogs()["en-US"]) == set(dialog_catalog())
 
 
 @pytest.mark.parametrize("dialog_id", DIALOGS)
@@ -30,7 +29,7 @@ def test_dialog_is_consistent(dialog_id):
     control_ids = [c.id for c in info.controls]
     assert len(tab_ids) == len(set(tab_ids))
     assert len(control_ids) == len(set(control_ids))
-    assert {"ok", "cancel"} <= set(control_ids)
+    assert ({"ok"} if info.embedded else {"ok", "cancel"}) <= set(control_ids)
     for tab in info.tabs:
         assert tab.label and tab.uia_names
     for control in info.controls:

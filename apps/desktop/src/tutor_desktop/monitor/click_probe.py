@@ -76,7 +76,7 @@ def _dialog(node: Element) -> DialogInfo | None:
         (
             info
             for info in dialog_catalog().values()
-            if node.ClassName == info.class_name and node.Name in info.uia_names
+            if node.ClassName == info.class_name and (info.embedded or node.Name in info.uia_names)
         ),
         None,
     )

@@ -88,11 +88,30 @@ async function readBody(response: Response): Promise<unknown> {
   }
 }
 
+const WAKE_DELAYS_MS = [2000, 5000, 10_000, 15_000];
+
+/**
+ * Chờ máy chủ trả lời trước khi gửi file: gửi khi máy chủ đang khởi động lại thì hỏng giữa chừng, mà gửi lại yêu
+ * cầu tạo dữ liệu có thể tạo trùng. Hết lượt mà vẫn chưa được thì cứ gửi để người dùng thấy đúng lỗi.
+ */
+async function waitForServer(): Promise<void> {
+  const health = new URL("/health", API_BASE_URL).href;
+  for (const delay of WAKE_DELAYS_MS) {
+    try {
+      if ((await fetch(health)).status < 500) return;
+    } catch {
+      // chưa kết nối được: chờ rồi thử tiếp
+    }
+    await new Promise((resolve) => setTimeout(resolve, delay));
+  }
+}
+
 /**
  * Gửi multipart/form-data (tải file lên). openapi-fetch không kiểm được kiểu FormData theo đặc tả, nên kiểu
  * kết quả do nơi gọi chỉ rõ bằng kiểu sinh từ đặc tả (ví dụ `Exercise`).
  */
 export async function sendForm<T>(method: "POST" | "PUT", path: string, form: FormData): Promise<T> {
+  await waitForServer();
   const response = await authFetch(new Request(`${API_BASE_URL}${path}`, { method, body: form }));
   const body = await readBody(response);
   if (!response.ok) throw toApiError(response.status, body);

@@ -51,6 +51,7 @@ export const FORM_COVERAGE: Record<string, Coverage> = {
   "steps[].skills": { form: "Kỹ năng của bước" },
   "steps[].reference_ids": { form: "Gợi ý 4 cấp: Nguồn trích dẫn của bước" },
   "steps[].targets": { system: "Bộ biên dịch gom vùng mục tiêu từ khối Chọn vùng, công thức, chức năng." },
+  "steps[].targets.sheet": { system: "Trang tính của nhóm, ghi khi bước không có vùng ô." },
   "steps[].targets.cells*": { form: "Khối Chọn vùng: vùng, vai trò, tên gọi", block: "range" },
   "steps[].targets.ui*": { form: "Khối Chọn chức năng: nút lệnh Excel, tên gọi", block: "function" },
   "steps[].checks*": {

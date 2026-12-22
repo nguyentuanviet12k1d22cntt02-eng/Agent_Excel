@@ -25,8 +25,8 @@ const STATUS_MESSAGES: Record<number, string> = {
   403: "Tài khoản của bạn không có quyền làm việc này.",
   404: "Không tìm thấy dữ liệu (có thể đã bị xóa).",
   413: "File quá lớn.",
-  500: "Máy chủ gặp lỗi. Thử lại sau hoặc báo nhóm phát triển.",
-  502: "Không kết nối được máy chủ Backend.",
+  500: "Máy chủ gặp lỗi. Thử lại sau ít phút; nếu vẫn lỗi, báo người quản trị.",
+  502: "Chưa kết nối được máy chủ. Máy chủ có thể đang khởi động lại, thử lại sau khoảng 1 phút.",
   503: "Máy chủ đang bận, thử lại sau.",
 };
 
@@ -50,7 +50,8 @@ export function toApiError(status: number, body: unknown): ApiError {
   return new ApiError(status, `http_${status}`, message);
 }
 
-export const NETWORK_ERROR = "Không kết nối được máy chủ. Kiểm tra Backend đã chạy chưa.";
+export const NETWORK_ERROR =
+  "Chưa kết nối được máy chủ. Kiểm tra mạng Internet, hoặc chờ khoảng 1 phút rồi thử lại (máy chủ có thể đang khởi động).";
 
 /** Câu thông báo để hiện cho người dùng, từ mọi loại lỗi. */
 export function errorMessage(error: unknown): string {

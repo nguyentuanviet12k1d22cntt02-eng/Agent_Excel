@@ -192,6 +192,11 @@ function HintLevelBody({
   const errors = issues.filter((issue) => issue.level === "error" && !REFERENCE_PATH.test(issue.path));
   const textWarning = issues.some((issue) => issue.code === "hint_default_text");
   const empty = !text.trim();
+  // Bước không có gì để khoanh (ví dụ in): câu mặc định như excel_core.authoring.compile
+  const fallback =
+    level === 3 && highlightCandidates(step).length === 0
+      ? "Làm theo thao tác gia sư đang hướng dẫn."
+      : meta.fallback;
 
   function toggleAuto(on: boolean) {
     // Bật lại tự sinh: bỏ phần tự soạn (vị trí khoanh, thao tác), giữ lời gợi ý và cách làm khác
@@ -223,8 +228,8 @@ function HintLevelBody({
         hint={
           empty
             ? level <= 2 || !auto
-              ? `Còn trống: gia sư dùng câu mặc định “${meta.fallback}”`
-              : `Để trống: dùng câu dẫn “${meta.fallback}”`
+              ? `Còn trống: gia sư dùng câu mặc định “${fallback}”`
+              : `Để trống: dùng câu dẫn “${fallback}”`
             : undefined
         }
       >
@@ -236,7 +241,7 @@ function HintLevelBody({
             disabled={readOnly}
             aria-invalid={errors.length > 0 ? true : undefined}
             value={text}
-            placeholder={meta.fallback}
+            placeholder={fallback}
             onChange={(event) => onChange({ ...hint, text: event.target.value })}
           />
         )}

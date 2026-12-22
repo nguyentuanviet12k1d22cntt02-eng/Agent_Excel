@@ -6,7 +6,7 @@ from dataclasses import replace
 from pathlib import Path
 
 from excel_core.address import parse_range
-from excel_core.checks import CheckResult, CheckStatus, reference_requests
+from excel_core.checks import CheckResult, CheckStatus, PrintJob, reference_requests
 from excel_core.readers import full_request, read_workbook
 from excel_core.snapshot import (
     CellSnapshot,
@@ -536,3 +536,40 @@ def test_freezing_panes_counts_as_the_learners_action():
     assert not preview.evaluate(before).advanced
     assert not preview.evaluate(frozen(4)).advanced
     assert preview.evaluate(frozen(5)).advanced
+
+
+def live_step(check: dict, guide: list | None = None) -> PreviewSession:
+    """Phiên một bước chỉ có điều kiện trong phiên, không có vùng ô (bước in, chèn hàm bằng hộp thoại)."""
+    step = {
+        **SCRIPT["steps"][0],
+        "targets": {"cells": [], "sheet": SCRIPT["exercise"]["sheet"]},
+        "checks": [check],
+        "guide": guide or [],
+        "hints": [{"level": 1, "text": "Gợi ý."}],
+    }
+    step.pop("checkpoints", None)
+    return PreviewSession({**SCRIPT, "global_checks": [], "steps": [step]}, {})
+
+
+def test_printing_needs_the_right_pages_and_copies():
+    preview = live_step({"type": "printed_to_pdf", "from_page": 1, "to_page": 1, "copies": 2})
+    current = read("de.xlsx")
+    assert preview.watches_printing
+    assert preview.evaluate(current).checks[0].result.code == "not_printed"
+    preview.note_printed(PrintJob(copies=2))
+    assert preview.evaluate(current).checks[0].result.code == "wrong_print_pages"
+    preview.note_printed(PrintJob(copies=1, from_page=1, to_page=1))
+    assert preview.evaluate(current).checks[0].result.code == "wrong_copies"
+    preview.note_printed(PrintJob(copies=2, from_page=1, to_page=1))
+    assert preview.evaluate(current).advanced
+
+
+def test_opening_the_required_dialog_is_seen_only_in_its_step():
+    preview = live_step({"type": "dialog_opened", "dialog": "InsertFunction"})
+    current = read("de.xlsx")
+    assert preview.watched_dialogs == ("InsertFunction",)
+    assert not preview.evaluate(current).advanced
+    assert not preview.note_dialog(preview.selection_epoch - 1, "InsertFunction")  # tín hiệu của bước trước
+    assert not preview.note_dialog(preview.selection_epoch, "Sort")
+    assert preview.note_dialog(preview.selection_epoch, "InsertFunction")
+    assert preview.evaluate(current).advanced

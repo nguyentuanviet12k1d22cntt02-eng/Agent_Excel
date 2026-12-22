@@ -153,13 +153,20 @@ def operation_checks(
 def _moved_label_checks(
     before: WorkbookSnapshot, after: WorkbookSnapshot, sheet: str, op: Operation
 ) -> list[Check]:
-    """Chèn/xóa: chữ ở ô đầu tiên của mỗi cột (dòng) bị dời, gần chỗ thao tác nhất trước."""
+    """Chèn/xóa: chữ ở ô đầu tiên của mỗi cột (dòng) bị dời, gần chỗ thao tác nhất trước. Phần bị dời không có
+    chữ nào (xóa dòng giữa bảng, bên dưới chỉ còn số thứ tự) thì kiểm số."""
+    return _moved_cells(before, sheet, op, str) or _moved_cells(before, sheet, op, (int, float))
+
+
+def _moved_cells(
+    before: WorkbookSnapshot, sheet: str, op: Operation, kind: type | tuple[type, ...]
+) -> list[Check]:
     page = before.sheet(sheet)
-    first_text: dict[
-        int, tuple[int, str, str]
-    ] = {}  # dòng/cột cũ → (vị trí trong dòng/cột, địa chỉ mới, chữ)
+    # dòng/cột cũ → (vị trí trong dòng/cột, địa chỉ mới, nội dung)
+    first_text: dict[int, tuple[int, str, str | float]] = {}
     for address, cell in page.cells.items():
-        if not isinstance(cell.value, str) or not cell.value.strip():
+        value = cell.value.strip() if isinstance(cell.value, str) else cell.value
+        if not isinstance(value, kind) or isinstance(value, bool) or value == "":
             continue
         col, row = parse_cell(address)
         line, across = (col, row) if op.is_col else (row, col)
@@ -168,18 +175,19 @@ def _moved_label_checks(
             continue
         new = cell_address(moved, row) if op.is_col else cell_address(col, moved)
         if line not in first_text or across < first_text[line][0]:
-            first_text[line] = (across, new, cell.value.strip())
+            first_text[line] = (across, new, value)
     anchor = op.lines[0]
     word = ACTION_NAMES[op.action]
     checks = []
     for line in sorted(first_text, key=lambda n: (abs(n - anchor), n))[:MAX_MOVED_CHECKS]:
         _, address, text = first_text[line]
+        shown = text if isinstance(text, str) else _number(text)
         checks.append(
             {
                 "type": "value_equals",
                 "range": address,
                 "expected": {"from": "literal", "value": text},
-                "description": f"“{text[:60]}” nằm đúng chỗ sau khi {word} ({address}).",
+                "description": f"“{shown[:60]}” nằm đúng chỗ sau khi {word} ({address}).",
             }
         )
     return sorted(checks, key=lambda check: parse_cell(check["range"]))

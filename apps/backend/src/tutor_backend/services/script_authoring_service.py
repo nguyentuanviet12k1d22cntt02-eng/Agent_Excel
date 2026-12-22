@@ -242,7 +242,7 @@ def _range_uses(content: Content) -> Iterator[_RangeUse]:
         base = f"/steps/{i}"
         cells = step["targets"]["cells"]
         primary = next((cell for cell in cells if cell["role"] == "target"), cells[0] if cells else {})
-        guide_sheet = primary.get("sheet") or opening
+        guide_sheet = primary.get("sheet") or step["targets"].get("sheet") or opening
         for j, cell in enumerate(cells):
             yield from _ranges(cell, f"{base}/targets/cells/{j}", opening)
         for j, check in enumerate(step["checks"]):

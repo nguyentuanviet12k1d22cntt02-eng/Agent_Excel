@@ -39,6 +39,8 @@ DEFAULT_HINTS = {
     3: "Làm tại các vị trí được khoanh.",
     4: "Làm lần lượt các thao tác sau.",
 }
+# Bước không có vùng ô, nút Ribbon nào (ví dụ in): không có gì để khoanh
+NOTHING_TO_MARK_HINT = "Làm theo thao tác gia sư đang hướng dẫn."
 
 
 @dataclass(frozen=True)
@@ -359,7 +361,7 @@ class _Compiler:
                         )
                     seen_blocks.add(block["id"])
                 self.sources[f"/steps/{len(steps)}"] = sp
-                steps.append(_StepCompiler(self, step, sp, len(steps)).compile())
+                steps.append(_StepCompiler(self, step, sp, len(steps), sheet).compile())
                 ids.append(step["id"])
             sheet_groups.append({"sheet": sheet, "step_ids": ids})
         if not steps:
@@ -370,7 +372,8 @@ class _Compiler:
 class _StepCompiler:
     """Duyệt các khối của một bước theo thứ tự, dựng bước v1 (bảng ở soan-thu-cong.md mục 3.1)."""
 
-    def __init__(self, parent: _Compiler, step: Json, path: str, index: int) -> None:
+    def __init__(self, parent: _Compiler, step: Json, path: str, index: int, sheet: str) -> None:
+        self.sheet = sheet  # trang tính của nhóm chứa bước
         self.parent = parent
         self.step = step
         self.path = path
@@ -399,7 +402,8 @@ class _StepCompiler:
         self.limits()
         if self.task is None:
             parent.error(Code.TASK_MISSING, f"{path}/blocks", "Bước chưa có khối Yêu cầu bước.")
-        if not self.cells:
+        # Bước chỉ dùng nút lệnh (in, chọn trang tính…) không cần vùng ô
+        if not self.cells and not self.guide:
             parent.error(Code.TARGET_MISSING, f"{path}/blocks", "Bước chưa có vùng ô nào (khối Chọn vùng).")
         if all(check.get("type") == "observation_only" for check in self.checks):
             # Bước chỉ dựa vào nút Đã xong (không điều kiện nào, hoặc chỉ khối Xác nhận): gia sư không biết
@@ -421,6 +425,8 @@ class _StepCompiler:
         if step.get("skills"):  # danh sách rỗng: dùng kỹ năng của bài
             out["skills"] = list(step["skills"])
         out["targets"] = {"cells": self.cells, **({"ui": self.ui} if self.ui else {})}
+        if not self.cells:
+            out["targets"]["sheet"] = self.sheet
         out["checks"] = self.checks
         if "signals" in step:
             out["signals"] = step["signals"]
@@ -449,7 +455,9 @@ class _StepCompiler:
             )
         if len(self.checkpoints) > MAX_CHECKPOINTS:
             parent.error(
-                Code.TOO_MANY_CHECKPOINTS, f"{path}/blocks", f"Mỗi bước tối đa {MAX_CHECKPOINTS} Red Flag."
+                Code.TOO_MANY_CHECKPOINTS,
+                f"{path}/blocks",
+                f"Mỗi bước tối đa {MAX_CHECKPOINTS} điểm kiểm tra.",
             )
 
     # ------------------------------------------------------------------ khối
@@ -800,7 +808,9 @@ class _StepCompiler:
         ]
         ids = [*self.add_checks(criteria, f"{path}/criteria"), *block.get("uses", [])]
         if not ids:
-            self.parent.error(Code.CHECKPOINT_EMPTY, f"{path}/criteria", "Red Flag chưa có tiêu chí nào.")
+            self.parent.error(
+                Code.CHECKPOINT_EMPTY, f"{path}/criteria", "Điểm kiểm tra chưa có tiêu chí nào."
+            )
             return
         message = _text(block.get("pass_message"))
         if not message:
@@ -894,13 +904,13 @@ class _StepCompiler:
                 self.parent.warn(
                     Code.HINT_DEFAULT_TEXT, path, f"Gợi ý cấp {level} còn trống, đang dùng câu mặc định."
                 )
-            text = DEFAULT_HINTS[level]
+            text = DEFAULT_HINTS[level] if level != 3 or self.highlight() else NOTHING_TO_MARK_HINT
         out: Json = {"level": level, "text": text}
         if "reference_ids" in hint:
             out["reference_ids"] = list(hint["reference_ids"])
         if level == 3:
             out["highlight"] = self.highlight() if auto else list(hint.get("highlight", []))
-            if not out["highlight"] and not auto:
+            if not out["highlight"] and not auto and self.highlight():
                 self.parent.missing(f"{path}/highlight", "vị trí cần khoanh của gợi ý cấp 3")
         if level == 4:
             if auto:

@@ -55,7 +55,7 @@ def test_second_selection_needs_a_red_flag_before_it(b22: dict):
         {"action": "click", "control": "Italic", "text": "Bấm In nghiêng."},
     ]
     assert any(
-        issue.startswith("/steps/0/guide/2: lần chọn vùng này cần một khối Red Flag")
+        issue.startswith("/steps/0/guide/2: lần chọn này cần một khối Điểm kiểm tra")
         for issue in broken(b22, lambda _: None)
     )
     step["checks"].append({"id": "f9_bold", "type": "font", "range": "F9", "bold": True})

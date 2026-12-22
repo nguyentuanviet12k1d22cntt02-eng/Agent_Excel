@@ -16,6 +16,7 @@ import { saveBlob } from "@/lib/download";
 import { clearLegacyEditorStorage } from "@/lib/legacyEditorStorage";
 
 import { AddStepDialog } from "./AddStepDialog";
+import { PrintStepDialog } from "./PrintStepDialog";
 import { AiComposePanel } from "./AiComposePanel";
 import {
   type AuthoringDoc,
@@ -30,6 +31,7 @@ import {
   moveGroup,
   moveStep,
   moveStepToGroup,
+  type NewStep,
   nodesOfStep,
   operationSequence,
   removeStep,
@@ -156,6 +158,7 @@ export function AuthoringWorkspace({
   const [pristineBlockIds, setPristineBlockIds] = useState<ReadonlySet<string>>(() => new Set());
 
   const [adding, setAdding] = useState<{ groupIndex?: number; beforeIndex?: number } | null>(null);
+  const [addingPrint, setAddingPrint] = useState(false);
   const [deletingIndex, setDeletingIndex] = useState<number | null>(null);
   const [editingIndex, setEditingIndex] = useState<number | null>(null);
   const [discarding, setDiscarding] = useState(false);
@@ -194,7 +197,7 @@ export function AuthoringWorkspace({
   const activeNode = activeNodes.find((n) => n.id === selectedNodeId) ?? activeNodes[0];
 
   const preview = useSheetPreview(
-    adding || activeStep ? exercise.id : undefined,
+    adding || addingPrint || activeStep ? exercise.id : undefined,
     "starter",
     doc.exercise.sheet,
   );
@@ -497,6 +500,23 @@ export function AuthoringWorkspace({
     }
   }
 
+  function addStep(input: NewStep) {
+    let created = "";
+    update((current) => {
+      const result = insertStep(current, input);
+      created = result.stepId;
+      return result.doc;
+    });
+    if (created) {
+      setSelectedId(created);
+      setActiveArea("step");
+      setStepTab("content");
+      setSelectedNodeId(null);
+    }
+    setAdding(null);
+    setAddingPrint(false);
+  }
+
   function saveAsVersion() {
     setPristineBlockIds(new Set());
     if (errors.length > 0 || (status === "saved" && !sync.compiledOk)) {
@@ -553,6 +573,13 @@ export function AuthoringWorkspace({
           } satisfies MenuItem,
         ]
       : []),
+    {
+      id: "print",
+      label: "Bước in ra PDF",
+      description: "Chọn khoảng trang, số bản; app kiểm lúc học viên in",
+      disabled: busy || steps.length >= MAX_STEPS,
+      onSelect: () => setAddingPrint(true),
+    },
     {
       id: "template",
       label: "Dùng mẫu",
@@ -1159,21 +1186,16 @@ export function AuthoringWorkspace({
           activeGroup={adding.groupIndex ?? activeGroup}
           beforeIndex={adding.beforeIndex}
           onClose={() => setAdding(null)}
-          onAdd={(input) => {
-            let created = "";
-            update((current) => {
-              const result = insertStep(current, input);
-              created = result.stepId;
-              return result.doc;
-            });
-            if (created) {
-              setSelectedId(created);
-              setActiveArea("step");
-              setStepTab("content");
-              setSelectedNodeId(null);
-            }
-            setAdding(null);
-          }}
+          onAdd={addStep}
+        />
+      )}
+      {addingPrint && (
+        <PrintStepDialog
+          groups={groups}
+          sheets={sheetNames}
+          activeGroup={activeGroup}
+          onClose={() => setAddingPrint(false)}
+          onAdd={addStep}
         />
       )}
       {stepToEdit && editingIndex !== null && (

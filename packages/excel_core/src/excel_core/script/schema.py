@@ -8,6 +8,8 @@ from typing import Any
 
 from jsonschema import Draft202012Validator, validators
 
+from excel_core.script.schema_messages import describe, flatten
+
 SCHEMA_FILE = Path("schemas") / "tutor-script" / "v1" / "tutor-script.schema.json"
 
 
@@ -60,10 +62,11 @@ def schema_issues(
     """Mọi chỗ kịch bản không khớp lược đồ, sắp theo vị trí."""
     validator = _validator(schema_file or find_schema_file(), allow_incomplete)
     issues = [
-        ScriptIssue("/" + "/".join(str(p) for p in error.absolute_path), error.message)
-        for error in validator.iter_errors(script)
+        ScriptIssue("/" + "/".join(str(p) for p in error.absolute_path), describe(error))
+        for found in validator.iter_errors(script)
+        for error in flatten(found)
     ]
-    return sorted(issues, key=lambda issue: issue.path)
+    return sorted(dict.fromkeys(issues), key=lambda issue: issue.path)
 
 
 @cache

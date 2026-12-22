@@ -403,7 +403,11 @@ function stepRuleIssues(script: Script, step: Step, index: number, add: AddIssue
   const base = `/steps/${String(index)}`;
   const defaultSheet = script.exercise.sheet;
   // Thông báo chỉ đặt được trên trang tính của bước: trang khác thì học viên không thấy
-  const sheets = new Set(step.targets.cells.map((cell) => cell.sheet ?? defaultSheet));
+  const sheets = new Set(
+    (step.targets.cells.length ? step.targets.cells : [step.targets]).map(
+      (cell) => cell.sheet ?? defaultSheet,
+    ),
+  );
   const anchors: [string, { sheet?: string } | undefined][] = [
     [`${base}/task_anchor`, step.task_anchor],
     ...(step.notices ?? []).map((notice, i): [string, { sheet?: string } | undefined] => [
@@ -517,7 +521,7 @@ function scriptRuleIssues(script: Script, add: AddIssue) {
   script.steps.forEach((step, index) => {
     const cells = step.targets.cells;
     const primary = cells.find((cell) => cell.role === "target") ?? cells[0];
-    const actual = primary?.sheet ?? script.exercise.sheet;
+    const actual = primary?.sheet ?? step.targets.sheet ?? script.exercise.sheet;
     if (actual !== sheetOf[index]) {
       add(
         `/steps/${String(index)}/targets/cells`,

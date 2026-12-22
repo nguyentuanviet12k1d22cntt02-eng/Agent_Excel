@@ -38,6 +38,8 @@ def _target_issues(path: str, step: Mapping[str, Any], default_sheet: str) -> It
     ]
     controls = {ui["control"] for ui in step["targets"].get("ui", [])}
     for index, hint in enumerate(step["hints"]):
+        if hint.get("highlight") == [] and (targets or controls):
+            yield ScriptIssue(f"{path}/hints/{index}/highlight", "chưa chọn vị trí cần khoanh")
         for h, item in enumerate(hint.get("highlight", [])):
             where = f"{path}/hints/{index}/highlight/{h}"
             if "cells" in item:
@@ -91,7 +93,8 @@ def _checkpoint_issues(path: str, step: Mapping[str, Any]) -> Iterator[ScriptIss
 
 def _notice_issues(path: str, step: Mapping[str, Any], default_sheet: str) -> Iterator[ScriptIssue]:
     """Thông báo chỉ đặt được trên trang tính của bước: trang khác thì học viên không thấy."""
-    sheets = {cell.get("sheet") or default_sheet for cell in step["targets"]["cells"]}
+    cells = step["targets"]["cells"] or [step["targets"]]  # không có vùng ô: trang tính của bước
+    sheets = {cell.get("sheet") or default_sheet for cell in cells}
     anchors = [(f"{path}/task_anchor", step.get("task_anchor"))]
     anchors += [
         (f"{path}/notices/{i}/anchor", n.get("anchor")) for i, n in enumerate(step.get("notices", []))
@@ -102,6 +105,17 @@ def _notice_issues(path: str, step: Mapping[str, Any], default_sheet: str) -> It
         sheet = anchor.get("sheet") or default_sheet
         if sheet not in sheets:
             yield ScriptIssue(where, f"thông báo đặt ở trang tính {sheet}, không thuộc vùng của bước")
+
+
+def _catalog_issues(path: str, step: Mapping[str, Any]) -> Iterator[ScriptIssue]:
+    """Điều kiện in và hộp thoại: khoảng trang không ngược, hộp thoại có trong danh mục."""
+    for i, check in enumerate(step["checks"]):
+        if check["type"] == "dialog_opened" and check["dialog"] not in dialog_catalog():
+            yield ScriptIssue(
+                f"{path}/checks/{i}/dialog", f"không có hộp thoại {check['dialog']} trong danh mục"
+            )
+        if check["type"] == "printed_to_pdf" and check.get("from_page", 1) > check.get("to_page", 1000):
+            yield ScriptIssue(f"{path}/checks/{i}/to_page", "trang cuối phải từ trang đầu trở đi")
 
 
 def _code_issues(path: str, step: Mapping[str, Any], global_codes: set[str]) -> Iterator[ScriptIssue]:
@@ -136,11 +150,11 @@ def _reference_issues(path: str, step: Mapping[str, Any], reference_ids: set[str
 
 
 GUIDE_SELECTION_MESSAGE = (
-    "lần chọn vùng này cần một khối Red Flag ngay trước nó "
+    "lần chọn này cần một khối Điểm kiểm tra ngay trước nó, hoặc xóa khối Chọn vùng đứng trước "
     "(gia sư chỉ dẫn vùng mới khi đã kiểm xong các thao tác trước)"
 )
 GUIDE_SHEET_MESSAGE = (
-    "chọn trang tính phải đứng đầu chuỗi hoặc ngay sau một khối Red Flag "
+    "chọn trang tính phải đứng đầu chuỗi hoặc ngay sau một khối Điểm kiểm tra "
     "(gia sư mở trang tính trước rồi mới dẫn các thao tác trên trang đó)"
 )
 SELECTIONS = {"select", "select_cells", "select_sheet"}
@@ -218,6 +232,7 @@ def _step_issues(script: Script) -> Iterator[ScriptIssue]:
         yield from _target_issues(path, step, default_sheet)
         yield from _notice_issues(path, step, default_sheet)
         yield from _checkpoint_issues(path, step)
+        yield from _catalog_issues(path, step)
         yield from _code_issues(path, step, global_codes)
         yield from _reference_issues(path, step, reference_ids)
 
@@ -252,8 +267,8 @@ def _sheet_group_issues(script: Script, step_ids: list[str]) -> Iterator[ScriptI
         return
     for index, (step, sheet) in enumerate(zip(script["steps"], sheets, strict=True)):
         cells = step["targets"]["cells"]
-        primary = next((cell for cell in cells if cell["role"] == "target"), cells[0])
-        actual = primary.get("sheet") or script["exercise"]["sheet"]
+        primary = next((cell for cell in cells if cell["role"] == "target"), cells[0] if cells else {})
+        actual = primary.get("sheet") or step["targets"].get("sheet") or script["exercise"]["sheet"]
         if actual != sheet:
             yield ScriptIssue(f"/steps/{index}/targets/cells", f"trang tính chính {actual} khác nhóm {sheet}")
 

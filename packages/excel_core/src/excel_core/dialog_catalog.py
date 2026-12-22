@@ -62,6 +62,8 @@ class DialogInfo:
     openers: tuple[DialogOpener, ...]
     tabs: tuple[DialogTab, ...]
     controls: tuple[DialogControl, ...]
+    embedded: bool = False  # nằm trong cửa sổ Excel (trang File → Print), không phải cửa sổ riêng
+    open_hint: str = ""  # cách mở khi không có nút Ribbon mở thẳng
 
     def control(self, control_id: str) -> DialogControl | None:
         return next((c for c in self.controls if c.id == control_id), None)
@@ -87,6 +89,8 @@ def dialog_catalog() -> dict[str, DialogInfo]:
             tuple(DialogOpener(**opener) for opener in item["openers"]),
             tuple(DialogTab(t["id"], t["label"], tuple(t["uia_names"])) for t in item["tabs"]),
             tuple(DialogControl(**{**c, "uia_names": tuple(c["uia_names"])}) for c in item["controls"]),
+            item.get("embedded", False),
+            item.get("open_hint", ""),
         )
         for item in _data()["dialogs"]
     }
@@ -123,7 +127,7 @@ def dialog_instruction(info: DialogInfo, tab_id: str | None, control_id: str | N
     "Trong hộp thoại Format Cells, tab Number: chọn Currency."."""
     control = info.control(control_id) if control_id else None
     tab = info.tab(tab_id or (control.tab if control else None) or "")
-    where = f"Trong hộp thoại {display_name(info.uia_names)}"
+    where = f"Trong {'trang' if info.embedded else 'hộp thoại'} {display_name(info.uia_names)}"
     if control is None:
         return f"{where}, mở tab {display_name(tab.uia_names)}." if tab else f"{where}."
     verb = VERBS.get(control.type, "đặt")

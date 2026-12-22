@@ -3128,7 +3128,7 @@ export interface components {
                 /** @description Trang tính của bước; null = trang tính mặc định của bài */
                 sheet: string | null;
                 /** @enum {string} */
-                task: "sheet" | "type" | "data" | "formula" | "sort" | "format" | "layout" | "filter" | "chart" | "page" | "freeze";
+                task: "sheet" | "structure" | "type" | "data" | "formula" | "sort" | "format" | "layout" | "filter" | "chart" | "page" | "freeze";
                 title: string;
                 changes: components["schemas"]["SuggestedChange"][];
                 /** @description Bước của tài liệu soạn authoring/1 */
@@ -3955,13 +3955,19 @@ export interface components {
             has_title?: boolean;
             title_contains?: string;
         };
-        /** @description Học viên đã in ra PDF (sự kiện WorkbookBeforePrint, T2.4). Chỉ Desktop kiểm được. Mã lỗi: not_printed. */
+        /** @description Học viên đã in ra PDF (sự kiện WorkbookBeforePrint, T2.4), đúng khoảng trang và số bản nếu có ghi. Chỉ Desktop kiểm được. Mã lỗi: not_printed, wrong_print_pages, wrong_copies. */
         check_printed_to_pdf: {
             /** @constant */
             type: "printed_to_pdf";
             id?: unknown;
             sheet?: unknown;
             description?: unknown;
+            /** @description Trang đầu phải nhập ở ô Pages. */
+            from_page?: number;
+            /** @description Trang cuối phải nhập ở ô to. */
+            to_page?: number;
+            /** @description Số bản phải nhập ở ô Copies. */
+            copies?: number;
         };
         /** @description Bước quan sát/nhận xét, không chấm: học viên tự bấm "Đã xong". Mã lỗi: not_confirmed. */
         check_observation_only: {
@@ -3999,6 +4005,16 @@ export interface components {
             /** @description Vùng ô phải được chọn đúng toàn bộ trong bước hiện tại. */
             range: components["schemas"]["range"];
         };
+        /** @description Học viên đã mở hộp thoại trong bước hiện tại (ví dụ chèn hàm bằng hộp Insert Function thay vì gõ tay). Chỉ chấm được trong phiên Desktop. Mã lỗi: dialog_not_opened. */
+        check_dialog_opened: {
+            /** @constant */
+            type: "dialog_opened";
+            id?: unknown;
+            sheet?: unknown;
+            description?: unknown;
+            /** @description Mã hộp thoại trong danh mục excel_core/data/dialogs.json. */
+            dialog: string;
+        };
         /** @description Học viên đã làm đúng `through` thao tác đầu của guide theo đúng thứ tự, chuỗi không gãy giữa chừng (chọn đúng vùng rồi bấm đúng công cụ; chọn vùng khác hay bấm lệnh khác thì làm lại từ lần chọn vùng của đoạn đó). Dùng cho bước soạn bằng cách làm mẫu trên Excel. Chỉ chấm được trong phiên Desktop. Mã lỗi: actions_incomplete. */
         check_actions_done: {
             /** @constant */
@@ -4009,7 +4025,7 @@ export interface components {
             /** @description Số thao tác đầu của guide phải xong (Red Flag: số thao tác đứng trước cờ; cuối bước: cả chuỗi). */
             through: number;
         };
-        check: components["schemas"]["check_common"] & (components["schemas"]["check_value_equals"] | components["schemas"]["check_value_type"] | components["schemas"]["check_data_unchanged"] | components["schemas"]["check_is_formula"] | components["schemas"]["check_formula_uses_function"] | components["schemas"]["check_formula_consistent"] | components["schemas"]["check_formula_matches_r1c1"] | components["schemas"]["check_formula_arguments"] | components["schemas"]["check_number_format"] | components["schemas"]["check_alignment"] | components["schemas"]["check_font"] | components["schemas"]["check_fill"] | components["schemas"]["check_border"] | components["schemas"]["check_merged"] | components["schemas"]["check_row_col_hidden"] | components["schemas"]["check_row_col_size"] | components["schemas"]["check_layout_matches"] | components["schemas"]["check_sheet_exists"] | components["schemas"]["check_freeze_panes"] | components["schemas"]["check_autofilter"] | components["schemas"]["check_visible_rows"] | components["schemas"]["check_sorted_by"] | components["schemas"]["check_page_setup"] | components["schemas"]["check_header_footer"] | components["schemas"]["check_chart"] | components["schemas"]["check_printed_to_pdf"] | components["schemas"]["check_observation_only"] | components["schemas"]["check_learner_answer"] | components["schemas"]["check_range_selected"] | components["schemas"]["check_actions_done"]);
+        check: components["schemas"]["check_common"] & (components["schemas"]["check_value_equals"] | components["schemas"]["check_value_type"] | components["schemas"]["check_data_unchanged"] | components["schemas"]["check_is_formula"] | components["schemas"]["check_formula_uses_function"] | components["schemas"]["check_formula_consistent"] | components["schemas"]["check_formula_matches_r1c1"] | components["schemas"]["check_formula_arguments"] | components["schemas"]["check_number_format"] | components["schemas"]["check_alignment"] | components["schemas"]["check_font"] | components["schemas"]["check_fill"] | components["schemas"]["check_border"] | components["schemas"]["check_merged"] | components["schemas"]["check_row_col_hidden"] | components["schemas"]["check_row_col_size"] | components["schemas"]["check_layout_matches"] | components["schemas"]["check_sheet_exists"] | components["schemas"]["check_freeze_panes"] | components["schemas"]["check_autofilter"] | components["schemas"]["check_visible_rows"] | components["schemas"]["check_sorted_by"] | components["schemas"]["check_page_setup"] | components["schemas"]["check_header_footer"] | components["schemas"]["check_chart"] | components["schemas"]["check_printed_to_pdf"] | components["schemas"]["check_observation_only"] | components["schemas"]["check_learner_answer"] | components["schemas"]["check_range_selected"] | components["schemas"]["check_dialog_opened"] | components["schemas"]["check_actions_done"]);
         /** @description Mã lỗi do điều kiện kiểm chứng trả về (danh sách: docs/thiet-ke/danh-muc-dieu-kien.md). */
         error_code: string;
         /** @description Tham số tín hiệu riêng của bước. Bỏ trống thì dùng mặc định trong docs/thiet-ke/luat-goi-y.md. */
@@ -4105,7 +4121,7 @@ export interface components {
              * @constant
              */
             action: "dialog";
-            /** @description Mã hộp thoại trong danh mục excel_core/data/dialogs.json (FormatCells, Sort, PageSetup, InsertChart). */
+            /** @description Mã hộp thoại trong danh mục excel_core/data/dialogs.json (FormatCells, Sort, PageSetup, Print…). */
             dialog: string;
             /** @description Mã tab trong hộp thoại (number, alignment…). Bỏ trống thì lấy tab của điều khiển trong danh mục. */
             tab?: string;
@@ -4156,6 +4172,7 @@ export interface components {
             level?: 3;
             text?: unknown;
             reference_ids?: unknown;
+            /** @description Trống chỉ khi bước không có vùng ô và nút Ribbon nào để khoanh (ví dụ bước in). */
             highlight: {
                 cells?: components["schemas"]["cell_target"];
                 ui?: components["schemas"]["ui_target"];
@@ -4223,7 +4240,10 @@ export interface components {
             /** @description Ghi đè exercise.skills cho riêng bước này. */
             skills?: components["schemas"]["skills"];
             targets: {
+                /** @description Vùng làm bài. Rỗng khi bước chỉ dùng nút lệnh (in, thiết lập trang…); khi đó ghi `sheet`. */
                 cells: components["schemas"]["cell_target"][];
+                /** @description Trang tính của bước không có vùng ô. */
+                sheet?: components["schemas"]["sheet_name"];
                 ui?: components["schemas"]["ui_target"][];
             };
             /** @description Điều kiện kiểm chứng. Bước đạt khi MỌI điều kiện đạt. */
@@ -4448,7 +4468,7 @@ export interface components {
                      * @constant
                      */
                     action: "dialog";
-                    /** @description Mã hộp thoại trong danh mục excel_core/data/dialogs.json (FormatCells, Sort, PageSetup, InsertChart). */
+                    /** @description Mã hộp thoại trong danh mục excel_core/data/dialogs.json (FormatCells, Sort, PageSetup, Print…). */
                     dialog: string;
                     /** @description Mã tab trong hộp thoại (number, alignment…). Bỏ trống thì lấy tab của điều khiển trong danh mục. */
                     tab?: string;
@@ -4493,7 +4513,10 @@ export interface components {
                     /** @description Ghi đè exercise.skills cho riêng bước này. */
                     skills?: components["schemas"]["skills"];
                     targets: {
+                        /** @description Vùng làm bài. Rỗng khi bước chỉ dùng nút lệnh (in, thiết lập trang…); khi đó ghi `sheet`. */
                         cells: components["schemas"]["cell_target"][];
+                        /** @description Trang tính của bước không có vùng ô. */
+                        sheet?: components["schemas"]["sheet_name"];
                         ui?: components["schemas"]["ui_target"][];
                     };
                     /** @description Điều kiện kiểm chứng. Bước đạt khi MỌI điều kiện đạt. */
@@ -4557,6 +4580,7 @@ export interface components {
                     level?: 3;
                     text?: unknown;
                     reference_ids?: unknown;
+                    /** @description Trống chỉ khi bước không có vùng ô và nút Ribbon nào để khoanh (ví dụ bước in). */
                     highlight: {
                         cells?: components["schemas"]["cell_target"];
                         ui?: components["schemas"]["ui_target"];
@@ -4608,7 +4632,7 @@ export interface components {
                 };
                 /** @description Điều kiện toàn bài: chỉ các loại bảo vệ dữ liệu. */
                 global_check: components["schemas"]["check_common"] & (components["schemas"]["check_data_unchanged"] | components["schemas"]["check_is_formula"]);
-                check: components["schemas"]["check_common"] & (components["schemas"]["check_value_equals"] | components["schemas"]["check_value_type"] | components["schemas"]["check_data_unchanged"] | components["schemas"]["check_is_formula"] | components["schemas"]["check_formula_uses_function"] | components["schemas"]["check_formula_consistent"] | components["schemas"]["check_formula_matches_r1c1"] | components["schemas"]["check_formula_arguments"] | components["schemas"]["check_number_format"] | components["schemas"]["check_alignment"] | components["schemas"]["check_font"] | components["schemas"]["check_fill"] | components["schemas"]["check_border"] | components["schemas"]["check_merged"] | components["schemas"]["check_row_col_hidden"] | components["schemas"]["check_row_col_size"] | components["schemas"]["check_layout_matches"] | components["schemas"]["check_sheet_exists"] | components["schemas"]["check_freeze_panes"] | components["schemas"]["check_autofilter"] | components["schemas"]["check_visible_rows"] | components["schemas"]["check_sorted_by"] | components["schemas"]["check_page_setup"] | components["schemas"]["check_header_footer"] | components["schemas"]["check_chart"] | components["schemas"]["check_printed_to_pdf"] | components["schemas"]["check_observation_only"] | components["schemas"]["check_learner_answer"] | components["schemas"]["check_range_selected"] | components["schemas"]["check_actions_done"]);
+                check: components["schemas"]["check_common"] & (components["schemas"]["check_value_equals"] | components["schemas"]["check_value_type"] | components["schemas"]["check_data_unchanged"] | components["schemas"]["check_is_formula"] | components["schemas"]["check_formula_uses_function"] | components["schemas"]["check_formula_consistent"] | components["schemas"]["check_formula_matches_r1c1"] | components["schemas"]["check_formula_arguments"] | components["schemas"]["check_number_format"] | components["schemas"]["check_alignment"] | components["schemas"]["check_font"] | components["schemas"]["check_fill"] | components["schemas"]["check_border"] | components["schemas"]["check_merged"] | components["schemas"]["check_row_col_hidden"] | components["schemas"]["check_row_col_size"] | components["schemas"]["check_layout_matches"] | components["schemas"]["check_sheet_exists"] | components["schemas"]["check_freeze_panes"] | components["schemas"]["check_autofilter"] | components["schemas"]["check_visible_rows"] | components["schemas"]["check_sorted_by"] | components["schemas"]["check_page_setup"] | components["schemas"]["check_header_footer"] | components["schemas"]["check_chart"] | components["schemas"]["check_printed_to_pdf"] | components["schemas"]["check_observation_only"] | components["schemas"]["check_learner_answer"] | components["schemas"]["check_range_selected"] | components["schemas"]["check_dialog_opened"] | components["schemas"]["check_actions_done"]);
                 /** @description Giá trị vùng bằng giá trị kỳ vọng. Chữ so nguyên văn (khoảng trắng, hoa thường đều tính). Mã lỗi: stored_as_text, wrong_value, empty. */
                 check_value_equals: {
                     /** @constant */
@@ -4949,13 +4973,19 @@ export interface components {
                     has_title?: boolean;
                     title_contains?: string;
                 };
-                /** @description Học viên đã in ra PDF (sự kiện WorkbookBeforePrint, T2.4). Chỉ Desktop kiểm được. Mã lỗi: not_printed. */
+                /** @description Học viên đã in ra PDF (sự kiện WorkbookBeforePrint, T2.4), đúng khoảng trang và số bản nếu có ghi. Chỉ Desktop kiểm được. Mã lỗi: not_printed, wrong_print_pages, wrong_copies. */
                 check_printed_to_pdf: {
                     /** @constant */
                     type: "printed_to_pdf";
                     id?: unknown;
                     sheet?: unknown;
                     description?: unknown;
+                    /** @description Trang đầu phải nhập ở ô Pages. */
+                    from_page?: number;
+                    /** @description Trang cuối phải nhập ở ô to. */
+                    to_page?: number;
+                    /** @description Số bản phải nhập ở ô Copies. */
+                    copies?: number;
                 };
                 /** @description Học viên đã chọn đúng toàn bộ vùng ô trên đúng trang tính trong bước hiện tại. Ghi nhận đến khi rời bước; quay lại hoặc làm lại bước phải chọn lại. Chỉ chấm được trong phiên Desktop. Mã lỗi: range_not_selected. */
                 check_range_selected: {
@@ -4966,6 +4996,16 @@ export interface components {
                     description?: unknown;
                     /** @description Vùng ô phải được chọn đúng toàn bộ trong bước hiện tại. */
                     range: components["schemas"]["range"];
+                };
+                /** @description Học viên đã mở hộp thoại trong bước hiện tại (ví dụ chèn hàm bằng hộp Insert Function thay vì gõ tay). Chỉ chấm được trong phiên Desktop. Mã lỗi: dialog_not_opened. */
+                check_dialog_opened: {
+                    /** @constant */
+                    type: "dialog_opened";
+                    id?: unknown;
+                    sheet?: unknown;
+                    description?: unknown;
+                    /** @description Mã hộp thoại trong danh mục excel_core/data/dialogs.json. */
+                    dialog: string;
                 };
                 /** @description Học viên đã làm đúng `through` thao tác đầu của guide theo đúng thứ tự, chuỗi không gãy giữa chừng (chọn đúng vùng rồi bấm đúng công cụ; chọn vùng khác hay bấm lệnh khác thì làm lại từ lần chọn vùng của đoạn đó). Dùng cho bước soạn bằng cách làm mẫu trên Excel. Chỉ chấm được trong phiên Desktop. Mã lỗi: actions_incomplete. */
                 check_actions_done: {

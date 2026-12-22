@@ -3,11 +3,12 @@
  * cầu một lúc; mất mạng thì tự thử lại; tab khác đã lưu thì báo xung đột để giảng viên chọn. Không lưu gì trên
  * trình duyệt: tải lại trang là mở đúng bản trên máy chủ.
  */
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { ApiError } from "@/api/errors";
 
 import type { AuthoringDoc, AuthoringIssue } from "./authoring";
+import { freshIssues } from "./freshIssues";
 import { type AuthoringDraft, fetchDraft, putDraft } from "./scriptApi";
 
 export const AUTOSAVE_DELAY_MS = 800;
@@ -52,6 +53,7 @@ export function useDraftSync(
   const [doc, setDoc] = useState<AuthoringDoc>(initial?.content ?? emptyDoc);
   const [status, setStatus] = useState<SaveStatus>("saved");
   const [issues, setIssues] = useState<AuthoringIssue[]>(initial?.issues ?? []);
+  const [checkedDoc, setCheckedDoc] = useState<AuthoringDoc | null>(initial?.content ?? null);
   const [compiledOk, setCompiledOk] = useState(initial?.compiled_ok ?? false);
   const [savedAt, setSavedAt] = useState<string | null>(initial?.updated_at ?? null);
   const [saveError, setSaveError] = useState<unknown>(null);
@@ -69,6 +71,7 @@ export function useDraftSync(
     tokenRef.current = saved.edit_token;
     savedRef.current = saved.content;
     setIssues(saved.issues);
+    setCheckedDoc(saved.content);
     setCompiledOk(saved.compiled_ok);
     setSavedAt(saved.updated_at);
     setSaveError(null);
@@ -200,10 +203,12 @@ export function useDraftSync(
     await send();
   }, [exerciseId, send]);
 
+  const shownIssues = useMemo(() => freshIssues(doc, checkedDoc, issues), [doc, checkedDoc, issues]);
+
   return {
     doc,
     status,
-    issues,
+    issues: shownIssues,
     compiledOk,
     savedAt,
     saveError,

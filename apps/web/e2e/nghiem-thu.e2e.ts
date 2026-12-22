@@ -156,7 +156,11 @@ async function tryOut(page: Page, panel: Locator, file: string): Promise<string[
   await panel.getByRole("button", { name: "Chấm thử", exact: true }).click();
   await graded;
   await expect(panel.getByRole("button", { name: "Chấm thử", exact: true })).toBeEnabled();
-  const codes = await panel.locator('li[data-status="failed"] code').allInnerTexts();
+  // Màn hình hiện lời tiếng Việt, mã lỗi nằm ở chú thích khi rê chuột (L05)
+  const shown = await panel.locator('li[data-status="failed"] [title^="Mã lỗi: "]').all();
+  const codes = await Promise.all(
+    shown.map(async (item) => ((await item.getAttribute("title")) ?? "").replace("Mã lỗi: ", "")),
+  );
   return [...new Set(codes)].sort();
 }
 

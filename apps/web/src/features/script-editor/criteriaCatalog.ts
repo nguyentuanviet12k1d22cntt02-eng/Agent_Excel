@@ -3,6 +3,7 @@
  * mục mô tả tên, nhóm, các ô cần nhập và cách tóm tắt. Form trong CheckpointNodeConfig dựng tự động từ đây,
  * nên thêm loại điều kiện mới chỉ cần: lược đồ + bộ chấm excel_core + một mục trong danh mục này.
  */
+import { DIALOGS, displayName } from "./dialogCatalog";
 import { colLetter, parseRange } from "@/lib/a1";
 
 import { describeArguments } from "./argumentsText";
@@ -54,6 +55,11 @@ export interface CriterionType {
   desktopOnly?: boolean;
   detail?: (c: Criterion) => string;
 }
+
+const DIALOG_OPTIONS: Options = DIALOGS.map((info) => [
+  info.id,
+  `${info.label} — ${displayName(info.uia_names)}`,
+]);
 
 const NUMBER_CATEGORY_OPTIONS: Options = [
   ["general", "Chung"],
@@ -556,9 +562,19 @@ export const CRITERION_TYPES: readonly CriterionType[] = [
     type: "printed_to_pdf",
     label: "Đã in ra PDF",
     group: "print",
-    desc: "Học viên đã in ra PDF trong phiên làm bài.",
-    fields: [],
+    desc: "Học viên đã in ra PDF trong phiên làm bài, đúng khoảng trang và số bản nếu có ghi.",
+    fields: [
+      { kind: "number", key: "from_page", label: "Từ trang (ô Pages)", min: 1, max: 1000, step: 1 },
+      { kind: "number", key: "to_page", label: "Đến trang (ô to)", min: 1, max: 1000, step: 1 },
+      { kind: "number", key: "copies", label: "Số bản (ô Copies)", min: 1, max: 100, step: 1 },
+    ],
     desktopOnly: true,
+    detail: (c) =>
+      join(
+        typeof c.from_page === "number" && `từ trang ${String(c.from_page)}`,
+        typeof c.to_page === "number" && `đến trang ${String(c.to_page)}`,
+        typeof c.copies === "number" && `${String(c.copies)} bản`,
+      ),
   },
   {
     type: "range_selected",
@@ -567,6 +583,18 @@ export const CRITERION_TYPES: readonly CriterionType[] = [
     desc: "Học viên đã chọn đúng toàn bộ vùng ô trong bước này.",
     fields: [RANGE],
     desktopOnly: true,
+  },
+  {
+    type: "dialog_opened",
+    label: "Đã mở hộp thoại",
+    group: "desktop",
+    desc:
+      "Học viên đã mở hộp thoại này trong bước, ví dụ chèn hàm bằng hộp Insert Function thay vì gõ tay." +
+      " Nên đi kèm điều kiện kiểm kết quả.",
+    fields: [{ kind: "choice", key: "dialog", label: "Hộp thoại", options: DIALOG_OPTIONS }],
+    defaults: { dialog: "InsertFunction" },
+    desktopOnly: true,
+    detail: (c) => labelOf(DIALOG_OPTIONS, c.dialog),
   },
   {
     type: "actions_done",
@@ -766,7 +794,14 @@ function templatesFor(control: string): Template[] {
     const fn = autosum[1] ? (AUTOSUM[autosum[1]] ?? "SUM") : "SUM";
     return [{ type: "formula_uses_function", functions: [fn] }, SOLUTION_VALUE];
   }
-  if (/^Functions\w*InsertGallery$|^FunctionWizard$|^AutoSumMoreFunctions$/.test(control)) {
+  if (control === "FunctionWizard") {
+    return [
+      { type: "formula_uses_function" },
+      SOLUTION_VALUE,
+      { type: "dialog_opened", dialog: "InsertFunction" },
+    ];
+  }
+  if (/^Functions\w*InsertGallery$|^AutoSumMoreFunctions$/.test(control)) {
     return [{ type: "formula_uses_function" }, SOLUTION_VALUE];
   }
   if (/^Fill(Down|Right|Up|Left|Series)$/.test(control)) {

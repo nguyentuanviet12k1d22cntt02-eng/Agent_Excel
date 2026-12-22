@@ -31,7 +31,7 @@ kịch bản
 │  ├─ task         THẺ YÊU CẦU: phải đạt gì, không nói cách làm (luôn hiện)
 │  ├─ task_anchor  (tùy chọn) ô/vùng mà gia sư đứng cạnh khi hiện Thẻ yêu cầu
 │  ├─ notices[]    (tùy chọn, tối đa 5) thông báo thường; có anchor thì hiện cạnh ô/vùng đó trên Excel
-│  ├─ targets      cells[] (vùng target / source) + ui[] (nút Ribbon theo idMso)
+│  ├─ targets      cells[] (vùng target / source; trống khi bước chỉ dùng nút lệnh, ví dụ in) + sheet + ui[] (nút Ribbon theo idMso)
 │  ├─ checks[]     điều kiện kiểm chứng; bước đạt khi mọi điều kiện đạt
 │  ├─ checkpoints[] (tùy chọn, tối đa 8) Red Flag: cổng kiểm soát luồng đặt trong guide
 │  ├─ signals      tham số tín hiệu riêng: idle_seconds, immediate_codes, max_auto_level
@@ -182,7 +182,8 @@ Khi nào hiện cấp nào: [luat-goi-y.md](luat-goi-y.md).
 | `sorted_by`, `autofilter`: cột theo **tiêu đề**, không theo chữ cái | Quy tắc code 2.3 mục 9 |
 | `global_checks` chỉ nhận `data_unchanged`, `is_formula` | Điều kiện toàn bài chỉ để bảo vệ dữ liệu |
 | Thêm `chart` (biểu đồ) | Phạm vi đề cương có biểu đồ; bài trung cấp sẽ dùng |
-| `printed_to_pdf` | Chấm được nhờ sự kiện `WorkbookBeforePrint` (T2.4) |
+| `printed_to_pdf` | Chấm được nhờ sự kiện `WorkbookBeforePrint` (T2.4); khoảng trang, số bản đọc trên trang in |
+| `targets.sheet` khi `cells` trống | Bước không có vùng ô vẫn phải biết thuộc trang tính nào |
 
 ### 2.4. Phản hồi riêng và tín hiệu
 

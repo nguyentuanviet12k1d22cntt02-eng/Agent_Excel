@@ -8,6 +8,7 @@ from typing import Any
 from jsonschema import Draft202012Validator
 
 from excel_core.script.schema import ScriptIssue
+from excel_core.script.schema_messages import describe, flatten
 
 SCHEMA_FILE = Path("schemas") / "authoring" / "v1" / "authoring.schema.json"
 FORMAT = "authoring/1"
@@ -33,7 +34,8 @@ def authoring_schema_issues(doc: Any, schema_file: Path | None = None) -> list[S
     """Mọi chỗ tài liệu soạn sai cấu trúc, sắp theo vị trí. Trường còn trống không phải lỗi ở đây."""
     validator = _validator(schema_file or find_authoring_schema_file())
     issues = [
-        ScriptIssue("/" + "/".join(str(p) for p in error.absolute_path), error.message)
-        for error in validator.iter_errors(doc)
+        ScriptIssue("/" + "/".join(str(p) for p in error.absolute_path), describe(error))
+        for found in validator.iter_errors(doc)
+        for error in flatten(found)
     ]
-    return sorted(issues, key=lambda issue: issue.path)
+    return sorted(dict.fromkeys(issues), key=lambda issue: issue.path)

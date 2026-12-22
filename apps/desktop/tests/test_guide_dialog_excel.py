@@ -67,6 +67,8 @@ def _close_dialogs(link: ExcelLink) -> None:
     import win32gui
 
     for info in dialog_catalog().values():
+        if info.embedded:
+            continue
         hwnd = find_dialog(link.hwnd, info.class_name, info.uia_names)
         if hwnd:
             win32gui.PostMessage(hwnd, win32con.WM_CLOSE, 0, 0)
@@ -251,3 +253,94 @@ def test_controls_used_by_suggested_steps_are_found_on_each_tab(link: ExcelLink,
             if state is None or state.kind != "control":
                 missing.append((tab, control, state.kind if state else None))
     assert missing == []
+
+
+def _run_modal(link: ExcelLink, action: Callable[[Any], None]) -> threading.Thread:
+    """Gọi lệnh COM mở hộp thoại modal trong luồng khác (lệnh chỉ trả về khi hộp thoại đóng)."""
+    import pythoncom
+    import win32com.client
+
+    stream = pythoncom.CoMarshalInterThreadInterfaceInStream(pythoncom.IID_IDispatch, link.excel._oleobj_)
+
+    def run() -> None:
+        pythoncom.CoInitialize()
+        try:
+            action(
+                win32com.client.Dispatch(
+                    pythoncom.CoGetInterfaceAndReleaseStream(stream, pythoncom.IID_IDispatch)
+                )
+            )
+        finally:
+            pythoncom.CoUninitialize()
+
+    worker = threading.Thread(target=run, daemon=True)
+    worker.start()
+    return worker
+
+
+# Hộp thoại không mở được bằng nút Ribbon trực tiếp: xlDialogRowHeight, xlDialogColumnWidth, xlDialogFilter,
+# xlDialogFunctionWizard
+SIMPLE_DIALOGS = {
+    "RowHeight": (127,),
+    "ColumnWidth": (47,),
+    "CustomFilter": (447, 2),
+    "InsertFunction": (450,),
+}
+
+
+@pytest.mark.parametrize("dialog", sorted(SIMPLE_DIALOGS))
+def test_every_control_of_simple_dialogs_is_found(link: ExcelLink, dialog: str):
+    sheet = link.workbook.Worksheets.Add()
+    sheet.Range("A1:B4").Value = (("Tên", "Số"), ("a", 1), ("b", 2), ("c", 3))
+    if dialog == "CustomFilter":
+        sheet.Range("A1:B4").AutoFilter(1)
+    sheet.Range("B1" if dialog == "CustomFilter" else "D1").Select()
+    number, *arguments = SIMPLE_DIALOGS[dialog]
+    assert not link.dialog_open(dialog)
+    worker = _run_modal(link, lambda excel: excel.Dialogs(number).Show(*arguments))
+    deadline = time.monotonic() + 5
+    while not link.dialog_open(dialog) and time.monotonic() < deadline:
+        time.sleep(0.1)
+    time.sleep(0.4)
+    states = {c.id: link.dialog_state(dialog, None, c.id) for c in dialog_catalog()[dialog].controls}
+    _close_dialogs(link)
+    worker.join(5)
+    assert [name for name, state in states.items() if state is None or state.kind != "control"] == []
+
+
+def test_print_page_options_are_read_and_reach_the_print_event(link: ExcelLink):
+    """Trang in nằm trong cửa sổ Excel: đọc số bản, khoảng trang lúc trang in mở, dùng khi sự kiện in tới."""
+    import uiautomation as auto
+
+    from excel_core.checks import PrintJob
+    from tutor_desktop.monitor.dialog_locator import find_control, walk
+    from tutor_desktop.monitor.excel_link import dialog_element
+
+    info = dialog_catalog()["Print"]
+    watcher = ExcelWatcher(link.path)
+    jobs: list[object] = []
+    watcher.printed.connect(jobs.append)
+    watcher.set_dialog_watch(0, (), True)
+    assert link.print_job() is None and not link.dialog_open("Print")
+    link.excel.CommandBars.ExecuteMso("PrintPreviewAndPrint")
+    deadline = time.monotonic() + 8
+    while not link.dialog_open("Print") and time.monotonic() < deadline:
+        time.sleep(0.2)
+    assert link.print_job() == PrintJob(copies=1, from_page=None, to_page=None)
+    states = {c.id: link.dialog_state("Print", None, c.id) for c in info.controls}
+    assert [name for name, state in states.items() if state is None] == []
+    root = dialog_element(link.hwnd, info)
+    for name, value in (("copies", "2"), ("from_page", "1"), ("to_page", "1")):
+        spinner = find_control(root, info, info.control(name))
+        box = next(c for c in walk(spinner, prune=True) if c.ControlTypeName == "EditControl")
+        box.GetPattern(auto.PatternId.ValuePattern).SetValue(value)
+    time.sleep(0.5)
+    watcher._observe_dialogs(link)
+    link._uia_window().Control(searchDepth=12, AutomationId="FileTabButton").GetPattern(
+        auto.PatternId.InvokePattern
+    ).Invoke()
+    time.sleep(1)
+    watcher._observe_dialogs(link)  # trang in đã đóng: giữ lựa chọn vừa đọc
+    watcher.note_print()
+    watcher.note_print()  # lần in sau không dùng lại lựa chọn cũ
+    assert jobs == [PrintJob(copies=2, from_page=1, to_page=1), None]
