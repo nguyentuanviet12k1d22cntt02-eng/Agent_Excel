@@ -51,6 +51,27 @@
   word-break: break-all;
 }
 
+.open-app {
+  margin-top: 8px;
+}
+
+.open-app__button {
+  display: inline-block;
+  text-decoration: none;
+}
+
+.open-app .muted {
+  margin: 6px 0 0;
+}
+
+.open-app__dev {
+  margin-top: 6px;
+}
+
+.open-app__dev summary {
+  cursor: pointer;
+}
+
 /* Lưu sơ đồ: chỉ ra chỗ còn lỗi hoặc còn thiếu */
 .save-status--error {
   color: #b91c1c;

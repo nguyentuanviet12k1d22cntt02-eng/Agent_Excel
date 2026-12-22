@@ -763,18 +763,30 @@ test("mở hướng dẫn chạy thử bản kịch bản trên Desktop từ tra
   const user = userEvent.setup();
   await user.click(screen.getByRole("button", { name: /Chạy thử trên Desktop/ }));
   const dialog = within(screen.getByRole("dialog", { name: "Chạy thử trên Desktop" }));
+  expect(dialog.getByRole("link", { name: "Mở ứng dụng để chạy thử" })).toHaveAttribute(
+    "href",
+    `giasuexcel://preview/${VERSION_ID}`,
+  );
   expect(
     dialog.getByText(String.raw`.venv\Scripts\python -m tutor_desktop --version ` + VERSION_ID),
   ).toBeInTheDocument();
 });
 
-test("ghi thao tác trên Excel: hiện lệnh mở Desktop, ghi xong tải các bước Desktop vừa lưu", async () => {
+test("ghi thao tác trên Excel: nút mở app đã cài, ghi xong tải các bước Desktop vừa lưu", async () => {
   const { server } = setup();
   renderApp(COMPOSE);
   const diagram = await canvas();
   const user = userEvent.setup();
   await user.click(screen.getByRole("button", { name: "Ghi thao tác trên Excel" }));
   const dialog = within(screen.getByRole("dialog", { name: "Ghi thao tác trên Excel" }));
+  expect(dialog.getByRole("link", { name: "Mở ứng dụng để ghi thao tác" })).toHaveAttribute(
+    "href",
+    `giasuexcel://record/${EXERCISE_ID}`,
+  );
+  expect(dialog.getByRole("link", { name: "tải bản cài mới nhất" })).toHaveAttribute(
+    "href",
+    expect.stringContaining("/releases/latest/download/GiaSuExcel-Setup.exe"),
+  );
   expect(
     dialog.getByText(String.raw`.venv\Scripts\python -m tutor_desktop --record ` + EXERCISE_ID),
   ).toBeInTheDocument();

@@ -3,6 +3,7 @@ r"""Điểm khởi động Desktop gia sư.
     .venv\Scripts\python -m tutor_desktop                    thư viện bài, không cần đăng nhập
     .venv\Scripts\python -m tutor_desktop --version <id>     chạy thử thẳng một bản kịch bản (id trên Web)
     .venv\Scripts\python -m tutor_desktop --record <id>      soạn bước bằng cách làm mẫu (id bài tập)
+    GiaSuExcel.exe giasuexcel://record/<id>               như trên, khi bấm nút trên Web (app đã cài)
     .venv\Scripts\python -m tutor_desktop --self-test        kiểm dữ liệu đi kèm (dùng cho bản đóng gói)
 
 Bản đóng gói tự kiểm tra bản mới khi khởi động (tutor_desktop.update, xem apps/desktop/packaging/README.md).
@@ -40,6 +41,7 @@ from excel_core.snapshot import PropertyGroup, RangeRequest, ReadRequest, Workbo
 from tutor_desktop import __version__
 from tutor_desktop.agent.preview_session import PreviewSession
 from tutor_desktop.api_client.client import ApiClient, ApiError
+from tutor_desktop.app_link import AppLinkError, parse_app_link
 from tutor_desktop.learner import LearnerExercise, prepare_exercise
 from tutor_desktop.lesson_library import LessonLibrary, LibraryError, library_source, prepare_lesson
 from tutor_desktop.monitor.action_recorder import RecorderThread
@@ -138,7 +140,11 @@ def run_preview(app: QApplication, client: ApiClient, settings: QSettings, versi
     """Giảng viên chạy thử một bản kịch bản trên bản sao file đề gốc."""
     if version_id is None:
         picker = PickerDialog(client)
-        if picker.exec() != QDialog.DialogCode.Accepted or picker.version is None:
+        if picker.exec() != QDialog.DialogCode.Accepted:
+            return 0
+        if picker.record_exercise_id is not None:
+            return run_record(app, client, picker.record_exercise_id)
+        if picker.version is None:
             return 0
         version_id = str(picker.version["id"])
     try:
@@ -321,6 +327,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--self-test", action="store_true", help="kiểm bản đóng gói có đủ dữ liệu đi kèm (mã thoát 0 là đạt)"
     )
+    parser.add_argument(
+        "link", nargs="?", help="link giasuexcel://record/<id> hoặc giasuexcel://preview/<id> (nút trên Web)"
+    )
     args = parser.parse_args(argv)
     app = QApplication(sys.argv[:1])
     app.setApplicationName(APP_NAME)
@@ -331,6 +340,17 @@ def main(argv: list[str] | None = None) -> int:
     if offer_update():
         return 0
     settings = QSettings("TDMU", "GiaSuExcel")
+    if args.link:
+        try:
+            link = parse_app_link(args.link)
+        except AppLinkError as exc:
+            QMessageBox.warning(None, APP_NAME, str(exc))
+            return 1
+        logger.info("Mở từ link: %s %s", link.action, link.target_id)
+        if link.action == "record":
+            args.exercise_id = link.target_id
+        else:
+            args.version_id = link.target_id
     if args.exercise_id:
         client = _login(settings, STAFF_ROLES)
         return run_record(app, client, args.exercise_id) if client is not None else 0

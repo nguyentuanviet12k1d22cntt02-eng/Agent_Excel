@@ -1,9 +1,9 @@
-import { useState } from "react";
-
 import type { ScriptVersion } from "@/api/types";
 import { Alert } from "@/components/Alert";
 import { Modal } from "@/components/Modal";
 import { SCRIPT_STATUS_LABELS } from "@/lib/scriptLabels";
+
+import { OpenDesktopApp } from "./OpenDesktopApp";
 
 /**
  * Hướng dẫn chạy thử kịch bản ngay trên Excel bằng ứng dụng gia sư Desktop (chế độ giảng viên): app mở một bản
@@ -19,18 +19,6 @@ export function RunInExcelDialog({
   dirty: boolean;
   onClose: () => void;
 }) {
-  const command = `.venv\\Scripts\\python -m tutor_desktop --version ${version.id}`;
-  const [copied, setCopied] = useState(false);
-
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(command);
-      setCopied(true);
-    } catch {
-      setCopied(false);
-    }
-  }
-
   return (
     <Modal
       title="Chạy thử trên Desktop"
@@ -53,13 +41,8 @@ export function RunInExcelDialog({
       </p>
       <ol className="run-steps">
         <li>
-          Mở Excel. Mở PowerShell ở thư mục dự án và chạy lệnh dưới đây (Backend phải đang chạy):
-          <div className="run-command">
-            <code>{command}</code>
-            <button type="button" className="btn btn--small" onClick={() => void copy()}>
-              {copied ? "Đã chép" : "Chép lệnh"}
-            </button>
-          </div>
+          Mở ứng dụng Gia sư Excel trên máy này để chạy thử bản này:
+          <OpenDesktopApp action="preview" targetId={version.id} label="Mở ứng dụng để chạy thử" />
         </li>
         <li>
           Đăng nhập bằng tài khoản giảng viên. Ứng dụng tải một bản sao file đề và mở trong Excel của bạn.
