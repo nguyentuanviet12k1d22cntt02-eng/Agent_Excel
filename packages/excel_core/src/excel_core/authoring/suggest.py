@@ -1703,9 +1703,32 @@ def _filter_step(ids: _Ids, sheet: str | None, checks: list[Json], solution: Wor
             continue
         values = check.get("criteria") or _visible_values(check, solution.sheets.get(sheet or ""))
         few = 0 < len(values) <= MAX_FILTER_VALUES
-        conditions.append(f"{check['column']} = {', '.join(map(str, values))}" if few else check["column"])
+        conditions.append(_filter_condition(check["column"], values) if few else check["column"])
     text = "Bật lọc cho bảng" + (f" rồi chỉ hiện {'; '.join(conditions)}." if conditions else ".")
-    return _step(ids, Task.FILTER, "Lọc dữ liệu", text, [_range_block(ids, sheet, area)], checks)
+    columns = ", ".join(dict.fromkeys(check["column"] for check in filters if "column" in check))
+    then = f" Sau đó bấm mũi tên ở cột {columns} và chọn đúng phần cần hiện." if columns else ""
+    # Chỉ có "Chọn vùng" thì chọn xong gia sư đứng yên (THVP02 Bài 15)
+    button: Json = {
+        "id": ids.block(),
+        "kind": "ribbon",
+        "tab": "TabData",
+        "control": "Filter",
+        "label": "Filter",
+        "instruction": f"Thẻ Data, bấm Filter để hiện mũi tên ở dòng tiêu đề.{then}",
+    }
+    return _step(ids, Task.FILTER, "Lọc dữ liệu", text, [_range_block(ids, sheet, area), button], checks)
+
+
+def _filter_condition(column: str, values: list[Any]) -> str:
+    """Lời cho một điều kiện lọc: ký tự thay thế của Excel (*Đường*) viết thành chữ."""
+    texts = [str(value) for value in values]
+    if len(texts) == 1 and "*" in texts[0]:
+        word = texts[0].strip("*")
+        starts, ends = texts[0].startswith("*"), texts[0].endswith("*")
+        if word and "*" not in word:
+            how = "có chứa" if starts and ends else ("kết thúc bằng" if starts else "bắt đầu bằng")
+            return f"{column} {how} “{word}”"
+    return f"{column} = {', '.join(texts)}"
 
 
 def _chart_step(ids: _Ids, sheet: str | None, checks: list[Json], solution: WorkbookSnapshot) -> Json:

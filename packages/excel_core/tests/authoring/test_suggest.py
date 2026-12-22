@@ -20,6 +20,7 @@ from excel_core.authoring.suggest import (
     NOISE_SKIP,
     RANGES_PER_STEP,
     Task,
+    _filter_condition,
     _header_footer_action,
     suggest_steps_from_files,
 )
@@ -739,3 +740,24 @@ def test_filter_by_date_group_names_the_visible_date(tmp_path: Path):
     checks = [c for b in item.step["blocks"] if b["kind"] == "verify" for c in b["criteria"]]
     (check,) = [c for c in checks if c["type"] == "autofilter"]
     assert check["column"] == "Ngày bán" and "criteria" not in check
+
+
+def test_filter_step_points_at_the_filter_button():
+    _, steps = suggested("sap-xep-loc")
+    step = next(item.step for item in steps if item.task == Task.FILTER)
+    button = next(b for b in step["blocks"] if b["kind"] == "ribbon")
+    assert (button["tab"], button["control"]) == ("TabData", "Filter")
+    assert "bấm mũi tên ở cột" in button["instruction"]
+
+
+@pytest.mark.parametrize(
+    ("values", "text"),
+    [
+        (["*Đường*"], "Tên SP có chứa “Đường”"),
+        (["Gạo*"], "Tên SP bắt đầu bằng “Gạo”"),
+        (["*lức"], "Tên SP kết thúc bằng “lức”"),
+        (["Gạo lức", "Bún"], "Tên SP = Gạo lức, Bún"),
+    ],
+)
+def test_filter_wildcards_are_written_as_words(values: list[str], text: str):
+    assert _filter_condition("Tên SP", values) == text
