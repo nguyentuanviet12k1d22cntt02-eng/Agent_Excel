@@ -31,3 +31,17 @@ def test_blank_storage_dir_uses_default():
 
     settings = Settings(_env_file=None, storage_dir="", jwt_secret="x" * 32)
     assert settings.storage_dir == DEFAULT_STORAGE_DIR
+
+
+def test_supabase_style_postgres_url_gets_psycopg_driver(tmp_path: Path):
+    for url in ("postgresql://u:p@pooler.supabase.com:5432/postgres", "postgres://u:p@host:5432/db"):
+        settings = Settings(_env_file=None, database_url=url, storage_dir=tmp_path, jwt_secret="x" * 32)
+        assert settings.database_url.startswith("postgresql+psycopg://u:p@")
+        assert settings.store_files_in_database  # PostgreSQL: file lưu trong CSDL
+
+
+def test_files_in_database_can_be_forced(tmp_path: Path):
+    settings = Settings(_env_file=None, storage_dir=tmp_path, jwt_secret="x" * 32)
+    assert not settings.store_files_in_database  # SQLite: file trên ổ đĩa
+    forced = Settings(_env_file=None, storage_dir=tmp_path, jwt_secret="x" * 32, files_in_database=True)
+    assert forced.store_files_in_database

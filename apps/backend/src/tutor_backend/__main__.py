@@ -15,6 +15,8 @@ import sys
 from pathlib import Path
 
 from pydantic import ValidationError
+from sqlalchemy import create_engine
+from sqlalchemy.engine import Engine
 
 from tutor_backend.core.config import Settings, get_settings
 from tutor_backend.core.errors import AppError
@@ -22,7 +24,7 @@ from tutor_backend.db.migrate import upgrade_database
 from tutor_backend.db.session import create_db_engine, create_session_factory
 from tutor_backend.models.enums import Role
 from tutor_backend.schemas.user import UserCreate
-from tutor_backend.services import account_service, lesson_library_service
+from tutor_backend.services import account_service, data_transfer, lesson_library_service
 from tutor_backend.services.storage import FileStore
 
 
@@ -65,13 +67,17 @@ def _create_admin(args: argparse.Namespace, settings: Settings) -> int:
     return 0
 
 
+def _store(settings: Settings, engine: Engine) -> FileStore:
+    return FileStore(settings.files_dir, engine if settings.store_files_in_database else None)
+
+
 def _export_lessons(args: argparse.Namespace, settings: Settings) -> int:
-    """Xuất thư viện bài cho Desktop không đăng nhập (đưa lên GitHub bằng scripts/publish_lessons.ps1)."""
+    """Xuất thư viện bài cho Desktop không đăng nhập ra một thư mục (phòng máy không ra Internet)."""
     engine = create_db_engine(settings)
     try:
         with create_session_factory(engine)() as db:
             catalog = lesson_library_service.export_library(
-                db, FileStore(settings.files_dir), Path(args.out), args.code or None
+                db, _store(settings, engine), Path(args.out), args.code or None
             )
     except AppError as exc:
         print(exc.message)
@@ -81,6 +87,32 @@ def _export_lessons(args: argparse.Namespace, settings: Settings) -> int:
     for lesson in catalog["lessons"]:
         print(f"  {lesson['code']} (bản {lesson['revision']}): {lesson['title']}")
     print(f"Đã xuất {len(catalog['lessons'])} bài vào {args.out}.")
+    return 0
+
+
+def _import_data(args: argparse.Namespace, settings: Settings) -> int:
+    """Chép mọi bảng và file từ CSDL nguồn (thường là bản sao dev.db) sang CSDL, kho file đang cấu hình."""
+    upgrade_database(settings.database_url)
+    source = create_engine(args.source_db)
+    target = create_db_engine(settings)
+    try:
+        report = data_transfer.transfer(
+            source,
+            target,
+            Path(args.source_files) if args.source_files else None,
+            _store(settings, target),
+            replace=args.replace,
+        )
+    except AppError as exc:
+        print(exc.message)
+        return 1
+    finally:
+        source.dispose()
+        target.dispose()
+    for table, count in report.rows.items():
+        if count:
+            print(f"  {table}: {count} dòng")
+    print(f"Đã chép {sum(report.rows.values())} dòng và {report.files} file.")
     return 0
 
 
@@ -108,6 +140,17 @@ def build_parser() -> argparse.ArgumentParser:
     export.add_argument("--out", required=True, help="thư mục ghi catalog.json và file của từng bài")
     export.add_argument("--code", action="append", help="chỉ xuất bài có mã này (lặp lại để chọn nhiều bài)")
     export.set_defaults(handler=_export_lessons)
+    transfer = commands.add_parser(
+        "import-data", help="chép toàn bộ dữ liệu từ CSDL khác (ví dụ dev.db) sang CSDL đang cấu hình"
+    )
+    transfer.add_argument(
+        "--source-db", required=True, help="URL CSDL nguồn, ví dụ sqlite:///C:/sao-chep/dev.db"
+    )
+    transfer.add_argument("--source-files", help="thư mục kho file của nguồn (apps/backend/storage/files)")
+    transfer.add_argument(
+        "--replace", action="store_true", help="xóa sạch dữ liệu đang có ở đích trước khi chép"
+    )
+    transfer.set_defaults(handler=_import_data)
     serve = commands.add_parser("serve", help="chạy máy chủ API")
     serve.add_argument("--host", default="127.0.0.1")
     serve.add_argument("--port", type=int, default=8000)

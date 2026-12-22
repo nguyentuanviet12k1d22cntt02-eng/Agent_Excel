@@ -22,7 +22,13 @@ from tutor_backend.main import API_PREFIX
 SPEC = yaml.safe_load(
     (Path(__file__).resolve().parents[4] / "docs" / "thiet-ke" / "openapi.yaml").read_text(encoding="utf-8")
 )
-PUBLIC = {("POST", "/auth/login"), ("POST", "/auth/refresh")}  # security: []
+# security: []
+PUBLIC = {
+    ("POST", "/auth/login"),
+    ("POST", "/auth/refresh"),
+    ("GET", "/library/catalog.json"),
+    ("GET", "/library/{file_name}"),
+}
 # /auth/me không ghi x-roles trong đặc tả: mọi vai trò đã đăng nhập
 EVERY_ROLE = frozenset({"admin", "teacher", "student"})
 MIN_EXPECTED_ROUTES = 10

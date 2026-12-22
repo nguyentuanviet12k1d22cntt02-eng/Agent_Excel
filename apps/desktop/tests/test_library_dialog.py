@@ -36,7 +36,7 @@ def app() -> QApplication:
 
 
 def _dialog(catalog: LessonCatalog, started: frozenset[str] = frozenset()) -> LibraryDialog:
-    return LibraryDialog(lambda: catalog, lambda code: code in started)
+    return LibraryDialog(lambda: catalog, lambda code: code in started, background=False)
 
 
 def _texts(card) -> list[str]:
@@ -105,7 +105,7 @@ def test_offline_empty_and_error_messages(app: QApplication) -> None:
     def fail() -> LessonCatalog:
         raise LibraryError("Chưa tải được danh sách bài.")
 
-    dialog = LibraryDialog(fail, lambda code: False)
+    dialog = LibraryDialog(fail, lambda code: False, background=False)
     assert dialog.cards == [] and dialog.message.text() == "Chưa tải được danh sách bài."
 
 
@@ -118,3 +118,16 @@ def test_teacher_login_button(app: QApplication) -> None:
     button.click()
 
     assert dialog.login_requested and dialog.chosen is None
+
+
+def test_background_loading_keeps_window_responsive(app: QApplication) -> None:
+    dialog = LibraryDialog(lambda: LessonCatalog(LESSONS, offline=False), lambda code: False)
+    assert dialog.message.text().startswith("Đang tải danh sách bài")
+    assert not dialog.reload_button.isEnabled()
+
+    loader = dialog._loader
+    assert loader is not None and loader.wait(5000)
+    app.processEvents()
+
+    assert [card.lesson.code for card in dialog.cards] == ["b22", "b23"]
+    assert dialog.reload_button.isEnabled()

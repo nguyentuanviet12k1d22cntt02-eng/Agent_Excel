@@ -16,8 +16,43 @@ Quản lý người dùng, học liệu, tra cứu giáo trình, vòng đời k�
 .venv\Scripts\python -m tutor_backend export-lessons --out <thư mục> [--code <mã bài> ...]
 ```
 
-`export-lessons` xuất bài đang phát hành thành thư viện bài cho Desktop không đăng nhập (`catalog.json`, file đề
-đã nhúng mã bài, gói kịch bản kèm snapshot tham chiếu). Đưa lên GitHub bằng `scripts/publish_lessons.ps1`.
+`export-lessons` ghi thư viện bài (như `GET /api/v1/library/...` trả về cho Desktop không đăng nhập) ra một thư
+mục, cho phòng máy không ra Internet.
+
+## Triển khai: Render + Supabase (T8.2)
+
+| Thành phần | Ở đâu |
+|---|---|
+| Backend | Render Web Service, gói Free, nhánh `main` (push vào `main` là tự deploy) |
+| CSDL | Supabase PostgreSQL, chuỗi **Session pooler** (Render không có IPv6 cho kết nối trực tiếp) |
+| File tải lên | Bảng `stored_files` trong cùng CSDL: Render gói Free không có ổ đĩa lâu dài, mỗi lần máy chủ ngủ dậy là thư mục trống. `STORAGE_DIR` chỉ còn là bộ đệm |
+
+Cấu hình trên Render:
+
+| Ô | Giá trị |
+|---|---|
+| Build Command | `pip install -e ./packages/excel_core -e ./apps/backend` (cài editable để thấy `alembic.ini`, `migrations/`, `schemas/`) |
+| Start Command | `python -m tutor_backend migrate && python -m tutor_backend serve --host 0.0.0.0 --port $PORT` |
+| Health Check Path | `/health` |
+| `PYTHON_VERSION` | `3.14.2` |
+| `DATABASE_URL` | Chuỗi Session pooler của Supabase; `postgresql://` được tự đổi thành `postgresql+psycopg://` |
+| `JWT_SECRET` | Chuỗi ngẫu nhiên dài, giữ nguyên giữa các lần deploy (đổi là mọi phiên đăng nhập hết hạn) |
+| `CORS_ORIGINS` | Địa chỉ trang Web quản trị, dạng `["https://...onrender.com"]` |
+
+Không ghi giá trị thật của `DATABASE_URL`, `JWT_SECRET` vào repo (repo public).
+
+Chuyển dữ liệu từ máy phát triển lên Supabase (chạy trên máy có `dev.db`, đích phải còn trống; `--replace` để
+xóa sạch đích rồi chép lại):
+
+```powershell
+Copy-Item apps\backend\storage\dev.db $env:TEMP\dev-sao-chep.db
+$env:DATABASE_URL = "sqlite:///$($env:TEMP -replace '\\','/')/dev-sao-chep.db"; .venv\Scripts\python -m tutor_backend migrate
+$env:DATABASE_URL = "<chuỗi Session pooler của Supabase>"
+.venv\Scripts\python -m tutor_backend import-data --source-db "sqlite:///$($env:TEMP -replace '\\','/')/dev-sao-chep.db" --source-files apps\backend\storage\files
+```
+
+Render gói Free ngủ sau 15 phút không ai dùng: lần gọi đầu chờ khoảng 1 phút (Desktop chờ tối đa 90 giây khi
+tải thư viện bài, 60 giây với các API khác).
 
 CSDL: **PostgreSQL** khi triển khai (`DATABASE_URL=postgresql+psycopg://...`), **SQLite** khi phát triển và test. Model chỉ dùng kiểu có ở cả hai (JSON tự thành JSONB trên PostgreSQL); CI chạy migration và test trên cả SQLite (Windows) và PostgreSQL 16 (Ubuntu).
 

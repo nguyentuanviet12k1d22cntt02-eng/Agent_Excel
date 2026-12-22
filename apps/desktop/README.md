@@ -12,19 +12,11 @@ Học viên cài app (link tải và cách cài: [packaging/README.md](packaging
 lên là thấy **thư viện bài**: mỗi bài một thẻ có tên, số bước, nhóm kỹ năng, mô tả, các bước sẽ làm, nhãn *Đang
 làm dở*, nút **Bắt đầu** / **Làm tiếp** / **Làm lại từ đầu**, ô tìm bài (gõ không dấu cũng được). Bấm Bắt đầu
 thì Excel mở file bài làm và cửa sổ gia sư hướng dẫn từng bước; đóng cửa sổ gia sư thì quay lại thư viện.
-Không cần máy chủ hay tài khoản: bài lấy từ GitHub, chỉ cần Internet lần đầu mở mỗi bài.
-
-**Đưa bài lên thư viện** (giảng viên, trên máy có dữ liệu Backend): phát hành bài trên Web như thường, rồi
-
-```powershell
-powershell -ExecutionPolicy Bypass -File scripts\publish_lessons.ps1 -All -DryRun   # xem sẽ đưa lên những gì
-powershell -ExecutionPolicy Bypass -File scripts\publish_lessons.ps1 -Code b22-ham-tinh-tong
-```
-
-Script chạy `python -m tutor_backend export-lessons` rồi tải `catalog.json`, file đề và gói kịch bản của từng
-bài lên bản phát hành `thu-vien-bai` (pre-release, không ảnh hưởng link cài app). Thư viện trên GitHub được thay
-bằng đúng các bài chọn lần đó. **Repo là public: ai cũng tải được file đã đưa lên**, kể cả kết quả mong đợi để
-chấm, nên chỉ đưa bài đã được phép công khai. App mở lần sau là thấy bài mới, không cần cài lại.
+Không cần tài khoản hay nhập địa chỉ máy chủ: thư viện là **mọi bài đang phát hành** trên Backend
+(`GET /api/v1/library/catalog.json`, công khai; địa chỉ máy chủ gắn sẵn trong `tutor_desktop/server.py`).
+Giảng viên phát hành bài trên Web là học viên thấy ở lần mở app hoặc bấm Tải lại sau đó, không cần cài lại.
+Danh sách tải ở luồng riêng: máy chủ Render gói Free đang ngủ thì cửa sổ vẫn hiện, báo chờ tới khoảng 1 phút.
+API này công khai: ai có địa chỉ máy chủ đều tải được file đề và kết quả mong đợi để chấm của bài đã phát hành.
 
 | Trên máy học viên | Ở đâu |
 |---|---|
@@ -32,9 +24,9 @@ chấm, nên chỉ đưa bài đã được phép công khai. App mở lần sau
 | Kịch bản đã tải (tên file có số bản, kiểm SHA-256) | `%LOCALAPPDATA%\Gia sư Excel\thu-vien\kich-ban\` |
 | File đề gốc, bài làm | như phần dưới (`hoc-vien\de-goc\`, `Documents\Gia sư Excel\`) |
 
-Đổi nguồn thư viện (phòng máy không ra Internet, thử khi phát triển): đặt biến `TUTOR_LESSON_LIBRARY_URL` là địa
-chỉ web hoặc một thư mục chứa `catalog.json` (ví dụ thư mục `--out` của `export-lessons`, hay ổ mạng của phòng
-máy). Thư viện bài không ghi tiến độ, không chia nhóm thực nghiệm / đối chứng: khi chạy thực nghiệm, học viên
+Đổi máy chủ (Backend riêng của phòng máy, chạy khi phát triển): biến `TUTOR_SERVER_URL`, ví dụ
+`http://127.0.0.1:8000`. Đổi riêng nguồn thư viện: `TUTOR_LESSON_LIBRARY_URL` là địa chỉ web hoặc một thư mục chứa
+`catalog.json` (thư mục `--out` của `export-lessons`, hay ổ mạng của phòng máy không ra Internet). Thư viện bài không ghi tiến độ, không chia nhóm thực nghiệm / đối chứng: khi chạy thực nghiệm, học viên
 bấm **Đăng nhập** ở chân màn hình (giảng viên cũng vào chế độ chạy thử bằng nút này) để vào phần dưới.
 
 ## Học viên làm bài được giao (T7.4)
@@ -149,6 +141,7 @@ cấu trúc.
 | Thư mục | Đã có |
 |---|---|
 | `api_client/client.py` | Đăng nhập, tự làm mới token, gói chạy thử, tải file đề gốc, đọc và lưu bản đang soạn; bài được giao và kịch bản đang phát hành của học viên |
+| `server.py` | Địa chỉ Backend gắn sẵn (Render), đổi bằng `TUTOR_SERVER_URL` |
 | `lesson_library.py` | Thư viện bài không đăng nhập: đọc `catalog.json`, tải file của bài (kiểm SHA-256), dùng bản lưu khi mất mạng, tìm bài không dấu |
 | `learner.py`, `storage/learner_workspace.py` | Học viên (T7.4): chuẩn bị bài được giao (đề, kịch bản, bài làm), lưu kịch bản để dùng khi mất mạng |
 | `monitor/excel_link.py` | Mở file trong Excel, đọc snapshot (`excel_core.readers.com_reader`), thử lại khi Excel bận, tọa độ ô (COM hoặc UIA tùy DPI) và nút Ribbon (UIA, `idMso`) |

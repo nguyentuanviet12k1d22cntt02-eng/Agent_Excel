@@ -31,7 +31,9 @@ def get_session_factory(request: Request) -> sessionmaker[Session]:
 
 
 def get_store(request: Request) -> FileStore:
-    return FileStore(request.app.state.settings.files_dir)
+    settings = request.app.state.settings
+    engine = request.app.state.engine if settings.store_files_in_database else None
+    return FileStore(settings.files_dir, engine)
 
 
 def get_llm_client(request: Request) -> LLMClient | None:
