@@ -2,6 +2,8 @@ import { useState } from "react";
 
 import { Modal } from "@/components/Modal";
 
+import { OpenDesktopApp } from "./OpenDesktopApp";
+
 /**
  * Soạn bước bằng cách làm mẫu trên Excel (T6.13): ứng dụng Desktop mở bản sao file đề, ghi từng thao tác của
  * giảng viên (bôi vùng, bấm nút Ribbon, thao tác trong hộp thoại, gõ công thức, sao chép); mỗi lần “Ghi nhận
@@ -17,18 +19,7 @@ export function RecordInExcelDialog({
   onReload: () => Promise<void>;
   onClose: () => void;
 }) {
-  const command = `.venv\\Scripts\\python -m tutor_desktop --record ${exerciseId}`;
-  const [copied, setCopied] = useState(false);
   const [reloading, setReloading] = useState(false);
-
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(command);
-      setCopied(true);
-    } catch {
-      setCopied(false);
-    }
-  }
 
   async function reload() {
     setReloading(true);
@@ -67,15 +58,13 @@ export function RecordInExcelDialog({
       </p>
       <ol className="run-steps">
         <li>
-          Mở PowerShell ở thư mục dự án và chạy lệnh dưới đây (Backend phải đang chạy):
-          <div className="run-command">
-            <code>{command}</code>
-            <button type="button" className="btn btn--small" onClick={() => void copy()}>
-              {copied ? "Đã chép" : "Chép lệnh"}
-            </button>
-          </div>
+          Mở ứng dụng Gia sư Excel trên máy này để ghi bài này:
+          <OpenDesktopApp action="record" targetId={exerciseId} label="Mở ứng dụng để ghi thao tác" />
         </li>
-        <li>Đăng nhập bằng tài khoản giảng viên. Ứng dụng mở một bản sao file đề trong Excel.</li>
+        <li>
+          Đăng nhập bằng tài khoản giảng viên (lần sau app nhớ email). Ứng dụng mở một bản sao file đề trong
+          Excel.
+        </li>
         <li>
           Làm bước đầu tiên bằng chuột: bôi vùng, bấm nút trên Ribbon, chọn trong hộp thoại, gõ công thức rồi
           kéo sao chép. Danh sách thao tác hiện trên cửa sổ ghi; xóa thao tác thừa nếu bấm nhầm.

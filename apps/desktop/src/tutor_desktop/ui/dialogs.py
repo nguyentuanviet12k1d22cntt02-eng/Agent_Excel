@@ -93,13 +93,17 @@ class LoginDialog(QDialog):
 
 
 class PickerDialog(QDialog):
-    """Chọn bài và bản kịch bản (mọi trạng thái, kể cả nháp)."""
+    """Chọn bài và bản kịch bản (mọi trạng thái, kể cả nháp) để chạy thử, hoặc chọn bài để ghi thao tác.
+
+    Bấm "Ghi thao tác để soạn bước" thì `record_exercise_id` là id bài đang chọn (kể cả bài chưa có kịch bản).
+    """
 
     def __init__(self, client: ApiClient) -> None:
         super().__init__()
         self.client = client
         self.version: Mapping[str, Any] | None = None
-        self.setWindowTitle("Chọn kịch bản để chạy thử")
+        self.record_exercise_id: str | None = None
+        self.setWindowTitle("Chọn bài để chạy thử hoặc ghi thao tác")
         self.resize(520, 420)
         self.exercises = QComboBox()
         self.versions = QListWidget()
@@ -112,6 +116,11 @@ class PickerDialog(QDialog):
         ok = buttons.button(QDialogButtonBox.StandardButton.Ok)
         if ok is not None:
             ok.setText("Chạy thử trên Excel")
+        self.record_button = buttons.addButton(
+            "Ghi thao tác để soạn bước", QDialogButtonBox.ButtonRole.ActionRole
+        )
+        if self.record_button is not None:
+            self.record_button.clicked.connect(self._record)
         buttons.accepted.connect(self._choose)
         buttons.rejected.connect(self.reject)
         layout = QVBoxLayout(self)
@@ -140,7 +149,9 @@ class PickerDialog(QDialog):
             self.error.setText(str(exc))
             return
         if not versions:
-            self.error.setText("Bài này chưa có kịch bản: sinh kịch bản trên trang quản trị trước.")
+            self.error.setText(
+                "Bài này chưa có kịch bản: bấm Ghi thao tác để soạn bước, hoặc soạn trên trang quản trị."
+            )
         for version in versions:
             status = STATUS_NAMES.get(version["status"], version["status"])
             origin = ORIGIN_NAMES.get(version["origin"], version["origin"])
@@ -149,6 +160,14 @@ class PickerDialog(QDialog):
             self.versions.addItem(item)
         if versions:
             self.versions.setCurrentRow(0)
+
+    def _record(self) -> None:
+        exercise_id = self.exercises.currentData()
+        if not exercise_id:
+            self.error.setText("Chọn một bài tập.")
+            return
+        self.record_exercise_id = str(exercise_id)
+        self.accept()
 
     def _choose(self) -> None:
         item = self.versions.currentItem()

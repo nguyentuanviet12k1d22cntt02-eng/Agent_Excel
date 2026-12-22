@@ -94,10 +94,16 @@ gợi ý và công cụ chạy thử đã được gỡ để xây dựng lại.
 ## Ghi thao tác để soạn bước (T6.13)
 
 Soạn quy trình bằng cách làm mẫu trên file đề thay vì khai báo từng khối trên Web. Trên trang soạn của Web,
-bấm **Ghi thao tác trên Excel** để lấy lệnh (cần id bài tập):
+bấm **Ghi thao tác trên Excel** → **Mở ứng dụng để ghi thao tác**: trình duyệt mở app đã cài qua link
+`giasuexcel://record/<id bài tập>` (bộ cài 0.5.0 trở lên đăng ký giao thức `giasuexcel` cho người dùng hiện
+tại, gỡ app thì xóa; `tutor_desktop/app_link.py` chỉ nhận đúng `record`/`preview` kèm một UUID). Nút
+**Chạy thử trên Desktop** dùng `giasuexcel://preview/<id bản kịch bản>`. Trong app, giảng viên bấm **Đăng
+nhập** ở thư viện bài rồi chọn bài, bấm **Ghi thao tác để soạn bước** cũng vào được chế độ này (bài chưa có
+kịch bản vẫn ghi được). Khi phát triển, chạy từ mã nguồn:
 
 ```powershell
 .venv\Scripts\python -m tutor_desktop --record <id-bài-tập>
+.venv\Scripts\python -m tutor_desktop giasuexcel://record/<id-bài-tập>   # như khi bấm nút trên Web
 ```
 
 1. Đăng nhập bằng tài khoản giảng viên. App tải file đề gốc về thư mục `ghi-thao-tac` của app, mở một bản làm
@@ -142,6 +148,7 @@ cấu trúc.
 |---|---|
 | `api_client/client.py` | Đăng nhập, tự làm mới token, gói chạy thử, tải file đề gốc, đọc và lưu bản đang soạn; bài được giao và kịch bản đang phát hành của học viên |
 | `server.py` | Địa chỉ Backend gắn sẵn (Render), đổi bằng `TUTOR_SERVER_URL` |
+| `app_link.py` | Đọc link `giasuexcel://record/<id>`, `giasuexcel://preview/<id>` từ nút trên Web |
 | `lesson_library.py` | Thư viện bài không đăng nhập: đọc `catalog.json`, tải file của bài (kiểm SHA-256), dùng bản lưu khi mất mạng, tìm bài không dấu |
 | `learner.py`, `storage/learner_workspace.py` | Học viên (T7.4): chuẩn bị bài được giao (đề, kịch bản, bài làm), lưu kịch bản để dùng khi mất mạng |
 | `monitor/excel_link.py` | Mở file trong Excel, đọc snapshot (`excel_core.readers.com_reader`), thử lại khi Excel bận, tọa độ ô (COM hoặc UIA tùy DPI) và nút Ribbon (UIA, `idMso`) |
