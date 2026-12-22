@@ -13,6 +13,23 @@ from excel_core.snapshot import SheetSnapshot, SnapshotMissingError, WorkbookSna
 
 type Check = dict[str, Any]
 
+# Chữ đề đặt sẵn ở ô chờ trả lời: "?", "…", "Trả lời:"
+_ANSWER_SLOT = re.compile(r"\s*(\?+|…+|\.{3,}|(câu )?trả lời\s*:?\s*[?….]*)\s*", re.IGNORECASE)
+MIN_ANSWER_WORDS = 4
+
+
+def _is_free_answer(sheet: str, address: str, starter: WorkbookSnapshot, solution: WorkbookSnapshot) -> bool:
+    """Ô "?", "Trả lời:" của đề được đáp án điền cả câu: câu tự luận, không thể so từng chữ."""
+    if sheet not in starter.sheets:
+        return False
+    for cell in parse_range(address).cells():
+        before, after = starter.sheets[sheet].cell(cell).value, solution.sheets[sheet].cell(cell).value
+        if not isinstance(before, str) or not _ANSWER_SLOT.fullmatch(before):
+            return False
+        if not isinstance(after, str) or len(after.split()) < MIN_ANSWER_WORDS:
+            return False
+    return True
+
 
 def _candidates(change: Change, starter: WorkbookSnapshot, solution: WorkbookSnapshot) -> list[Check]:
     kind, address = change.kind, change.range
@@ -99,6 +116,8 @@ def _candidates(change: Change, starter: WorkbookSnapshot, solution: WorkbookSna
     if kind == ChangeKind.BORDER:
         return [{**base, "type": "border", "sides": ["outline", "inside"], "match_solution": True}]
     if kind == ChangeKind.VALUE:
+        if _is_free_answer(change.sheet, address, starter, solution):
+            return [{**base, "type": "answered"}]
         return [{**base, "type": "value_equals", "expected": {"from": "solution"}}]
     if kind == ChangeKind.FORMULA:
         return [

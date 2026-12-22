@@ -39,6 +39,8 @@ export function describeCriterionSentence(criterion: Criterion): string {
       return `${subject} có giá trị ${expectedSentence(criterion)}`;
     case "value_type":
       return `${subject} có kiểu dữ liệu ${detail || "đúng yêu cầu"}`;
+    case "answered":
+      return `${subject} đã có câu trả lời`;
     case "data_unchanged":
       return `${subject} giữ nguyên dữ liệu gốc`;
     case "is_formula":

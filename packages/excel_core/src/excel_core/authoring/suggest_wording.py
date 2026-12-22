@@ -124,6 +124,10 @@ FIXED_HINTS: dict[str, Json] = {
         "Excel hiển thị số, ngày, mã số theo kiểu dữ liệu của ô. Hãy đặt kiểu trước khi gõ.",
         "Dùng hộp thoại Format Cells, thẻ Number, chọn đúng loại trong danh sách Category.",
     ),
+    "answer": hints(
+        "Đọc lại đề bài và xem dữ liệu liên quan trên trang tính trước khi trả lời.",
+        "Chọn ô được khoanh, gõ câu trả lời theo cách hiểu của bạn rồi nhấn Enter.",
+    ),
     "data": hints(
         "Đọc tiêu đề cột và đề bài để biết từng ô cần nội dung gì, gõ đúng dấu và chính tả.",
         "Chọn ô được khoanh, gõ nội dung rồi nhấn Enter để xuống ô dưới, Tab để sang ô bên phải.",

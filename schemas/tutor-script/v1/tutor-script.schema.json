@@ -648,6 +648,7 @@
       "oneOf": [
         { "$ref": "#/$defs/check_value_equals" },
         { "$ref": "#/$defs/check_value_type" },
+        { "$ref": "#/$defs/check_answered" },
         { "$ref": "#/$defs/check_data_unchanged" },
         { "$ref": "#/$defs/check_is_formula" },
         { "$ref": "#/$defs/check_formula_uses_function" },
@@ -699,6 +700,16 @@
         "type": { "const": "value_type" }, "id": true, "sheet": true, "description": true,
         "range": { "$ref": "#/$defs/range" },
         "kind": { "enum": ["number", "date", "text", "logical"] }
+      },
+      "additionalProperties": false
+    },
+    "check_answered": {
+      "description": "Ô trả lời tự do đã được điền: có nội dung và khác nội dung sẵn trên file đề (dấu ?, chữ Trả lời:). Không so với đáp án vì câu tự luận có nhiều cách viết. Mã lỗi: not_answered.",
+      "type": "object",
+      "required": ["type", "range"],
+      "properties": {
+        "type": { "const": "answered" }, "id": true, "sheet": true, "description": true,
+        "range": { "$ref": "#/$defs/range" }
       },
       "additionalProperties": false
     },

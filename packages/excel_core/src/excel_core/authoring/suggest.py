@@ -108,6 +108,7 @@ CATEGORY_NAMES = {
     "fraction": "Fraction",
     "general": "General",
 }
+MAX_QUESTION = 300
 MAX_FILTER_VALUES = 5  # nhiều giá trị hơn thì lời yêu cầu chỉ nêu cột cần lọc
 MAX_LABEL = 40
 MAX_CRITERIA = 40  # như `criteria.maxItems` của khối Kiểm chứng
@@ -744,6 +745,8 @@ def _ranged_steps(
             title, text = _ranged_text(task, kind, part, starter, solution)
             blocks, verify = _guided_blocks(ids, sheet, part)
             step = _step(ids, task, title + suffix, text, blocks, verify)
+            if task == Task.DATA and _all_answers(part):
+                step["hints"] = copy.deepcopy(FIXED_HINTS["answer"])
             feedback = _feedback(task, sheet, part, solution)
             if feedback:
                 step["feedback"] = feedback
@@ -922,6 +925,15 @@ def _ranged_text(
         why = TYPE_REASONS.get(kind, "")
         text = f"Định dạng {names} kiểu {category} trước khi nhập{why}."
         return f"Định dạng{where} kiểu {category}", text
+    if task == Task.DATA and _all_answers(units):
+        questions = [q for unit in units if (q := _question(unit, starter))]
+        asked = " ".join(f"“{q}”" for q in questions)
+        many = len(units) > 1
+        return "Trả lời câu hỏi", (
+            f"Trả lời {'các ' if many else ''}câu hỏi: {asked}"
+            if len(questions) == len(units) and len(asked) <= MAX_QUESTION
+            else f"Viết câu trả lời của bạn vào {names}."
+        )
     if task == Task.DATA:
         entry = entry_words(changes, solution)
         return f"Nhập dữ liệu{where}", (
@@ -931,6 +943,24 @@ def _ranged_text(
         words = _list(format_words(changes, starter, solution, FORMAT_KINDS))
         return f"Định dạng{where}: {words}", f"Định dạng {names}: {words}."
     return _layout_title(changes), _layout_text(changes)
+
+
+def _all_answers(units: list[_Unit]) -> bool:
+    return bool(units) and all(check["type"] == "answered" for unit in units for check in unit.checks)
+
+
+def _question(unit: _Unit, starter: WorkbookSnapshot) -> str:
+    """Câu hỏi của ô trả lời: chữ ngay trên ô, hoặc chữ đầu dòng ngay trên (câu hỏi ở cột trái ô trả lời)."""
+    change = unit.changes[0]
+    if change.sheet not in starter.sheets:
+        return ""
+    area = parse_range(change.range or "A1")
+    for col in range(area.min_col, 0, -1):
+        if area.min_row > 1:
+            value = starter.sheets[change.sheet].cell(cell_address(col, area.min_row - 1)).value
+            if isinstance(value, str) and "?" in value and len(value.split()) > 2:
+                return " ".join(value.split())
+    return ""
 
 
 def _category(checks: list[Json]) -> str:
@@ -1354,6 +1384,9 @@ def _feedback(task: Task, sheet: str | None, units: list[_Unit], solution: Workb
         ]
     if task != Task.DATA or sheet not in solution.sheets:
         return []
+    if _all_answers(units):
+        message = "Còn ô chưa có câu trả lời: xóa chữ có sẵn ở ô được báo rồi viết câu trả lời của bạn."
+        return [{"code": "not_answered", "message": message}]
     values = []
     for unit in units:
         try:

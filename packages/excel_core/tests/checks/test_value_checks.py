@@ -109,3 +109,22 @@ def test_data_unchanged_detects_overwritten_formula_first(kit):
     result = kit.run(check, current, starter=starter)
     assert (result.code, result.cells) == ("formula_overwritten", ("D9",))
     assert "source_modified: C9" in result.detail
+
+
+# ---------------------------------------------------------------- answered
+def test_answered_needs_text_that_differs_from_the_starter(kit):
+    check = {"type": "answered", "range": "B17"}
+    starter = kit.book({"B17": kit.text("?")})
+
+    def result(cells):
+        return kit.run(check, kit.book(cells), starter=starter)
+
+    assert result({"B17": kit.text("Tính số lượng bán theo từng mã hàng")}).passed
+    assert result({"B17": kit.number(5)}).passed
+    for cells in ({"B17": kit.text("?")}, {"B17": kit.text(" ? ")}, {"B17": kit.text("  ")}, {}):
+        assert (result(cells).code, result(cells).cells) == ("not_answered", ("B17",))
+
+
+def test_answered_without_starter_is_not_evaluable(kit):
+    check = {"type": "answered", "range": "B17"}
+    assert kit.run(check, kit.book({"B17": kit.text("a")})).status == CheckStatus.NOT_EVALUABLE

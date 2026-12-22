@@ -21,6 +21,7 @@ Tên loại (`check`, `signal`) viết tiếng Anh theo [bảng thuật ngữ](.
 |---|---|---|---|---|---|
 | `value_equals` | Giá trị vùng bằng giá trị kỳ vọng | `range`, `expected_from` (đáp án / ô tham chiếu), `tolerance` | `wrong_value`, `empty` | b09, b22, hầu hết | Cả hai. openpyxl cần giá trị đã tính (file đáp án phải được Excel lưu) |
 | `value_type` | Kiểu dữ liệu: số / ngày / văn bản / logic | `range`, `kind` | `stored_as_text` | b09 (số gõ dạng chữ), b10 (ngày) | Cả hai |
+| `answered` | Ô trả lời tự do đã điền (khác nội dung sẵn trên đề); không so với đáp án vì câu tự luận có nhiều cách viết | `range` | `not_answered` | b19, b26, b27 (câu hỏi tự luận) | Cả hai, so với file đề |
 | `data_unchanged` | Vùng dữ liệu gốc không bị sửa (điều kiện toàn bài) | `range` | `source_modified` | b09 (bảng thô), b22 (C9:E19) | Cả hai, so với file đề |
 
 ### 2.2. Công thức
@@ -128,6 +129,7 @@ Code: `packages/excel_core/src/excel_core/checks/`, mỗi loại một file. Mã
 |---|---|
 | `value_equals` | `stored_as_text`, `wrong_value`, `empty` |
 | `value_type` | `stored_as_text`, `wrong_type`, `empty` |
+| `answered` | `not_answered` |
 | `data_unchanged` | `formula_overwritten`, `source_modified` |
 | `is_formula` | `hardcoded_value`, `empty` |
 | `formula_uses_function` | `used_operator_instead`, `missing_function`, `empty` |

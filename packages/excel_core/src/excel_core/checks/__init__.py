@@ -14,6 +14,7 @@ from types import ModuleType
 from excel_core.checks import (
     actions_done,
     alignment,
+    answered,
     autofilter,
     border,
     chart,
@@ -60,6 +61,7 @@ from excel_core.snapshot import ReadRequest, SnapshotMissingError, merge_request
 _MODULES: tuple[ModuleType, ...] = (
     value_equals,
     value_type,
+    answered,
     data_unchanged,
     is_formula,
     formula_uses_function,

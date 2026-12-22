@@ -62,7 +62,7 @@ KIND_NAMES = {
 }
 # Loại thay đổi → các loại điều kiện kiểm được thay đổi đó (để tính độ phủ diff)
 COVERING_CHECKS: dict[ChangeKind, frozenset[str]] = {
-    ChangeKind.VALUE: frozenset({"value_equals", "value_type", "layout_matches", "sorted_by"}),
+    ChangeKind.VALUE: frozenset({"value_equals", "answered", "value_type", "layout_matches", "sorted_by"}),
     ChangeKind.FORMULA: frozenset(
         {"is_formula", "formula_uses_function", "formula_consistent", "formula_matches_r1c1", "value_equals"}
     ),

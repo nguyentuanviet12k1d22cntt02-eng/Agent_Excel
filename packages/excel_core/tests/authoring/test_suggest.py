@@ -761,3 +761,32 @@ def test_filter_step_points_at_the_filter_button():
 )
 def test_filter_wildcards_are_written_as_words(values: list[str], text: str):
     assert _filter_condition("Tên SP", values) == text
+
+
+def _question_book(path: Path, answer: str, count: object) -> Path:
+    book = Workbook()
+    sheet = book.active
+    sheet["B2"], sheet["B3"] = "Câu 1: Đề bài yêu cầu làm gì? (đọc đề rồi trả lời)", answer
+    sheet["B5"], sheet["B6"] = "Câu 2: Có mấy loại hàng?", count
+    book.save(path)
+    return path
+
+
+def test_free_answer_is_not_compared_word_by_word(tmp_path: Path):
+    starter = _question_book(tmp_path / "de.xlsx", "?", "?")
+    solution = _question_book(tmp_path / "dap-an.xlsx", "Tổng hợp số lượng bán theo sản phẩm", 5)
+    result = suggest_steps_from_files(starter, solution)
+    criteria = [c for s in result.steps for c in s.step["blocks"][-1]["criteria"]]
+    assert {(c["type"], c["range"]) for c in criteria} >= {("answered", "B3"), ("value_equals", "B6")}
+    step = next(s.step for s in result.steps if s.step["blocks"][-1]["criteria"][0]["type"] == "answered")
+    assert "Đề bài yêu cầu làm gì?" in step["blocks"][0]["text"]
+    assert "Tổng hợp" not in json.dumps(step, ensure_ascii=False)
+    assert [f["code"] for f in step["feedback"]] == ["not_answered"]
+
+    doc = result.doc("Câu hỏi", "Sheet")
+    assert compile_authoring(doc, "cau-hoi").ok
+    other = _question_book(tmp_path / "khac.xlsx", "Tính xem mỗi mặt hàng bán được bao nhiêu", 5)
+    for current, passed in ((solution, True), (other, True), (starter, False)):
+        report = draft_try_out(doc, "cau-hoi", current, starter, solution).report
+        assert report is not None
+        assert all(c["status"] == "passed" for s in report["steps"] for c in s["checks"]) is passed

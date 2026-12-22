@@ -191,6 +191,13 @@ export const CRITERION_TYPES: readonly CriterionType[] = [
       ),
   },
   {
+    type: "answered",
+    label: "Đã trả lời",
+    group: "data",
+    desc: "Ô trả lời tự do có nội dung, khác chữ sẵn trên đề (dấu ?, Trả lời:). Không so từng chữ với đáp án.",
+    fields: [RANGE],
+  },
+  {
     type: "data_unchanged",
     label: "Dữ liệu gốc không bị sửa",
     group: "data",
