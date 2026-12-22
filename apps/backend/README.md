@@ -23,7 +23,8 @@ mục, cho phòng máy không ra Internet.
 
 | Thành phần | Ở đâu |
 |---|---|
-| Backend | Render Web Service, gói Free, nhánh `main` (push vào `main` là tự deploy) |
+| Backend | Render Web Service `https://agent-excel.onrender.com`, gói Free, nhánh `main` (push vào `main` là tự deploy) |
+| Web quản trị | Vercel `https://gia-su-excel.vercel.app`, Root Directory `apps/web`, preset Vite, biến `VITE_API_BASE_URL=https://agent-excel.onrender.com/api/v1`; `apps/web/vercel.json` trả `index.html` cho mọi đường dẫn trang (tải lại trang con không bị 404) |
 | CSDL | Supabase PostgreSQL, chuỗi **Session pooler** (Render không có IPv6 cho kết nối trực tiếp) |
 | File tải lên | Bảng `stored_files` trong cùng CSDL: Render gói Free không có ổ đĩa lâu dài, mỗi lần máy chủ ngủ dậy là thư mục trống. `STORAGE_DIR` chỉ còn là bộ đệm |
 
@@ -37,7 +38,7 @@ Cấu hình trên Render:
 | `PYTHON_VERSION` | `3.14.2` |
 | `DATABASE_URL` | Chuỗi Session pooler của Supabase; `postgresql://` được tự đổi thành `postgresql+psycopg://` |
 | `JWT_SECRET` | Chuỗi ngẫu nhiên dài, giữ nguyên giữa các lần deploy (đổi là mọi phiên đăng nhập hết hạn) |
-| `CORS_ORIGINS` | Địa chỉ trang Web quản trị, dạng `["https://...onrender.com"]` |
+| `CORS_ORIGINS` | Địa chỉ trang Web quản trị, dạng `["https://gia-su-excel.vercel.app"]` (link xem trước của từng PR trên Vercel không nằm trong danh sách nên không gọi được API) |
 
 Không ghi giá trị thật của `DATABASE_URL`, `JWT_SECRET` vào repo (repo public).
 
