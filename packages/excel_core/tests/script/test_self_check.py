@@ -176,3 +176,10 @@ def test_generated_select_action_is_not_a_written_address(b22_snapshots):
         s["steps"][0]["hints"][3]["actions"][0] = "Chọn vùng B17:H18."
 
     assert run_mutated(b22_snapshots, generated).hint_text_issues == ()
+
+
+def test_dates_in_text_are_compared_as_one_value(b22_snapshots):
+    def dated(s: dict) -> None:
+        s["steps"][0]["hints"][1]["text"] = "Lọc các dòng bán ngày 31/12/1999, bỏ qua mẫu 99/99/2025."
+
+    assert [i["text"] for i in run_mutated(b22_snapshots, dated).hint_text_issues] == ["31/12/1999"]

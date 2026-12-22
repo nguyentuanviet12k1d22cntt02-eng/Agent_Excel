@@ -8,6 +8,7 @@
 
 import re
 from collections.abc import Iterator, Mapping
+from datetime import datetime
 from typing import Any
 
 from excel_core.checks.values import FLOAT_EPSILON, excel_serial, number_from_text
@@ -20,6 +21,7 @@ _ADDRESS = re.compile(
 _AUTO_SELECT = re.compile(r"Chọn vùng [A-Z]{1,3}[0-9]+(:[A-Z]{1,3}[0-9]+)?\.")
 _KEY_PREFIX = re.compile(r"(phím|bấm|nhấn|ấn)\s*$", re.IGNORECASE)
 _NUMBER = re.compile(r"(?<![\w.,])\d[\d.,]*\d|(?<![\w.,])\d(?![\w.,])")
+_DATE = re.compile(r"(?<![\d/])(\d{1,2})/(\d{1,2})/(\d{4})(?![\d/])")
 NOT_ADDRESSES = frozenset({"A3", "A4", "A5", "B4", "B5"})  # khổ giấy
 # Chữ có số nhưng không phải số liệu bài: nhãn của Excel ("Use 1000 Separator"), mã màu "#002060"
 _UI_LABELS = re.compile(r"1000 separator|(excel|office)\s*\d{4}|#[0-9a-f]{6}\b", re.IGNORECASE)
@@ -49,7 +51,13 @@ def _addresses(text: str) -> list[str]:
 
 def _significant_numbers(text: str) -> list[tuple[str, float]]:
     numbers = []
-    for match in _NUMBER.finditer(_UI_LABELS.sub(" ", text)):
+    for match in _DATE.finditer(text):  # "01/03/2025" là một ngày trong ô, không phải ba số rời
+        day, month, year = map(int, match.groups())
+        try:
+            numbers.append((match.group(0), excel_serial(datetime(year, month, day))))
+        except ValueError:
+            continue
+    for match in _NUMBER.finditer(_UI_LABELS.sub(" ", _DATE.sub(" ", text))):
         token = match.group(0)
         digits = sum(ch.isdigit() for ch in token)
         if digits < 3 and not re.search(r"\d[.,]\d", token):
