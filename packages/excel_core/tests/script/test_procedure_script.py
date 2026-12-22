@@ -146,3 +146,72 @@ def test_procedure_uses_the_step_sheet_instead_of_the_opening_sheet(files: tuple
     assert report.to_dict()["checks"][0]["status_on_solution"] == "passed"
     graded = grade_files(script, files[1], *files)
     assert all(item.status.value == "passed" for item in graded.steps)
+
+
+def _rows_book(path: Path, *, blank_row: bool, bold: bool) -> Path:
+    """Tiêu đề ở dòng 5 khi còn dòng trống 3, ở dòng 4 khi đã xóa dòng đó."""
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    assert ws is not None
+    ws.title = SHEET
+    ws["B2"] = "DANH SÁCH HÀNG"
+    top = 5 if blank_row else 4
+    for row, values in enumerate((HEADERS, ("A01", "Bút", 10, 5000), ("A02", "Vở", 20, 12000)), start=top):
+        for column, value in enumerate(values, start=2):
+            ws.cell(row, column, value).font = Font(bold=bold and row == top)
+    wb.save(path)
+    return path
+
+
+def test_formatting_step_is_checked_where_later_deleted_rows_moved_it(tmp_path: Path):
+    """Lỗi L01: in đậm tiêu đề ở dòng 5 rồi bước sau xóa dòng 3; file làm xong có tiêu đề ở dòng 4."""
+    bold_step = step("s1_dam", {}, [{"type": "font", "range": "B5:E5", "bold": True}])
+    del bold_step["operation"]
+    script = {
+        **SCRIPT,
+        "steps": [
+            bold_step,
+            step(
+                "s2_xoa",
+                {"action": "delete", "axis": "rows", "lines": ["3"]},
+                [literal("B4", "Mã hàng")],
+            ),
+        ],
+    }
+    starter = _rows_book(tmp_path / "de.xlsx", blank_row=True, bold=False)
+    solution = _rows_book(tmp_path / "dap-an.xlsx", blank_row=False, bold=True)
+    report = self_check_files(script, starter, solution)
+    first = next(c for c in report.checks if c.step_id == "s1_dam")
+    assert first.passes_on_solution and first.fails_on_starter, report.errors
+
+    def statuses(current: Path) -> list[str]:
+        return [s.status.value for s in grade_files(script, current, starter, solution).steps]
+
+    assert statuses(solution) == ["passed", "passed"]
+    assert statuses(_rows_book(tmp_path / "moi-dam.xlsx", blank_row=True, bold=True)) == ["passed", "failed"]
+    # Xóa dòng nhưng quên in đậm: bước 1 vẫn phải bị báo
+    forgot = _rows_book(tmp_path / "quen-dam.xlsx", blank_row=False, bold=False)
+    assert statuses(forgot)[0] == "failed"
+
+
+def test_bold_check_ignores_cells_hidden_inside_a_merge(tmp_path: Path):
+    """Tiêu đề hai tầng gộp dọc B4:B5: file chỉ in đậm ô góc, ô bị che không làm trượt điều kiện."""
+    script = copy.deepcopy(SCRIPT)
+    only = step("s1_dam", {}, [{"type": "font", "range": "B4:C5", "bold": True}])
+    del only["operation"]
+    script["steps"] = [only]
+
+    def book(name: str, *, all_bold: bool) -> Path:
+        path = _rows_book(tmp_path / name, blank_row=False, bold=True)
+        wb = openpyxl.load_workbook(path)
+        ws = wb[SHEET]
+        ws.merge_cells("B4:B5")
+        ws["C5"].font = Font(bold=all_bold)
+        wb.save(path)
+        return path
+
+    solution = book("dap-an.xlsx", all_bold=True)
+    starter = _rows_book(tmp_path / "de.xlsx", blank_row=False, bold=False)
+    assert grade_files(script, solution, starter, solution).steps[0].status.value == "passed"
+    missed = grade_files(script, book("sot.xlsx", all_bold=False), starter, solution).steps[0]
+    assert missed.checks[0].result.cells == ("C5",)

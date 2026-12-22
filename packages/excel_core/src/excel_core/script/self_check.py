@@ -6,7 +6,8 @@
 - Kịch bản theo quy trình (bước có `operation`): làm lần lượt các thao tác trên file đề (procedure.py);
   bước có thao tác phải đạt trên trạng thái **ngay sau** thao tác và chưa đạt trên trạng thái **ngay trước**;
   bước không có thao tác so như trên nhưng "đề" là trạng thái lúc tới bước đó. Làm hết các thao tác mà bố cục,
-  dòng/cột ẩn còn khác đáp án là lỗi (AI hiểu sai đề).
+  dòng/cột ẩn còn khác đáp án là lỗi (AI hiểu sai đề). Bước không có thao tác mà bước sau chèn, xóa dòng/cột:
+  dời địa chỉ điều kiện theo các thao tác đó rồi mới chấm trên đáp án (relocate.py).
 - Điều kiện toàn bài phải đạt trên cả đề và đáp án.
 - Độ phủ diff: thay đổi nào từ đề sang đáp án chưa có điều kiện cùng loại kiểm.
 - Chữ gợi ý không ghi địa chỉ ô (overlay đã chỉ, quyết định 8 GĐ2) và không có số liệu không có trong bài.
@@ -34,6 +35,7 @@ from excel_core.diff import CELL_KINDS, LAYOUT_KINDS, ChangeKind, WorkbookDiff, 
 from excel_core.procedure import Operation, ProcedureError, apply_operation, check_operation, with_sheet
 from excel_core.readers import read_workbook
 from excel_core.script.hint_text import hint_text_issues
+from excel_core.script.relocate import MOVED_AWAY, moves_between, relocate_check, step_sheet
 from excel_core.snapshot import (
     CELL_GROUPS,
     RangeRequest,
@@ -125,15 +127,25 @@ def _outcome(
     starter: WorkbookSnapshot,
     solution: WorkbookSnapshot,
     states: tuple[WorkbookSnapshot, WorkbookSnapshot] | None = None,
+    final_check: Mapping[str, Any] | None = None,
 ) -> CheckOutcome:
-    """`states` = (trước bước, sau bước) khi kịch bản theo quy trình; mặc định là (đề, đáp án)."""
+    """`states` = (trước bước, sau bước) khi kịch bản theo quy trình; mặc định là (đề, đáp án). `final_check`:
+    điều kiện với địa chỉ trên trạng thái sau (None: không chấm được ở đó)."""
     before, after = states or (starter, solution)
 
-    def run(current: WorkbookSnapshot) -> CheckResult:
+    def run(spec: Mapping[str, Any], current: WorkbookSnapshot) -> CheckResult:
         ctx = CheckContext(current=current, default_sheet=check["sheet"], starter=starter, solution=solution)
-        return run_check(check, ctx)
+        return run_check(spec, ctx)
 
-    return CheckOutcome(step_id, index, check["type"], run(after), run(before))
+    on_solution = CheckResult.not_evaluable(MOVED_AWAY) if final_check is None else run(final_check, after)
+    return CheckOutcome(step_id, index, check["type"], on_solution, run(check, before))
+
+
+def _final_check(script: Script, index: int, check: Mapping[str, Any]) -> dict[str, Any] | None:
+    """Điều kiện của bước thứ `index` với địa chỉ trên đáp án (bước có thao tác chấm ngay sau đó nên giữ)."""
+    if "operation" in script["steps"][index]:
+        return dict(check)
+    return relocate_check(check, moves_between(script, index + 1, len(script["steps"]), check["sheet"]))
 
 
 def _with_default_sheet(check: Mapping[str, Any], sheet: str) -> dict[str, Any]:
@@ -191,12 +203,16 @@ def _checkpoint_errors(step: Mapping[str, Any], outcomes: list[CheckOutcome]) ->
 def _coverage(diff: WorkbookDiff, script: Script) -> tuple[float, tuple[str, ...]]:
     default_sheet = script["exercise"]["sheet"]
     checked: list[tuple[str, str, CellRange]] = []
-    for step in script["steps"]:
+    for index, step in enumerate(script["steps"]):
         for check in step["checks"]:
-            if "range" in check:
-                checked.append(
-                    (check["type"], check.get("sheet") or default_sheet, parse_range(check["range"]))
-                )
+            sheet = check.get("sheet") or default_sheet
+            try:
+                moves = moves_between(script, index + 1, len(script["steps"]), sheet)
+            except ProcedureError:
+                moves = []  # thao tác sai đã báo ở chỗ khác
+            final = relocate_check(check, moves)
+            if final is not None and "range" in final:
+                checked.append((check["type"], sheet, parse_range(final["range"])))
     changes = [c for c in diff.cell_changes() if c.kind in CELL_KINDS and c.kind in COVERING_CHECKS]
     uncovered = []
     for change in changes:
@@ -212,13 +228,6 @@ def _coverage(diff: WorkbookDiff, script: Script) -> tuple[float, tuple[str, ...
 def is_procedure(script: Script) -> bool:
     """Kịch bản theo quy trình trong đề: có bước mang thao tác cấu trúc (`operation`)."""
     return any("operation" in step for step in script["steps"])
-
-
-def step_sheet(step: Mapping[str, Any], default_sheet: str) -> str:
-    """Lấy trang tính của vùng thao tác chính, giống cách Desktop chọn trang khi vào bước."""
-    cells = step["targets"]["cells"]
-    primary = next((cell for cell in cells if cell["role"] == "target"), cells[0])
-    return primary.get("sheet") or default_sheet
 
 
 def procedure_sheets(script: Script) -> frozenset[str]:
@@ -280,15 +289,15 @@ def self_check(script: Script, starter: WorkbookSnapshot, solution: WorkbookSnap
         except ProcedureError as exc:
             procedure_errors = [f"quy trình không làm được: {exc}"]
     outcomes = [
-        _outcome(None, i, _with_default_sheet(check, sheet), starter, solution)
-        for i, check in enumerate(script.get("global_checks", []))
+        _outcome(None, i, check, starter, solution, final_check=check)
+        for i, check in enumerate(_with_default_sheet(c, sheet) for c in script.get("global_checks", []))
     ]
-    for step in script["steps"]:
+    for number, step in enumerate(script["steps"]):
         step_pair = states.get(step["id"])
-        outcomes += [
-            _outcome(step["id"], i, _with_default_sheet(check, sheet), starter, solution, step_pair)
-            for i, check in enumerate(step["checks"])
-        ]
+        for i, check in enumerate(_with_default_sheet(c, sheet) for c in step["checks"]):
+            # Quy trình hỏng (states rỗng) thì không biết bố cục sau: chấm theo địa chỉ ghi trong bước
+            final = _final_check(script, number, check) if states else check
+            outcomes.append(_outcome(step["id"], i, check, starter, solution, step_pair, final))
     errors, warnings = _judge_steps(outcomes, script)
     errors = procedure_errors + errors
     coverage, uncovered = _coverage(diff_workbooks(starter, solution), script)

@@ -160,6 +160,7 @@ def step_suggestions(store: FileStore, exercise: Exercise) -> StepSuggestions:
             for item in result.steps
         ],
         skipped=[SkippedChange(**_change_out(item.change), reason=item.reason) for item in result.skipped],
+        global_checks=list(result.global_checks),
     )
 
 

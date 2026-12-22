@@ -3119,6 +3119,10 @@ export interface components {
             };
         };
         StepSuggestions: {
+            /** @description Điều kiện toàn bài đề xuất: dữ liệu gốc của đề không bị sửa (`data_unchanged`) */
+            global_checks: {
+                [key: string]: unknown;
+            }[];
             total_changes: number;
             steps: {
                 /** @description Trang tính của bước; null = trang tính mặc định của bài */

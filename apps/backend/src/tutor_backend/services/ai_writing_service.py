@@ -67,6 +67,7 @@ def ai_step_suggestions(store: FileStore, exercise: Exercise, client: LLMClient 
             for item, old in zip(written, base.steps, strict=True)
         ],
         skipped=base.skipped,
+        global_checks=base.global_checks,
         ai=AiWriting(model=client.model, written=report.written, notes=report.notes, **stats),
     )
 

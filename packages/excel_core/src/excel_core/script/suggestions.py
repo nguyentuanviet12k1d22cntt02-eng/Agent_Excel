@@ -217,6 +217,24 @@ def _literal(text: str, kind: str) -> Any:
     return int(number) if number.is_integer() and "." not in text else number
 
 
+def kept_format_check(change: Change, starter: WorkbookSnapshot, solution: WorkbookSnapshot) -> Check | None:
+    """Định dạng số đáp án chỉ khác đề ở phần điều kiện không phân biệt được (ký hiệu tiền tệ…):
+    điều kiện đạt sẵn trên đề, vẫn cần để bắt bài làm xóa mất định dạng."""
+    if change.kind != ChangeKind.NUMBER_FORMAT:
+        return None
+    for candidate in _candidates(change, starter, solution):
+        check = {**candidate, "sheet": change.sheet}
+        try:
+            if (
+                valid_step_check(check)
+                and run_check(check, CheckContext(solution, change.sheet, starter, solution)).passed
+            ):
+                return check
+        except SnapshotMissingError:
+            continue
+    return None
+
+
 def suggest_checks(change: Change, starter: WorkbookSnapshot, solution: WorkbookSnapshot) -> list[Check]:
     """Chỉ đề xuất điều kiện đạt trên đáp án và có kết quả chưa đạt rõ ràng trên file đề."""
     result = []

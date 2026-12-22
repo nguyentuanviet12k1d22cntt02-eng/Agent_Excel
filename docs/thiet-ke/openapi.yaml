@@ -1657,8 +1657,12 @@ components:
                 completion_tokens: { type: integer }
     StepSuggestions:
       type: object
-      required: [total_changes, steps, skipped]
+      required: [total_changes, steps, skipped, global_checks]
       properties:
+        global_checks:
+          type: array
+          description: "Điều kiện toàn bài đề xuất: dữ liệu gốc của đề không bị sửa (`data_unchanged`)"
+          items: { type: object, additionalProperties: true }
         total_changes: { type: integer }
         steps:
           type: array

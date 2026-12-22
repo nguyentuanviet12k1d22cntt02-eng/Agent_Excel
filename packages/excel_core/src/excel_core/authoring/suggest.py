@@ -10,6 +10,9 @@ Gợi ý cấp 1–2 để trống cho giảng viên viết; cấp 3–4 bộ bi
 
 Thay đổi không suy ra được điều kiện, chèn/xóa dòng/cột (cần khối Thao tác cấu trúc) và mọi thay đổi khác
 trên trang tính đó (tọa độ đã dời) được trả về trong `skipped` kèm lý do.
+
+Kèm điều kiện toàn bài "Dữ liệu gốc không bị sửa" cho các ô đề có sẵn mà đáp án giữ nguyên: thiếu nó thì bài
+làm ghi đè tiêu đề, số liệu của đề vẫn được chấm đạt.
 """
 
 import json
@@ -26,7 +29,9 @@ from excel_core.address import (
     AddressError,
     CellRange,
     cell_address,
+    group_into_ranges,
     parse_area,
+    parse_cell,
     parse_range,
     split_sheet_reference,
 )
@@ -39,7 +44,7 @@ from excel_core.diff import LAYOUT_KINDS, Change, ChangeKind, WorkbookDiff, diff
 from excel_core.diff.workbook_diff import read_pair
 from excel_core.formula_steps import formula_arguments
 from excel_core.script.cross_reference import COMMAND_ONLY_CHECKS
-from excel_core.script.suggestions import suggest_checks
+from excel_core.script.suggestions import kept_format_check, suggest_checks
 from excel_core.snapshot import SheetSnapshot, SnapshotMissingError, WorkbookSnapshot
 from excel_core.snapshot.model import AlignmentInfo, BorderInfo, CellSnapshot, FillInfo
 from excel_core.snapshot.number_format import parse_number_format
@@ -89,6 +94,8 @@ CATEGORY_NAMES = {
     "general": "General",
 }
 MAX_LABEL = 40
+MAX_CRITERIA = 40  # như `criteria.maxItems` của khối Kiểm chứng
+MAX_GLOBAL_CHECKS = 20  # như `global_checks.maxItems` của lược đồ
 # Luồng dẫn của bước gợi ý tối đa chừng này thao tác (chừa chỗ cho thao tác mở trang tính bộ biên dịch thêm);
 # gợi ý cấp 4 chỉ liệt kê 10 thao tác đầu, Desktop vẫn dẫn đủ luồng
 GUIDED_ACTIONS = MAX_GUIDE_ITEMS - 2
@@ -128,6 +135,10 @@ CHART_NAMES = {
     "scatter": "phân tán",
 }
 NO_CHECK = "Chưa suy ra được điều kiện đạt trên đáp án và chưa đạt trên đề: soạn tay nếu cần."
+KEPT_FORMAT_SKIP = (
+    "Điều kiện định dạng số không phân biệt được chỗ khác này (ký hiệu tiền tệ…): đã thêm điều kiện giữ định"
+    " dạng vào bước nhập liệu của vùng."
+)
 LAYOUT_SKIP = "Chèn, xóa dòng/cột: thêm bằng khối Thao tác cấu trúc (có xem trước trạng thái sau thao tác)."
 MOVED_SKIP = "Trang tính có chèn, xóa dòng/cột nên tọa độ đã dời: soạn tay sau bước thao tác cấu trúc."
 REMOVED_SKIP = "Xóa trang tính chưa có điều kiện tự kiểm: soạn tay nếu cần."
@@ -161,6 +172,7 @@ class StepSuggestions:
     steps: tuple[StepSuggestion, ...]
     skipped: tuple[SkippedChange, ...]
     total_changes: int
+    global_checks: tuple[Json, ...] = ()  # điều kiện toàn bài: dữ liệu gốc không bị sửa
 
     def doc(self, title: str, sheet: str) -> Json:
         """Tài liệu soạn chỉ gồm các bước gợi ý, mỗi trang tính một nhóm (như Web: bước vào cuối nhóm trang
@@ -173,7 +185,8 @@ class StepSuggestions:
                 group = {"id": f"g{len(groups) + 1}", "sheet": where, "steps": []}
                 groups.append(group)
             group["steps"].append(suggestion.step)
-        return {"format": FORMAT, "exercise": {"title": title, "sheet": sheet}, "groups": groups}
+        guard = {"global_checks": list(self.global_checks)} if self.global_checks else {}
+        return {"format": FORMAT, "exercise": {"title": title, "sheet": sheet}, **guard, "groups": groups}
 
 
 def suggest_steps_from_files(starter_path: Path, solution_path: Path) -> StepSuggestions:
@@ -195,6 +208,7 @@ def suggest_steps(starter: WorkbookSnapshot, solution: WorkbookSnapshot) -> Step
     buckets: dict[tuple[str | None, Task], list[tuple[Change, list[Json]]]] = {}
     sheets: list[str | None] = []
     sorts: dict[str, Json] = {}
+    kept_formats: list[tuple[Change, Json]] = []
 
     def put(sheet: str | None, task: Task, change: Change, checks: list[Json]) -> None:
         if sheet not in sheets:
@@ -231,7 +245,10 @@ def suggest_steps(starter: WorkbookSnapshot, solution: WorkbookSnapshot) -> Step
         base = original if change.kind == ChangeKind.SHEET_ADDED else starter
         checks = [_clean(check) for check in suggest_checks(change, base, solution)]
         if not checks:
-            skipped.append(SkippedChange(change, NO_CHECK))
+            if (kept := kept_format_check(change, base, solution)) is not None:
+                kept_formats.append((change, _clean(kept)))
+            else:
+                skipped.append(SkippedChange(change, NO_CHECK))
             continue
         if change.kind == ChangeKind.SHEET_ADDED:
             put(None, Task.SHEET, change, checks)
@@ -263,7 +280,95 @@ def suggest_steps(starter: WorkbookSnapshot, solution: WorkbookSnapshot) -> Step
                 steps += _build(task, sheet, items, sorts, starter, solution, ids)
     for extra in steps[MAX_STEPS:]:
         skipped += [SkippedChange(change, TOO_MANY_SKIP) for change in extra.changes]
-    return StepSuggestions(tuple(steps[:MAX_STEPS]), tuple(skipped), len(diff.changes))
+    steps = steps[:MAX_STEPS]
+    for change, check in kept_formats:
+        added_to_step = _keep_format(steps, change, check)
+        skipped.append(SkippedChange(change, KEPT_FORMAT_SKIP if added_to_step else NO_CHECK))
+    guards = _untouched_data(original, solution, moved) if steps else ()
+    return StepSuggestions(tuple(steps), tuple(skipped), len(diff.changes), guards)
+
+
+def _keep_format(steps: list[StepSuggestion], change: Change, check: Json) -> bool:
+    """Thêm điều kiện giữ định dạng số vào bước nhập liệu, công thức có vùng chạm vùng của `change`."""
+    area = parse_range(change.range or "A1")
+    for item in steps:
+        if item.sheet != change.sheet or item.task not in {Task.DATA, Task.FORMULA}:
+            continue
+        if not any(c.range and parse_range(c.range).intersects(area) for c in item.changes):
+            continue
+        verify = next(b for b in reversed(item.step["blocks"]) if b["kind"] == "verify")
+        if len(verify["criteria"]) < MAX_CRITERIA:
+            verify["criteria"] = _dedupe([*verify["criteria"], check])
+            return True
+    return False
+
+
+def _untouched_data(
+    starter: WorkbookSnapshot, solution: WorkbookSnapshot, moved: set[str]
+) -> tuple[Json, ...]:
+    """Điều kiện giữ dữ liệu gốc, đạt trên cả đề lẫn đáp án. Trang có chèn, xóa dòng/cột thì bỏ qua: điều kiện
+    toàn bài so theo địa chỉ, chèn dòng xong là lệch."""
+    names = [name for name in starter.sheets if name in solution.sheets and name not in moved]
+    found = [(name, areas) for name in names if (areas := _untouched_areas(starter, solution, name))]
+    if not found:
+        return ()
+    budget = max(1, MAX_GLOBAL_CHECKS // len(found))
+    checks: list[Json] = []
+    for name, (areas, blocked) in found:
+        for area in _fewer_areas(areas, blocked, budget):
+            check = {"type": "data_unchanged", "sheet": name, "range": str(area)}
+            try:
+                states = (starter, solution)
+                kept = all(run_check(check, CheckContext(s, name, starter, solution)).passed for s in states)
+            except SnapshotMissingError:
+                continue
+            if kept:
+                checks.append(check)
+    return tuple(checks[:MAX_GLOBAL_CHECKS])
+
+
+def _untouched_areas(
+    starter: WorkbookSnapshot, solution: WorkbookSnapshot, name: str
+) -> tuple[list[CellRange], list[CellRange]] | None:
+    """(vùng đề có dữ liệu và đáp án giữ nguyên, vùng học viên phải sửa) của một trang tính."""
+    before, after = starter.sheets[name], solution.sheets[name]
+    kept: set[tuple[int, int]] = set()
+    changed: set[tuple[int, int]] = set()
+    replaced: list[tuple[int, int]] = []
+    for address in before.cells.keys() | after.cells.keys():
+        old, new = before.cell(address), after.cell(address)
+        has_data = old.formula is not None or old.value not in (None, "")
+        same = old.formula == new.formula and (old.formula is not None or old.value == new.value)
+        if not same:
+            changed.add(parse_cell(address))
+            if has_data:
+                replaced.append(parse_cell(address))
+        elif has_data:
+            kept.add(parse_cell(address))
+    blocked = group_into_ranges(changed)
+    if replaced:
+        # Dữ liệu có sẵn bị đổi (sắp xếp, gõ lại): ô giữ nguyên lẫn trong vùng đó có thể chỉ trùng ngẫu nhiên
+        cols, rows = [col for col, _ in replaced], [row for _, row in replaced]
+        blocked.append(CellRange(min(cols), min(rows), max(cols), max(rows)))
+        kept = {cell for cell in kept if not blocked[-1].contains_cell(*cell)}
+    return (group_into_ranges(kept), blocked) if kept else None
+
+
+def _fewer_areas(areas: list[CellRange], blocked: list[CellRange], budget: int) -> list[CellRange]:
+    """Gộp vùng cho vừa số điều kiện cho phép, không trùm ô học viên phải sửa; vẫn thừa thì giữ vùng lớn."""
+    if len(areas) <= budget:
+        return areas
+    merged: list[CellRange] = []
+    for area in areas:
+        unions = [(area.union(other), i) for i, other in enumerate(merged)]
+        free = [(u, i) for u, i in unions if not any(u.intersects(b) for b in blocked)]
+        if free:
+            union, index = min(free, key=lambda item: item[0].size - merged[item[1]].size)
+            merged[index] = union
+        else:
+            merged.append(area)
+    largest = sorted(merged, key=lambda area: area.size, reverse=True)[:budget]
+    return sorted(largest, key=lambda area: (area.min_row, area.min_col))
 
 
 def _with_blank_sheets(

@@ -50,6 +50,18 @@ export function withGlobalChecks(doc: AuthoringDoc, checks: GlobalCheck[]): Auth
     : rest) as unknown as AuthoringDoc;
 }
 
+/** Thêm điều kiện toàn bài đề xuất; bỏ điều kiện trùng loại, trang tính, vùng và phần vượt giới hạn. */
+export function addGlobalChecks(doc: AuthoringDoc, suggested: GlobalCheck[]): AuthoringDoc {
+  const main = doc.exercise.sheet ?? "";
+  const key = (check: GlobalCheck) => JSON.stringify([check.type, check.sheet || main, normal(check.range)]);
+  const current = docGlobalChecks(doc);
+  const seen = new Set(current.map(key));
+  const added = suggested
+    .filter((check) => !seen.has(key(check)))
+    .slice(0, Math.max(0, MAX_GLOBAL_CHECKS - current.length));
+  return added.length > 0 ? withGlobalChecks(doc, [...current, ...added]) : doc;
+}
+
 function normal(range: string | undefined): string {
   return (range ?? "").trim().toUpperCase();
 }

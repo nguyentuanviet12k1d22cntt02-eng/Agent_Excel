@@ -1,15 +1,23 @@
 import { useState } from "react";
-import { useParams } from "react-router";
+import { Link, useLocation, useParams } from "react-router";
 
-import type { Exercise } from "@/api/types";
+import type { Exercise, ScriptVersionSummary } from "@/api/types";
 import { Alert } from "@/components/Alert";
 import { ErrorAlert } from "@/components/ErrorAlert";
 import { Loading } from "@/components/Loading";
 import { useExercise } from "@/features/materials/materialsApi";
+import { useScriptVersions } from "@/features/publishing/publishingApi";
+import { formatDateTime } from "@/lib/format";
 
 import { AUTHORING_FORMAT, type AuthoringDoc } from "./authoring";
 import { AuthoringWorkspace } from "./AuthoringWorkspace";
-import { discardDraft, useAuthoringDraftQuery, useScriptVersion } from "./scriptApi";
+import {
+  type AuthoringDraft,
+  discardDraft,
+  useAuthoringDraftQuery,
+  useDraftFromVersion,
+  useScriptVersion,
+} from "./scriptApi";
 import { VersionWorkspace } from "./VersionWorkspace";
 
 import "./editor.css";
@@ -45,7 +53,7 @@ export function ScriptEditorPage() {
   );
 }
 
-/** Trang soạn thủ công của một bài: mở bản đang soạn trên máy chủ (chưa có thì bắt đầu trống). */
+/** Trang soạn thủ công của một bài: mở bản đang soạn trên máy chủ (chưa có thì xem `ComposeEntry`). */
 export function ManualScriptEditorPage() {
   const { exerciseId = "" } = useParams();
   const exercise = useExercise(exerciseId);
@@ -56,7 +64,74 @@ export function ManualScriptEditorPage() {
   if (draft.data && draft.data.format !== AUTHORING_FORMAT) {
     return <LegacyDraftNotice exercise={exercise.data} onDiscarded={() => void draft.refetch()} />;
   }
-  return <AuthoringWorkspace key={exercise.data.id} exercise={exercise.data} initial={draft.data} />;
+  return <ComposeEntry key={exercise.data.id} exercise={exercise.data} draft={draft.data} />;
+}
+
+/**
+ * Lưu thành bản thì máy chủ xóa bản đang soạn. Vào soạn lại mà mở ngay trang trống thì giảng viên tưởng mất bài, nên
+ * bài đã có bản kịch bản thì hỏi: sửa tiếp bản mới nhất hay soạn mới. Soạn bằng AI, chép từ bài khác thì vào thẳng.
+ */
+function ComposeEntry({ exercise, draft }: { exercise: Exercise; draft: AuthoringDraft | null }) {
+  const location = useLocation();
+  // Đã mở trình soạn thì không hỏi lại: lưu thành bản xong bản đang soạn về null, danh sách bản được tải lại
+  const [asking, setAsking] = useState(() => {
+    const state = location.state as { aiCompose?: boolean; transfer?: unknown } | null;
+    return draft === null && !state?.aiCompose && !state?.transfer;
+  });
+  const versions = useScriptVersions(asking ? exercise.id : "");
+  if (asking && (draft || versions.data?.length === 0)) setAsking(false);
+  else if (asking) {
+    if (versions.isPending) return <Loading />;
+    if (versions.error) return <ErrorAlert error={versions.error} />;
+    const latest = versions.data.reduce<ScriptVersionSummary | null>(
+      (best, version) => (best && best.revision >= version.revision ? best : version),
+      null,
+    );
+    if (latest) {
+      return <SavedVersionNotice exercise={exercise} latest={latest} onStartEmpty={() => setAsking(false)} />;
+    }
+  }
+  return <AuthoringWorkspace exercise={exercise} initial={draft} />;
+}
+
+function SavedVersionNotice({
+  exercise,
+  latest,
+  onStartEmpty,
+}: {
+  exercise: Exercise;
+  latest: ScriptVersionSummary;
+  onStartEmpty: () => void;
+}) {
+  const fromVersion = useDraftFromVersion(exercise.id);
+  return (
+    <div className="script-studio content">
+      <section className="card">
+        <h1>Bài này đã có kịch bản</h1>
+        <p>
+          Bài “{exercise.title}” đã lưu bản {latest.revision} ({formatDateTime(latest.created_at)}) và không
+          có bản nào đang soạn dở. Sửa tiếp thì bản đã lưu vẫn giữ nguyên, lưu xong sẽ thành bản mới.
+        </p>
+        <ErrorAlert error={fromVersion.error} />
+        <div className="compose-entry__actions">
+          <button
+            type="button"
+            className="btn btn--primary"
+            disabled={fromVersion.isPending}
+            onClick={() => fromVersion.mutate({ versionId: latest.id, replace: false })}
+          >
+            Sửa tiếp bản {latest.revision}
+          </button>
+          <Link className="btn" to={`/scripts/${latest.id}`}>
+            Xem bản {latest.revision}
+          </Link>
+          <button type="button" className="btn" disabled={fromVersion.isPending} onClick={onStartEmpty}>
+            Soạn mới từ đầu
+          </button>
+        </div>
+      </section>
+    </div>
+  );
 }
 
 function LegacyDraftNotice({ exercise, onDiscarded }: { exercise: Exercise; onDiscarded: () => void }) {

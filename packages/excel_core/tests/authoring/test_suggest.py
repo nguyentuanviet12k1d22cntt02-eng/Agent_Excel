@@ -11,6 +11,7 @@ import pytest
 from openpyxl import Workbook, load_workbook
 from openpyxl.styles import Border, Font, PatternFill, Side
 
+from excel_core.address import parse_range
 from excel_core.authoring import CheckState, compile_authoring, draft_self_check, draft_try_out
 from excel_core.authoring.compile import MAX_CHECKPOINTS
 from excel_core.authoring.suggest import (
@@ -531,3 +532,64 @@ def test_merged_rows_and_differently_formatted_rows_are_not_selected_together(tm
     blocks = step.step["blocks"]
     pairs = {(b["range"], blocks[i + 1]["control"]) for i, b in enumerate(blocks) if b["kind"] == "range"}
     assert pairs == {("B8:H8", "MergeCells"), ("B9:H9", "MergeCells"), ("B10:H11", "CellFillColorPicker")}
+
+
+def _price_table(path: Path, *, title: str = "BẢNG GIÁ", money: str, filled: bool) -> Path:
+    """Bảng giá nhỏ: tiêu đề và mã hàng có sẵn trong đề, học viên nhập cột Đơn giá."""
+    workbook = Workbook()
+    sheet = workbook.active
+    assert sheet is not None
+    sheet.title = "Gia"
+    sheet["B2"] = title
+    for column, name in enumerate(("Mã hàng", "Đơn giá"), start=2):
+        sheet.cell(4, column, name)
+    for row, (code, price) in enumerate((("A01", 5000), ("A02", 12000), ("A03", 7000)), start=5):
+        sheet.cell(row, 2, code)
+        cell = sheet.cell(row, 3, price if filled else None)
+        cell.number_format = money
+    workbook.save(path)
+    return path
+
+
+DOLLAR = '_("$"* #,##0.00_);_("$"* \\(#,##0.00\\);_("$"* "-"??_);_(@_)'
+PLAIN = '_(* #,##0.00_);_(* \\(#,##0.00\\);_(* "-"??_);_(@_)'
+
+
+def test_overwritten_source_data_and_lost_number_format_fail(tmp_path: Path):
+    """Lỗi L02: bài làm ghi đè tiêu đề của đề, hay xóa định dạng số, từng được chấm đạt."""
+    starter = _price_table(tmp_path / "de.xlsx", money=DOLLAR, filled=False)
+    solution = _price_table(tmp_path / "dap-an.xlsx", money=PLAIN, filled=True)
+    result = suggest_steps_from_files(starter, solution)
+    guarded = {(check["type"], check["range"]) for check in result.global_checks}
+    assert guarded == {("data_unchanged", "B2"), ("data_unchanged", "B4:B7"), ("data_unchanged", "C4")}
+    (data,) = result.steps
+    kinds = [c["type"] for b in data.step["blocks"] if b["kind"] == "verify" for c in b["criteria"]]
+    assert kinds == ["value_equals", "number_format"]
+
+    doc = result.doc("Bảng giá", "Gia")
+    assert compile_authoring(doc, "bang-gia").ok
+
+    def failed(current: Path) -> bool:
+        report = draft_try_out(doc, "bang-gia", current, starter, solution).report
+        assert report is not None
+        checks = [*report["global_checks"], *(c for step in report["steps"] for c in step["checks"])]
+        return any(check["status"] == "failed" for check in checks)
+
+    assert not failed(solution)
+    assert failed(_price_table(tmp_path / "mat-dinh-dang.xlsx", money="General", filled=True))
+    assert failed(_price_table(tmp_path / "ghi-de.xlsx", title="Xin chào", money=PLAIN, filled=True))
+
+
+def test_untouched_data_never_covers_cells_the_learner_changes():
+    for group_id in sorted(GROUPS):
+        result = suggest_steps_from_files(folder(group_id) / "de.xlsx", folder(group_id) / "dap-an.xlsx")
+        assert len(result.global_checks) <= 20
+        changed = [
+            (c.sheet, parse_range(c.range))
+            for item in result.steps
+            for c in item.changes
+            if c.range and c.kind.value in {"value", "formula"}
+        ]
+        for check in result.global_checks:
+            area = parse_range(check["range"])
+            assert not any(sheet == check["sheet"] and rng.intersects(area) for sheet, rng in changed)

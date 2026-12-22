@@ -136,6 +136,17 @@ def _move_range(op: Operation, rng: CellRange) -> CellRange | None:
     return CellRange(rng.min_col, new_first, rng.max_col, min(new_last, MAX_ROW))
 
 
+def move_range(operations: Iterable[Operation], rng: CellRange) -> CellRange | None:
+    """Vùng `rng` nằm ở đâu sau khi làm lần lượt các thao tác; bị xóa hết thì None."""
+    current: CellRange | None = rng
+    for op in operations:
+        if current is None:
+            return None
+        if op.action in ("insert", "delete"):
+            current = _move_range(op, current)
+    return current
+
+
 def _move_keys[V](
     op: Operation, items: Mapping[Any, V], key: Callable[[int], Any], index: Callable[[Any], int]
 ) -> dict[Any, V]:

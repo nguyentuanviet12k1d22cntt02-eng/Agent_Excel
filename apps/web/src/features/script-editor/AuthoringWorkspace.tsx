@@ -50,7 +50,7 @@ import {
 } from "./feedback";
 import { FeedbackEditor } from "./FeedbackEditor";
 import { GlobalChecksPanel } from "./GlobalChecksPanel";
-import { docGlobalChecks } from "./globalChecks";
+import { addGlobalChecks, docGlobalChecks, type GlobalCheck } from "./globalChecks";
 import { changeStep, HINT_LEVELS, stepHint, withHint } from "./hints";
 import { HintsEditor } from "./HintsEditor";
 import { NoAutoCheckNotice } from "./NoAutoCheckNotice";
@@ -420,7 +420,7 @@ export function AuthoringWorkspace({
     setTemplateNotice(`Bản đang soạn đã thành tài liệu soạn từ ${label}.`);
   }
 
-  function insertSuggestions(items: StepSuggestion[]): string | null {
+  function insertSuggestions(items: StepSuggestion[], globalChecks: GlobalCheck[]): string | null {
     const check = insertSuggestedSteps(doc, items);
     if ("error" in check) return check.error;
     let created: string[] = [];
@@ -428,15 +428,15 @@ export function AuthoringWorkspace({
       const result = insertSuggestedSteps(current, items);
       if ("error" in result) return current;
       created = result.stepIds;
-      return result.doc;
+      return addGlobalChecks(result.doc, globalChecks);
     });
     setSelectedId(created[0] ?? null);
     setActiveArea("step");
     return null;
   }
 
-  function applySuggestions(items: StepSuggestion[]): string | null {
-    const problem = insertSuggestions(items);
+  function applySuggestions(items: StepSuggestion[], globalChecks: GlobalCheck[]): string | null {
+    const problem = insertSuggestions(items, globalChecks);
     if (problem) return problem;
     setSuggesting(false);
     setTemplateNotice(

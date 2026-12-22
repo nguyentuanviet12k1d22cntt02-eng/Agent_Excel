@@ -92,6 +92,7 @@ function setup({
   api.on("GET", "/exercises/:id/sheet-preview", { sheet_names: ["Bài 01", "Bài 02"] });
   api.on("GET", "/scripts/:id", version());
   api.on("GET", "/scripts/:id/preview-runs", []);
+  api.on("GET", "/exercises/:id/scripts", []);
   api.on("GET", "/exercises/:id/script-draft", () => json(out()));
   api.on("PUT", "/exercises/:id/script-draft", (_req, _params, body) => {
     const { content, expected_token } = body as { content: AuthoringDoc; expected_token: string | null };
@@ -671,7 +672,8 @@ test("lưu thành bản kịch bản: gửi nốt phần chưa lưu, chốt bằ
   expect(server.saves).toBe(1);
   const finalize = api.callsTo("POST", `/exercises/${EXERCISE_ID}/script-draft/finalize`)[0]?.body;
   expect(finalize).toEqual({ edit_token: "token-1" });
-  expect(await screen.findByText("Đã lưu thành bản 2.")).toBeVisible();
+  // Trang phiên bản nặng: chạy cả bộ test song song thì dựng gần 1 giây (mức chờ mặc định)
+  expect(await screen.findByText("Đã lưu thành bản 2.", undefined, { timeout: 5000 })).toBeVisible();
 });
 
 test("xung đột hai cửa sổ: ghi đè bằng bản đang thấy hoặc tải bản mới nhất", async () => {
@@ -1884,6 +1886,7 @@ test("gợi ý từ đề/đáp án: bỏ chọn bước không cần, thêm ph�
         reason: "Chèn, xóa dòng/cột: thêm bằng khối Thao tác cấu trúc.",
       },
     ],
+    global_checks: [{ type: "data_unchanged", sheet: "Bài 01", range: "B2:H3" }],
   });
   renderApp(COMPOSE);
   await canvas();
@@ -1903,6 +1906,52 @@ test("gợi ý từ đề/đáp án: bỏ chọn bước không cần, thêm ph�
     ["Bài 01", ["Nhập số lượng"]],
     ["Bài 02", ["Nhập bảng giá"]],
   ]);
+  // Kèm điều kiện giữ dữ liệu gốc, không thì bài làm ghi đè tiêu đề của đề vẫn được chấm đạt (L02)
+  expect(server.doc?.global_checks).toEqual([{ type: "data_unchanged", sheet: "Bài 01", range: "B2:H3" }]);
+});
+
+// ------------------------------------------------ vào soạn khi bài đã có bản kịch bản (L03)
+
+test("bài đã lưu bản mà không có bản soạn dở: hỏi sửa tiếp bản mới nhất, không mở trang trống", async () => {
+  const { api, server } = setup({ draft: null });
+  api.on("GET", "/exercises/:id/scripts", [
+    version({ revision: 1 }),
+    version({ id: NEW_VERSION_ID, revision: 2 }),
+  ]);
+  api.on("POST", "/exercises/:id/script-draft/from-version/:vid", () => {
+    server.doc = draftDoc();
+    server.token = "token-0";
+    return {
+      edit_token: "token-0",
+      updated_at: "2026-11-28T03:00:00Z",
+      format: "authoring/1",
+      content: server.doc,
+      base_version_id: NEW_VERSION_ID,
+      saved_count: 0,
+      compiled_ok: true,
+      issues: [],
+    };
+  });
+  const { router } = renderApp(COMPOSE);
+  const user = userEvent.setup();
+  expect(await screen.findByRole("heading", { name: "Bài này đã có kịch bản" })).toBeInTheDocument();
+  expect(screen.queryByRole("region", { name: "Sơ đồ kịch bản" })).not.toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: "Sửa tiếp bản 2" }));
+  await canvas();
+  expect(
+    api.callsTo("POST", `/exercises/${EXERCISE_ID}/script-draft/from-version/${NEW_VERSION_ID}`),
+  ).toHaveLength(1);
+  expect(router.state.location.pathname).toBe(COMPOSE);
+});
+
+test("bài đã lưu bản: chọn soạn mới từ đầu thì mở trang trống", async () => {
+  const { api } = setup({ draft: null });
+  api.on("GET", "/exercises/:id/scripts", [version()]);
+  renderApp(COMPOSE);
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole("button", { name: "Soạn mới từ đầu" }));
+  await canvas();
+  expect(screen.queryByRole("heading", { name: "Bài này đã có kịch bản" })).not.toBeInTheDocument();
 });
 
 /** Hai bước gợi ý và bản AI viết lời bước đầu (bước sau giữ lời gợi ý, có ghi chú). */

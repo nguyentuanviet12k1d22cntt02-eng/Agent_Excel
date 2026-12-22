@@ -71,7 +71,7 @@ def test_formula_exercise_is_created_from_suggestions(client: TestClient, teache
 def test_identical_starter_and_solution_suggest_nothing(client: TestClient, teacher, exercise_files):
     exercise_id = create(client, teacher, exercise_files, "quan-sat-tuong-tac", "Quan_sat")
     response = client.get(f"/api/v1/exercises/{exercise_id}/step-suggestions", headers=teacher)
-    assert response.json() == {"total_changes": 0, "steps": [], "skipped": []}
+    assert response.json() == {"total_changes": 0, "steps": [], "skipped": [], "global_checks": []}
 
 
 def test_students_cannot_get_suggestions(client: TestClient, make_user, auth, teacher, exercise_files):

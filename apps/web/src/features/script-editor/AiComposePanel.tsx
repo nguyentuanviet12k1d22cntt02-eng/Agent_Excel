@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { ErrorAlert } from "@/components/ErrorAlert";
 
+import type { GlobalCheck } from "./globalChecks";
 import { useAiStepSuggestions } from "./scriptApi";
 
 import type { StepSuggestion } from "./stepSuggestions";
@@ -24,7 +25,7 @@ export function AiComposePanel({
   /** Số bước đang có trong bản soạn lúc AI soạn xong. */
   existingSteps: number;
   /** Trả lỗi (chuỗi) nếu không thêm được. */
-  onApply: (steps: StepSuggestion[]) => string | null;
+  onApply: (steps: StepSuggestion[], globalChecks: GlobalCheck[]) => string | null;
   onClose: () => void;
 }) {
   const writing = useAiStepSuggestions(exerciseId);
@@ -40,8 +41,8 @@ export function AiComposePanel({
     latestApply.current = onApply;
   });
 
-  function add(steps: StepSuggestion[]) {
-    const problem = latestApply.current(steps);
+  function add(steps: StepSuggestion[], globalChecks: GlobalCheck[]) {
+    const problem = latestApply.current(steps, globalChecks);
     setError(problem);
     if (!problem) setApplied(true);
   }
@@ -50,7 +51,7 @@ export function AiComposePanel({
     writing.mutate(undefined, {
       // Bản soạn còn trống: thêm luôn, giảng viên sửa tiếp trên sơ đồ; lỗi thì hiện nút thêm
       onSuccess: (data) => {
-        if (data.steps.length > 0 && startSteps === 0) add(data.steps);
+        if (data.steps.length > 0 && startSteps === 0) add(data.steps, data.global_checks ?? []);
       },
     });
   }
@@ -63,7 +64,7 @@ export function AiComposePanel({
   }, []);
 
   function apply() {
-    if (result) add(result.steps);
+    if (result) add(result.steps, result.global_checks ?? []);
   }
 
   if (writing.isPending || writing.isIdle) {

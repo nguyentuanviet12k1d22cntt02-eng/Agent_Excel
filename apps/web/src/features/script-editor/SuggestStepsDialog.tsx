@@ -4,6 +4,7 @@ import { Alert } from "@/components/Alert";
 import { ErrorAlert } from "@/components/ErrorAlert";
 import { Modal } from "@/components/Modal";
 
+import type { GlobalCheck } from "./globalChecks";
 import { useStepSuggestions } from "./scriptApi";
 import { changeText, TASK_LABELS, type StepSuggestion } from "./stepSuggestions";
 
@@ -21,7 +22,7 @@ export function SuggestStepsDialog({
   exerciseId: string;
   defaultSheet: string;
   /** Trả lỗi (chuỗi) nếu không thêm được. */
-  onApply: (steps: StepSuggestion[]) => string | null;
+  onApply: (steps: StepSuggestion[], globalChecks: GlobalCheck[]) => string | null;
   onClose: () => void;
 }) {
   const suggestions = useStepSuggestions(exerciseId);
@@ -30,6 +31,7 @@ export function SuggestStepsDialog({
   const [error, setError] = useState<string | null>(null);
   const steps = suggestions.data?.steps ?? [];
   const skipped = suggestions.data?.skipped ?? [];
+  const globalChecks = suggestions.data?.global_checks ?? [];
   const chosen = steps.filter((_, i) => !unchecked.has(i));
 
   function toggle(index: number) {
@@ -42,7 +44,7 @@ export function SuggestStepsDialog({
   }
 
   function apply() {
-    setError(onApply(chosen));
+    setError(onApply(chosen, globalChecks));
   }
 
   return (
@@ -102,6 +104,12 @@ export function SuggestStepsDialog({
             );
           })}
         </ul>
+      )}
+      {steps.length > 0 && globalChecks.length > 0 && (
+        <p className="small muted">
+          Thêm kèm {globalChecks.length} điều kiện toàn bài “Dữ liệu gốc không bị sửa”: học viên ghi đè tiêu
+          đề hay số liệu của đề thì bị báo. Xem lại ở mục Cả bài.
+        </p>
       )}
       {skipped.length > 0 && (
         <details className="suggest-skipped">

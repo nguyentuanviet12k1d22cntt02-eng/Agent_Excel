@@ -7,7 +7,8 @@ chấm được.
 Kịch bản theo quy trình (bước có `operation`): file chỉ cho thấy trạng thái lúc lưu, các bước trung gian (ẩn
 cột H rồi lại hiện) không còn dấu vết. So bố cục, dòng/cột ẩn của file với trạng thái mong đợi sau từng bước
 (làm lần lượt các thao tác trên file đề) để biết học viên làm tới đâu: các bước trước đó tính là đã qua, bước
-kế tiếp chấm như thường, các bước sau nữa là "chưa tới".
+kế tiếp chấm như thường, các bước sau nữa là "chưa tới". Bước không có thao tác (in đậm, nhập liệu…) mà sau
+đó đã chèn, xóa dòng/cột thì dời địa chỉ điều kiện theo các thao tác đã làm rồi mới chấm (relocate.py).
 """
 
 from collections.abc import Mapping
@@ -18,6 +19,7 @@ from typing import Any
 from excel_core.checks import CheckContext, CheckResult, CheckStatus, read_requests, run_check
 from excel_core.procedure import ProcedureError, structure_changes
 from excel_core.readers import read_workbook
+from excel_core.script.relocate import MOVED_AWAY, moves_between, relocate_check
 from excel_core.script.self_check import is_procedure, procedure_sheets, self_check_request, step_states
 from excel_core.snapshot import WorkbookSnapshot, merge_requests
 
@@ -131,13 +133,14 @@ def _procedure_progress(
         (n, states[script["steps"][i]["id"]][1]) for n, i in enumerate(procedural, start=1)
     ]
     # Không so độ rộng (COM lệch theo màn hình): "đã ẩn H" và "đã ẩn H, đã chỉnh độ rộng" giống nhau, nên
-    # chỉ nhận đã làm tới bước n khi điều kiện của chính bước n cũng đạt trên file
+    # chỉ nhận đã làm tới bước n khi điều kiện của chính bước n không trượt trên file (bước chỉ quan sát thì
+    # không chấm được trên file, bố cục khớp là đủ)
     done = max(
         (
             n
             for n, state in candidates
             if all(not structure_changes(state, current, sheet) for sheet in sheets)
-            and (n == 0 or steps[procedural[n - 1]].status == CheckStatus.PASSED)
+            and (n == 0 or steps[procedural[n - 1]].status != CheckStatus.FAILED)
         ),
         default=None,
     )
@@ -154,7 +157,39 @@ def _procedure_progress(
         graded[i] = StepGrade(
             g.step_id, g.title, tuple(CheckGrade(c.index, c.type, result) for c in g.checks), ()
         )
+    # Các bước ở vị trí trước `reached` đã làm xong thao tác
+    reached = procedural[done - 1] + 1 if done else 0
+    ctx = CheckContext(
+        current=current, default_sheet=script["exercise"]["sheet"], starter=starter, solution=solution
+    )
+    for i, step in enumerate(script["steps"][:reached]):
+        if "operation" not in step:
+            checks = _relocated(script, i, reached, graded[i].checks, ctx)
+            graded[i] = StepGrade(step["id"], step["title"], checks, _feedback(step, checks))
     return graded
+
+
+def _relocated(
+    script: Script, index: int, reached: int, grades: tuple[CheckGrade, ...], ctx: CheckContext
+) -> tuple[CheckGrade, ...]:
+    """Chấm lại điều kiện của bước `index` ở chỗ ô đã dời tới sau thao tác của các bước trước `reached`."""
+    out = []
+    for grade_, check in zip(grades, script["steps"][index]["checks"], strict=True):
+        sheet = check.get("sheet") or ctx.default_sheet
+        moves = moves_between(script, index + 1, reached, sheet)
+        moved = relocate_check(check, moves)
+        if moved is not None and moved == dict(check):
+            out.append(grade_)
+            continue
+        # Còn thao tác chèn, xóa chưa làm thì ô cùng địa chỉ trên đáp án là ô khác: không so với đáp án được
+        ahead = moves_between(script, reached, len(script["steps"]), sheet)
+        from_solution = check.get("expected") == {"from": "solution"} or check.get("match_solution")
+        if moved is None or (ahead and from_solution):
+            result = CheckResult.not_evaluable(MOVED_AWAY)
+        else:
+            result = run_check(moved, ctx)
+        out.append(CheckGrade(grade_.index, grade_.type, result))
+    return tuple(out)
 
 
 def grade_files(

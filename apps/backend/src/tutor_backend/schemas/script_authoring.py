@@ -49,6 +49,9 @@ class StepSuggestions(BaseModel):
     total_changes: int
     steps: list[StepSuggestion]
     skipped: list[SkippedChange]
+    global_checks: list[dict[str, Any]] = Field(
+        description="Điều kiện toàn bài đề xuất: dữ liệu gốc của đề không bị sửa"
+    )
 
 
 class AiWriting(BaseModel):

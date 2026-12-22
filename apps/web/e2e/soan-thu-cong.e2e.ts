@@ -96,9 +96,17 @@ test("soạn, đóng trình duyệt, mở trình duyệt khác vẫn đủ (kể
   await second.getByRole("button", { name: "Lưu thành bản kịch bản" }).click();
   await expect(second).toHaveURL(/\/scripts\/[0-9a-f-]+$/);
   await expect(second.getByText("Đã lưu thành bản 1.")).toBeVisible();
+  const savedUrl = second.url();
+
+  // Vào lại trang soạn: không mở trang trống mà hỏi, "Sửa tiếp" thì đủ các bước đã lưu (lỗi L03)
+  await second.goto(compose);
+  await expect(second.getByRole("heading", { name: "Bài này đã có kịch bản" })).toBeVisible();
+  if (process.env.E2E_SHOT) await second.screenshot({ path: process.env.E2E_SHOT });
+  await second.getByRole("button", { name: "Sửa tiếp bản 1" }).click();
+  await expect(diagram(second).getByRole("button", { name: /^2\. Sao chép công thức/ })).toBeVisible();
 
   // Bản đã lưu có tài liệu soạn, Điểm kiểm tra sau thao tác chọn vùng, tự kiểm trên file thật không lỗi
-  const versionId = second.url().split("/").at(-1) ?? "";
+  const versionId = savedUrl.split("/").at(-1) ?? "";
   const context = await apiContext();
   const version = (await (await context.get(`${E2E_API}/scripts/${versionId}`)).json()) as {
     authoring: { groups: unknown[] } | null;

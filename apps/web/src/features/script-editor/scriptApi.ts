@@ -7,6 +7,7 @@ import type { components } from "@/api/schema";
 import type { Script, ScriptVersion } from "@/api/types";
 
 import type { AuthoringDoc } from "./authoring";
+import type { GlobalCheck } from "./globalChecks";
 import type { DraftSelfCheck } from "./selfCheck";
 import type { StepSuggestion } from "./stepSuggestions";
 import type { TransferPreview as AuthoringTransferPreview } from "./transfer";
@@ -79,7 +80,12 @@ export function useStepSuggestions(exerciseId: string) {
         api.GET("/exercises/{exercise_id}/step-suggestions", {
           params: { path: { exercise_id: exerciseId } },
         }),
-      )) as unknown as { total_changes: number; steps: StepSuggestion[]; skipped: SkippedChange[] },
+      )) as unknown as {
+        total_changes: number;
+        steps: StepSuggestion[];
+        skipped: SkippedChange[];
+        global_checks?: GlobalCheck[];
+      },
     staleTime: Infinity,
   });
 }
@@ -111,6 +117,7 @@ export function useAiStepSuggestions(exerciseId: string) {
         total_changes: number;
         steps: StepSuggestion[];
         skipped: SkippedChange[];
+        global_checks?: GlobalCheck[];
         ai: AiWriting;
       },
   });

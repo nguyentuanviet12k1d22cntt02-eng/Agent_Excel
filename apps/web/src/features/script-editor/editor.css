@@ -60,3 +60,11 @@
   border-color: #e3b4ae;
   color: var(--color-danger);
 }
+
+/* Vào soạn bài đã có bản kịch bản: chọn sửa tiếp hay soạn mới */
+.compose-entry__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 16px;
+}
