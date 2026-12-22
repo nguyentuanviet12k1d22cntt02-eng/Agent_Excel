@@ -1,12 +1,13 @@
 r"""Thư viện bài không cần đăng nhập: mở app là thấy các bài có gia sư hướng dẫn.
 
-Giảng viên đưa bài đang phát hành lên bằng `scripts/publish_lessons.ps1` (lệnh Backend `export-lessons`):
-`catalog.json` liệt kê bài, mỗi bài có file đề và gói kịch bản, tên file kèm số bản phát hành và SHA-256.
+Backend dựng thư viện từ mọi bài đang phát hành (`services/lesson_library_service.py`): `catalog.json` liệt kê
+bài, mỗi bài có file đề và gói kịch bản, tên file kèm số bản phát hành và SHA-256.
 App tải `catalog.json` mỗi lần mở, file của bài chỉ tải khi học viên mở bài đó lần đầu và giữ lại trên máy:
 mất mạng thì vẫn làm được các bài đã mở trước đó.
 
-Nguồn mặc định là bản phát hành `thu-vien-bai` trên GitHub. Đặt biến `TUTOR_LESSON_LIBRARY_URL` để dùng
-nguồn khác: một địa chỉ web, hoặc một thư mục trên máy (bản sao trong phòng máy, USB).
+Nguồn mặc định là API thư viện của Backend (`<máy chủ>/api/v1/library/`, xem tutor_desktop.server): giảng
+viên phát hành bài trên Web là học viên thấy ở lần mở app sau. Đặt biến `TUTOR_LESSON_LIBRARY_URL` để dùng
+nguồn khác: một địa chỉ web, hoặc một thư mục trên máy (thư mục `export-lessons`, bản sao trong phòng máy).
 """
 
 import hashlib
@@ -22,17 +23,16 @@ from typing import Any
 import httpx
 
 from tutor_desktop.learner import LearnerExercise
+from tutor_desktop.server import server_url
 from tutor_desktop.storage.learner_workspace import LearnerWorkspace
 
 logger = logging.getLogger(__name__)
 
-DEFAULT_LIBRARY_URL = (
-    "https://github.com/nguyentuanviet12k1d22cntt02-eng/Agent_Excel/releases/download/thu-vien-bai/"
-)
 LIBRARY_URL_ENV = "TUTOR_LESSON_LIBRARY_URL"
 LIBRARY_FORMAT = 1
 CATALOG_FILE = "catalog.json"
-FETCH_TIMEOUT_SECONDS = 15
+# Render gói Free ngủ sau 15 phút không ai dùng, lần gọi đầu chờ máy chủ thức dậy tới khoảng 1 phút
+FETCH_TIMEOUT_SECONDS = 90
 TUTOR_MODE = "tutor"
 
 
@@ -95,7 +95,7 @@ def _file_name(value: Any) -> str:
 
 
 def library_source(environ: Mapping[str, str] = os.environ) -> str:
-    return environ.get(LIBRARY_URL_ENV) or DEFAULT_LIBRARY_URL
+    return environ.get(LIBRARY_URL_ENV) or f"{server_url(environ)}/api/v1/library/"
 
 
 def _sha256(data: bytes) -> str:

@@ -17,10 +17,9 @@ Link tải bản mới nhất (không đổi giữa các bản):
 
 Mở file tải về để cài. Lần đầu Windows SmartScreen có thể báo "Windows protected your PC": bấm *More info* →
 *Run anyway*. Cài xong có lối tắt **Gia sư Excel** trong Start menu. Máy cần có Excel. Mở app là thấy thư viện
-bài, không cần đăng nhập (bài giảng viên đưa lên bằng `scripts/publish_lessons.ps1`, xem
-[README Desktop](../README.md#thư-viện-bài-mở-app-là-học-không-đăng-nhập)). Nút **Đăng nhập** ở chân màn hình
-(giảng viên, học viên lớp thực nghiệm) cần địa chỉ Backend (máy khác trong mạng LAN thì nhập IP của máy chạy Backend, ví dụ
-`http://192.168.1.10:8000`).
+bài (mọi bài đang phát hành trên máy chủ, xem
+[README Desktop](../README.md#thư-viện-bài-mở-app-là-học-không-đăng-nhập)), không cần đăng nhập hay nhập địa
+chỉ máy chủ. Nút **Đăng nhập** ở chân màn hình (giảng viên, học viên lớp thực nghiệm) đã điền sẵn máy chủ.
 
 ## Cách tự cập nhật hoạt động
 

@@ -9,7 +9,6 @@ import httpx
 import pytest
 
 from tutor_desktop.lesson_library import (
-    DEFAULT_LIBRARY_URL,
     LIBRARY_URL_ENV,
     TUTOR_MODE,
     LessonLibrary,
@@ -20,6 +19,7 @@ from tutor_desktop.lesson_library import (
     prepare_lesson,
     search,
 )
+from tutor_desktop.server import SERVER_URL_ENV
 from tutor_desktop.storage.learner_workspace import LearnerWorkspace
 
 STARTER = b"PK-de-b22"
@@ -31,7 +31,7 @@ def _sha(data: bytes) -> str:
 
 
 def _publish(folder: Path, *, revision: int = 1, starter: bytes = STARTER) -> dict:
-    """Thư mục thư viện như scripts/publish_lessons.ps1 đưa lên."""
+    """Thư mục thư viện như lệnh Backend export-lessons ghi ra (cùng nội dung API /library)."""
     folder.mkdir(parents=True, exist_ok=True)
     script = json.dumps(SCRIPT).encode("utf-8")
     names = {"starter_file": f"b22-ban-{revision}.xlsx", "script_file": f"b22-ban-{revision}.json"}
@@ -137,10 +137,11 @@ def test_http_source_follows_github_redirect(tmp_path: Path) -> None:
         name = request.url.path.rsplit("/", 1)[-1]
         return httpx.Response(200, content=(folder / name).read_bytes())
 
-    library = LessonLibrary(DEFAULT_LIBRARY_URL, tmp_path / "cache", transport=httpx.MockTransport(handler))
+    source = "https://github.com/to-chuc/repo/releases/download/thu-vien-bai/"
+    library = LessonLibrary(source, tmp_path / "cache", transport=httpx.MockTransport(handler))
 
     assert library.catalog().lessons[0].code == "b22"
-    assert seen[0] == DEFAULT_LIBRARY_URL + "catalog.json"
+    assert seen[0] == source + "catalog.json"
 
 
 def test_http_error_uses_saved_catalog(tmp_path: Path) -> None:
@@ -188,5 +189,8 @@ def test_search_ignores_accents_and_case(tmp_path: Path) -> None:
 
 
 def test_library_source_can_be_overridden() -> None:
-    assert library_source({}) == DEFAULT_LIBRARY_URL
+    assert library_source({}) == "https://agent-excel.onrender.com/api/v1/library/"
+    assert (
+        library_source({SERVER_URL_ENV: "http://127.0.0.1:8000/"}) == "http://127.0.0.1:8000/api/v1/library/"
+    )
     assert library_source({LIBRARY_URL_ENV: r"\\phong-may\thu-vien"}) == r"\\phong-may\thu-vien"

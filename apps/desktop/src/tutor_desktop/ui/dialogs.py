@@ -17,8 +17,8 @@ from PyQt6.QtWidgets import (
 )
 
 from tutor_desktop.api_client.client import ApiClient, ApiError
+from tutor_desktop.server import LEGACY_DEFAULT_SERVER, server_url
 
-DEFAULT_SERVER = "http://127.0.0.1:8000"
 STATUS_NAMES = {
     "draft": "nháp",
     "pending_review": "chờ duyệt",
@@ -28,7 +28,7 @@ STATUS_NAMES = {
 }
 ORIGIN_NAMES = {"ai": "AI sinh", "teacher": "giảng viên viết", "ai_edited": "AI sinh, giảng viên sửa"}
 STAFF_ROLES = ("admin", "teacher")
-SERVER_HINT = "Do giảng viên cung cấp, ví dụ: http://192.168.1.10:8000"
+SERVER_HINT = "Để nguyên, trừ khi giảng viên đưa địa chỉ máy chủ khác"
 
 
 class LoginDialog(QDialog):
@@ -44,7 +44,8 @@ class LoginDialog(QDialog):
         self.client: ApiClient | None = None
         self.setWindowTitle("Gia sư Excel — đăng nhập")
         self.setMinimumWidth(420)
-        self.server = QLineEdit(str(settings.value("server", DEFAULT_SERVER)))
+        saved = str(settings.value("server", "") or "")
+        self.server = QLineEdit(saved if saved and saved != LEGACY_DEFAULT_SERVER else server_url())
         self.email = QLineEdit(str(settings.value("email", "")))
         self.password = QLineEdit()
         self.password.setEchoMode(QLineEdit.EchoMode.Password)
@@ -76,7 +77,7 @@ class LoginDialog(QDialog):
         (self.password if self.email.text() else self.email).setFocus()
 
     def _login(self) -> None:
-        client = ApiClient(self.server.text().strip() or DEFAULT_SERVER)
+        client = ApiClient(self.server.text().strip() or server_url())
         try:
             user = client.login(self.email.text().strip(), self.password.text())
         except ApiError as exc:

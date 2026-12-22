@@ -1174,6 +1174,63 @@ paths:
                 type: object
                 additionalProperties: { $ref: "#/components/schemas/SupportState" }
 
+  /library/catalog.json:
+    get:
+      tags: [desktop]
+      summary: Thư viện bài cho Desktop không đăng nhập (mọi bài đang phát hành)
+      description: >-
+        Công khai, không cần đăng nhập. Mỗi bài có tên, mô tả, kỹ năng, tên các bước, tên file đề và gói kịch
+        bản (kèm số bản phát hành) cùng SHA-256 để Desktop kiểm file tải về.
+      security: []
+      responses:
+        "200":
+          description: Danh sách bài
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [format, lessons]
+                properties:
+                  format: { type: integer, enum: [1] }
+                  generated_at: { type: string, format: date-time }
+                  lessons:
+                    type: array
+                    items:
+                      type: object
+                      required: [code, title, revision, starter_file, starter_sha256, script_file, script_sha256]
+                      properties:
+                        code: { type: string }
+                        title: { type: string }
+                        summary: { type: string }
+                        skills: { type: array, items: { type: string } }
+                        revision: { type: integer }
+                        steps: { type: array, items: { type: string } }
+                        starter_file: { type: string, example: b22-ham-tinh-tong-ban-1.xlsx }
+                        starter_sha256: { type: string }
+                        script_file: { type: string, example: b22-ham-tinh-tong-ban-1.json }
+                        script_sha256: { type: string }
+  /library/{file_name}:
+    get:
+      tags: [desktop]
+      summary: File đề (.xlsx) hoặc gói kịch bản (.json) của một bài trong thư viện
+      security: []
+      parameters:
+        - name: file_name
+          in: path
+          required: true
+          schema: { type: string, pattern: "^[a-z0-9][a-z0-9-]{2,63}-ban-\\d+\\.(xlsx|json)$" }
+      responses:
+        "200":
+          description: >-
+            File đề đã nhúng mã bài, hoặc {version_id, content, references} như
+            /desktop/exercises/{exercise_code}/script
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema: { type: string, format: binary }
+            application/json:
+              schema: { type: object }
+        "404": { $ref: "#/components/responses/NotFound" }
+
   /sessions/{session_id}:
     parameters: [{ $ref: "#/components/parameters/SessionId" }]
     put:

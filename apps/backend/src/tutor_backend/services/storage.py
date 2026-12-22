@@ -2,11 +2,21 @@
 
 CSDL chỉ lưu đường dẫn **tương đối** so với gốc kho, nên chuyển máy chủ hay đổi STORAGE_DIR
 không phải sửa dữ liệu.
+
+Máy chủ không có ổ đĩa lâu dài (Render gói Free) thì truyền `engine`: nội dung file được ghi vào bảng
+`stored_files`, thư mục chỉ còn là bộ đệm. Đọc một file chưa có trên ổ đĩa thì kho tải lại từ bảng.
 """
 
 import logging
 import shutil
+import uuid
+from collections.abc import Iterator
 from pathlib import Path, PurePosixPath
+
+from sqlalchemy import delete, insert, select
+from sqlalchemy.engine import Engine
+
+from tutor_backend.models import StoredFile
 
 logger = logging.getLogger(__name__)
 
@@ -16,30 +26,79 @@ class StorageError(ValueError):
 
 
 class FileStore:
-    def __init__(self, root: Path) -> None:
+    def __init__(self, root: Path, engine: Engine | None = None) -> None:
         self.root = root.resolve()
+        self.engine = engine
 
-    def path(self, relative: str) -> Path:
-        """Đường dẫn thật của một file trong kho; chặn `..` để không đọc/ghi ra ngoài kho."""
+    def _local(self, relative: str) -> Path:
         candidate = (self.root / PurePosixPath(relative)).resolve()
         if not candidate.is_relative_to(self.root):
             raise StorageError(f"Đường dẫn ra ngoài kho file: {relative!r}")
         return candidate
 
-    def save(self, relative: str, data: bytes) -> str:
-        target = self.path(relative)
-        target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_bytes(data)
+    @staticmethod
+    def _key(relative: str) -> str:
         return PurePosixPath(relative).as_posix()
+
+    def path(self, relative: str) -> Path:
+        """Đường dẫn thật của một file trong kho; chặn `..` để không đọc/ghi ra ngoài kho.
+
+        Kho lưu trong CSDL thì bảo đảm file có trên ổ đĩa trước khi trả về (đường dẫn của file sắp ghi mới
+        thì chưa có ở đâu cả, vẫn trả về để ghi rồi gọi `persist`).
+        """
+        target = self._local(relative)
+        if self.engine is not None and not target.is_file():
+            with self.engine.connect() as connection:
+                data = connection.scalar(
+                    select(StoredFile.data).where(StoredFile.path == self._key(relative))
+                )
+            if data is not None:
+                self._write_local(target, data)
+        return target
+
+    @staticmethod
+    def _write_local(target: Path, data: bytes) -> None:
+        # Ghi ra file tạm rồi đổi tên: hai request cùng tải một file không đọc phải file ghi dở
+        target.parent.mkdir(parents=True, exist_ok=True)
+        partial = target.with_name(f"{target.name}.{uuid.uuid4().hex}.part")
+        partial.write_bytes(data)
+        partial.replace(target)
+
+    def _put(self, relative: str, data: bytes) -> None:
+        if self.engine is None:
+            return
+        key = self._key(relative)
+        with self.engine.begin() as connection:
+            connection.execute(delete(StoredFile).where(StoredFile.path == key))
+            connection.execute(insert(StoredFile).values(path=key, data=data, size=len(data)))
+
+    def save(self, relative: str, data: bytes) -> str:
+        target = self._local(relative)
+        self._write_local(target, data)
+        self._put(relative, data)
+        return self._key(relative)
+
+    def persist(self, relative: str) -> None:
+        """Lưu vào CSDL một file vừa ghi thẳng ra `path(relative)` (ví dụ file đề đã phát hành)."""
+        self._put(relative, self._local(relative).read_bytes())
 
     def delete(self, relative: str | None) -> None:
         if relative:
-            self.path(relative).unlink(missing_ok=True)
+            self._local(relative).unlink(missing_ok=True)
+            if self.engine is not None:
+                with self.engine.begin() as connection:
+                    connection.execute(delete(StoredFile).where(StoredFile.path == self._key(relative)))
 
     def delete_dir(self, relative: str) -> None:
-        target = self.path(relative)
+        target = self._local(relative)
         if target.is_dir():
             shutil.rmtree(target)
+        if self.engine is not None:
+            prefix = self._key(relative).rstrip("/") + "/"
+            with self.engine.begin() as connection:
+                connection.execute(
+                    delete(StoredFile).where(StoredFile.path.startswith(prefix, autoescape=True))
+                )
 
     def discard_dir(self, relative: str) -> None:
         """Dọn thư mục khi thao tác hỏng; lỗi khi dọn chỉ ghi log, không che lỗi gốc."""
@@ -47,3 +106,9 @@ class FileStore:
             self.delete_dir(relative)
         except OSError as exc:
             logger.warning("Không dọn được %s: %s", relative, exc)
+
+    def local_files(self) -> Iterator[str]:
+        """Đường dẫn tương đối của mọi file đang có trong thư mục kho (dùng khi chuyển dữ liệu)."""
+        for path in sorted(self.root.rglob("*")):
+            if path.is_file() and not path.name.endswith(".part"):
+                yield path.relative_to(self.root).as_posix()

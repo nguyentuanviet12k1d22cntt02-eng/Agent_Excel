@@ -63,3 +63,6 @@ nckh/
 # ===== Tài liệu gốc của trung tâm (chưa chuẩn hóa) =====
 # Repo là public: tài liệu gốc của trung tâm không đưa lên. Bản chuẩn hóa nằm trong samples/ (T1.2).
 Cơ bản/
+
+# Khóa deploy (Render, Supabase): không bao giờ commit
+Thông tin deploy/

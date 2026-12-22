@@ -20,12 +20,13 @@ def test_design_spec_is_valid_openapi():
 
 
 def test_every_operation_declares_roles_except_auth():
+    """Ngoại lệ: /auth/* và thư viện bài công khai /library/* (Desktop không đăng nhập)."""
     spec = load()
     missing = [
         f"{method.upper()} {path}"
         for path, item in spec["paths"].items()
         for method, op in item.items()
-        if method in METHODS and not path.startswith("/auth/") and "x-roles" not in op
+        if method in METHODS and not path.startswith(("/auth/", "/library/")) and "x-roles" not in op
     ]
     assert missing == []
 

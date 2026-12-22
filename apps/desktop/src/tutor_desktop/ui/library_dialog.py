@@ -2,8 +2,7 @@
 
 from collections.abc import Callable
 
-from PyQt6.QtCore import Qt
-from PyQt6.QtGui import QGuiApplication
+from PyQt6.QtCore import Qt, QThread, pyqtSignal
 from PyQt6.QtWidgets import (
     QDialog,
     QFrame,
@@ -33,6 +32,30 @@ GUIDE = (
 EMPTY = "Thư viện chưa có bài nào. Khi giảng viên đưa bài lên, bấm Tải lại."
 NO_MATCH = "Không có bài nào khớp với từ đang tìm."
 OFFLINE = "Đang dùng danh sách bài đã lưu trên máy (không kết nối được Internet)."
+LOADING = (
+    "Đang tải danh sách bài… Lần mở đầu tiên trong ngày có thể mất tới 1 phút, vì máy chủ đang khởi động."
+)
+
+# Luồng tải còn chạy khi đã đóng màn hình (bấm Thoát lúc đang tải): giữ tham chiếu tới khi luồng xong
+_unfinished: set[QThread] = set()
+
+
+class _CatalogLoader(QThread):
+    """Tải danh sách bài ngoài luồng giao diện: máy chủ đang ngủ thì cửa sổ vẫn hiện và không bị treo."""
+
+    loaded = pyqtSignal(object)  # LessonCatalog hoặc LibraryError
+
+    def __init__(self, load: Callable[[], LessonCatalog]) -> None:
+        super().__init__()
+        self._load = load
+
+    def run(self) -> None:
+        try:
+            result: LessonCatalog | LibraryError = self._load()
+        except LibraryError as exc:
+            result = exc
+        self.loaded.emit(result)
+
 
 # Cùng nhãn với Web (apps/web/src/features/script-editor/wholeExercise.ts)
 SKILL_LABELS = {
@@ -132,9 +155,17 @@ class LibraryDialog(QDialog):
     """Chọn bài. Đóng bằng nút của một thẻ thì `chosen` là bài đó và `fresh` cho biết có làm lại từ đầu không;
     bấm Đăng nhập thì `login_requested`."""
 
-    def __init__(self, load: Callable[[], LessonCatalog], in_progress: Callable[[str], bool]) -> None:
+    def __init__(
+        self,
+        load: Callable[[], LessonCatalog],
+        in_progress: Callable[[str], bool],
+        *,
+        background: bool = True,
+    ) -> None:
         super().__init__()
-        self._load, self._in_progress = load, in_progress
+        self._load, self._in_progress, self._background = load, in_progress, background
+        self._loader: _CatalogLoader | None = None
+        self._notice, self._notice_is_error = "", False
         self._lessons: tuple[Lesson, ...] = ()
         self.chosen: Lesson | None = None
         self.fresh = False
@@ -175,7 +206,7 @@ class LibraryDialog(QDialog):
         self.reload()
 
     def _footer(self) -> QHBoxLayout:
-        reload_button = QPushButton("Tải lại")
+        self.reload_button = reload_button = QPushButton("Tải lại")
         reload_button.clicked.connect(self.reload)
         login_button = QPushButton("Đăng nhập")
         login_button.setToolTip("Dành cho giảng viên và học viên lớp thực nghiệm (cần địa chỉ máy chủ)")
@@ -192,18 +223,40 @@ class LibraryDialog(QDialog):
         return footer
 
     def reload(self) -> None:
-        self._show_message("Đang tải danh sách bài…")
-        QGuiApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
-        try:
-            catalog = self._load()
-        except LibraryError as exc:
-            self._lessons, notice, error = (), str(exc), True
+        """Tải lại danh sách: ở luồng riêng (`background`), hoặc ngay (test)."""
+        if self._loader is not None:
+            return
+        if not self._background:
+            try:
+                result: LessonCatalog | LibraryError = self._load()
+            except LibraryError as exc:
+                result = exc
+            self._apply(result)
+            return
+        self._show_message(LOADING)
+        self.reload_button.setEnabled(False)
+        self._loader = _CatalogLoader(self._load)
+        self._loader.loaded.connect(self._apply)
+        _unfinished.add(self._loader)
+        self._loader.finished.connect(lambda loader=self._loader: _unfinished.discard(loader))
+        self._loader.start()
+
+    def _apply(self, result: object) -> None:
+        self._loader = None
+        self.reload_button.setEnabled(True)
+        if isinstance(result, LessonCatalog):
+            self._lessons = result.lessons
+            self._notice, self._notice_is_error = (OFFLINE if result.offline else ""), False
         else:
-            self._lessons, notice, error = catalog.lessons, OFFLINE if catalog.offline else "", False
-        finally:
-            QGuiApplication.restoreOverrideCursor()
-        self._notice, self._notice_is_error = notice, error
+            self._lessons = ()
+            self._notice, self._notice_is_error = str(result), True
         self._fill()
+
+    def done(self, result: int) -> None:
+        if self._loader is not None:
+            self._loader.loaded.disconnect(self._apply)  # đóng rồi thì bỏ kết quả tải
+            self._loader = None
+        super().done(result)
 
     def _fill(self) -> None:
         for card in self.cards:

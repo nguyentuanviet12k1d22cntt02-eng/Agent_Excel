@@ -2537,6 +2537,104 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/library/catalog.json": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Thư viện bài cho Desktop không đăng nhập (mọi bài đang phát hành)
+         * @description Công khai, không cần đăng nhập. Mỗi bài có tên, mô tả, kỹ năng, tên các bước, tên file đề và gói kịch bản (kèm số bản phát hành) cùng SHA-256 để Desktop kiểm file tải về.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Danh sách bài */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {integer} */
+                            format: 1;
+                            /** Format: date-time */
+                            generated_at?: string;
+                            lessons: {
+                                code: string;
+                                title: string;
+                                summary?: string;
+                                skills?: string[];
+                                revision: number;
+                                steps?: string[];
+                                /** @example b22-ham-tinh-tong-ban-1.xlsx */
+                                starter_file: string;
+                                starter_sha256: string;
+                                /** @example b22-ham-tinh-tong-ban-1.json */
+                                script_file: string;
+                                script_sha256: string;
+                            }[];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/library/{file_name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** File đề (.xlsx) hoặc gói kịch bản (.json) của một bài trong thư viện */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    file_name: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description File đề đã nhúng mã bài, hoặc {version_id, content, references} như /desktop/exercises/{exercise_code}/script */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": string;
+                        "application/json": Record<string, never>;
+                    };
+                };
+                404: components["responses"]["NotFound"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/sessions/{session_id}": {
         parameters: {
             query?: never;

@@ -43,6 +43,7 @@ def publish(db: Session, store: FileStore, version: ScriptVersion) -> ScriptVers
         store.path(relative),
         {EXERCISE_ID_PROPERTY: exercise.code, REVISION_PROPERTY: str(version.revision)},
     )
+    store.persist(relative)
     previous = published_version(db, exercise.id)
     if previous is not None:
         previous.status = ScriptStatus.ARCHIVED

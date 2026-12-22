@@ -26,6 +26,9 @@ class Settings(BaseSettings):
     database_url: str = ""
     storage_dir: Path = DEFAULT_STORAGE_DIR
     database_echo: bool = False
+    # Lưu nội dung file tải lên trong CSDL (bảng stored_files), thư mục STORAGE_DIR chỉ làm bộ đệm. Để trống:
+    # bật khi dùng PostgreSQL (máy chủ thuê như Render gói Free không có ổ đĩa lâu dài), tắt với SQLite.
+    files_in_database: bool | None = None
     max_upload_mb: int = 20  # mỗi file tải lên
 
     # ----- Xác thực (kien-truc.md mục 2: access 60 phút, refresh 14 ngày) -----
@@ -56,6 +59,15 @@ class Settings(BaseSettings):
     def _blank_secret_is_none(cls, value: object) -> object:
         return None if value in ("", None) else value
 
+    @field_validator("database_url", mode="after")
+    @classmethod
+    def _postgres_uses_psycopg(cls, value: str) -> str:
+        # Supabase, Render đưa chuỗi postgresql://... ; SQLAlchemy cần ghi rõ driver psycopg 3 đã cài
+        for prefix in ("postgresql://", "postgres://"):
+            if value.startswith(prefix):
+                return "postgresql+psycopg://" + value.removeprefix(prefix)
+        return value
+
     @field_validator("storage_dir", mode="before")
     @classmethod
     def _blank_storage_dir_is_default(cls, value: object) -> object:
@@ -84,6 +96,10 @@ class Settings(BaseSettings):
     @property
     def is_sqlite(self) -> bool:
         return self.database_url.startswith("sqlite")
+
+    @property
+    def store_files_in_database(self) -> bool:
+        return self.files_in_database if self.files_in_database is not None else not self.is_sqlite
 
 
 @lru_cache
