@@ -16,6 +16,7 @@ from excel_core.authoring.schema import authoring_schema_issues
 from excel_core.dialog_catalog import dialog_catalog, dialog_instruction
 from excel_core.function_catalog import function_catalog
 from excel_core.script import validate_script
+from excel_core.script.schema import schema_issues
 
 type Json = dict[str, Any]
 
@@ -85,6 +86,8 @@ def compile_authoring(doc: Any, exercise_code: str, revision: int = 1) -> Compil
             for issue in found:
                 path = compiler.translate(issue.path)
                 compiler.error(code, path, issue.message)
+    else:
+        compiler.check_errors(script)
     issues = tuple(compiler.issues)
     ok = not any(issue.level == Level.ERROR for issue in issues)
     return CompileResult(script if ok else None, issues, dict(compiler.sources))
@@ -224,6 +227,16 @@ class _Compiler:
     def translate(self, v1_path: str) -> str:
         """Pointer của lỗi trong kịch bản v1 → pointer trong tài liệu soạn (khớp tiền tố dài nhất)."""
         return translate(self.sources, v1_path)
+
+    def check_errors(self, script: Json) -> None:
+        """Lỗi của từng điều kiện khi tài liệu còn lỗi khác: báo đủ một lần, không đợi sửa xong mới thấy."""
+        known = {issue.path for issue in self.issues if issue.level == Level.ERROR}
+        for issue in schema_issues(script, allow_incomplete=False):
+            if not re.match(r"^/steps/\d+/checks/\d+", issue.path):
+                continue
+            path = self.translate(issue.path)
+            if not any(path == other or path.startswith(f"{other}/") for other in known):
+                self.error(Code.SCRIPT_SCHEMA, path, issue.message)
 
     # ------------------------------------------------------------------ cả bài
 

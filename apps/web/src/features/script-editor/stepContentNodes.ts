@@ -276,7 +276,7 @@ export const NODE_KIND_META: Record<StepNodeKind, { label: string; shortDesc: st
   dialog: {
     label: "Trong hộp thoại",
     shortDesc:
-      "Dẫn học viên làm trong hộp thoại Excel (Format Cells, Sort, Page Setup, Insert Chart): mở tab, chọn mục, đánh dấu, bấm OK.",
+      "Dẫn học viên làm trong hộp thoại Excel (Format Cells, Sort, Page Setup, Insert Function, trang in…): mở tab, chọn mục, đánh dấu, bấm OK.",
   },
   operation: {
     label: "Thao tác cấu trúc",

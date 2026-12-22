@@ -85,6 +85,17 @@ def test_unfinished_draft_reports_every_missing_field_at_its_block():
     }
 
 
+def test_invalid_criteria_are_reported_together_with_other_errors():
+    """Bước trước còn khối thiếu, bước sau có điều kiện chưa điền: báo cả hai trong một lần."""
+    doc = json.loads((V1 / "examples" / "hai-trang-tinh.json").read_text(encoding="utf-8"))
+    steps = doc["groups"][0]["steps"]
+    steps[0]["blocks"].append({"id": "bzzzzz1", "kind": "ribbon", "control": ""})
+    steps[-1]["blocks"].append({"id": "bzzzzz2", "kind": "verify", "criteria": [{"type": "sorted"}]})
+    errors = compile_authoring(doc, "bai-thu").errors
+    assert {"bzzzzz1", "bzzzzz2"} <= {issue.block_id for issue in errors}
+    assert len({(issue.path, issue.message) for issue in errors}) == len(errors)
+
+
 def test_issue_serialises_for_the_api():
     doc = json.loads((V1 / "examples" / "dang-soan.json").read_text(encoding="utf-8"))
     issue = next(i for i in compile_authoring(doc, "bai-thu").errors if i.block_id == "bk3m9qb")
