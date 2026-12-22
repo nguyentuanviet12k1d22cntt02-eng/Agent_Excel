@@ -16,6 +16,7 @@ Chỗ khác hợp lệ giữa hai bộ đọc (so theo ý nghĩa, như điều k
 import os
 import random
 from collections.abc import Iterator
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
@@ -261,3 +262,30 @@ def test_frozen_panes_match_the_file_and_only_the_open_sheet_is_read(
     finally:
         workbook.Close(SaveChanges=False)
     assert read_workbook(tmp_path / "co-dinh.xlsx").sheets[name].frozen == expected
+
+
+def test_filter_by_date_group_is_read_without_criteria(excel: Any, tmp_path: Path):
+    """Excel báo lỗi khi đọc Criteria1 của cột lọc theo nhóm ngày: vẫn phải biết cột nào đang lọc."""
+    from openpyxl import Workbook  # noqa: PLC0415
+    from openpyxl.worksheet.filters import DateGroupItem, FilterColumn, Filters  # noqa: PLC0415
+
+    from excel_core.readers.com_reader import read_workbook_com  # noqa: PLC0415
+
+    book = Workbook()
+    sheet = book.active
+    sheet.title = "S"
+    sheet.append(["Mã", "Ngày bán"])
+    for day in range(1, 6):
+        sheet.append([f"H{day}", datetime(2025, 3, day)])
+    sheet.auto_filter.ref = "A1:B6"
+    group = DateGroupItem(year=2025, month=3, day=1, dateTimeGrouping="day")
+    sheet.auto_filter.filterColumn.append(FilterColumn(colId=1, filters=Filters(dateGroupItem=[group])))
+    path = tmp_path / "loc-ngay.xlsx"
+    book.save(path)
+    workbook = excel.Workbooks.Open(str(path), ReadOnly=True)
+    try:
+        request = full_request(path)
+        info = read_workbook_com(workbook, request).sheets["S"].autofilter
+    finally:
+        workbook.Close(SaveChanges=False)
+    assert info is not None and info.columns == {"Ngày bán": ()}

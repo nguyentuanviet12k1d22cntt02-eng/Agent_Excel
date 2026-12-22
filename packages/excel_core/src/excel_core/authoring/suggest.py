@@ -52,6 +52,7 @@ from excel_core.authoring.suggest_wording import (
 )
 from excel_core.checks import CheckContext, run_check
 from excel_core.checks.formula_uses_function import AGGREGATE_FUNCTIONS
+from excel_core.checks.table import normalize_header
 from excel_core.diff import LAYOUT_KINDS, Change, ChangeKind, WorkbookDiff, diff_workbooks
 from excel_core.diff.workbook_diff import read_pair
 from excel_core.formula_steps import formula_arguments
@@ -107,6 +108,7 @@ CATEGORY_NAMES = {
     "fraction": "Fraction",
     "general": "General",
 }
+MAX_FILTER_VALUES = 5  # nhiều giá trị hơn thì lời yêu cầu chỉ nêu cột cần lọc
 MAX_LABEL = 40
 MAX_CRITERIA = 40  # như `criteria.maxItems` của khối Kiểm chứng
 MAX_GLOBAL_CHECKS = 20  # như `global_checks.maxItems` của lược đồ
@@ -664,7 +666,7 @@ def _build(
     changes = [change for change, _ in items]
     checks = [check for _, found in items for check in found]
     if task == Task.FILTER:
-        return [one(changes, _filter_step(ids, sheet, checks))]
+        return [one(changes, _filter_step(ids, sheet, checks, solution))]
     if task == Task.CHART:
         return [one([change], _chart_step(ids, sheet, found, solution)) for change, found in items]
     if task == Task.PAGE:
@@ -1674,14 +1676,34 @@ def _structure_step(ids: _Ids, sheet: str | None, item: StructureStep) -> Json:
     return step
 
 
-def _filter_step(ids: _Ids, sheet: str | None, checks: list[Json]) -> Json:
+def _visible_values(check: Json, sheet: SheetSnapshot | None) -> list[str]:
+    """Các giá trị còn hiện ở cột đang lọc, dùng khi không đọc được tiêu chí lọc (lọc theo nhóm ngày)."""
+    if sheet is None:
+        return []
+    table = parse_range(check["range"])
+    header = normalize_header(check["column"])
+    for col in range(table.min_col, table.max_col + 1):
+        if normalize_header(sheet.cell(cell_address(col, table.min_row)).value) != header:
+            continue
+        rows = (r for r in range(table.min_row + 1, table.max_row + 1) if not sheet.is_row_hidden(r))
+        values = [sheet.cell(cell_address(col, row)).value for row in rows]
+        shown = [
+            v.strftime("%d/%m/%Y") if isinstance(v, datetime) else str(v) for v in values if v is not None
+        ]
+        return list(dict.fromkeys(shown))
+    return []
+
+
+def _filter_step(ids: _Ids, sheet: str | None, checks: list[Json], solution: WorkbookSnapshot) -> Json:
     filters = [check for check in checks if check["type"] == "autofilter"]
     area = filters[0]["range"] if filters else "A1"
-    conditions = [
-        f"{check['column']} = {', '.join(map(str, check['criteria']))}"
-        for check in filters
-        if "column" in check
-    ]
+    conditions = []
+    for check in filters:
+        if "column" not in check:
+            continue
+        values = check.get("criteria") or _visible_values(check, solution.sheets.get(sheet or ""))
+        few = 0 < len(values) <= MAX_FILTER_VALUES
+        conditions.append(f"{check['column']} = {', '.join(map(str, values))}" if few else check["column"])
     text = "Bật lọc cho bảng" + (f" rồi chỉ hiện {'; '.join(conditions)}." if conditions else ".")
     return _step(ids, Task.FILTER, "Lọc dữ liệu", text, [_range_block(ids, sheet, area)], checks)
 

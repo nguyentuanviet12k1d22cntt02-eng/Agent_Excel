@@ -25,7 +25,9 @@ def _candidates(change: Change, starter: WorkbookSnapshot, solution: WorkbookSna
         data = sheet.autofilter
         base = {"type": "autofilter", "range": data.range}
         return [
-            {**base, "column": name, "criteria": list(values)} for name, values in data.columns.items()
+            # Không đọc được tiêu chí (lọc theo nhóm ngày): chỉ kiểm đúng cột, dòng bị ẩn kiểm phần còn lại
+            {**base, "column": name, **({"criteria": list(values)} if values else {})}
+            for name, values in data.columns.items()
         ] or [base]
     if kind == ChangeKind.PAGE_SETUP and sheet.page_setup:
         data = sheet.page_setup

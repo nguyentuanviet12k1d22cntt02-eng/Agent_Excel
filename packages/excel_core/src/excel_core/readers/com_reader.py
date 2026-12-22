@@ -397,7 +397,8 @@ def _read_autofilter(ws: Com) -> AutoFilterInfo | None:
         header = ws.Cells(box.min_row, col).Value
         title = str(header).strip() if header not in (None, "") else cell_address(col, box.min_row)
         criteria: list[str] = []
-        for raw in (item.Criteria1, _optional(lambda f=item: f.Criteria2)):
+        # Lọc theo nhóm ngày (đánh dấu năm/tháng/ngày trong menu lọc): Excel báo lỗi khi đọc Criteria1
+        for raw in (_optional(lambda f=item: f.Criteria1), _optional(lambda f=item: f.Criteria2)):
             if raw is None:
                 continue
             criteria += [_criterion(v) for v in raw] if isinstance(raw, tuple) else [_criterion(raw)]

@@ -704,3 +704,26 @@ def test_panes_frozen_while_scrolled_count_from_the_top_visible_row(tmp_path: Pa
     path = _frozen_book(tmp_path / "cuon.xlsx", "A4", top_left="A3")
     (sheet,) = read_workbook(path).sheets.values()
     assert sheet.frozen == FrozenPanes(5, 0)
+
+
+def test_filter_by_date_group_names_the_visible_date(tmp_path: Path):
+    """Lọc theo nhóm ngày không đọc được tiêu chí: lời nêu ngày còn hiện, điều kiện không đòi tiêu chí."""
+    from datetime import datetime
+
+    from openpyxl.worksheet.filters import DateGroupItem, FilterColumn, Filters
+
+    rows: list[list[object]] = [["Mã", "Ngày bán"], *[[f"H{d}", datetime(2025, 3, d)] for d in range(1, 6)]]
+    starter = _save(tmp_path / "de.xlsx", rows)
+    book = load_workbook(starter)
+    sheet = book["Du_lieu"]
+    sheet.auto_filter.ref = "A1:B6"
+    day = DateGroupItem(year=2025, month=3, day=1, dateTimeGrouping="day")
+    sheet.auto_filter.filterColumn.append(FilterColumn(colId=1, filters=Filters(dateGroupItem=[day])))
+    for row in range(3, 7):
+        sheet.row_dimensions[row].hidden = True
+    book.save(tmp_path / "dap-an.xlsx")
+    (item,) = suggest_steps_from_files(starter, tmp_path / "dap-an.xlsx").steps
+    assert item.step["blocks"][0]["text"] == "Bật lọc cho bảng rồi chỉ hiện Ngày bán = 01/03/2025."
+    checks = [c for b in item.step["blocks"] if b["kind"] == "verify" for c in b["criteria"]]
+    (check,) = [c for c in checks if c["type"] == "autofilter"]
+    assert check["column"] == "Ngày bán" and "criteria" not in check
