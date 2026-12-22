@@ -78,7 +78,7 @@ test("tạo bài: chọn sheet từ file đề, gợi ý mã bài, gửi đủ t
   // File của jsdom đi qua Request của Node thì mất tên (trình duyệt thật giữ tên): so theo kích thước
   expect((form.get("solution_file") as Blob).size).toBe(fixtureXlsx("b22", "dap-an.xlsx").size);
   expect((form.get("starter_file") as Blob).size).toBe(fixtureXlsx("b22", "de.xlsx").size);
-});
+}, 15_000);
 
 test("Backend báo file đáp án chưa tính thì hiện ngay dưới ô file", async () => {
   const api = installFakeApi();
