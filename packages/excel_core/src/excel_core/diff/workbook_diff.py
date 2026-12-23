@@ -249,12 +249,16 @@ def _cell_diff(
     buckets: dict[tuple[ChangeKind, str], dict[tuple[int, int], tuple[str, str]]] = {}
     hidden = _merged_followers(after)
     inner = _merged_inner_sides(after)
+    outline = _table_outline(_created_tables(before, after, layout))
     for col, row in _compared_addresses(before, after):
         address = cell_address(col, row)
         source = layout.starter_cell(before, col, row)
         target = after.cell(address)
         if (col, row) in inner:  # cạnh bên trong vùng gộp: Excel không vẽ, không so
             source, target = _without_sides(source, inner[col, row]), _without_sides(target, inner[col, row])
+        if (col, row) in outline and target.border is not None:
+            lost = {side for side in outline[col, row] if getattr(target.border, side) is None}
+            source = _without_sides(source, frozenset(lost))
         for kind, old, new, key in _cell_field_changes(source, target):
             if kind == ChangeKind.NUMBER_FORMAT and _is_auto_format(source, after, address):
                 continue
@@ -304,6 +308,24 @@ def _merged_inner_sides(sheet: SheetSnapshot) -> dict[tuple[int, int], frozenset
                 }
                 if inside:
                     sides[col, row] = frozenset(inside)
+    return sides
+
+
+def _table_outline(tables: list[CellRange]) -> dict[tuple[int, int], frozenset[str]]:
+    """Ô ở mép Table vừa tạo → các cạnh thuộc khung ngoài. Tạo Table thì Excel tự bỏ viền khung ngoài, mất
+    cạnh đó không phải việc của học viên."""
+    sides: dict[tuple[int, int], frozenset[str]] = {}
+    for area in tables:
+        for row in area.rows():
+            for col in area.cols():
+                edges = (
+                    ("top", row == area.min_row),
+                    ("bottom", row == area.max_row),
+                    ("left", col == area.min_col),
+                    ("right", col == area.max_col),
+                )
+                if outer := frozenset(side for side, edge in edges if edge):
+                    sides[col, row] = outer
     return sides
 
 
@@ -420,36 +442,46 @@ def table_text(table: TableInfo) -> str:
     return ", ".join(parts)
 
 
-def _table_diff(
-    name: str, before: SheetSnapshot, after: SheetSnapshot, layout: SheetLayout
-) -> tuple[list[Change], bool]:
-    """Table thêm, bỏ, đổi (ghép theo vùng, không thì theo tên); và bộ lọc của trang có phải chỉ là
-    nút lọc Excel tự bật khi tạo Table không."""
+def _table_pairs(
+    before: SheetSnapshot, after: SheetSnapshot, layout: SheetLayout
+) -> tuple[list[tuple[TableInfo | None, TableInfo]], list[TableInfo]]:
+    """(Table của đề hoặc None, Table của đáp án) ghép theo tên, không thì theo vùng; và Table đã bị bỏ."""
     if PropertyGroup.TABLES not in before.sheet_groups or PropertyGroup.TABLES not in after.sheet_groups:
-        return [], False
+        return [], []
     old = [replace(table, range=_moved_table(table.range, layout)) for table in before.tables]
-    changes, created = [], []
+    pairs: list[tuple[TableInfo | None, TableInfo]] = []
     for table in after.tables:
         area = parse_range(table.range)
         match = next((t for t in old if t.name.casefold() == table.name.casefold()), None) or next(
             (t for t in old if parse_range(t.range).intersects(area)), None
         )
-        if match is None:
-            created.append(area)
-            changes.append(Change(name, ChangeKind.TABLE, table.range, "", table_text(table)))
-            continue
-        old.remove(match)
-        if match != table:
-            changes.append(Change(name, ChangeKind.TABLE, table.range, table_text(match), table_text(table)))
-    changes = [Change(name, ChangeKind.TABLE, t.range, table_text(t), "") for t in old] + changes
+        if match is not None:
+            old.remove(match)
+        pairs.append((match, table))
+    return pairs, old
+
+
+def _created_tables(before: SheetSnapshot, after: SheetSnapshot, layout: SheetLayout) -> list[CellRange]:
+    return [parse_range(table.range) for old, table in _table_pairs(before, after, layout)[0] if old is None]
+
+
+def _table_diff(name: str, before: SheetSnapshot, after: SheetSnapshot, layout: SheetLayout) -> list[Change]:
+    pairs, removed = _table_pairs(before, after, layout)
+    gone = [Change(name, ChangeKind.TABLE, table.range, table_text(table), "") for table in removed]
+    return gone + [
+        Change(name, ChangeKind.TABLE, new.range, table_text(old) if old else "", table_text(new))
+        for old, new in pairs
+        if old != new
+    ]
+
+
+def _table_filter_only(before: SheetSnapshot, after: SheetSnapshot, layout: SheetLayout) -> bool:
+    """Bộ lọc mới của trang chỉ là nút lọc Excel tự bật khi tạo Table, chưa lọc gì."""
     found = after.autofilter
-    automatic = (
-        before.autofilter is None
-        and found is not None
-        and not found.columns
-        and any(area.contains(parse_range(found.range)) for area in created)
-    )
-    return changes, automatic
+    if before.autofilter is not None or found is None or found.columns:
+        return False
+    area = parse_range(found.range)
+    return any(table.contains(area) for table in _created_tables(before, after, layout))
 
 
 def _moved_table(text: str, layout: SheetLayout) -> str:
@@ -463,7 +495,7 @@ def _moved_table(text: str, layout: SheetLayout) -> str:
 def _sheet_object_diff(
     name: str, before: SheetSnapshot, after: SheetSnapshot, layout: SheetLayout
 ) -> list[Change]:
-    changes, automatic_filter = _table_diff(name, before, after, layout)
+    changes = _table_diff(name, before, after, layout)
     compared = (
         (ChangeKind.AUTOFILTER, PropertyGroup.FILTER, before.autofilter, after.autofilter),
         (ChangeKind.PAGE_SETUP, PropertyGroup.PAGE_SETUP, before.page_setup, after.page_setup),
@@ -473,7 +505,7 @@ def _sheet_object_diff(
     for kind, group, old_object, new_object in compared:
         if group not in before.sheet_groups or group not in after.sheet_groups:
             continue
-        if kind == ChangeKind.AUTOFILTER and automatic_filter:
+        if kind == ChangeKind.AUTOFILTER and _table_filter_only(before, after, layout):
             continue
         for old, new in object_changes(old_object, new_object):
             changes.append(Change(name, kind, None, old, new))

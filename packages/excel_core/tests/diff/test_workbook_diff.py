@@ -1,3 +1,4 @@
+from dataclasses import replace
 from datetime import datetime
 from pathlib import Path
 
@@ -15,6 +16,7 @@ from excel_core.snapshot import (
     PropertyGroup,
     RangeRead,
     SheetSnapshot,
+    TableInfo,
     WorkbookSnapshot,
     parse_number_format,
 )
@@ -257,3 +259,27 @@ def test_sheets_differing_only_in_letter_case_are_paired():
     after = sheet({"H10": CellSnapshot(value=2.0, value_kind="number")})
     found = kinds_and_ranges(diff_workbooks(workbook(before), workbook(after, names=(S.lower(),))))
     assert found == {(ChangeKind.VALUE, "H10")}
+
+
+def test_outline_lost_when_excel_makes_a_table_is_not_a_change():
+    """Excel tự bỏ viền khung ngoài khi tạo Table; viền khác ở mép bảng vẫn là thay đổi."""
+    full = CellSnapshot(value=1.0, value_kind="number", border=BorderInfo("thin", "thin", "thin", "thin"))
+
+    def cell(**sides) -> CellSnapshot:
+        return replace(full, border=replace(full.border, **sides))
+
+    before = sheet({a: full for a in ("B2", "C2", "B3", "C3")})
+    corners = {
+        "B2": cell(top=None, left=None),
+        "C2": cell(top=None, right=None),
+        "B3": cell(bottom=None, left=None),
+        "C3": cell(bottom=None, right=None),
+    }
+    table = TableInfo("Bang", "B2:C3")
+    made = diff_workbooks(workbook(before), workbook(sheet(corners, tables=(table,))))
+    assert kinds_and_ranges(made) == {(ChangeKind.TABLE, "B2:C3")}
+    plain = diff_workbooks(workbook(before), workbook(sheet(corners)))
+    assert ChangeKind.BORDER in {c.kind for c in plain}
+    inside = {**corners, "B2": cell(top=None, left=None, right=None)}
+    found = kinds_and_ranges(diff_workbooks(workbook(before), workbook(sheet(inside, tables=(table,)))))
+    assert (ChangeKind.BORDER, "B2") in found
