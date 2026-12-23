@@ -31,6 +31,7 @@ export const CHANGE_LABELS: Record<string, string> = {
   freeze_panes: "Cố định khung",
   defined_name: "Tên vùng",
   excel_table: "Excel Table",
+  pivot_table: "PivotTable",
   sheet_added: "Thêm trang tính",
   sheet_removed: "Xóa trang tính",
   col_inserted: "Chèn cột",
@@ -53,6 +54,7 @@ export const TASK_LABELS: Record<SuggestionTask, string> = {
   page: "Trang in",
   freeze: "Cố định khung",
   table: "Excel Table",
+  pivot: "PivotTable",
   name: "Tên vùng",
 };
 

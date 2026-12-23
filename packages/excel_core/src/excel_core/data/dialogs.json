@@ -3,7 +3,7 @@
   "verified": [
     {"version": "16.0", "build": "20326", "language": "en-US", "date": "2026-12-01", "dialogs": ["FormatCells", "Sort", "PageSetup", "InsertChart"]},
     {"version": "16.0", "build": "20326", "language": "en-US", "date": "2026-12-22", "dialogs": ["RowHeight", "ColumnWidth", "CustomFilter", "InsertFunction", "Print"]},
-    {"version": "16.0", "build": "20326", "language": "en-US", "date": "2026-12-23", "dialogs": ["CreateTable"]}
+    {"version": "16.0", "build": "20326", "language": "en-US", "date": "2026-12-23", "dialogs": ["CreateTable", "CreatePivotTable"]}
   ],
   "dialogs": [
     {
@@ -268,6 +268,22 @@
       "controls": [
         {"id": "range", "type": "EditControl", "label": "Ô vùng dữ liệu", "uia_names": ["Where is the data for your table?"]},
         {"id": "has_headers", "type": "CheckBoxControl", "label": "Ô My table has headers (bảng có dòng tiêu đề)", "uia_names": ["My table has headers"]},
+        {"id": "ok", "type": "ButtonControl", "label": "Nút OK", "uia_names": ["OK"]},
+        {"id": "cancel", "type": "ButtonControl", "label": "Nút Hủy (Cancel)", "uia_names": ["Cancel"]}
+      ]
+    },
+    {
+      "id": "CreatePivotTable",
+      "label": "Tạo PivotTable",
+      "class_name": "NUIDialog",
+      "uia_names": ["PivotTable from table or range"],
+      "openers": [{"control": "InsertPivotTableDropdown", "tab": "TabInsert"}],
+      "tabs": [],
+      "controls": [
+        {"id": "range", "type": "EditControl", "label": "Ô Table/Range (vùng dữ liệu nguồn)", "uia_names": ["Table/Range"]},
+        {"id": "new_sheet", "type": "RadioButtonControl", "label": "New Worksheet (đặt ở trang tính mới)", "uia_names": ["New Worksheet"]},
+        {"id": "existing_sheet", "type": "RadioButtonControl", "label": "Existing Worksheet (đặt ở trang đang có)", "uia_names": ["Existing Worksheet"]},
+        {"id": "location", "type": "EditControl", "label": "Ô Location (ô đặt PivotTable)", "uia_names": ["Location"]},
         {"id": "ok", "type": "ButtonControl", "label": "Nút OK", "uia_names": ["OK"]},
         {"id": "cancel", "type": "ButtonControl", "label": "Nút Hủy (Cancel)", "uia_names": ["Cancel"]}
       ]

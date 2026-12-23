@@ -34,7 +34,15 @@ from excel_core.address import (
 )
 from excel_core.formula import FormulaError, normalize_formula, to_r1c1
 from excel_core.names import is_user_name, normalize_refers_to
-from excel_core.readers.openpyxl_objects import CM_PER_INCH, PAPER_SIZES, sort_tables
+from excel_core.pivot import COM_FUNCTIONS, olap_field, olap_measure, r1c1_source, range_source
+from excel_core.readers.openpyxl_objects import (
+    CM_PER_INCH,
+    PAPER_SIZES,
+    pivot_layout,
+    pivot_subtotals,
+    sort_tables,
+    without_totals,
+)
 from excel_core.readers.openpyxl_reader import DEFAULT_FONT_COLOR, EXERCISE_ID_PROPERTY
 from excel_core.snapshot import (
     CELL_GROUPS,
@@ -51,6 +59,8 @@ from excel_core.snapshot import (
     FontInfo,
     FrozenPanes,
     PageSetupInfo,
+    PivotInfo,
+    PivotValue,
     PropertyGroup,
     RangeRead,
     RangeRequest,
@@ -71,6 +81,7 @@ type Com = Any  # đối tượng COM gọi trễ (late binding) của pywin32
 LCID_EN_US = 1033
 POINTS_PER_INCH = 72
 XL_NONE = -4142
+XL_OUTLINE, XL_AT_TOP = 1, 1  # XlLayoutFormType, XlSubtototalLocationType
 XL_EDGES = {"left": 7, "top": 8, "bottom": 9, "right": 10}
 XL_CONTINUOUS, XL_DOUBLE, XL_DASH, XL_DOT, XL_DASH_DOT, XL_DASH_DOT_DOT, XL_SLANT_DASH_DOT = (
     1,
@@ -422,8 +433,8 @@ def _list_objects(ws: Com) -> list[Com]:
     return [ws.ListObjects(index) for index in range(1, ws.ListObjects.Count + 1)]
 
 
-def _table_style(table: Com) -> str | None:
-    style = table.TableStyle  # không kiểu: chuỗi rỗng hoặc "\0"
+def _style_name(style: Any) -> str | None:
+    """Kiểu bảng COM trả về dạng tên hoặc đối tượng; không kiểu: chuỗi rỗng hoặc "\0"."""
     name = style if isinstance(style, str) else getattr(style, "Name", None)
     return str(name or "").strip("\0 ") or None
 
@@ -434,10 +445,81 @@ def _read_tables(ws: Com) -> tuple[TableInfo, ...]:
             name=str(table.Name),
             range=str(parse_range(_address(table.Range))),
             totals_row=bool(table.ShowTotals),
-            style=_table_style(table),
+            style=_style_name(table.TableStyle),
         )
         for table in _list_objects(ws)
     )
+
+
+def _read_pivots(ws: Com) -> tuple[PivotInfo, ...]:
+    tables = ws.PivotTables()
+    return sort_tables(_read_pivot(ws, tables.Item(index)) for index in range(1, tables.Count + 1))
+
+
+def _read_pivot(ws: Com, table: Com) -> PivotInfo:
+    """PivotTable dựng từ Data Model (OLAP): chỉ đọc tên trường và cách trình bày. Đọc `Function`,
+    `SourceName` hay `SourceData` của bảng loại này có thể làm Excel tự tắt."""
+    olap = bool(table.PivotCache().OLAP)
+
+    def fields(name: str) -> list[Com]:
+        found = getattr(table, name)
+        return [found.Item(index) for index in range(1, found.Count + 1)]
+
+    def axis(items: list[Com]) -> tuple[str, ...]:
+        # Trường ảo "Values" (nhiều số liệu) không có tên nguồn; ở Data Model tên không nằm trong [ ]
+        if olap:
+            return tuple(olap_field(str(x.Name)) for x in items if str(x.Name).startswith("["))
+        sources = (_optional(lambda item=item: item.SourceName) for item in items)
+        return tuple(source for source in sources if isinstance(source, str))
+
+    values = []
+    for item in fields("DataFields"):
+        if olap:
+            name, function = olap_measure(str(item.Name))
+        else:
+            name, function = str(item.SourceName), COM_FUNCTIONS.get(int(item.Function), "")
+        values.append(PivotValue(name, function, str(item.Caption).strip()))
+    row_fields = fields("RowFields")
+    rows = axis(row_fields)
+    real = row_fields if len(rows) == len(row_fields) else [x for x in row_fields if axis([x])]
+    return PivotInfo(
+        name=str(table.Name),
+        range=str(parse_range(_address(table.TableRange1))),
+        source=None if olap else _pivot_source(ws, str(_optional(lambda: table.SourceData) or "")),
+        rows=rows,
+        columns=axis(fields("ColumnFields")),
+        filters=axis(fields("PageFields")),
+        values=tuple(values),
+        layout=pivot_layout(outline=real[0].LayoutForm == XL_OUTLINE, compact=bool(real[0].LayoutCompactRow))
+        if real
+        else None,
+        subtotals=pivot_subtotals([_pivot_subtotal(field) for field in real]),
+        total_row=bool(table.ColumnGrand),
+        total_col=bool(table.RowGrand),
+        style=_style_name(table.TableStyle2),
+        banded_rows=bool(table.ShowTableStyleRowStripes),
+    )
+
+
+def _pivot_subtotal(field: Com) -> tuple[bool, bool]:
+    shown = any(field.Subtotals)
+    top = field.LayoutForm == XL_OUTLINE and field.LayoutSubtotalLocation == XL_AT_TOP
+    return shown, top
+
+
+def _pivot_source(ws: Com, text: str) -> str | None:
+    if not text:
+        return None
+    if (area := r1c1_source(text)) is not None:
+        return area
+    book = ws.Parent
+    for page in _worksheets(book):
+        for table in _list_objects(page):
+            if str(table.Name).casefold() == text.casefold():
+                address = without_totals(_address(table.Range), totals=bool(table.ShowTotals))
+                return range_source(str(page.Name), address)
+    names = _read_names(book)
+    return next((target for name, target in names.items() if name.casefold() == text.casefold()), text)
 
 
 def _optional(read: Callable[[], Any]) -> Any:
@@ -578,6 +660,7 @@ def _read_sheet(ws: Com, ranges: list[RangeRequest], sheet_groups: frozenset[Pro
         charts=_read_charts(ws) if PropertyGroup.CHARTS in sheet_groups else (),
         frozen=_read_frozen(window) if window is not None else None,
         tables=_read_tables(ws) if PropertyGroup.TABLES in sheet_groups else (),
+        pivots=_read_pivots(ws) if PropertyGroup.PIVOTS in sheet_groups else (),
         **structure,
     )
 

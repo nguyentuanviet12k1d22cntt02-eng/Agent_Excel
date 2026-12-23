@@ -94,6 +94,10 @@ export function describeCriterionSentence(criterion: Criterion): string {
       return criterion.exists === false
         ? `${subjectOf(criterion.range, "Bảng")} không còn là Table`
         : `${subjectOf(criterion.range, "Bảng")} là Table${detail ? ` (${detail})` : ""}`;
+    case "pivot_table":
+      return criterion.exists === false
+        ? `Không còn PivotTable${text(criterion.range) ? ` ở ${text(criterion.range)}` : ""}`
+        : `PivotTable${text(criterion.range) ? ` ở ${text(criterion.range)}` : ""}${detail ? ` (${detail})` : ""}`;
     case "autofilter":
       return `${subjectOf(criterion.range, "Bảng")} bật bộ lọc${detail ? ` (${detail})` : ""}`;
     case "visible_rows":

@@ -98,6 +98,11 @@ def relocate_check(check: Mapping[str, Any], operations: Sequence[Operation]) ->
         if rng is None:
             return None
         moved["range"] = str(rng)
+    if "source" in check and "source_sheet" not in check:  # nguồn của PivotTable nằm cùng trang
+        source = move_range(operations, parse_range(check["source"]))
+        if source is None:
+            return None
+        moved["source"] = str(source)
     if "print_area" in check:
         area = _moved_area(operations, str(check["print_area"]))
         if area is None:

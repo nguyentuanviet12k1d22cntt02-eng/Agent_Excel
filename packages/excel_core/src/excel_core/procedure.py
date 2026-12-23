@@ -220,6 +220,11 @@ def apply_operation(sheet: SheetSnapshot, op: Operation) -> SheetSnapshot:
         rng = _move_range(op, parse_range(table.range))
         if rng is not None:
             tables.append(dataclasses.replace(table, range=str(rng)))
+    pivots = []
+    for pivot in sheet.pivots:
+        rng = _move_range(op, parse_range(pivot.range))
+        if rng is not None:
+            pivots.append(dataclasses.replace(pivot, range=str(rng)))
     reads = []
     for read in sheet.read_ranges:
         rng = _move_range(op, parse_range(read.range))
@@ -238,6 +243,7 @@ def apply_operation(sheet: SheetSnapshot, op: Operation) -> SheetSnapshot:
         merged=tuple(sorted(merged)),
         read_ranges=tuple(reads),
         tables=tuple(tables),
+        pivots=tuple(pivots),
     )
     return _with_lines(shifted, op, moved_hidden, moved_sizes)
 

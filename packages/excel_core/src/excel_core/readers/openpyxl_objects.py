@@ -4,8 +4,10 @@ import logging
 import re
 import zipfile
 from collections.abc import Iterable
+from dataclasses import replace
 from pathlib import Path
 
+from openpyxl.pivot.table import PivotField, RowColField, TableDefinition
 from openpyxl.workbook.workbook import Workbook
 from openpyxl.worksheet.worksheet import Worksheet
 from openpyxl.xml.constants import SHEET_MAIN_NS
@@ -13,12 +15,15 @@ from openpyxl.xml.functions import fromstring
 
 from excel_core.address import area_text, cell_address, parse_area, parse_range, split_sheet_reference
 from excel_core.names import is_user_name, normalize_refers_to
+from excel_core.pivot import FILE_FUNCTIONS, olap_field, olap_measure, range_source
 from excel_core.snapshot import (
     AutoFilterInfo,
     ChartInfo,
     ChartSeriesInfo,
     FrozenPanes,
     PageSetupInfo,
+    PivotInfo,
+    PivotValue,
     TableInfo,
 )
 
@@ -111,8 +116,116 @@ def read_tables(ws: Worksheet) -> tuple[TableInfo, ...]:
     return sort_tables(tables)
 
 
-def sort_tables(tables: Iterable[TableInfo]) -> tuple[TableInfo, ...]:
-    def corner(table: TableInfo) -> tuple[int, int]:
+def _source_by_name(book: Workbook, name: str) -> str:
+    """Nguồn của PivotTable ghi bằng tên Table hoặc tên vùng → "Bài 02!B8:D21"; không thấy thì giữ tên."""
+    for ws in book.worksheets:
+        for table in ws.tables.values():
+            if (table.displayName or table.name).casefold() == name.casefold():
+                return range_source(ws.title, without_totals(table.ref, totals=bool(table.totalsRowCount)))
+    for key, defined in book.defined_names.items():
+        if key.casefold() == name.casefold():
+            return normalize_refers_to(defined.attr_text or "")
+    return name
+
+
+def without_totals(address: str, *, totals: bool) -> str:
+    area = parse_range(address)
+    return str(replace(area, max_row=area.max_row - 1) if totals else area)
+
+
+def read_pivots(book: Workbook, ws: Worksheet) -> tuple[PivotInfo, ...]:
+    """Các PivotTable của trang, theo vị trí từ trên xuống."""
+    return sort_tables(_pivot(book, table) for table in ws._pivots)
+
+
+def _pivot(book: Workbook, table: TableDefinition) -> PivotInfo:
+    cache = table.cache
+    names = [field.name for field in cache.cacheFields]
+    sheet_source = cache.cacheSource.worksheetSource
+    olap = cache.cacheSource.type == "external"
+    source = None
+    if not olap and sheet_source is not None:
+        if sheet_source.ref and sheet_source.sheet:
+            source = range_source(sheet_source.sheet, sheet_source.ref)
+        elif sheet_source.name:
+            source = _source_by_name(book, sheet_source.name)
+
+    def label(index: int) -> str:
+        return olap_field(names[index]) if olap else names[index]
+
+    def axis(fields: Iterable[RowColField]) -> tuple[str, ...]:
+        return tuple(label(field.x) for field in fields if field.x is not None and field.x >= 0)
+
+    values = []
+    for item in table.dataFields:
+        function = FILE_FUNCTIONS.get(item.subtotal, item.subtotal)
+        name = names[item.fld]
+        if olap:
+            name, function = olap_measure(name)
+        values.append(PivotValue(name, function, (item.name or name).strip()))
+    row_fields = [table.pivotFields[field.x] for field in table.rowFields if field.x >= 0]
+    style = table.pivotTableStyleInfo
+    return PivotInfo(
+        name=table.name,
+        range=str(parse_range(table.location.ref)),
+        source=source,
+        rows=axis(table.rowFields),
+        columns=axis(table.colFields),
+        filters=tuple(label(field.fld) for field in table.pageFields),
+        values=tuple(values),
+        layout=pivot_layout(outline=row_fields[0].outline, compact=row_fields[0].compact)
+        if row_fields
+        else None,
+        subtotals=pivot_subtotals(
+            [(_has_subtotal(field), bool(field.outline and field.subtotalTop)) for field in row_fields]
+        ),
+        total_row=bool(table.rowGrandTotals),  # trong file: dòng tổng ở cuối; COM gọi ngược lại (ColumnGrand)
+        total_col=bool(table.colGrandTotals),
+        style=(style.name or None) if style else None,
+        banded_rows=bool(style and style.showRowStripes),
+    )
+
+
+_SUBTOTALS = (
+    "defaultSubtotal",
+    "sumSubtotal",
+    "countASubtotal",
+    "avgSubtotal",
+    "maxSubtotal",
+    "minSubtotal",
+    "productSubtotal",
+    "countSubtotal",
+    "stdDevSubtotal",
+    "stdDevPSubtotal",
+    "varSubtotal",
+    "varPSubtotal",
+)
+
+
+def _has_subtotal(field: PivotField) -> bool:
+    return any(getattr(field, name) for name in _SUBTOTALS)
+
+
+def pivot_layout(*, outline: bool, compact: bool) -> str:
+    if not outline:
+        return "tabular"
+    return "compact" if compact else "outline"
+
+
+def pivot_subtotals(fields: list[tuple[bool, bool]]) -> str | None:
+    """Từ (có dòng tổng nhóm, dòng đó ở đầu nhóm) của các trường ở hàng, từ ngoài vào trong. Trường trong cùng
+    không có dòng tổng nhóm nên không xét."""
+    outer = fields[:-1]
+    if not outer:
+        return None
+    shown = [top for has, top in outer if has]
+    if not shown:
+        return "none"
+    return "top" if shown[0] else "bottom"
+
+
+def sort_tables[T: (TableInfo, PivotInfo)](tables: Iterable[T]) -> tuple[T, ...]:
+    def corner(table: T) -> tuple[int, int]:
         area = parse_range(table.range)
         return area.min_row, area.min_col
 

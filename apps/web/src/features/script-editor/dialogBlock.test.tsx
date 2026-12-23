@@ -22,6 +22,7 @@ describe("danh mục hộp thoại", () => {
       "CustomFilter",
       "InsertFunction",
       "CreateTable",
+      "CreatePivotTable",
       "Print",
     ]);
     expect(findDialog("FormatCells")?.openers[0]).toEqual({

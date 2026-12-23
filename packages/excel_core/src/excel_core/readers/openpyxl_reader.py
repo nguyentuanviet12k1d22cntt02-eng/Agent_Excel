@@ -26,6 +26,7 @@ from excel_core.readers.openpyxl_objects import (
     read_frozen,
     read_names,
     read_page_setup,
+    read_pivots,
     read_print_areas,
     read_tables,
 )
@@ -217,6 +218,7 @@ def _read_sheet(
         charts=read_charts(ws_f) if PropertyGroup.CHARTS in sheet_groups else (),
         frozen=read_frozen(ws_f) if PropertyGroup.VIEW in sheet_groups else None,
         tables=read_tables(ws_f) if PropertyGroup.TABLES in sheet_groups else (),
+        pivots=read_pivots(book.formulas, ws_f) if PropertyGroup.PIVOTS in sheet_groups else (),
     )
 
 

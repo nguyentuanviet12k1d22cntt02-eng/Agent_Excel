@@ -42,6 +42,7 @@ from excel_core.address import (
 from excel_core.authoring.compile import MAX_CHECKPOINTS, MAX_GUIDE_ITEMS
 from excel_core.authoring.decompile import formula_fields
 from excel_core.authoring.schema import FORMAT
+from excel_core.authoring.suggest_pivot import pivot_plan
 from excel_core.authoring.suggest_sort import Sorting, find_sorts
 from excel_core.authoring.suggest_structure import StructureStep, structure_steps
 from excel_core.authoring.suggest_wording import (
@@ -87,13 +88,23 @@ class Task(StrEnum):
     PAGE = "page"
     FREEZE = "freeze"  # cố định khung
     TABLE = "table"  # chuyển thành Excel Table, đặt tên bảng; làm khi dữ liệu đã nhập, sửa xong
+    PIVOT = "pivot"  # PivotTable, làm sau khi dữ liệu nguồn đã xong
     NAME = "name"  # đặt, sửa, xóa tên vùng, làm trước công thức dùng tên đó
 
 
 # Trên một trang tính: các việc theo vùng ô được gom theo từng dải dòng liền nhau (mỗi bảng một cụm bước, theo
 # thứ tự kiểu dữ liệu → nhập → công thức → định dạng), sau đó tới các việc của cả trang tính
 BAND_TASKS = (Task.TYPE, Task.DATA, Task.FORMULA, Task.FORMAT)
-SHEET_TASKS = (Task.TABLE, Task.SORT, Task.LAYOUT, Task.FREEZE, Task.FILTER, Task.CHART, Task.PAGE)
+SHEET_TASKS = (
+    Task.TABLE,
+    Task.SORT,
+    Task.LAYOUT,
+    Task.FREEZE,
+    Task.FILTER,
+    Task.PIVOT,
+    Task.CHART,
+    Task.PAGE,
+)
 FORMAT_KINDS = {
     ChangeKind.FONT: "phông chữ",
     ChangeKind.FILL: "màu nền",
@@ -575,6 +586,8 @@ def _task_of(change: Change, solution: WorkbookSnapshot) -> Task:
         return Task.FREEZE
     if kind == ChangeKind.TABLE:
         return Task.TABLE
+    if kind == ChangeKind.PIVOT:
+        return Task.PIVOT
     if kind == ChangeKind.DEFINED_NAME:
         return Task.NAME
     return Task.DATA
@@ -730,6 +743,12 @@ def _build(
     if task == Task.TABLE:
         return [
             one([change], _table_step(ids, sheet, change, check))
+            for change, found in items
+            for check in found
+        ]
+    if task == Task.PIVOT:
+        return [
+            one([change], _pivot_step(ids, sheet, change, check, solution))
             for change, found in items
             for check in found
         ]
@@ -2041,6 +2060,19 @@ def _table_step(ids: _Ids, sheet: str | None, change: Change, check: Json) -> Js
         *({"id": ids.block(), **design, **button} for button in buttons),
     ]
     return _step(ids, Task.TABLE, title, text, blocks, [check])
+
+
+def _pivot_step(
+    ids: _Ids, sheet: str | None, change: Change, check: Json, solution: WorkbookSnapshot
+) -> Json:
+    pivots = solution.sheets[sheet].pivots if sheet in solution.sheets else ()
+    pivot = next((p for p in pivots if p.range == change.range), None)
+    plan = pivot_plan(check, columns=bool(pivot and pivot.columns), total_col=bool(pivot and pivot.total_col))
+    blocks = [
+        _range_block(ids, sheet, plan.target, plan.target_label),
+        *({"id": ids.block(), **block} for block in plan.blocks),
+    ]
+    return _step(ids, Task.PIVOT, plan.title, plan.text, blocks, [check])
 
 
 def _table_style_name(style: str) -> str:

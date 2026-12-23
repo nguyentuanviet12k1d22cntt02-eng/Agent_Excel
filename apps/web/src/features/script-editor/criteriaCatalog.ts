@@ -7,6 +7,7 @@ import { DIALOGS, displayName } from "./dialogCatalog";
 import { colLetter, parseRange } from "@/lib/a1";
 
 import { describeArguments } from "./argumentsText";
+import { describePivotValues } from "./pivotValues";
 import { formIssues } from "./scriptSchema";
 
 /** Một tiêu chí = một điều kiện chấm của lược đồ, chưa có `id` (id sinh khi lưu sơ đồ). */
@@ -41,7 +42,8 @@ export type FieldSpec =
   | { kind: "expected"; key: "expected"; label: string }
   | { kind: "axis"; key: "axis"; label: string }
   | { kind: "margins"; key: "margins_cm"; label: string }
-  | { kind: "arguments"; key: "arguments"; label: string };
+  | { kind: "arguments"; key: "arguments"; label: string }
+  | { kind: "pivot_values"; key: "values"; label: string };
 
 export interface CriterionType {
   type: string;
@@ -114,6 +116,16 @@ const CHART_TYPES: Options = [
   ["doughnut", "Vành khuyên"],
   ["area", "Vùng"],
   ["scatter", "Phân tán"],
+];
+const PIVOT_LAYOUTS: Options = [
+  ["compact", "Compact Form"],
+  ["outline", "Outline Form"],
+  ["tabular", "Tabular Form"],
+];
+const PIVOT_SUBTOTALS: Options = [
+  ["none", "Không hiện"],
+  ["top", "Ở đầu nhóm"],
+  ["bottom", "Ở cuối nhóm"],
 ];
 const POSITIONS: Options = [
   ["header_left", "Đầu trang trái"],
@@ -541,6 +553,65 @@ export const CRITERION_TYPES: readonly CriterionType[] = [
       ),
   },
   {
+    type: "pivot_table",
+    label: "PivotTable",
+    group: "sheet",
+    desc: "PivotTable đặt đúng chỗ, lấy đúng dữ liệu, đúng trường ở từng khu vực và đúng cách trình bày. Bỏ trống ô nào thì không kiểm ô đó.",
+    fields: [
+      { kind: "range", key: "range", label: "Ô đặt PivotTable (góc trên bên trái)", optional: true },
+      { kind: "range", key: "source", label: "Vùng dữ liệu nguồn, kể cả dòng tiêu đề", optional: true },
+      { kind: "text", key: "source_sheet", label: "Trang của dữ liệu nguồn (nếu khác trang này)" },
+      {
+        kind: "list",
+        key: "row_fields",
+        label: "Trường ở ô Rows",
+        placeholder: "Loại sản phẩm, Tên sản phẩm",
+      },
+      {
+        kind: "list",
+        key: "column_fields",
+        label: "Trường ở ô Columns",
+        placeholder: "Months (Ngày bán)",
+      },
+      { kind: "list", key: "filter_fields", label: "Trường ở ô Filters", placeholder: "Khu vực" },
+      { kind: "pivot_values", key: "values", label: "Số liệu ở ô Values" },
+      { kind: "choice", key: "layout", label: "Report Layout", options: PIVOT_LAYOUTS, optional: true },
+      {
+        kind: "choice",
+        key: "subtotals",
+        label: "Dòng tổng từng nhóm",
+        options: PIVOT_SUBTOTALS,
+        optional: true,
+      },
+      { kind: "tri", key: "total_row", label: "Dòng Grand Total ở cuối bảng" },
+      { kind: "tri", key: "total_col", label: "Cột Grand Total ở bên phải" },
+      {
+        kind: "text",
+        key: "style",
+        label: "Mã kiểu bảng (PivotTable Styles)",
+        placeholder: "PivotStyleLight16",
+      },
+      { kind: "tri", key: "banded_rows", label: "Banded Rows (kẻ sọc dòng)" },
+      { kind: "text", key: "name", label: "Tên PivotTable", placeholder: "Pivot_DoanhThu" },
+      { kind: "tri", key: "exists", label: "Phải có PivotTable (Không: đã xóa)" },
+    ],
+    detail: (c) =>
+      join(
+        text(c.name),
+        text(c.source) && `nguồn ${text(c.source)}`,
+        Array.isArray(c.row_fields) && c.row_fields.length > 0 && `hàng ${c.row_fields.join(", ")}`,
+        Array.isArray(c.column_fields) && c.column_fields.length > 0 && `cột ${c.column_fields.join(", ")}`,
+        Array.isArray(c.filter_fields) && c.filter_fields.length > 0 && `lọc ${c.filter_fields.join(", ")}`,
+        describePivotValues(c.values),
+        text(c.layout) && labelOf(PIVOT_LAYOUTS, c.layout),
+        text(c.subtotals) && `tổng nhóm: ${labelOf(PIVOT_SUBTOTALS, c.subtotals).toLowerCase()}`,
+        yesNo(c.total_row, "có dòng Grand Total", "không dòng Grand Total"),
+        yesNo(c.total_col, "có cột Grand Total", "không cột Grand Total"),
+        text(c.style),
+        yesNo(c.banded_rows, "kẻ sọc dòng", "không kẻ sọc dòng"),
+      ),
+  },
+  {
     type: "chart",
     label: "Biểu đồ",
     group: "sheet",
@@ -897,6 +968,14 @@ function templatesFor(control: string): Template[] {
   if (control === "TableStyleTotalsRow") return [{ type: "excel_table", totals_row: true }];
   if (/^(TableInsertExcel|FormatAsTableGallery|TableName|TableResize|TableStylesGalleryExcel)$/.test(control))
     return [{ type: "excel_table" }];
+  if (control === "PivotTableLayoutShowInCompactForm") return [{ type: "pivot_table", layout: "compact" }];
+  if (control === "PivotTableLayoutShowInOutlineForm") return [{ type: "pivot_table", layout: "outline" }];
+  if (control === "PivotTableLayoutShowInTabularForm") return [{ type: "pivot_table", layout: "tabular" }];
+  if (control === "PivotTableSubtotalsDoNotShow") return [{ type: "pivot_table", subtotals: "none" }];
+  if (control === "PivotTableSubtotalsOnBottom") return [{ type: "pivot_table", subtotals: "bottom" }];
+  if (control === "PivotTableSubtotalsOnTop") return [{ type: "pivot_table", subtotals: "top" }];
+  if (/^(PivotTable|InsertPivotTable|CreatePivotTable|NewPivotTable)/.test(control))
+    return [{ type: "pivot_table" }];
   if (/^HeaderFooter/.test(control)) return [{ type: "header_footer" }];
   if (/^SheetInsert/.test(control)) return [{ type: "sheet_exists" }];
   return [];

@@ -344,3 +344,16 @@ def test_tables_match_the_file(excel: Any, tmp_path: Path):
     saved = read_workbook(tmp_path / "bang.xlsx").sheets["Bai 01"]
     assert saved.tables == live.tables
     assert saved.autofilter == live.autofilter == AutoFilterInfo("A1:C6", {"Tên": ("x",)})
+
+
+def test_pivots_match_the_file_reader(excel: Any):
+    """Cùng một PivotTable, đọc qua COM và đọc từ file phải ra cùng kết quả."""
+    from excel_core.readers.com_reader import read_workbook_com  # noqa: PLC0415
+
+    path = FIXTURES / "pivot.xlsx"
+    book = excel.Workbooks.Open(str(path), ReadOnly=True)
+    try:
+        live = read_workbook_com(book).sheets["Bao cao"].pivots
+    finally:
+        book.Close(SaveChanges=False)
+    assert live == read_workbook(path).sheets["Bao cao"].pivots

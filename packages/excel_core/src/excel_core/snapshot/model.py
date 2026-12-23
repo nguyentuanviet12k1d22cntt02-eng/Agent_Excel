@@ -190,6 +190,34 @@ class TableInfo:
 
 
 @dataclass(frozen=True)
+class PivotValue:
+    """Một số liệu ở ô Values: trường nguồn, hàm tổng hợp (pivot.FUNCTIONS; rỗng: không rõ), tên hiển thị."""
+
+    field: str
+    function: str
+    label: str
+
+
+@dataclass(frozen=True)
+class PivotInfo:
+    """PivotTable. `range` là vùng đang chiếm, không tính ô lọc phía trên; tên trường là tên cột dữ liệu."""
+
+    name: str
+    range: str
+    source: str | None = None  # "Bài 02!B8:D21"; tên khi không dò được vùng; None: Data Model, nguồn ngoài
+    rows: tuple[str, ...] = ()
+    columns: tuple[str, ...] = ()  # không gồm "Σ Values"
+    filters: tuple[str, ...] = ()
+    values: tuple[PivotValue, ...] = ()
+    layout: str | None = None  # "compact", "outline", "tabular"; None: chưa có trường ở hàng
+    subtotals: str | None = None  # "none", "top", "bottom"; None: chưa đủ hai trường ở hàng
+    total_row: bool = True  # dòng Grand Total ở cuối bảng
+    total_col: bool = True  # cột Grand Total ở bên phải
+    style: str | None = None  # "PivotStyleLight16"; None: không kiểu
+    banded_rows: bool = False
+
+
+@dataclass(frozen=True)
 class RangeRead:
     """Vùng đã đọc và các nhóm thuộc tính đã đọc trên vùng đó."""
 
@@ -213,6 +241,7 @@ class SheetSnapshot:
     charts: tuple[ChartInfo, ...] = ()
     frozen: FrozenPanes | None = None  # None: không cố định khung
     tables: tuple[TableInfo, ...] = ()
+    pivots: tuple[PivotInfo, ...] = ()
 
     def has_read(self, cell_range: CellRange, group: PropertyGroup) -> bool:
         return any(

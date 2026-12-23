@@ -160,6 +160,10 @@ FIXED_HINTS: dict[str, Json] = {
         "Table giúp Excel hiểu cả vùng là một bảng: tự mở rộng khi thêm dòng, có nút lọc và tên riêng.",
         "Bấm một ô trong bảng rồi nhấn Ctrl+T để tạo Table; tên, dòng tổng, kiểu bảng ở thẻ Table Design.",
     ),
+    "pivot": hints(
+        "PivotTable gom dữ liệu thành báo cáo: chọn trường nào làm dòng, trường nào làm số liệu cần tính?",
+        "Bấm một ô trong PivotTable để hiện khung PivotTable Fields và hai thẻ PivotTable Analyze, Design.",
+    ),
     "freeze": hints(
         "Khi cuộn trang, phần nào của bảng cần luôn nhìn thấy?",
         "Excel khóa các dòng phía trên và các cột bên trái ô đang chọn: thẻ View, nút Freeze Panes.",

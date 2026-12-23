@@ -7,12 +7,14 @@ from typing import Any
 
 from excel_core.address import parse_range
 from excel_core.checks import CheckContext, CheckStatus, run_check
-from excel_core.diff import Change, ChangeKind
+from excel_core.diff import Change, ChangeKind, pivot_pairs
 from excel_core.formula import FormulaError, all_calls, function_calls
 from excel_core.names import name_target, restore_names
 from excel_core.script.schema import valid_step_check
 from excel_core.snapshot import (
     NumberFormatInfo,
+    PivotInfo,
+    PivotValue,
     SheetSnapshot,
     SnapshotMissingError,
     WorkbookSnapshot,
@@ -27,6 +29,8 @@ MIN_ANSWER_WORDS = 4
 # Tên và kiểu Excel tự đặt khi nhấn Ctrl+T: không phải yêu cầu của bài
 AUTO_TABLE_NAME = re.compile(r"(Table|Bảng)_?\s*\d+", re.IGNORECASE)
 DEFAULT_TABLE_STYLE = "TableStyleMedium2"
+AUTO_PIVOT_NAME = re.compile(r"PivotTable\s*\d+", re.IGNORECASE)
+DEFAULT_PIVOT_STYLE = "PivotStyleLight16"
 # Hàm chỉ tính các dòng đang hiện: kết quả đổi theo bộ lọc
 VISIBLE_ONLY_FUNCTIONS = frozenset({"SUBTOTAL", "AGGREGATE"})
 
@@ -79,6 +83,72 @@ def _table_checks(change: Change, sheet: SheetSnapshot) -> list[Check]:
         fields["style"] = table.style
     made = [] if change.before else [base]
     return [*made, *([{**base, **fields}] if fields else [])]
+
+
+def _pivot_values(pivot: PivotInfo, *, labels: bool = False) -> list[Check]:
+    return [
+        {
+            "field": value.field,
+            **({"function": value.function} if value.function and not labels else {}),
+            **({"label": value.label} if labels and _named_by_hand(value) else {}),
+        }
+        for value in pivot.values
+    ]
+
+
+def _named_by_hand(value: PivotValue) -> bool:
+    """Tên hiển thị khác tên Excel tự đặt ("Sum of Doanh thu", "Count of Doanh thu")."""
+    return not re.fullmatch(rf"\w+( \w+)? of {re.escape(value.field)}\d*", value.label, re.IGNORECASE)
+
+
+def _pivot_checks(change: Change, before: SheetSnapshot, after: SheetSnapshot) -> list[Check]:
+    """Mỗi điều kiện là một việc của học viên: tạo bảng, đưa trường vào, rồi từng chỗ trình bày khác mặc định
+    của Excel (bảng mới) hoặc khác đề (bảng có sẵn)."""
+    base: Check = {"type": "pivot_table", "range": str(parse_range(change.range or "")).partition(":")[0]}
+    if not change.after:
+        return [{**base, "exists": False}]
+    old, new = next(pair for pair in pivot_pairs(before, after)[0] if pair[1].range == change.range)
+    checks: list[Check] = []
+    if old is None:
+        source_sheet, _, source = (new.source or "").rpartition("!")
+        if source_sheet and re.fullmatch(r"[A-Z]+\d+:[A-Z]+\d+", source):
+            other = {} if source_sheet == after.name else {"source_sheet": source_sheet}
+            checks.append({**base, "source": source, **other})
+        old = PivotInfo("", new.range, style=DEFAULT_PIVOT_STYLE)
+    axes = {
+        "row_fields": (old.rows, new.rows),
+        "column_fields": (old.columns, new.columns),
+        "filter_fields": (old.filters, new.filters),
+    }
+    fields: Check = {key: list(now) for key, (was, now) in axes.items() if was != now}
+    if _pivot_values(old) != _pivot_values(new):
+        fields["values"] = _pivot_values(new)
+    if fields:
+        checks.append({**base, **fields})
+    labels = _pivot_values(new, labels=True)
+    if any("label" in value for value in labels) and labels != _pivot_values(old, labels=True):
+        checks.append({**base, "values": labels})
+    layout = old.layout or "compact"
+    if new.layout and new.layout != layout:
+        checks.append({**base, "layout": new.layout})
+    subtotals = old.subtotals or "top"
+    if new.layout == "tabular" and subtotals == "top":
+        subtotals = "bottom"  # Tabular Form không có dòng tổng ở đầu nhóm, Excel tự chuyển xuống cuối
+    if new.subtotals and new.subtotals != subtotals:
+        checks.append({**base, "subtotals": new.subtotals})
+    totals = {
+        **({"total_row": new.total_row} if new.rows and new.total_row != old.total_row else {}),
+        **({"total_col": new.total_col} if new.columns and new.total_col != old.total_col else {}),
+    }
+    if totals:
+        checks.append({**base, **totals})
+    if new.style and new.style != old.style:
+        checks.append({**base, "style": new.style})
+    if new.banded_rows != old.banded_rows:
+        checks.append({**base, "banded_rows": new.banded_rows})
+    if new.name != old.name and not AUTO_PIVOT_NAME.fullmatch(new.name):
+        checks.append({**base, "name": new.name})
+    return checks
 
 
 def _candidates(change: Change, starter: WorkbookSnapshot, solution: WorkbookSnapshot) -> list[Check]:
@@ -170,6 +240,8 @@ def _candidates(change: Change, starter: WorkbookSnapshot, solution: WorkbookSna
         return [{"type": "defined_name", "name": name, **({"range": str(target[1])} if target else {})}]
     if kind == ChangeKind.TABLE:
         return _table_checks(change, sheet)
+    if kind == ChangeKind.PIVOT:
+        return _pivot_checks(change, starter.sheets[change.sheet], sheet)
     if not address:
         return []
     if kind in {ChangeKind.ROW_HIDDEN, ChangeKind.COL_HIDDEN}:

@@ -4,7 +4,7 @@ Kết quả là danh sách thay đổi có cấu trúc, các ô cùng loại tha
 tác tử sinh kịch bản (T5.5, "xương sống" của kịch bản, kiến trúc A2) và độ phủ diff khi tự kiểm (T4.5).
 """
 
-from collections.abc import Callable, Iterator, Mapping
+from collections.abc import Callable, Iterable, Iterator, Mapping
 from dataclasses import dataclass, replace
 from enum import StrEnum
 from pathlib import Path
@@ -41,6 +41,7 @@ from excel_core.snapshot import (
     EMPTY_CELL,
     SHEET_GROUPS,
     CellSnapshot,
+    PivotInfo,
     PropertyGroup,
     RangeRequest,
     ReadRequest,
@@ -75,6 +76,7 @@ class ChangeKind(StrEnum):
         "defined_name"  # tên vùng: before/after là "tên = Trang!vùng", rỗng khi chưa có hoặc đã xóa
     )
     TABLE = "excel_table"  # vùng là bảng trong đáp án (bảng bị bỏ: trong đề, tính theo vị trí ở đáp án)
+    PIVOT = "pivot_table"  # vùng là PivotTable trong đáp án (bảng bị bỏ: trong đề)
     SHEET_ADDED = "sheet_added"
     SHEET_REMOVED = "sheet_removed"
     # Chèn/xóa cột, dòng: vùng là dải cột "D:E" / dòng "5:7"; xóa tính theo file đề, chèn theo file đáp án.
@@ -475,6 +477,87 @@ def _table_diff(name: str, before: SheetSnapshot, after: SheetSnapshot, layout: 
     ]
 
 
+def pivot_text(pivot: PivotInfo) -> str:
+    def group(label: str, names: Iterable[str]) -> list[str]:
+        text = ", ".join(names)
+        return [f"{label}: {text}"] if text else []
+
+    values = (f"{v.label} ({v.function or 'không rõ hàm'} của {v.field})" for v in pivot.values)
+    totals = [name for on, name in ((pivot.total_row, "dòng"), (pivot.total_col, "cột")) if on]
+    parts = [
+        pivot.name,
+        *group("nguồn", [pivot.source] if pivot.source else []),
+        *group("hàng", pivot.rows),
+        *group("cột", pivot.columns),
+        *group("lọc", pivot.filters),
+        *group("số liệu", values),
+        *group("trình bày", [pivot.layout] if pivot.layout else []),
+        *group("tổng nhóm", [pivot.subtotals] if pivot.subtotals else []),
+        *group("tổng chung", totals),
+        pivot.style or "không kiểu",
+        *(["kẻ sọc dòng"] if pivot.banded_rows else []),
+    ]
+    return "; ".join(parts)
+
+
+def pivot_pairs(
+    before: SheetSnapshot, after: SheetSnapshot
+) -> tuple[list[tuple[PivotInfo | None, PivotInfo]], list[PivotInfo]]:
+    """(PivotTable của đề hoặc None, của đáp án) ghép theo chỗ đặt, không thì theo tên; và bảng đã bị bỏ."""
+    if PropertyGroup.PIVOTS not in before.sheet_groups or PropertyGroup.PIVOTS not in after.sheet_groups:
+        return [], []
+    old = list(before.pivots)
+    pairs: list[tuple[PivotInfo | None, PivotInfo]] = []
+    for pivot in after.pivots:
+        area = parse_range(pivot.range)
+        match = next((p for p in old if parse_range(p.range).intersects(area)), None) or next(
+            (p for p in old if p.name.casefold() == pivot.name.casefold()), None
+        )
+        if match is not None:
+            old.remove(match)
+        pairs.append((match, pivot))
+    return pairs, old
+
+
+def _pivot_diff(name: str, before: SheetSnapshot, after: SheetSnapshot) -> list[Change]:
+    pairs, removed = pivot_pairs(before, after)
+    gone = [Change(name, ChangeKind.PIVOT, pivot.range, pivot_text(pivot), "") for pivot in removed]
+    return gone + [
+        Change(name, ChangeKind.PIVOT, new.range, pivot_text(old) if old else "", pivot_text(new))
+        for old, new in pairs
+        if old is None or replace(old, range=new.range) != new
+    ]
+
+
+def _pivot_areas(pivot: PivotInfo) -> list[CellRange]:
+    """Các ô PivotTable ghi ra: bảng, và ô lọc (tên trường, giá trị) phía trên, cách bảng một dòng trống."""
+    body = parse_range(pivot.range)
+    first = body.min_row - 1 - len(pivot.filters)
+    if not pivot.filters or first < 1:
+        return [body]
+    return [body, CellRange(body.min_col, first, body.min_col + 1, body.min_row - 2)]
+
+
+def _without_pivots(before: SheetSnapshot, after: SheetSnapshot) -> tuple[SheetSnapshot, SheetSnapshot]:
+    """Bỏ các ô PivotTable tự ghi ra (chữ, số, định dạng) và độ rộng cột Excel tự chỉnh khi làm mới bảng: đó
+    là kết quả của thao tác trên PivotTable, không phải việc nhập liệu hay định dạng của học viên."""
+    areas = [area for pivot in (*before.pivots, *after.pivots) for area in _pivot_areas(pivot)]
+    if not areas:
+        return before, after
+
+    def kept(sheet: SheetSnapshot) -> dict[str, CellSnapshot]:
+        return {
+            address: cell
+            for address, cell in sheet.cells.items()
+            if not any(area.intersects(parse_range(address)) for area in areas)
+        }
+
+    cols = {column_letter(col) for area in areas for col in area.cols()}
+    widths = {col: width for col, width in after.col_widths.items() if col not in cols}
+    widths |= {col: width for col, width in before.col_widths.items() if col in cols}
+    return replace(before, cells=kept(before)), replace(after, cells=kept(after), col_widths=widths)
+
+
 def _table_filter_only(before: SheetSnapshot, after: SheetSnapshot, layout: SheetLayout) -> bool:
     """Bộ lọc mới của trang chỉ là nút lọc Excel tự bật khi tạo Table, chưa lọc gì."""
     found = after.autofilter
@@ -495,7 +578,7 @@ def _moved_table(text: str, layout: SheetLayout) -> str:
 def _sheet_object_diff(
     name: str, before: SheetSnapshot, after: SheetSnapshot, layout: SheetLayout
 ) -> list[Change]:
-    changes = _table_diff(name, before, after, layout)
+    changes = _table_diff(name, before, after, layout) + _pivot_diff(name, before, after)
     compared = (
         (ChangeKind.AUTOFILTER, PropertyGroup.FILTER, before.autofilter, after.autofilter),
         (ChangeKind.PAGE_SETUP, PropertyGroup.PAGE_SETUP, before.page_setup, after.page_setup),
@@ -550,7 +633,7 @@ def diff_workbooks(starter: WorkbookSnapshot, solution: WorkbookSnapshot) -> Wor
         old, new = find_sheet(starter.sheets, name), find_sheet(solution.sheets, name)
         if old is None or new is None:
             continue
-        before, after = starter.sheets[old], solution.sheets[new]
+        before, after = _without_pivots(starter.sheets[old], solution.sheets[new])
         layout = sheet_layout(before, after)
         changes += [change for _, change in _cell_diff(name, before, after, layout)]
         changes += _structure_diff(name, before, after, layout)

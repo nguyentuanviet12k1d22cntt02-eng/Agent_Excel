@@ -11,6 +11,7 @@ from excel_core.readers import full_request, read_workbook
 from excel_core.snapshot import (
     CellSnapshot,
     FrozenPanes,
+    PivotInfo,
     PropertyGroup,
     TableInfo,
     parse_number_format,
@@ -652,4 +653,29 @@ def test_creating_a_table_counts_as_work():
     named_table = replace(made, name="Bang_phi")
     assert preview.evaluate(book(named_table)).advanced
     last = preview.evaluate(book(replace(named_table, range="B8:D20", totals_row=True)))
+    assert last.advanced and last.finished
+
+
+def test_changing_a_pivot_counts_as_work():
+    """Tạo, đổi tên PivotTable là thao tác của bước dù điều kiện không nhìn ô nào."""
+    script = deepcopy(SCRIPT)
+    script["global_checks"] = []
+    base = {"type": "pivot_table", "sheet": "Bài 01", "range": "G8"}
+    checks = ([base], [{**base, "layout": "tabular"}], [{**base, "name": "Pivot_phi"}])
+    for step, wanted in zip(script["steps"], checks, strict=True):
+        step["checks"] = wanted
+        step.pop("checkpoints", None)
+    preview = session(script)
+    starter = read("de.xlsx")
+
+    def book(*pivots: PivotInfo):
+        page = replace(starter.sheets["Bài 01"], pivots=pivots)
+        return replace(starter, sheets={**starter.sheets, "Bài 01": page})
+
+    assert not preview.evaluate(book()).advanced
+    made = PivotInfo("PivotTable1", "G8:I25", layout="compact")
+    assert preview.evaluate(book(made)).advanced
+    tabular = replace(made, layout="tabular")
+    assert preview.evaluate(book(tabular)).advanced
+    last = preview.evaluate(book(replace(tabular, name="Pivot_phi")))
     assert last.advanced and last.finished

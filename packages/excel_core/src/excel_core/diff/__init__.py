@@ -10,6 +10,7 @@ from excel_core.diff.workbook_diff import (
     diff_files,
     diff_workbooks,
     pair_request,
+    pivot_pairs,
     sheet_layout,
 )
 
@@ -23,5 +24,6 @@ __all__ = [
     "diff_files",
     "diff_workbooks",
     "pair_request",
+    "pivot_pairs",
     "sheet_layout",
 ]

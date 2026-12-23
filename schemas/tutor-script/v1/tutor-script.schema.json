@@ -668,6 +668,7 @@
         { "$ref": "#/$defs/check_freeze_panes" },
         { "$ref": "#/$defs/check_defined_name" },
         { "$ref": "#/$defs/check_excel_table" },
+        { "$ref": "#/$defs/check_pivot_table" },
         { "$ref": "#/$defs/check_autofilter" },
         { "$ref": "#/$defs/check_visible_rows" },
         { "$ref": "#/$defs/check_sorted_by" },
@@ -986,6 +987,50 @@
         "totals_row": { "description": "Dòng tổng (Total Row) phải bật hoặc phải tắt.", "type": "boolean" },
         "style": { "description": "Mã kiểu bảng, ví dụ TableStyleMedium2.", "type": "string", "minLength": 1, "maxLength": 255 },
         "exists": { "description": "false: vùng phải không còn là Table. Mặc định true.", "type": "boolean" }
+      },
+      "additionalProperties": false
+    },
+    "pivot_fields": {
+      "description": "Tên trường PivotTable theo đúng thứ tự, là tên cột của dữ liệu nguồn; trường nhóm ngày ghi Months (Ngày bán). Mảng rỗng: khu vực đó phải trống.",
+      "type": "array",
+      "items": { "type": "string", "minLength": 1, "maxLength": 255 },
+      "maxItems": 20
+    },
+    "check_pivot_table": {
+      "description": "PivotTable đặt ở range (một ô hoặc vùng chạm vào bảng), lấy dữ liệu từ source, đúng trường ở từng khu vực, cách trình bày, dòng tổng, kiểu; chỉ kiểm tham số có ghi. exists = false là chỗ đó không còn PivotTable. PivotTable dùng Data Model không kiểm được source. Mã lỗi: missing_pivot, wrong_pivot_place, wrong_pivot_source, wrong_pivot_rows, wrong_pivot_columns, wrong_pivot_filters, wrong_pivot_values, wrong_pivot_function, wrong_pivot_label, wrong_pivot_layout, wrong_pivot_subtotals, wrong_pivot_totals, wrong_pivot_style, wrong_pivot_name, pivot_still_exists.",
+      "type": "object",
+      "required": ["type"],
+      "properties": {
+        "type": { "const": "pivot_table" }, "id": true, "sheet": true, "description": true,
+        "range": { "$ref": "#/$defs/range" },
+        "source": { "description": "Vùng dữ liệu nguồn, kể cả dòng tiêu đề.", "$ref": "#/$defs/range" },
+        "source_sheet": { "description": "Trang tính của dữ liệu nguồn. Mặc định là trang của điều kiện.", "type": "string", "minLength": 1, "maxLength": 31 },
+        "row_fields": { "$ref": "#/$defs/pivot_fields" },
+        "column_fields": { "$ref": "#/$defs/pivot_fields" },
+        "filter_fields": { "$ref": "#/$defs/pivot_fields" },
+        "values": {
+          "description": "Các số liệu ở ô Values theo đúng thứ tự.",
+          "type": "array",
+          "maxItems": 20,
+          "items": {
+            "type": "object",
+            "required": ["field"],
+            "properties": {
+              "field": { "type": "string", "minLength": 1, "maxLength": 255 },
+              "function": { "enum": ["sum", "count", "average", "max", "min", "product", "count_numbers", "stdev", "stdevp", "var", "varp", "distinct_count"] },
+              "label": { "description": "Tên hiển thị của số liệu, ví dụ Tổng doanh thu. Khoảng trắng thừa không tính.", "type": "string", "minLength": 1, "maxLength": 255 }
+            },
+            "additionalProperties": false
+          }
+        },
+        "layout": { "description": "Report Layout.", "enum": ["compact", "outline", "tabular"] },
+        "subtotals": { "description": "Dòng tổng của từng nhóm: không hiện, ở đầu nhóm, ở cuối nhóm.", "enum": ["none", "top", "bottom"] },
+        "total_row": { "description": "Dòng Grand Total ở cuối bảng phải hiện hoặc phải tắt.", "type": "boolean" },
+        "total_col": { "description": "Cột Grand Total ở bên phải phải hiện hoặc phải tắt.", "type": "boolean" },
+        "style": { "description": "Mã kiểu bảng, ví dụ PivotStyleLight16.", "type": "string", "minLength": 1, "maxLength": 255 },
+        "banded_rows": { "description": "Banded Rows phải bật hoặc phải tắt.", "type": "boolean" },
+        "name": { "description": "Tên PivotTable.", "type": "string", "minLength": 1, "maxLength": 255 },
+        "exists": { "description": "false: không còn PivotTable ở chỗ đó. Mặc định true.", "type": "boolean" }
       },
       "additionalProperties": false
     },

@@ -24,6 +24,7 @@ import {
 } from "./criteriaCatalog";
 import { describeCriterionSentence } from "./criterionSummary";
 import { AdvancedSection, NodeFormHeader } from "./NodeFormParts";
+import { PivotValuesField } from "./PivotValuesField";
 import type { NodeField } from "./saveReadiness";
 import { useWorkbookSuggestions } from "./scriptApi";
 import {
@@ -880,6 +881,16 @@ function CriterionField({
     case "arguments":
       return (
         <ArgumentsField
+          label={field.label}
+          value={value}
+          readOnly={readOnly}
+          error={error}
+          onChange={(next) => set(field.key, next)}
+        />
+      );
+    case "pivot_values":
+      return (
+        <PivotValuesField
           label={field.label}
           value={value}
           readOnly={readOnly}

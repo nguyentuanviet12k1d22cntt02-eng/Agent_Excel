@@ -1106,3 +1106,54 @@ def test_table_turned_back_into_a_range(tmp_path: Path):
     result = suggest_steps_from_files(starter, solution)
     checks = [c for s in result.steps for c in s.step["blocks"][-1]["criteria"]]
     assert {"type": "excel_table", "range": "A3:C9", "exists": False, "sheet": "Ban"} in checks
+
+
+PIVOT_FILE = Path(__file__).resolve().parents[1] / "fixtures" / "pivot.xlsx"
+
+
+def _without_pivots(path: Path) -> Path:
+    book = load_workbook(PIVOT_FILE)
+    sheet = book["Bao cao"]
+    sheet._pivots = []
+    for row in sheet.iter_rows():
+        for cell in row:
+            cell.value = None
+    book.save(path)
+    return path
+
+
+def test_pivot_steps_follow_the_order_of_work_and_ignore_its_cells(tmp_path: Path):
+    starter = _without_pivots(tmp_path / "de.xlsx")
+    result = suggest_steps_from_files(starter, PIVOT_FILE)
+    # Ô, độ rộng cột do PivotTable ghi ra không thành bước nhập dữ liệu hay chỉnh cột
+    assert {str(s.task) for s in result.steps} == {"pivot"}
+    first = [c for s in result.steps for c in s.step["blocks"][-1]["criteria"] if c["range"] == "B4"]
+    keys = [sorted(set(c) - {"type", "range", "sheet"}) for c in first]
+    assert keys == [
+        ["source", "source_sheet"],
+        ["filter_fields", "row_fields", "values"],
+        ["values"],
+        ["layout"],
+        ["total_row"],
+        ["style"],
+        ["banded_rows"],
+        ["name"],
+    ]
+    assert first[0]["source"] == "A1:E13" and first[0]["source_sheet"] == "Du lieu"
+    doc = result.doc("PivotTable", "Bao cao")
+    assert compile_authoring(doc, "pivot").ok
+    assert set(_statuses(doc, PIVOT_FILE, starter, PIVOT_FILE)) == {"passed"}
+    assert set(_statuses(doc, starter, starter, PIVOT_FILE)) == {"failed"}
+
+
+def test_existing_pivot_only_asks_for_what_changed(tmp_path: Path):
+    starter = tmp_path / "de.xlsx"
+    book = load_workbook(PIVOT_FILE)
+    pivot = book["Bao cao"]._pivots[0]
+    pivot.pivotTableStyleInfo.name = "PivotStyleLight16"
+    pivot.rowGrandTotals = True
+    book.save(starter)
+    result = suggest_steps_from_files(starter, PIVOT_FILE)
+    checks = [c for s in result.steps for c in s.step["blocks"][-1]["criteria"]]
+    base = {"type": "pivot_table", "range": "B4", "sheet": "Bao cao"}
+    assert checks == [{**base, "total_row": False}, {**base, "style": "PivotStyleMedium9"}]

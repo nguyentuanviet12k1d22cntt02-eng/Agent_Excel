@@ -89,6 +89,7 @@ class SheetSnapshot:
     charts: tuple[ChartInfo, ...]
     frozen: FrozenPanes | None  # cố định khung: dòng, cột cuối bị khóa
     tables: tuple[TableInfo, ...]  # Excel Table: tên, vùng, dòng tổng, kiểu
+    pivots: tuple[PivotInfo, ...]  # PivotTable: nguồn, trường ở từng khu vực, cách trình bày
 
 
 @dataclass(frozen=True)
@@ -212,6 +213,7 @@ Trường nào không có trong `ReadRequest` thì là `None` / rỗng. Điều 
 | `names` (của `WorkbookSnapshot`) | `wb.defined_names`, `ws.defined_names` | `Workbook.Names` (`Name`, `RefersTo`, `Visible`) | Nhóm NAMES. `None`: chưa đọc. Bỏ tên Excel tự tạo (vùng in, vùng lọc); tên của riêng một trang ghi `Trang!tên` |
 | `frozen` | `ws.sheet_view.pane` (`ySplit`, `xSplit`, tính từ `topLeftCell`) | `Window.SplitRow`, `SplitColumn`, `Panes(1).ScrollRow` | COM chỉ đọc được của trang đang mở; trang khác coi như chưa đọc nhóm VIEW |
 | `tables` | `ws.tables` (`ref`, `displayName`, `totalsRowCount`, `tableStyleInfo`) | `ListObjects(i)` (`Name`, `Range`, `ShowTotals`, `TableStyle`) | Nhóm TABLES. Vùng gồm cả dòng tổng nếu đang bật |
+| `pivots` | `ws._pivots` (`rowFields`, `colFields`, `pageFields`, `dataFields`, `pivotTableStyleInfo`) | `ws.PivotTables(i)` (`RowFields`, `DataFields`, `TableStyle2`…) | Nhóm PIVOTS. Tên trường là tên cột nguồn (Data Model: phần cuối trong `[ ]`). `total_row`: file `rowGrandTotals`, COM `ColumnGrand` (tên ngược nhau). PivotTable của Data Model: **không đọc** `Function`, `SourceName`, `SourceData` qua COM, Excel có thể tự tắt |
 | `exercise_id` | `wb.custom_doc_props["tutor_exercise_id"]` | `CustomDocumentProperties("tutor_exercise_id")` | — |
 
 **Lưu ý openpyxl:** giá trị ô công thức chỉ có khi file **đã được Excel lưu** (giá trị cache). File đáp án do giảng viên tải lên đều thỏa. File tạo bằng code (không qua Excel) thì phải mở bằng Excel và lưu lại trước (đã gặp ở T1.2).
