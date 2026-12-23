@@ -48,6 +48,7 @@ from tutor_backend.schemas.script_authoring import (
 )
 from tutor_backend.services.script_draft_service import validate_draft_content
 from tutor_backend.services.storage import FileStore
+from tutor_backend.services.workbook_job import workbook_job
 
 type Content = dict[str, Any]
 CHANGE_PAGE_SIZE = 50
@@ -64,6 +65,7 @@ def _touches(change: Change, area: CellRange | None) -> bool:
         return True
 
 
+@workbook_job
 def workbook_suggestions(
     store: FileStore,
     exercise: Exercise,
@@ -142,6 +144,7 @@ def _change_out(change: Change) -> dict[str, Any]:
     }
 
 
+@workbook_job
 def step_suggestions(store: FileStore, exercise: Exercise) -> StepSuggestions:
     """Gợi ý bước của tài liệu soạn từ chỗ khác nhau giữa đề và đáp án (GĐ9 bước 9.3), không gọi LLM."""
     result = suggest_steps_from_files(
@@ -164,6 +167,7 @@ def step_suggestions(store: FileStore, exercise: Exercise) -> StepSuggestions:
     )
 
 
+@workbook_job
 def operation_preview(
     store: FileStore, exercise: Exercise, body: OperationPreviewRequest
 ) -> OperationPreviewOut:

@@ -20,6 +20,7 @@ from tutor_backend.models import ClassExercise, ClassMember, Exercise, ScriptVer
 from tutor_backend.models.enums import ScriptStatus, SessionMode, StudyGroup
 from tutor_backend.schemas.desktop import Assignment, DesktopScript
 from tutor_backend.services.storage import FileStore
+from tutor_backend.services.workbook_job import workbook_job
 
 REFERENCE_CACHE_SIZE = 32
 _reference_cache: OrderedDict[uuid.UUID, dict[str, Any]] = OrderedDict()
@@ -78,6 +79,13 @@ def assignments(db: Session, student: User) -> list[Assignment]:
 def reference_snapshots(store: FileStore, exercise: Exercise, version: ScriptVersion) -> dict[str, Any]:
     if version.id in _reference_cache:
         _reference_cache.move_to_end(version.id)
+        return _reference_cache[version.id]
+    return _build_references(store, exercise, version)
+
+
+@workbook_job
+def _build_references(store: FileStore, exercise: Exercise, version: ScriptVersion) -> dict[str, Any]:
+    if version.id in _reference_cache:  # yêu cầu xếp hàng trước vừa dựng xong
         return _reference_cache[version.id]
     content = version.content
     checks = [*content.get("global_checks", []), *(c for step in content["steps"] for c in step["checks"])]

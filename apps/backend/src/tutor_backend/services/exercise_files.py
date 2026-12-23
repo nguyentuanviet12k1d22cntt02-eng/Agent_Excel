@@ -15,6 +15,7 @@ from excel_core.diff import diff_workbooks, pair_request
 from excel_core.readers import find_uncalculated_formulas, read_workbook
 from excel_core.snapshot import SheetSnapshot
 from tutor_backend.core.errors import InvalidError
+from tutor_backend.services.workbook_job import workbook_job
 
 MAX_LISTED = 8  # số vùng liệt kê trong một cảnh báo
 
@@ -61,6 +62,7 @@ def _layout_warnings(starter: SheetSnapshot, solution: SheetSnapshot) -> list[st
     return warnings
 
 
+@workbook_job
 def check_exercise_files(starter: Path, solution: Path, sheet: str) -> list[str]:
     """Kiểm hai file; lỗi chặn ném InvalidError, còn lại trả danh sách cảnh báo."""
     names = {

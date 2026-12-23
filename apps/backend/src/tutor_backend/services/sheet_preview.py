@@ -19,6 +19,7 @@ from excel_core.snapshot import CELL_GROUPS, RangeRequest, ReadRequest
 from excel_core.snapshot.model import CellSnapshot, ErrorValue, NumberFormatInfo, SheetSnapshot
 from tutor_backend.core.errors import InvalidError
 from tutor_backend.schemas.preview import PreviewCell, SheetPreview
+from tutor_backend.services.workbook_job import workbook_job
 
 MAX_ROWS = 200
 MAX_COLS = 30
@@ -109,6 +110,7 @@ def _shown_range(ws: Worksheet) -> tuple[CellRange, bool]:
 
 
 @lru_cache(maxsize=_CACHE_SIZE)
+@workbook_job
 def _build(path: str, mtime_ns: int, sheet: str) -> SheetPreview:
     del mtime_ns  # chỉ để khóa cache: file đổi thì đọc lại
     workbook = openpyxl.load_workbook(path, read_only=False)

@@ -38,6 +38,7 @@ from tutor_backend.schemas.script import ScriptDraftSave
 from tutor_backend.services import script_service
 from tutor_backend.services.storage import FileStore
 from tutor_backend.services.uploads import require_type
+from tutor_backend.services.workbook_job import workbook_job
 
 MAX_DRAFT_BYTES = 1024 * 1024
 
@@ -321,6 +322,7 @@ def _current_authoring(db: Session, exercise: Exercise, user: User, token: uuid.
     return draft.content
 
 
+@workbook_job
 def self_check_draft(db: Session, store: FileStore, exercise: Exercise, user: User, token: uuid.UUID) -> Json:
     """Tự kiểm bản đang soạn trên file đề và đáp án (GĐ8 bước 8.1). Chỉ đọc: không lưu, không chặn lưu."""
     content = _current_authoring(db, exercise, user, token)
@@ -333,6 +335,7 @@ def self_check_draft(db: Session, store: FileStore, exercise: Exercise, user: Us
     return report.to_dict()
 
 
+@workbook_job
 def try_out_draft(
     db: Session, store: FileStore, exercise: Exercise, user: User, token: uuid.UUID, data: bytes
 ) -> Json:

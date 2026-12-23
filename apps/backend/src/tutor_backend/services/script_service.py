@@ -27,6 +27,7 @@ from tutor_backend.models.enums import ScriptOrigin, ScriptStatus
 from tutor_backend.schemas.script import PreviewBundle
 from tutor_backend.services.storage import FileStore
 from tutor_backend.services.uploads import require_type
+from tutor_backend.services.workbook_job import workbook_job
 
 TRANSITIONS: dict[str, tuple[frozenset[ScriptStatus], ScriptStatus]] = {
     "submit": (frozenset({ScriptStatus.DRAFT}), ScriptStatus.PENDING_REVIEW),
@@ -107,6 +108,7 @@ def validation_report(content: dict[str, Any]) -> tuple[dict[str, Any], list[str
     return report, [str(i) for i in validation.schema_issues + validation.cross_reference_issues]
 
 
+@workbook_job
 def full_report(content: dict[str, Any], starter: Path, solution: Path) -> tuple[dict[str, Any], list[str]]:
     """Báo cáo đủ 3 tầng (SelfCheckReport trong openapi.yaml), chỉ chạy khi gọi tay `/self-check`."""
     report, blocking = validation_report(content)
@@ -171,6 +173,7 @@ def save_revision(
     return version
 
 
+@workbook_job
 def try_out(db: Session, store: FileStore, version: ScriptVersion, data: bytes) -> dict[str, Any]:
     """Chấm thử một file bài làm theo revision này, như Desktop sẽ chấm (thử trước khi phát hành)."""
     require_type(data, {"xlsx"}, "file")

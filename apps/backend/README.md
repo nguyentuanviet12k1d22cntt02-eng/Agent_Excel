@@ -40,6 +40,9 @@ Cấu hình trên Render:
 | `JWT_SECRET` | Chuỗi ngẫu nhiên dài, giữ nguyên giữa các lần deploy (đổi là mọi phiên đăng nhập hết hạn) |
 | `CORS_ORIGINS` | Địa chỉ trang Web quản trị, dạng `["https://gia-su-excel.vercel.app"]` (link xem trước của từng PR trên Vercel không nằm trong danh sách nên không gọi được API) |
 
+Gói Free chỉ có 512 MB bộ nhớ. Hàm mở trọn file `.xlsx` phải mang `@workbook_job` (`services/workbook_job.py`)
+để chạy lần lượt và trả bộ nhớ khi xong; chạy vài lượt cùng lúc là Render khởi động lại máy chủ.
+
 Không ghi giá trị thật của `DATABASE_URL`, `JWT_SECRET` vào repo (repo public).
 
 Chuyển dữ liệu từ máy phát triển lên Supabase (chạy trên máy có `dev.db`, đích phải còn trống; `--replace` để

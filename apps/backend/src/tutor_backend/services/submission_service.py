@@ -30,6 +30,7 @@ from tutor_backend.db.base import utcnow
 from tutor_backend.models import Exercise, ScriptPreviewRun, ScriptVersion
 from tutor_backend.services import preview_run_service, script_service
 from tutor_backend.services.storage import FileStore
+from tutor_backend.services.workbook_job import workbook_job
 
 type Json = dict[str, Any]
 
@@ -94,6 +95,7 @@ def stored_waivers(version: ScriptVersion) -> dict[str, str]:
     return dict(submission.get("waivers") or {})
 
 
+@workbook_job
 def _evaluate(
     db: Session, store: FileStore, version: ScriptVersion, waivers: Mapping[str, str]
 ) -> tuple[Json, Json]:
