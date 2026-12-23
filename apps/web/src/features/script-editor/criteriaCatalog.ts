@@ -566,6 +566,15 @@ export const CRITERION_TYPES: readonly CriterionType[] = [
       join(labelOf(POSITIONS, c.position).toLowerCase(), typeof c.contains === "string" && c.contains),
   },
   {
+    type: "header_footer_empty",
+    label: "Đầu / cuối trang phải trống",
+    group: "print",
+    desc: "Vị trí này ở đầu hoặc cuối trang không còn nội dung, ví dụ đã xóa số trang cũ.",
+    fields: [{ kind: "choice", key: "position", label: "Vị trí", options: POSITIONS }],
+    defaults: { position: "footer_right" },
+    detail: (c) => labelOf(POSITIONS, c.position).toLowerCase(),
+  },
+  {
     type: "printed_to_pdf",
     label: "Đã in ra PDF",
     group: "print",

@@ -70,6 +70,7 @@ Tên loại (`check`, `signal`) viết tiếng Anh theo [bảng thuật ngữ](.
 |---|---|---|---|---|---|
 | `page_setup` | Hướng giấy, khổ giấy, lề, vừa trang, vùng in | các thuộc tính cần kiểm | `wrong_orientation`, `wrong_paper_size` | b13 | COM: đọc `PageSetup` **chậm** (gọi driver máy in), chỉ đọc khi bước hiện tại cần (T2.3 đo) |
 | `header_footer` | Số trang ở đầu/cuối trang, vị trí trái/giữa/phải | `position`, `contains` (`&P`) | `missing_page_number`, `wrong_position` | b13 | Cả hai |
+| `header_footer_empty` | Vị trí ở đầu/cuối trang đã trống (đã xóa số trang cũ) | `position` | `header_footer_not_empty` | b13 | Cả hai |
 
 ### 2.7. Biểu đồ
 
@@ -152,6 +153,7 @@ Code: `packages/excel_core/src/excel_core/checks/`, mỗi loại một file. Mã
 | `sorted_by` | `rows_broken`, `wrong_order`, `not_sorted` |
 | `page_setup` | `wrong_orientation`, `wrong_paper_size`, `wrong_margins`, `wrong_fit`, `wrong_centering`, `wrong_print_area` |
 | `header_footer` | `wrong_position`, `missing_page_number`, `missing_header_footer` |
+| `header_footer_empty` | `header_footer_not_empty` |
 | `chart` | `missing_chart`, `wrong_chart_type`, `wrong_data_range`, `missing_title` |
 | `printed_to_pdf` | `not_printed`, `wrong_print_pages`, `wrong_copies` |
 | `dialog_opened` | `dialog_not_opened` |

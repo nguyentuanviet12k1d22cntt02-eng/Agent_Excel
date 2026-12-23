@@ -54,6 +54,14 @@ def _candidates(change: Change, starter: WorkbookSnapshot, solution: WorkbookSna
             for position, text in data.header_footer.items()
             if text.strip()
         ]
+        # Chữ đề có sẵn mà đáp án bỏ (THVP02 Bài 13: số trang cũ bên phải chân trang)
+        old = starter.sheets.get(change.sheet)
+        before = old.page_setup if old is not None else None
+        texts += [
+            {"type": "header_footer_empty", "position": position}
+            for position, text in (before.header_footer.items() if before is not None else ())
+            if text.strip() and not data.header_footer.get(position, "").strip()
+        ]
         fields: Check = {
             "orientation": data.orientation,
             "center_horizontally": data.center_horizontally,
@@ -71,8 +79,6 @@ def _candidates(change: Change, starter: WorkbookSnapshot, solution: WorkbookSna
             ),
         }
         # Chỉ kiểm phần đáp án khác đề: phần giống nhau (lề theo máy in của trang mới…) không phải bài tập
-        old = starter.sheets.get(change.sheet)
-        before = old.page_setup if old is not None else None
         if before is not None:
             same = {
                 "orientation": before.orientation == data.orientation,

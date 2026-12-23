@@ -790,3 +790,40 @@ def test_free_answer_is_not_compared_word_by_word(tmp_path: Path):
         report = draft_try_out(doc, "cau-hoi", current, starter, solution).report
         assert report is not None
         assert all(c["status"] == "passed" for s in report["steps"] for c in s["checks"]) is passed
+
+
+def test_moved_page_number_must_be_removed_from_its_old_place(tmp_path: Path):
+    """Đề đánh số trang ở bên phải chân trang, đáp án chuyển ra giữa đầu trang (THVP02 Bài 13)."""
+
+    def book(name: str, *, old: bool, new: bool) -> Path:
+        workbook = Workbook()
+        sheet = workbook.active
+        sheet["A1"] = "Bảng kê"
+        if old:
+            sheet.oddFooter.right.text = "&P"
+        if new:
+            sheet.oddHeader.center.text = "&P"
+        workbook.save(tmp_path / name)
+        return tmp_path / name
+
+    starter = book("de.xlsx", old=True, new=False)
+    solution = book("dap-an.xlsx", old=False, new=True)
+    result = suggest_steps_from_files(starter, solution)
+    (page,) = result.steps
+    assert [(c["type"], c["position"]) for c in page.step["blocks"][-1]["criteria"]] == [
+        ("header_footer", "header_center"),
+        ("header_footer_empty", "footer_right"),
+    ]
+    assert "xóa nội dung cũ bên phải chân trang" in page.step["blocks"][0]["text"]
+    controls = [b["control"] for b in page.step["blocks"] if b.get("kind") == "dialog"]
+    assert controls == ["custom_footer", "header", "ok"]
+
+    doc = result.doc("Số trang", "Sheet")
+    for current, codes in (
+        (solution, []),
+        (book("sai.xlsx", old=True, new=True), ["header_footer_not_empty"]),
+    ):
+        report = draft_try_out(doc, "so-trang", current, starter, solution).report
+        assert report is not None
+        found = [c["code"] for s in report["steps"] for c in s["checks"] if c["status"] != "passed"]
+        assert found == codes

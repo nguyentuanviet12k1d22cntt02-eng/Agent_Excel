@@ -61,6 +61,20 @@ def test_header_footer_text(kit):
     assert kit.run(check, kit.book(kit.sheet(page_setup=page()))).code == "missing_header_footer"
 
 
+@pytest.mark.parametrize(
+    ("parts", "code"),
+    [
+        ({}, None),
+        ({"footer_right": " "}, None),
+        ({"footer_center": "&P"}, None),
+        ({"footer_right": "&P", "footer_center": "&P"}, "header_footer_not_empty"),
+    ],
+)
+def test_header_footer_empty(kit, parts: dict[str, str], code: str | None):
+    check = {"type": "header_footer_empty", "position": "footer_right"}
+    assert kit.run(check, kit.book(kit.sheet(page_setup=page(header_footer=parts)))).code == code
+
+
 # ---------------------------------------------------------------- chart
 def chart(kind: str = "column", title: str | None = "Số lượng bán", values: str = "S!F10:F14") -> ChartInfo:
     return ChartInfo(kind, title, (ChartSeriesInfo("S!F9", "S!D10:D14", values),))

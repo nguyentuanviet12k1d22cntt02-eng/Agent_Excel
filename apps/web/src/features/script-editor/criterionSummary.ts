@@ -100,6 +100,8 @@ export function describeCriterionSentence(criterion: Criterion): string {
       return `Thiết lập trang in${detail ? ` (${detail})` : ""}`;
     case "header_footer":
       return `Đầu/cuối trang${detail ? ` (${detail})` : ""}`;
+    case "header_footer_empty":
+      return `Đã xóa nội dung ở ${detail || "đầu/cuối trang"}`;
     case "printed_to_pdf":
       return `Học viên đã in ra PDF${detail ? ` (${detail})` : ""}`;
     case "range_selected":

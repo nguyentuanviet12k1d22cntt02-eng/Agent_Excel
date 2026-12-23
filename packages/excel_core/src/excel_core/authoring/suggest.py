@@ -1850,6 +1850,9 @@ def _page_step(ids: _Ids, sheet: str | None, checks: list[Json]) -> Json:
         parts.append("chỉ in vùng được khoanh")
     # Mỗi thay đổi trang in kèm lại cùng điều kiện đầu/cuối trang: mỗi vị trí chỉ hướng dẫn một lần
     texts = list({check["position"]: check for check in checks if check["type"] == "header_footer"}.values())
+    # Xóa chữ cũ trước rồi mới đặt chữ mới
+    removed = {c["position"]: c for c in checks if c["type"] == "header_footer_empty"}
+    texts = [*removed.values(), *texts]
     parts.extend(_header_footer_goal(check) for check in texts)
     text = "Thiết lập trang in" + (f": {_list(parts)}." if parts else " theo đề bài.")
     # Vùng in chỉ là vùng mục tiêu (khoanh ở gợi ý cấp 3); luồng làm trong hộp thoại Page Setup. Trước đây
@@ -1873,6 +1876,8 @@ HEADER_FIELDS = {"P": "Page", "N": "Pages", "D": "Date", "T": "Time", "F": "File
 def _header_footer_goal(check: Json) -> str:
     part, side = check["position"].split("_")
     where = f"{HEADER_SECTIONS[side][0]} {'đầu trang' if part == 'header' else 'chân trang'}"
+    if check["type"] == "header_footer_empty":
+        return f"xóa nội dung cũ {where}"
     if "&P" in check["contains"].upper():
         return f"đánh số trang {where}"
     return f"ghi nội dung {where}"
@@ -1882,6 +1887,11 @@ def _header_footer_action(check: Json) -> tuple[str, str]:
     """(điều khiển trong hộp thoại, lời hướng dẫn). Số trang ở giữa có sẵn mẫu "Page 1"."""
     part, side = check["position"].split("_")
     name = part.capitalize()
+    if check["type"] == "header_footer_empty":
+        return (
+            f"custom_{part}",
+            f"Thẻ Header/Footer, bấm Custom {name}, xóa hết chữ ở ô {HEADER_SECTIONS[side][1]} rồi bấm OK.",
+        )
     content = check["contains"].strip()
     if side == "center" and content.upper() == "&P":
         return part, f"Thẻ Header/Footer, ô {name}: chọn mẫu “Page 1” (số trang nằm ở giữa)."

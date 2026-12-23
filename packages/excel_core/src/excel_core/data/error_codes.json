@@ -16,6 +16,7 @@
     "missing_border": "Thiếu đường viền",
     "missing_chart": "Chưa có biểu đồ",
     "missing_function": "Công thức không dùng hàm yêu cầu",
+    "header_footer_not_empty": "Đầu trang hoặc chân trang còn nội dung phải xóa",
     "missing_header_footer": "Chưa có đầu trang hoặc chân trang",
     "missing_page_number": "Đầu/chân trang thiếu số trang",
     "missing_separator": "Thiếu dấu phân cách hàng nghìn",
