@@ -551,6 +551,19 @@ def live_step(check: dict, guide: list | None = None) -> PreviewSession:
     return PreviewSession({**SCRIPT, "global_checks": [], "steps": [step]}, {})
 
 
+def test_each_print_step_needs_its_own_print():
+    """Bài in nhiều lần (Mở Rộng 04): lần in ở bước đầu không làm bước in sau tự đạt."""
+    first = live_step({"type": "printed_to_pdf"}).steps[0]
+    steps = [{**first, "id": "in_1"}, {**first, "id": "in_2"}]
+    preview = PreviewSession({**SCRIPT, "global_checks": [], "steps": steps}, {})
+    current = read("de.xlsx")
+    preview.note_printed(None)
+    assert preview.evaluate(current).advanced and preview.index == 1
+    assert preview.evaluate(current).checks[0].result.code == "not_printed"
+    preview.note_printed(None)
+    assert preview.evaluate(current).advanced and preview.finished
+
+
 def test_printing_needs_the_right_pages_and_copies():
     preview = live_step({"type": "printed_to_pdf", "from_page": 1, "to_page": 1, "copies": 2})
     current = read("de.xlsx")

@@ -256,6 +256,8 @@ class PreviewSession:
         self.selection_epoch += 1
         self.selected_ranges.clear()
         self.opened_dialogs.clear()
+        # Mỗi bước in cần một lần in của chính nó: lần in ở bước trước không tính cho bước sau
+        self.printed_to_pdf, self.print_job = False, None
         self.index = max(0, min(index, len(self.steps)))
         self.hint_level = 0
         self.changes_in_step = 0
@@ -316,7 +318,6 @@ class PreviewSession:
 
     def restart(self) -> None:
         self.done.clear()
-        self.printed_to_pdf, self.print_job = False, None
         self.go_to(0)
 
     # ------------------------------------------------------------ đọc và chấm
