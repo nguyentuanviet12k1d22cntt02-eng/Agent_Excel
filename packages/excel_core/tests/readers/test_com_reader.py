@@ -357,3 +357,22 @@ def test_pivots_match_the_file_reader(excel: Any):
     finally:
         book.Close(SaveChanges=False)
     assert live == read_workbook(path).sheets["Bao cao"].pivots
+
+
+def test_pivot_fields_follow_their_position(excel: Any, tmp_path: Path):
+    """Kéo "Tên hàng" lên trên "Nhóm": Excel liệt kê trường theo thứ tự cột nguồn, bộ đọc phải theo vị trí."""
+    from excel_core.readers.com_reader import read_workbook_com  # noqa: PLC0415
+
+    saved = tmp_path / "pivot.xlsx"
+    book = excel.Workbooks.Open(str(FIXTURES / "pivot.xlsx"), ReadOnly=True)
+    try:
+        table = book.Worksheets("Bao cao").PivotTables("PivotTable3")
+        for name in ("Tên hàng", "Nhóm"):
+            table.PivotFields(name).Orientation = 1
+        table.PivotFields("Nhóm").Position = 2
+        live = read_workbook_com(book).sheets["Bao cao"].pivots
+        book.SaveCopyAs(str(saved))
+    finally:
+        book.Close(SaveChanges=False)
+    assert live[2].rows == ("Tên hàng", "Nhóm")
+    assert live == read_workbook(saved).sheets["Bao cao"].pivots

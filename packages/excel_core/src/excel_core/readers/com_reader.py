@@ -462,8 +462,10 @@ def _read_pivot(ws: Com, table: Com) -> PivotInfo:
     olap = bool(table.PivotCache().OLAP)
 
     def fields(name: str) -> list[Com]:
+        # `Item(n)` đi theo thứ tự cột của dữ liệu nguồn, không theo vị trí trong ô Rows/Columns/Values
         found = getattr(table, name)
-        return [found.Item(index) for index in range(1, found.Count + 1)]
+        items = [found.Item(index) for index in range(1, found.Count + 1)]
+        return sorted(items, key=lambda item: item.Position) if len(items) > 1 else items
 
     def axis(items: list[Com]) -> tuple[str, ...]:
         # Trường ảo "Values" (nhiều số liệu) không có tên nguồn; ở Data Model tên không nằm trong [ ]
