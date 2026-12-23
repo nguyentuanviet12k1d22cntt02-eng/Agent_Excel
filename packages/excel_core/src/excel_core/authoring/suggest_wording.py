@@ -152,6 +152,10 @@ FIXED_HINTS: dict[str, Json] = {
         "Hình dung trang giấy khi in ra: hướng giấy, khổ giấy, phần nào của bảng được in.",
         "Thẻ Page Layout, bấm nút mở rộng ở góc nhóm Page Setup để mở hộp thoại Page Setup.",
     ),
+    "name": hints(
+        "Tên vùng gồm chữ, số, dấu chấm, dấu gạch dưới, không có khoảng trắng. Gõ đúng tên đề bài yêu cầu.",
+        "Đặt tên mới bằng Hộp Tên bên trái thanh công thức; sửa hoặc xóa tên bằng Formulas, Name Manager.",
+    ),
     "freeze": hints(
         "Khi cuộn trang, phần nào của bảng cần luôn nhìn thấy?",
         "Excel khóa các dòng phía trên và các cột bên trái ô đang chọn: thẻ View, nút Freeze Panes.",

@@ -645,6 +645,11 @@ class PreviewSession:
         sheet = check.get("sheet") or self.sheet
         mine = _box(check)
         for other in later:
+            if "defined_name" in (check["type"], other["type"]):
+                # Tên vùng còn được sửa, xóa khi bước sau nhắc lại đúng tên đó, không xét theo vùng ô
+                if str(check.get("name")).casefold() == str(other.get("name")).casefold():
+                    return True
+                continue
             if other["type"] in SESSION_CHECKS or (other.get("sheet") or self.sheet) != sheet:
                 continue
             theirs = _box(other)
@@ -687,6 +692,7 @@ class PreviewSession:
         }
         return {
             "sheets": sheets,
+            "names": current.names,
             "selected": frozenset(self.selected_ranges),
             "chain": self.chain.progress if self.chain is not None else None,
             "printed": (self.printed_to_pdf, self.print_job),

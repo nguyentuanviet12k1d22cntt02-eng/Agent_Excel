@@ -138,7 +138,7 @@ export function ArgumentList({
                 <option value="number">Số</option>
                 <option value="text">Chữ</option>
                 <option value="boolean">Đúng/Sai</option>
-                <option value="expression">Biểu thức</option>
+                <option value="expression">Biểu thức, tên vùng</option>
                 {depth < MAX_DEPTH && <option value="call">Hàm con</option>}
                 <option value="empty">Bỏ trống</option>
               </select>

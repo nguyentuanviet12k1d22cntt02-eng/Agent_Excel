@@ -497,6 +497,23 @@ export const CRITERION_TYPES: readonly CriterionType[] = [
       ),
   },
   {
+    type: "defined_name",
+    label: "Tên vùng",
+    group: "sheet",
+    desc: "Đã đặt tên vùng (Name Manager) trỏ đúng trang tính và vùng, hoặc đã xóa tên đó.",
+    fields: [
+      { kind: "text", key: "name", label: "Tên vùng", placeholder: "tbData.Gia" },
+      {
+        kind: "range",
+        key: "range",
+        label: "Vùng tên phải trỏ tới (bỏ trống: chỉ kiểm có tên)",
+        optional: true,
+      },
+      { kind: "tri", key: "exists", label: "Tên phải có (Không: phải đã xóa)" },
+    ],
+    detail: (c) => text(c.name),
+  },
+  {
     type: "chart",
     label: "Biểu đồ",
     group: "sheet",
@@ -835,6 +852,7 @@ function templatesFor(control: string): Template[] {
   if (control === "FreezeTopRow") return [{ type: "freeze_panes", frozen_rows: 1, frozen_cols: 0 }];
   if (control === "FreezeFirstColumn") return [{ type: "freeze_panes", frozen_rows: 0, frozen_cols: 1 }];
   if (/FreezePanes/.test(control)) return [{ type: "freeze_panes" }];
+  if (/^(NameBox|NameDefine|NameDefineMenu|NameManager)$/.test(control)) return [{ type: "defined_name" }];
   if (/^HeaderFooter/.test(control)) return [{ type: "header_footer" }];
   if (/^SheetInsert/.test(control)) return [{ type: "sheet_exists" }];
   return [];

@@ -32,6 +32,7 @@ from excel_core.address import (
     split_sheet_reference,
 )
 from excel_core.formula import FormulaError, normalize_formula, to_r1c1
+from excel_core.names import is_user_name, normalize_refers_to
 from excel_core.readers.openpyxl_objects import CM_PER_INCH, PAPER_SIZES
 from excel_core.readers.openpyxl_reader import DEFAULT_FONT_COLOR, EXERCISE_ID_PROPERTY
 from excel_core.snapshot import (
@@ -450,6 +451,20 @@ def _read_frozen(window: Com) -> FrozenPanes | None:
     )
 
 
+def _read_names(workbook: Com) -> dict[str, str]:
+    """Tên vùng đang hiện trong Name Manager → nơi trỏ tới, như `read_names` của bộ đọc openpyxl."""
+    names = {}
+    for index in range(1, workbook.Names.Count + 1):
+        item = workbook.Names(index)
+        name = str(item.Name)
+        sheet, _, local = name.rpartition("!")
+        if sheet:  # tên của riêng một trang tính: "'Bai 02'!Gia" → "Bai 02!Gia"
+            name = f"{sheet.strip("'").replace("''", "'")}!{local}"
+        if item.Visible and is_user_name(name):
+            names[name] = normalize_refers_to(str(item.RefersTo))
+    return names
+
+
 def _view_window(ws: Com, sheet_groups: frozenset[PropertyGroup]) -> Com | None:
     """Cửa sổ đang mở trang `ws`. Excel chỉ cho đọc cố định khung của trang đang mở: trang khác thì coi như
     chưa đọc nhóm VIEW (điều kiện chưa chấm được), không tự chuyển trang của học viên."""
@@ -576,4 +591,5 @@ def read_workbook_com(workbook: Com, request: ReadRequest | None = None) -> Work
         sheet_names=tuple(names),
         active_sheet=str(active.Name) if active is not None else None,
         sheets=sheets,
+        names=_read_names(workbook) if request.wants_names else None,
     )

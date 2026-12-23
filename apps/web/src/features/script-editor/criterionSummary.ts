@@ -86,6 +86,10 @@ export function describeCriterionSentence(criterion: Criterion): string {
       return criterion.frozen_rows === 0 && criterion.frozen_cols === 0
         ? "Đã bỏ cố định khung"
         : `Cố định khung${detail ? ` (${detail})` : ""}`;
+    case "defined_name":
+      return criterion.exists === false
+        ? `Tên vùng ${detail || "…"} đã xóa`
+        : `Có tên vùng ${detail || "…"}${text(criterion.range) ? ` trỏ tới ${text(criterion.range)}` : ""}`;
     case "autofilter":
       return `${subjectOf(criterion.range, "Bảng")} bật bộ lọc${detail ? ` (${detail})` : ""}`;
     case "visible_rows":

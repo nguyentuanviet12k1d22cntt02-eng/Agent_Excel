@@ -19,7 +19,13 @@ from typing import Any
 from excel_core.checks import CheckContext, CheckResult, CheckStatus, read_requests, run_check
 from excel_core.procedure import ProcedureError, structure_changes
 from excel_core.readers import read_workbook
-from excel_core.script.relocate import MOVED_AWAY, moves_between, relocate_check
+from excel_core.script.relocate import (
+    MOVED_AWAY,
+    RENAMED,
+    moves_between,
+    relocate_check,
+    renamed_later,
+)
 from excel_core.script.self_check import is_procedure, procedure_sheets, self_check_request, step_states
 from excel_core.snapshot import WorkbookSnapshot, merge_requests
 
@@ -107,12 +113,37 @@ def grade(
         current=current, default_sheet=script["exercise"]["sheet"], starter=starter, solution=solution
     )
     steps = []
-    for step in script["steps"]:
+    for number, step in enumerate(script["steps"]):
         checks = _grade_checks(step["checks"], ctx)
+        checks = tuple(_renamed(script, number, step["checks"][g.index], g, ctx) for g in checks)
         steps.append(StepGrade(step["id"], step["title"], checks, _feedback(step, checks)))
     if is_procedure(script):
         steps = _procedure_progress(script, steps, current, starter, solution)
     return GradeReport(_grade_checks(list(script.get("global_checks", [])), ctx), tuple(steps))
+
+
+def _renamed(
+    script: Script, index: int, check: Mapping[str, Any], grade_: CheckGrade, ctx: CheckContext
+) -> CheckGrade:
+    """Tên vùng đặt ở bước này rồi bị sửa, xóa ở bước sau: đã sửa đúng thì bước này đã qua; tên không còn thì
+    file không cho biết đã từng đặt hay chưa."""
+    if grade_.result.status != CheckStatus.FAILED or not renamed_later(script, index, check):
+        return grade_
+    name = str(check["name"]).casefold()
+    later = [
+        other
+        for step in script["steps"][index + 1 :]
+        for other in step["checks"]
+        if other["type"] == "defined_name" and str(other["name"]).casefold() == name
+    ]
+    passed = [other for other in later if run_check(other, ctx).passed]
+    if any(other.get("exists") is not False for other in passed):
+        result = CheckResult(CheckStatus.PASSED, detail="tên vùng đã được sửa đúng ở bước sau")
+    elif passed:
+        result = CheckResult.not_evaluable(RENAMED)
+    else:
+        return grade_
+    return CheckGrade(grade_.index, grade_.type, result)
 
 
 def _procedure_progress(

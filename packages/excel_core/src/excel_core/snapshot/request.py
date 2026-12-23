@@ -19,6 +19,7 @@ class PropertyGroup(StrEnum):
     FILTER = "filter"  # AutoFilter (theo sheet)
     PAGE_SETUP = "page_setup"  # hướng, khổ, lề, đầu/cuối trang (theo sheet; COM chậm)
     CHARTS = "charts"  # theo sheet
+    NAMES = "names"  # tên vùng (của cả workbook, đặt trong yêu cầu của một trang tính bất kỳ)
     VIEW = "view"  # cố định khung (theo sheet; COM chỉ đọc được trang đang mở)
 
 
@@ -32,7 +33,13 @@ CELL_GROUPS = frozenset(
     }
 )
 SHEET_GROUPS = frozenset(
-    {PropertyGroup.FILTER, PropertyGroup.PAGE_SETUP, PropertyGroup.CHARTS, PropertyGroup.VIEW}
+    {
+        PropertyGroup.FILTER,
+        PropertyGroup.PAGE_SETUP,
+        PropertyGroup.CHARTS,
+        PropertyGroup.VIEW,
+        PropertyGroup.NAMES,
+    }
 )
 ALL_GROUPS = CELL_GROUPS | SHEET_GROUPS
 
@@ -71,6 +78,10 @@ class ReadRequest:
         """Các sheet được nhắc tới, theo thứ tự xuất hiện."""
         names = [r.sheet for r in self.ranges] + [s.sheet for s in self.sheets]
         return tuple(dict.fromkeys(names))
+
+    @property
+    def wants_names(self) -> bool:
+        return any(PropertyGroup.NAMES in s.groups for s in self.sheets)
 
     def sheet_groups(self, sheet: str) -> frozenset[PropertyGroup]:
         groups: frozenset[PropertyGroup] = frozenset()

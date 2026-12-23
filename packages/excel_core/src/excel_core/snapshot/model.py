@@ -190,7 +190,7 @@ class SheetSnapshot:
     name: str
     cells: Mapping[str, CellSnapshot] = field(default_factory=dict)  # khóa "F10"; ô trống có thể vắng mặt
     read_ranges: tuple[RangeRead, ...] = ()
-    sheet_groups: frozenset[PropertyGroup] = frozenset()  # FILTER / PAGE_SETUP / CHARTS / VIEW đã đọc
+    sheet_groups: frozenset[PropertyGroup] = frozenset()  # FILTER / PAGE_SETUP / CHARTS / VIEW / NAMES đã đọc
     merged: tuple[str, ...] = ()
     hidden_rows: frozenset[int] = frozenset()
     hidden_cols: frozenset[str] = frozenset()
@@ -237,6 +237,9 @@ class WorkbookSnapshot:
     sheet_names: tuple[str, ...]
     active_sheet: str | None
     sheets: Mapping[str, SheetSnapshot]  # chỉ các sheet có trong yêu cầu đọc
+    # Tên vùng → nơi trỏ tới (names.py). None: chưa đọc; cũng là mặc định để bản đọc không có tên vùng ghi ra
+    # JSON không có trường này, Desktop bản cũ vẫn đọc được
+    names: Mapping[str, str] | None = None
 
     def sheet(self, name: str) -> SheetSnapshot:
         """Trang đã đọc theo tên trong kịch bản; khác hoa thường với tên tab vẫn là trang đó (như Excel)."""

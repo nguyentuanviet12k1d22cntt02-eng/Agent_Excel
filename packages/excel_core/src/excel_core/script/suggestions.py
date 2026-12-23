@@ -1,13 +1,15 @@
 """Suy ra điều kiện soạn bài từ khác biệt giữa hai workbook, rồi kiểm lại bằng bộ chấm."""
 
 import re
+from collections.abc import Mapping
 from dataclasses import asdict
 from typing import Any
 
 from excel_core.address import parse_range
 from excel_core.checks import CheckContext, CheckStatus, run_check
 from excel_core.diff import Change, ChangeKind
-from excel_core.formula import FormulaError, function_calls
+from excel_core.formula import FormulaError, all_calls, function_calls
+from excel_core.names import name_target, restore_names
 from excel_core.script.schema import valid_step_check
 from excel_core.snapshot import SheetSnapshot, SnapshotMissingError, WorkbookSnapshot
 
@@ -16,6 +18,8 @@ type Check = dict[str, Any]
 # Chữ đề đặt sẵn ở ô chờ trả lời: "?", "…", "Trả lời:"
 _ANSWER_SLOT = re.compile(r"\s*(\?+|…+|\.{3,}|(câu )?trả lời\s*:?\s*[?….]*)\s*", re.IGNORECASE)
 MIN_ANSWER_WORDS = 4
+# Hàm chỉ tính các dòng đang hiện: kết quả đổi theo bộ lọc
+VISIBLE_ONLY_FUNCTIONS = frozenset({"SUBTOTAL", "AGGREGATE"})
 
 
 def _is_free_answer(sheet: str, address: str, starter: WorkbookSnapshot, solution: WorkbookSnapshot) -> bool:
@@ -29,6 +33,23 @@ def _is_free_answer(sheet: str, address: str, starter: WorkbookSnapshot, solutio
         if not isinstance(after, str) or len(after.split()) < MIN_ANSWER_WORDS:
             return False
     return True
+
+
+def _depends_on_filter(
+    sheet: str, address: str, starter: WorkbookSnapshot, solution: WorkbookSnapshot
+) -> bool:
+    """Ô dùng SUBTOTAL/AGGREGATE mà đáp án ẩn, lọc dòng khác đề: giá trị trong đáp án là giá trị sau khi lọc,
+    học viên nhập đúng công thức nhưng chưa lọc (hoặc bỏ lọc) có giá trị khác, không so giá trị được."""
+    after, before = solution.sheets[sheet], starter.sheets.get(sheet)
+    if after.hidden_rows == (before.hidden_rows if before is not None else frozenset()):
+        return False
+    for _, cell in after.iter_cells(parse_range(address)):
+        try:
+            if cell.formula and any(c.name in VISIBLE_ONLY_FUNCTIONS for c in all_calls(cell.formula)):
+                return True
+        except FormulaError:
+            continue
+    return False
 
 
 def _candidates(change: Change, starter: WorkbookSnapshot, solution: WorkbookSnapshot) -> list[Check]:
@@ -106,6 +127,12 @@ def _candidates(change: Change, starter: WorkbookSnapshot, solution: WorkbookSna
         frozen = sheet.frozen
         rows, cols = (frozen.rows, frozen.cols) if frozen else (0, 0)
         return [{"type": "freeze_panes", "frozen_rows": rows, "frozen_cols": cols}]
+    if kind == ChangeKind.DEFINED_NAME:
+        name, _, refers_to = (change.after or change.before).partition(" = ")
+        if not change.after:
+            return [{"type": "defined_name", "name": name, "exists": False}]
+        target = name_target(refers_to)
+        return [{"type": "defined_name", "name": name, **({"range": str(target[1])} if target else {})}]
     if not address:
         return []
     if kind in {ChangeKind.ROW_HIDDEN, ChangeKind.COL_HIDDEN}:
@@ -126,10 +153,11 @@ def _candidates(change: Change, starter: WorkbookSnapshot, solution: WorkbookSna
             return [{**base, "type": "answered"}]
         return [{**base, "type": "value_equals", "expected": {"from": "solution"}}]
     if kind == ChangeKind.FORMULA:
+        same_value: Check = {**base, "type": "value_equals", "expected": {"from": "solution"}}
         return [
             {**base, "type": "is_formula"},
-            {**base, "type": "value_equals", "expected": {"from": "solution"}},
-            *_formula_candidates(sheet, address),
+            *([] if _depends_on_filter(change.sheet, address, starter, solution) else [same_value]),
+            *_formula_candidates(sheet, address, solution.names or {}),
         ]
     if kind not in {ChangeKind.FONT, ChangeKind.FILL, ChangeKind.NUMBER_FORMAT, ChangeKind.ALIGNMENT}:
         return []
@@ -163,7 +191,7 @@ def _candidates(change: Change, starter: WorkbookSnapshot, solution: WorkbookSna
     ]
 
 
-def _formula_candidates(sheet: SheetSnapshot, address: str) -> list[Check]:
+def _formula_candidates(sheet: SheetSnapshot, address: str, defined: Mapping[str, str]) -> list[Check]:
     """Ba mức chặt cho ô công thức của đáp án (GĐ5 bước 5.5), giảng viên chọn mức muốn kiểm:
 
     1. `formula_uses_function`: dùng đúng hàm chính (hàm ngoài cùng của ô đầu, mọi ô cùng hàm);
@@ -172,7 +200,11 @@ def _formula_candidates(sheet: SheetSnapshot, address: str) -> list[Check]:
        con lồng nhau).
     """
     cells = list(sheet.iter_cells(parse_range(address)))
-    formulas = [(where, cell.formula, cell.formula_r1c1) for where, cell in cells if cell.formula]
+    formulas = [
+        (where, restore_names(cell.formula, defined), cell.formula_r1c1)
+        for where, cell in cells
+        if cell.formula
+    ]
     if not formulas or len(formulas) != len(cells):
         return []
     try:

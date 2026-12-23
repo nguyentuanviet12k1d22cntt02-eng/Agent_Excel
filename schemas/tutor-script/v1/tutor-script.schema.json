@@ -666,6 +666,7 @@
         { "$ref": "#/$defs/check_layout_matches" },
         { "$ref": "#/$defs/check_sheet_exists" },
         { "$ref": "#/$defs/check_freeze_panes" },
+        { "$ref": "#/$defs/check_defined_name" },
         { "$ref": "#/$defs/check_autofilter" },
         { "$ref": "#/$defs/check_visible_rows" },
         { "$ref": "#/$defs/check_sorted_by" },
@@ -956,6 +957,18 @@
         "type": { "const": "freeze_panes" }, "id": true, "sheet": true, "description": true,
         "frozen_rows": { "type": "integer", "minimum": 0, "maximum": 1000 },
         "frozen_cols": { "type": "integer", "minimum": 0, "maximum": 1000 }
+      },
+      "additionalProperties": false
+    },
+    "check_defined_name": {
+      "description": "Tên vùng (Name Manager): đã đặt tên name trỏ tới đúng sheet + range (không có range thì chỉ kiểm có tên), hoặc exists = false là đã xóa, đã đổi sang tên khác. Không phân biệt hoa thường. Mã lỗi: missing_name, wrong_name_scope, wrong_name_range, name_still_exists.",
+      "type": "object",
+      "required": ["type", "name"],
+      "properties": {
+        "type": { "const": "defined_name" }, "id": true, "sheet": true, "description": true,
+        "name": { "description": "Tên vùng, ví dụ tbData.Gia.", "type": "string", "pattern": "^[^\\s!:;,()+*/=<>&\"'-]+$", "maxLength": 255 },
+        "range": { "$ref": "#/$defs/range" },
+        "exists": { "description": "false: tên phải không còn. Mặc định true.", "type": "boolean" }
       },
       "additionalProperties": false
     },

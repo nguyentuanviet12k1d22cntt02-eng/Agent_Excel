@@ -34,6 +34,7 @@ from excel_core.diff.describe import (
     object_changes,
 )
 from excel_core.formula import FormulaError, parse_formula
+from excel_core.names import name_target
 from excel_core.readers import content_range, read_workbook
 from excel_core.snapshot import (
     CELL_GROUPS,
@@ -69,6 +70,9 @@ class ChangeKind(StrEnum):
     PAGE_SETUP = "page_setup"
     CHART = "chart"
     FREEZE_PANES = "freeze_panes"
+    DEFINED_NAME = (
+        "defined_name"  # tên vùng: before/after là "tên = Trang!vùng", rỗng khi chưa có hoặc đã xóa
+    )
     SHEET_ADDED = "sheet_added"
     SHEET_REMOVED = "sheet_removed"
     # Chèn/xóa cột, dòng: vùng là dải cột "D:E" / dòng "5:7"; xóa tính theo file đề, chèn theo file đáp án.
@@ -425,6 +429,33 @@ def _sheet_object_diff(name: str, before: SheetSnapshot, after: SheetSnapshot) -
     return changes
 
 
+def _name_diff(starter: WorkbookSnapshot, solution: WorkbookSnapshot) -> list[Change]:
+    """Tên vùng thêm, sửa, xóa. Trang tính của thay đổi là trang tên trỏ tới."""
+    if starter.names is None or solution.names is None:
+        return []
+    before = {name.casefold(): (name, ref) for name, ref in starter.names.items()}
+    after = {name.casefold(): (name, ref) for name, ref in solution.names.items()}
+    changes = []
+    for key in (*(k for k in before if k not in after), *after):  # xóa trước, thêm và sửa sau
+        old, new = before.get(key), after.get(key)
+        if old and new and old[1].casefold() == new[1].casefold():
+            continue
+        shown = new or old
+        assert shown is not None
+        target = name_target(shown[1])
+        sheet = find_sheet(solution.sheet_names, target[0]) if target else None
+        changes.append(
+            Change(
+                sheet or solution.sheet_names[0],
+                ChangeKind.DEFINED_NAME,
+                str(target[1]) if target and sheet else None,
+                f"{old[0]} = {old[1]}" if old else "",
+                f"{new[0]} = {new[1]}" if new else "",
+            )
+        )
+    return changes
+
+
 def diff_workbooks(starter: WorkbookSnapshot, solution: WorkbookSnapshot) -> WorkbookDiff:
     """So sánh hai snapshot. Chỉ so những gì đã đọc ở cả hai bên. Trang ghép theo tên không phân biệt hoa
     thường như Excel (bài làm đặt tab "Bảng báo giá", trạng thái mong đợi "Bảng Báo Giá")."""
@@ -444,6 +475,7 @@ def diff_workbooks(starter: WorkbookSnapshot, solution: WorkbookSnapshot) -> Wor
     for name in starter.sheet_names:
         if find_sheet(solution.sheet_names, name) is None:
             changes.append(Change(name, ChangeKind.SHEET_REMOVED, None, "có sheet", "xóa sheet"))
+    changes += _name_diff(starter, solution)
     return WorkbookDiff(tuple(changes))
 
 

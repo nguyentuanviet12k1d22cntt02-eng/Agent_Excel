@@ -20,7 +20,13 @@ from openpyxl.worksheet.worksheet import Worksheet
 from excel_core.address import CellRange, cell_address, column_letter, parse_range
 from excel_core.formula import FormulaError, normalize_formula, to_r1c1
 from excel_core.readers.colors import resolve_color, theme_palette
-from excel_core.readers.openpyxl_objects import read_autofilter, read_charts, read_frozen, read_page_setup
+from excel_core.readers.openpyxl_objects import (
+    read_autofilter,
+    read_charts,
+    read_frozen,
+    read_names,
+    read_page_setup,
+)
 from excel_core.snapshot import (
     CELL_GROUPS,
     SHEET_GROUPS,
@@ -145,6 +151,7 @@ def read_workbook(
         sheet_names=tuple(formulas.sheetnames),
         active_sheet=formulas.active.title if formulas.active is not None else None,
         sheets=sheets,
+        names=read_names(formulas) if request.wants_names else None,
     )
 
 

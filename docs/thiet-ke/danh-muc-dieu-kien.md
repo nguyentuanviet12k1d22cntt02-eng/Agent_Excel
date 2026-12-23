@@ -54,6 +54,7 @@ Tên loại (`check`, `signal`) viết tiếng Anh theo [bảng thuật ngữ](.
 | `row_col_size` | Chiều cao dòng / độ rộng cột (bằng giá trị hoặc bằng dòng/cột khác) | `rows`/`cols`, `equals` hoặc `autofit` | `wrong_size` | b05, b06 | Cả hai. "Vừa nội dung" cần ngưỡng sai số |
 | `layout_matches` | Bảng sau khi chèn/xóa dòng, cột khớp bố cục đáp án | `range`, `key_column` | `wrong_layout` | b05, b06 | Cả hai. Địa chỉ ô **dịch chuyển** sau khi chèn/xóa, nên không so theo địa chỉ cố định |
 | `sheet_exists` | Có sheet mới (theo tên hoặc theo nội dung) | `name_pattern` | `missing_sheet` | b14 | Cả hai |
+| `defined_name` | Tên vùng (Name Manager) đã đặt và trỏ đúng vùng, hoặc đã xóa. Không phân biệt hoa thường | `name`, `sheet` + `range` (vùng phải trỏ tới), `exists: false` (tên phải không còn) | `missing_name`, `wrong_name_scope` (tên chỉ dùng trong một trang), `wrong_name_range`, `name_still_exists` | Mở Rộng 19–22 | Cả hai. Công thức dùng tên vùng: `formula_arguments` với tham số `expression` là tên |
 
 ### 2.5. Dữ liệu: lọc, sắp xếp
 

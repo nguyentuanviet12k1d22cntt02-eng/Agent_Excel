@@ -264,6 +264,31 @@ def test_frozen_panes_match_the_file_and_only_the_open_sheet_is_read(
     assert read_workbook(tmp_path / "co-dinh.xlsx").sheets[name].frozen == expected
 
 
+def test_defined_names_match_the_file(excel: Any, tmp_path: Path):
+    from excel_core.readers.com_reader import read_workbook_com  # noqa: PLC0415
+
+    workbook = excel.Workbooks.Add()
+    try:
+        sheet = workbook.Worksheets(1)
+        sheet.Name = "Bai 02"
+        sheet.Range("A1:J40").Value = 1
+        sheet.Range("A1:C5").AutoFilter(1)
+        sheet.PageSetup.PrintArea = "$A$1:$C$9"
+        workbook.Names.Add("tbBai2.Bang4", "='Bai 02'!$G$10:$J$13")
+        workbook.Names.Add("TyGia", "=5")
+        workbook.Names.Add("An", "='Bai 02'!$A$1", False)
+        sheet.Names.Add("Rieng", "='Bai 02'!$A$2")
+        expected = {"tbBai2.Bang4": "Bai 02!G10:J13", "TyGia": "5", "Bai 02!Rieng": "Bai 02!A2"}
+        assert read_workbook_com(workbook).names == expected
+        workbook.Names("tbBai2.Bang4").Name = "Moi"
+        assert "Moi" in (read_workbook_com(workbook).names or {})
+        workbook.Names("Moi").Name = "tbBai2.Bang4"
+        workbook.SaveAs(str(tmp_path / "ten-vung.xlsx"), 51)
+    finally:
+        workbook.Close(SaveChanges=False)
+    assert read_workbook(tmp_path / "ten-vung.xlsx").names == expected
+
+
 def test_filter_by_date_group_is_read_without_criteria(excel: Any, tmp_path: Path):
     """Excel báo lỗi khi đọc Criteria1 của cột lọc theo nhóm ngày: vẫn phải biết cột nào đang lọc."""
     from openpyxl import Workbook  # noqa: PLC0415

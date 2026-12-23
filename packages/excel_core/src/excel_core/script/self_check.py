@@ -36,7 +36,14 @@ from excel_core.diff import CELL_KINDS, LAYOUT_KINDS, ChangeKind, WorkbookDiff, 
 from excel_core.procedure import Operation, ProcedureError, apply_operation, check_operation, with_sheet
 from excel_core.readers import read_workbook
 from excel_core.script.hint_text import hint_text_issues
-from excel_core.script.relocate import MOVED_AWAY, moves_between, relocate_check, step_sheet
+from excel_core.script.relocate import (
+    MOVED_AWAY,
+    RENAMED,
+    moves_between,
+    relocate_check,
+    renamed_later,
+    step_sheet,
+)
 from excel_core.snapshot import (
     CELL_GROUPS,
     RangeRequest,
@@ -149,7 +156,8 @@ def _outcome(
         ctx = CheckContext(current=current, default_sheet=check["sheet"], starter=starter, solution=solution)
         return run_check(spec, ctx)
 
-    on_solution = CheckResult.not_evaluable(MOVED_AWAY) if final_check is None else run(final_check, after)
+    unknown = RENAMED if check["type"] == "defined_name" else MOVED_AWAY
+    on_solution = CheckResult.not_evaluable(unknown) if final_check is None else run(final_check, after)
     return CheckOutcome(step_id, index, check["type"], on_solution, run(check, before))
 
 
@@ -309,6 +317,8 @@ def self_check(script: Script, starter: WorkbookSnapshot, solution: WorkbookSnap
         for i, check in enumerate(_with_default_sheet(c, sheet) for c in step["checks"]):
             # Quy trình hỏng (states rỗng) thì không biết bố cục sau: chấm theo địa chỉ ghi trong bước
             final = _final_check(script, number, check) if states else check
+            if renamed_later(script, number, check):
+                final = None
             outcomes.append(_outcome(step["id"], i, check, starter, solution, step_pair, final))
     errors, warnings = _judge_steps(outcomes, script)
     errors = procedure_errors + errors

@@ -827,3 +827,142 @@ def test_moved_page_number_must_be_removed_from_its_old_place(tmp_path: Path):
         assert report is not None
         found = [c["code"] for s in report["steps"] for c in s["checks"] if c["status"] != "passed"]
         assert found == codes
+
+
+def _priced_book(path: Path, names: dict[str, str], formula: str | None = None, value: float = 0) -> Path:
+    from openpyxl.workbook.defined_name import DefinedName
+
+    book = Workbook()
+    summary, data = book.active, book.create_sheet("Data")
+    summary.title = "Tong"
+    summary["A1"] = "Tổng tiền"
+    data.append(["Tiền"])
+    for number in range(1, 9):
+        data.append([number * 10])
+    if formula:
+        summary["B1"] = formula
+    for name, ref in names.items():
+        book.defined_names[name] = DefinedName(name, attr_text=ref)
+    book.save(path)
+    return _cached(path, {"Tong": {"B1": value}}) if formula else path
+
+
+def _cached(path: Path, values: dict[str, dict[str, float]]) -> Path:
+    """Ghi giá trị đã tính vào ô công thức (openpyxl không tính, Excel mới tính)."""
+    import re
+    import zipfile
+
+    order = load_workbook(path).sheetnames
+    with zipfile.ZipFile(path) as source:
+        parts = {item: source.read(item) for item in source.namelist()}
+    for sheet, cells in values.items():
+        part = f"xl/worksheets/sheet{order.index(sheet) + 1}.xml"
+        text = parts[part].decode("utf-8")
+        for cell, value in cells.items():
+            text = re.sub(rf'(<c r="{cell}"[^>]*><f>[^<]*</f>)<v ?/?>(</v>)?', rf"\g<1><v>{value}</v>", text)
+        parts[part] = text.encode("utf-8")
+    with zipfile.ZipFile(path, "w") as target:
+        for item, data in parts.items():
+            target.writestr(item, data)
+    return path
+
+
+def _statuses(doc: dict, current: Path, starter: Path, solution: Path) -> list[str]:
+    report = draft_try_out(doc, "ten-vung", current, starter, solution).report
+    assert report is not None
+    return [c["status"] for s in report["steps"] for c in s["checks"]]
+
+
+def test_defined_name_is_suggested_before_the_formula_that_uses_it(tmp_path: Path):
+    right = {"tbData.Tien": "Data!$A$2:$A$9"}
+    starter = _priced_book(tmp_path / "de.xlsx", {})
+    solution = _priced_book(tmp_path / "dap-an.xlsx", right, "=SUM(tbData.Tien)", 360)
+    result = suggest_steps_from_files(starter, solution)
+    assert [(s.sheet, s.task) for s in result.steps] == [("Data", "name"), ("Tong", "formula")]
+    naming, formula = (s.step for s in result.steps)
+    assert naming["blocks"][-1]["criteria"] == [
+        {"type": "defined_name", "name": "tbData.Tien", "range": "A2:A9", "sheet": "Data"}
+    ]
+    assert [b["control"] for b in naming["blocks"] if b["kind"] == "ribbon"] == ["NameBox"]
+    (typed,) = [b for b in formula["blocks"] if b["kind"] == "formula"]
+    assert typed["arguments"] == [{"expression": "tbData.Tien"}]
+
+    doc = result.doc("Tên vùng", "Tong")
+    assert compile_authoring(doc, "ten-vung").ok
+    assert set(_statuses(doc, solution, starter, solution)) == {"passed"}
+    direct = _priced_book(tmp_path / "chon-thang.xlsx", right, "=SUM(Data!A2:A9)", 360)
+    assert "failed" in _statuses(doc, direct, starter, solution)  # đúng giá trị nhưng không dùng tên
+    short = _priced_book(tmp_path / "thieu.xlsx", {"tbData.Tien": "Data!$A$2:$A$8"}, "=SUM(tbData.Tien)", 360)
+    assert _statuses(doc, short, starter, solution)[0] == "failed"
+
+
+def test_editing_and_deleting_names_goes_through_name_manager(tmp_path: Path):
+    starter = _priced_book(tmp_path / "de.xlsx", {"cu": "Data!$A$2", "Tien": "Data!$A$2:$A$5"})
+    solution = _priced_book(tmp_path / "dap-an.xlsx", {"Tien": "Data!$A$2:$A$9"})
+    result = suggest_steps_from_files(starter, solution)
+    assert [s.step["title"] for s in result.steps] == ["Xóa tên vùng cu", "Sửa vùng của tên Tien"]
+    for item in result.steps:
+        assert [b["control"] for b in item.step["blocks"] if b["kind"] == "ribbon"] == ["NameManager"]
+    doc = result.doc("Tên vùng", "Tong")
+    assert compile_authoring(doc, "ten-vung").ok
+    assert _statuses(doc, solution, starter, solution) == ["passed", "passed"]
+    assert _statuses(doc, starter, starter, solution) == ["failed", "failed"]
+
+
+def test_name_deleted_by_a_later_step_is_not_an_error_on_the_solution(tmp_path: Path):
+    starter = _priced_book(tmp_path / "de.xlsx", {"cu": "Data!$A$2"})
+    solution = _priced_book(tmp_path / "dap-an.xlsx", {})
+    doc = suggest_steps_from_files(starter, solution).doc("Tên vùng", "Tong")
+    script = compile_authoring(doc, "ten-vung").script
+    first = json.loads(json.dumps(script["steps"][0]))
+    first["id"] = "s0_sua"
+    first["checks"] = [{"type": "defined_name", "name": "cu", "sheet": "Data", "range": "A2:A9"}]
+    first["checkpoints"] = []
+    script["steps"].insert(0, first)
+    report = self_check_files(script, starter, solution)
+    assert not report.errors
+    assert any("tên vùng còn được sửa hoặc xóa" in w for w in report.warnings)
+
+
+def _subtotal_book(path: Path, *, formula: str | None, value: float, hidden: tuple[int, ...] = ()) -> Path:
+    book = Workbook()
+    sheet = book.active
+    sheet.title = "Tong"
+    sheet.append(["Loại", "Tiền"])
+    for number in range(2, 8):
+        sheet.append(["A" if number < 5 else "B", number * 10])
+    sheet["A9"] = "Tổng cộng"
+    if formula:
+        sheet["B9"] = formula
+    if hidden:
+        sheet.auto_filter.ref = "A1:B7"
+        sheet.auto_filter.add_filter_column(0, ["A"])
+        for row in hidden:
+            sheet.row_dimensions[row].hidden = True
+    book.save(path)
+    return _cached(path, {"Tong": {"B9": value}}) if formula else path
+
+
+def test_subtotal_is_graded_by_arguments_when_the_solution_is_filtered(tmp_path: Path):
+    """L23: đáp án đã lọc nên ô SUBTOTAL là tổng sau lọc; làm đúng mà chưa lọc không được báo sai."""
+    starter = _subtotal_book(tmp_path / "de.xlsx", formula=None, value=0)
+    right = "=SUBTOTAL(9,B2:B7)"
+    solution = _subtotal_book(tmp_path / "dap-an.xlsx", formula=right, value=90, hidden=(5, 6, 7))
+    result = suggest_steps_from_files(starter, solution)
+    step = next(s.step for s in result.steps if s.task == Task.FORMULA)
+    types = {c["type"] for c in step["blocks"][-1]["criteria"]}
+    assert "value_equals" not in types and "formula_arguments" in types
+    doc = result.doc("Lọc", "Tong")
+    only = {**doc, "groups": [{**doc["groups"][0], "steps": [step]}]}
+    unfiltered = _subtotal_book(tmp_path / "chua-loc.xlsx", formula=right, value=270)
+    assert set(_statuses(only, unfiltered, starter, solution)) == {"passed"}
+    wrong = _subtotal_book(tmp_path / "sai.xlsx", formula="=SUBTOTAL(9,B2:B6)", value=200)
+    assert "failed" in _statuses(only, wrong, starter, solution)
+
+
+def test_subtotal_without_filter_still_compares_the_value(tmp_path: Path):
+    starter = _subtotal_book(tmp_path / "de.xlsx", formula=None, value=0)
+    solution = _subtotal_book(tmp_path / "dap-an.xlsx", formula="=SUBTOTAL(9,B2:B7)", value=270)
+    (item,) = suggest_steps_from_files(starter, solution).steps
+    types = {c["type"] for c in item.step["blocks"][-1]["criteria"]}
+    assert "value_equals" in types and "formula_arguments" not in types

@@ -14,9 +14,22 @@ from excel_core.snapshot import same_sheet
 
 type Script = Mapping[str, Any]
 
+RENAMED = "tên vùng còn được sửa hoặc xóa ở bước sau, chỉ chấm được ngay lúc làm bước này"
 MOVED_AWAY = "ô của điều kiện bị xóa hoặc đổi chỗ ở bước sau, chỉ chấm được ngay lúc làm bước này"
 # Tham số còn chứa địa chỉ khác (đối số công thức, công thức R1C1, vùng in…) hoặc so với file đề cùng địa chỉ
 _NOT_MOVABLE = frozenset({"formula_arguments", "formula_matches_r1c1", "data_unchanged", "visible_rows"})
+
+
+def renamed_later(script: Script, index: int, check: Mapping[str, Any]) -> bool:
+    """Bước sau còn đặt lại, sửa hay xóa chính tên vùng này: điều kiện chỉ đúng ngay lúc làm bước `index`."""
+    if check["type"] != "defined_name":
+        return False
+    name = str(check["name"]).casefold()
+    return any(
+        other["type"] == "defined_name" and str(other["name"]).casefold() == name
+        for step in script["steps"][index + 1 :]
+        for other in step["checks"]
+    )
 
 
 def step_sheet(step: Mapping[str, Any], default_sheet: str) -> str:

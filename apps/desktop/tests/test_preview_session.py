@@ -573,3 +573,40 @@ def test_opening_the_required_dialog_is_seen_only_in_its_step():
     assert not preview.note_dialog(preview.selection_epoch, "Sort")
     assert preview.note_dialog(preview.selection_epoch, "InsertFunction")
     assert preview.evaluate(current).advanced
+
+
+def named(name: str, **fields) -> dict:
+    return {"type": "defined_name", "name": name, "sheet": "Bài 01", **fields}
+
+
+def test_naming_a_range_counts_as_work_and_is_kept_until_a_later_step_changes_it():
+    """Đặt tên vùng không sửa ô nào, vẫn là thao tác của bước; bước sau xóa tên thì không bị lùi lại, còn xóa
+    nhầm tên không bước nào nhắc lại thì lùi về đúng bước đặt tên đó."""
+    script = deepcopy(SCRIPT)
+    script["global_checks"] = []
+    checks = (
+        [named("Tam", range="C9:C19")],
+        [named("tbBai.Phi", range="D9:D19")],
+        [named("tam", exists=False)],
+    )
+    for step, wanted in zip(script["steps"], checks, strict=True):
+        step["checks"] = wanted
+        step.pop("checkpoints", None)
+    preview = session(script)
+    starter = read("de.xlsx")
+
+    def book(**names: str):
+        return replace(starter, names={key.replace("_", "."): ref for key, ref in names.items()})
+
+    tam, phi = "Bài 01!C9:C19", "Bài 01!D9:D19"
+    assert not preview.evaluate(book()).advanced
+    before = preview._baseline
+    assert preview.evaluate(book(Tam="Bài 01!C9:C18")).status == CheckStatus.FAILED
+    assert preview._evidence(book(Tam=tam)) != before
+    assert preview.evaluate(book(Tam=tam)).advanced
+    assert preview.evaluate(book(Tam=tam, tbBai_Phi=phi)).advanced
+    last = preview.evaluate(book(tbBai_Phi=phi))
+    assert last.advanced and last.finished
+
+    broken = preview.evaluate(book())
+    assert broken.regressed and broken.rewound_to == 1

@@ -56,6 +56,7 @@ from excel_core.checks.table import normalize_header
 from excel_core.diff import LAYOUT_KINDS, Change, ChangeKind, WorkbookDiff, diff_workbooks
 from excel_core.diff.workbook_diff import read_pair
 from excel_core.formula_steps import formula_arguments
+from excel_core.names import names_used, restore_names
 from excel_core.script.cross_reference import COMMAND_ONLY_CHECKS
 from excel_core.script.suggestions import kept_format_check, suggest_checks
 from excel_core.snapshot import SheetSnapshot, SnapshotMissingError, WorkbookSnapshot
@@ -83,6 +84,7 @@ class Task(StrEnum):
     CHART = "chart"
     PAGE = "page"
     FREEZE = "freeze"  # cố định khung
+    NAME = "name"  # đặt, sửa, xóa tên vùng, làm trước công thức dùng tên đó
 
 
 # Trên một trang tính: các việc theo vùng ô được gom theo từng dải dòng liền nhau (mỗi bảng một cụm bước, theo
@@ -249,7 +251,7 @@ def suggest_steps(starter: WorkbookSnapshot, solution: WorkbookSnapshot) -> Step
     for change in diff:
         if change.kind in LAYOUT_KINDS:
             skipped.append(SkippedChange(change, LAYOUT_SKIP))
-        elif change.sheet in shifted:
+        elif change.sheet in shifted or _shifted_name(change, structures.keys()):
             skipped.append(SkippedChange(change, MOVED_SKIP))
         elif change.kind == ChangeKind.SHEET_REMOVED:
             skipped.append(SkippedChange(change, REMOVED_SKIP))
@@ -267,6 +269,7 @@ def suggest_steps(starter: WorkbookSnapshot, solution: WorkbookSnapshot) -> Step
         if (
             change.kind in LAYOUT_KINDS
             or change.sheet in shifted
+            or _shifted_name(change, structures.keys())
             or change.kind == ChangeKind.SHEET_REMOVED
             or _height_noise(change)
             or _inherited_format(change, structures.get(change.sheet, ()), solution)
@@ -290,6 +293,28 @@ def suggest_steps(starter: WorkbookSnapshot, solution: WorkbookSnapshot) -> Step
 
     steps: list[StepSuggestion] = []
     ids = _Ids()
+
+    def name_steps(sheet: str | None) -> list[StepSuggestion]:
+        """Tên vùng cần có trước khi làm trang này: tên công thức của trang dùng, tên trỏ vào chính trang."""
+        formulas = (
+            [c.formula for c in solution.sheets[sheet].cells.values() if c.formula]
+            if sheet in solution.sheets
+            else []
+        )
+        out: list[StepSuggestion] = []
+        for target in [name for name, task in buckets if task == Task.NAME]:
+            pending = buckets[target, Task.NAME]
+            ready = [
+                item
+                for item in pending
+                if target == sheet
+                or any(names_used(f, [check["name"] for check in item[1]]) for f in formulas)
+            ]
+            buckets[target, Task.NAME] = [item for item in pending if item not in ready]
+            for change, checks in ready:
+                out.append(StepSuggestion(target, Task.NAME, (change,), _name_step(ids, change, checks)))
+        return out
+
     # Thêm trang tính trước mọi việc khác: bước sau có thể làm trên trang mới
     sheets += [name for name in structures if name not in sheets]
     sheets.sort(key=lambda sheet: sheet is not None)
@@ -299,6 +324,7 @@ def suggest_steps(starter: WorkbookSnapshot, solution: WorkbookSnapshot) -> Step
             steps.append(StepSuggestion(sheet, Task.STRUCTURE, (item.change,), step))
         if items := buckets.get((sheet, Task.SHEET)):
             steps += _build(Task.SHEET, sheet, items, sorts, starter, solution, ids)
+        steps += name_steps(sheet)
         banded = {task: buckets.get((sheet, task), []) for task in BAND_TASKS}
         bands = _bands([_rows(change) for items in banded.values() for change, _ in items])
         for first, last in bands:
@@ -501,6 +527,12 @@ def _bands(spans: list[tuple[int, int]]) -> list[tuple[int, int]]:
     return bands
 
 
+def _shifted_name(change: Change, moved: Iterable[str]) -> bool:
+    """Tên vùng có sẵn trỏ vào trang vừa chèn, xóa dòng/cột: Excel tự dời địa chỉ, không phải việc của bài."""
+    known = bool(change.before and change.after)
+    return change.kind == ChangeKind.DEFINED_NAME and known and change.sheet in moved
+
+
 def _task_of(change: Change, solution: WorkbookSnapshot) -> Task:
     kind = change.kind
     if kind == ChangeKind.FORMULA:
@@ -522,6 +554,8 @@ def _task_of(change: Change, solution: WorkbookSnapshot) -> Task:
         return Task.PAGE
     if kind == ChangeKind.FREEZE_PANES:
         return Task.FREEZE
+    if kind == ChangeKind.DEFINED_NAME:
+        return Task.NAME
     return Task.DATA
 
 
@@ -1483,13 +1517,17 @@ def _formula_step(ids: _Ids, change: Change, checks: list[Json], solution: Workb
     area = parse_range(address)
     first = area.top_left
     sheet = solution.sheets[change.sheet]
-    formula = sheet.cell(first).formula or ""
+    formula = restore_names(sheet.cell(first).formula or "", solution.names or {})
     # Cùng công thức R1C1 là sao chép từ ô đầu, kể cả công thức không hàm (=B12+1 xuống B13:B15): trước đây
     # chỉ dựa vào điều kiện formula_consistent (chỉ suy ra khi có hàm) nên bài 14 chỉ dẫn "Chọn vùng" rồi đứng
     copied = area.size > 1 and _copied(sheet, area)
     # Mặc định kiểm mức 1–2 (đúng hàm, sao chép đồng nhất) và giá trị; mức 3 (đúng từng tham số) chặt hơn,
-    # giảng viên thêm bằng "Lấy từ đáp án" khi muốn
-    criteria = [check for check in checks if check["type"] != "formula_arguments"]
+    # giảng viên thêm bằng "Lấy từ đáp án" khi muốn. Không so được giá trị (SUBTOTAL trên bảng có lọc) thì
+    # tham số là bằng chứng duy nhất cho biết công thức tính đúng vùng, nên giữ mức 3
+    strict = not any(check["type"] == "value_equals" for check in checks) or bool(
+        names_used(formula, solution.names or {})  # bài dùng tên vùng: chọn thẳng vùng cũng ra đúng giá trị
+    )
+    criteria = [check for check in checks if strict or check["type"] != "formula_arguments"]
     base = next((check for check in criteria if check["type"] == "is_formula"), None)
     if copied and base and not any(check["type"] == "formula_consistent" for check in criteria):
         criteria.append(
@@ -1725,6 +1763,47 @@ def _visible_values(check: Json, sheet: SheetSnapshot | None) -> list[str]:
         ]
         return list(dict.fromkeys(shown))
     return []
+
+
+def _name_step(ids: _Ids, change: Change, checks: list[Json]) -> Json:
+    """Đặt tên mới ở Hộp Tên (cách ngắn nhất); sửa vùng, xóa tên phải qua Name Manager."""
+    name = checks[0]["name"]
+    area = change.range or "A1"
+    label = f"vùng của tên {name}"
+    if not change.before:
+        box: Json = {
+            "id": ids.block(),
+            "kind": "ribbon",
+            "control": "NameBox",
+            "label": "Hộp Tên",
+            "observe": True,
+            "instruction": f"Bấm vào Hộp Tên ở bên trái thanh công thức, gõ {name} rồi nhấn Enter.",
+        }
+        text = f"Đặt tên {name} cho vùng được khoanh."
+        blocks = [_range_block(ids, change.sheet, area, label), box]
+        return _step(ids, Task.NAME, f"Đặt tên vùng {name}", text, blocks, checks)
+    if change.after:
+        todo = f"bấm vào tên {name}, sửa ô Refers to cho đúng vùng được khoanh, bấm dấu tích rồi bấm Close"
+        title, text = f"Sửa vùng của tên {name}", f"Sửa tên {name} để trỏ đúng vùng được khoanh."
+    else:
+        todo = f"bấm vào tên {name}, bấm Delete rồi bấm Close"
+        title, text = f"Xóa tên vùng {name}", f"Xóa tên {name} bằng Name Manager."
+    manager: Json = {
+        "id": ids.block(),
+        "kind": "ribbon",
+        "tab": "TabFormulas",
+        "control": "NameManager",
+        "label": "Name Manager",
+        "instruction": f"Thẻ Formulas, bấm Name Manager. Trong hộp thoại, {todo}.",
+    }
+    return _step(
+        ids,
+        Task.NAME,
+        title,
+        text,
+        [_range_block(ids, change.sheet, area, label, in_guide=False), manager],
+        checks,
+    )
 
 
 def _filter_step(ids: _Ids, sheet: str | None, checks: list[Json], solution: WorkbookSnapshot) -> Json:

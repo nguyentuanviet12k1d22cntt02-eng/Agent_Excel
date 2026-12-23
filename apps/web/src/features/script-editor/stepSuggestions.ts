@@ -29,6 +29,7 @@ export const CHANGE_LABELS: Record<string, string> = {
   page_setup: "Trang in",
   chart: "Biểu đồ",
   freeze_panes: "Cố định khung",
+  defined_name: "Tên vùng",
   sheet_added: "Thêm trang tính",
   sheet_removed: "Xóa trang tính",
   col_inserted: "Chèn cột",
@@ -50,6 +51,7 @@ export const TASK_LABELS: Record<SuggestionTask, string> = {
   chart: "Biểu đồ",
   page: "Trang in",
   freeze: "Cố định khung",
+  name: "Tên vùng",
 };
 
 /** "Công thức E4:E9: trống → =SUM(…)" */

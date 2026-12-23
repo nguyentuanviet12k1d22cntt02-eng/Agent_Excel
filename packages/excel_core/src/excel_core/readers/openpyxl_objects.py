@@ -2,9 +2,11 @@
 
 import logging
 
+from openpyxl.workbook.workbook import Workbook
 from openpyxl.worksheet.worksheet import Worksheet
 
 from excel_core.address import cell_address, parse_area, parse_range, split_sheet_reference
+from excel_core.names import is_user_name, normalize_refers_to
 from excel_core.snapshot import AutoFilterInfo, ChartInfo, ChartSeriesInfo, FrozenPanes, PageSetupInfo
 
 logger = logging.getLogger(__name__)
@@ -123,6 +125,18 @@ def read_page_setup(ws: Worksheet) -> PageSetupInfo:
         print_area=_print_area(ws),
         header_footer=_header_footer(ws),
     )
+
+
+def read_names(wb: Workbook) -> dict[str, str]:
+    """Tên vùng đang hiện trong Name Manager → nơi trỏ tới."""
+    found = {name: item for name, item in wb.defined_names.items()}
+    for ws in wb.worksheets:
+        found |= {f"{ws.title}!{name}": item for name, item in ws.defined_names.items()}
+    return {
+        name: normalize_refers_to(item.attr_text or "")
+        for name, item in found.items()
+        if not item.hidden and is_user_name(name)
+    }
 
 
 def read_frozen(ws: Worksheet) -> FrozenPanes | None:
