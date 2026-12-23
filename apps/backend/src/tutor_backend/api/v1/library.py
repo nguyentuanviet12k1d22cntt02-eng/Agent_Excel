@@ -26,7 +26,5 @@ def lesson_file(
     db: DbSession,
     store: Store,
 ) -> Response:
-    kind, content = lesson_library_service.lesson_file(db, store, file_name)
-    if kind == "xlsx":
-        return FileResponse(content, media_type=XLSX, filename=file_name)  # type: ignore[arg-type]
-    return Response(content, media_type="application/json")
+    kind, path = lesson_library_service.lesson_file(db, store, file_name)
+    return FileResponse(path, media_type=XLSX if kind == "xlsx" else "application/json", filename=file_name)

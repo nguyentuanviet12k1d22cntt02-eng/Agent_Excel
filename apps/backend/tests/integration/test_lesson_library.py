@@ -6,14 +6,16 @@ from collections.abc import Callable
 from pathlib import Path
 
 import pytest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from sqlalchemy import event
 
 from excel_core.readers import read_workbook
 from excel_core.script import validate_script
 from tutor_backend.__main__ import main
 from tutor_backend.core.config import Settings
 from tutor_backend.models import User
-from tutor_backend.services import desktop_service, lesson_library_service
+from tutor_backend.services import desktop_service, lesson_library_service, storage
 
 EXAMPLE = (
     Path(__file__).resolve().parents[4]
@@ -100,7 +102,6 @@ def test_catalog_after_restart_does_not_read_excel_again(
         assert client.post(f"{url}/{action}", headers=staff).status_code == 200
     before = client.get("/api/v1/library/catalog.json").json()["lessons"]
     desktop_service._reference_cache.clear()
-    lesson_library_service._cache.clear()
 
     def fail(*_: object) -> None:
         raise AssertionError("đọc lại file Excel")
@@ -108,3 +109,57 @@ def test_catalog_after_restart_does_not_read_excel_again(
     monkeypatch.setattr(desktop_service, "read_workbook", fail)
     after = client.get("/api/v1/library/catalog.json").json()["lessons"]
     assert after == before  # cả SHA-256 của gói kịch bản
+
+
+def test_catalog_on_empty_disk_uses_few_queries(
+    client: TestClient, staff: dict, exercise_files, app: FastAPI, settings: Settings, tmp_path: Path
+):
+    """Render gói Free khởi động lại là mất ổ đĩa: số lượt hỏi CSDL không được tăng theo số bài."""
+    engine = app.state.engine
+    codes = [CODE, "b22-ban-hai", "b22-ban-ba"]
+    for code in codes:
+        _exercise(client, staff, exercise_files, code, publish=True)
+    before = client.get("/api/v1/library/catalog.json").json()["lessons"]
+    source = storage.FileStore(settings.files_dir, engine)
+    for relative in source.local_files():
+        source.persist(relative)
+    empty = storage.FileStore(tmp_path / "may-moi", engine)
+    statements: list[str] = []
+
+    def record(_c: object, _cur: object, statement: str, *_: object) -> None:
+        statements.append(statement)
+
+    event.listen(engine, "before_cursor_execute", record)
+    try:
+        with app.state.session_factory() as db:
+            after = lesson_library_service.catalog(db, empty)["lessons"]
+    finally:
+        event.remove(engine, "before_cursor_execute", record)
+    assert after == before
+    assert len([s for s in statements if s.startswith("SELECT")]) == 2
+    with app.state.session_factory() as db:
+        for lesson in after:
+            for kind in ("starter", "script"):
+                _, path = lesson_library_service.lesson_file(db, empty, lesson[f"{kind}_file"])
+                assert _sha256(path) == lesson[f"{kind}_sha256"]
+
+
+def test_lesson_published_before_saved_files_is_rebuilt(
+    client: TestClient, staff: dict, exercise_files, settings: Settings
+):
+    exercise = _exercise(client, staff, exercise_files, CODE, publish=True)
+    before = client.get("/api/v1/library/catalog.json").json()["lessons"]
+    saved = list((settings.files_dir / "exercises" / exercise["id"]).glob("thu-vien-*"))
+    assert len(saved) == 2
+    for path in saved:
+        path.unlink()
+    script = client.get(f"/api/v1/library/{before[0]['script_file']}")
+    assert hashlib.sha256(script.content).hexdigest() == before[0]["script_sha256"]
+    assert client.get("/api/v1/library/catalog.json").json()["lessons"] == before
+
+
+def test_renamed_exercise_shows_new_title(client: TestClient, staff: dict, exercise_files):
+    exercise = _exercise(client, staff, exercise_files, CODE, publish=True)
+    client.patch(f"/api/v1/exercises/{exercise['id']}", json={"title": "Tên mới"}, headers=staff)
+    (lesson,) = client.get("/api/v1/library/catalog.json").json()["lessons"]
+    assert lesson["title"] == "Tên mới"

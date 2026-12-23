@@ -16,7 +16,6 @@ import json
 import re
 import shutil
 import uuid
-from collections import OrderedDict
 from collections.abc import Collection
 from dataclasses import dataclass
 from pathlib import Path
@@ -29,95 +28,140 @@ from tutor_backend.core.errors import NotFoundError
 from tutor_backend.db.base import utcnow
 from tutor_backend.models import Exercise, ScriptVersion
 from tutor_backend.models.enums import ScriptStatus
-from tutor_backend.services.desktop_service import published_references
+from tutor_backend.services.desktop_service import REFERENCE_FILE_FORMAT, published_references
 from tutor_backend.services.storage import FileStore
 
 LIBRARY_FORMAT = 1
 CATALOG_FILE = "catalog.json"
 FILE_NAME = re.compile(r"^(?P<code>[a-z0-9][a-z0-9-]{2,63})-ban-(?P<revision>\d+)\.(?P<kind>xlsx|json)$")
-CACHE_SIZE = 64
+# Tăng khi đổi dạng của mục danh sách hoặc gói kịch bản: file đã lưu theo số cũ bị bỏ qua và dựng lại
+SAVED_FORMAT = 1
 
 
 @dataclass(frozen=True)
-class LessonFiles:
-    entry: dict[str, Any]  # một mục của catalog.json
-    starter: Path
-    script: bytes
+class PublishedLesson:
+    """Một bài đang phát hành, không kèm nội dung kịch bản (danh sách bài không cần đọc cột đó)."""
+
+    exercise_id: uuid.UUID
+    code: str
+    title: str
+    version_id: uuid.UUID
+    revision: int
+    starter_path: str
+
+    @property
+    def entry_path(self) -> str:
+        return _saved_path(self.exercise_id, self.revision, "muc")
+
+    @property
+    def script_path(self) -> str:
+        return _saved_path(self.exercise_id, self.revision, "goi")
 
 
-# Gói kịch bản dựng một lần cho mỗi bản phát hành (đọc file đề, đáp án để lấy snapshot tham chiếu)
-_cache: OrderedDict[uuid.UUID, LessonFiles] = OrderedDict()
+def _saved_path(exercise_id: uuid.UUID, revision: int, kind: str) -> str:
+    return f"exercises/{exercise_id}/thu-vien-{kind}-v{SAVED_FORMAT}.{REFERENCE_FILE_FORMAT}-r{revision}.json"
 
 
 def _sha256(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
-def _published(db: Session, codes: Collection[str] | None = None) -> list[tuple[Exercise, ScriptVersion]]:
+def _published(db: Session, codes: Collection[str] | None = None) -> list[PublishedLesson]:
     query = (
-        select(Exercise, ScriptVersion)
+        select(
+            Exercise.id,
+            Exercise.code,
+            Exercise.title,
+            ScriptVersion.id,
+            ScriptVersion.revision,
+            ScriptVersion.published_file_path,
+        )
         .join(ScriptVersion, ScriptVersion.exercise_id == Exercise.id)
         .where(ScriptVersion.status == ScriptStatus.PUBLISHED, ScriptVersion.published_file_path.is_not(None))
         .order_by(Exercise.code)
     )
-    rows = [(row[0], row[1]) for row in db.execute(query)]
-    if codes is None:
-        return rows
-    found = {exercise.code for exercise, _ in rows}
-    if missing := sorted(set(codes) - found):
+    if codes is not None:
+        query = query.where(Exercise.code.in_(codes))
+    lessons = [PublishedLesson(*row) for row in db.execute(query)]
+    if missing := sorted(set(codes or ()) - {lesson.code for lesson in lessons}):
         raise NotFoundError(
             f"Bài chưa phát hành hoặc không có: {', '.join(missing)}", code="lesson_not_found"
         )
-    return [(exercise, version) for exercise, version in rows if exercise.code in codes]
+    return lessons
 
 
-def lesson_files(store: FileStore, exercise: Exercise, version: ScriptVersion) -> LessonFiles:
-    cached = _cache.get(version.id)
-    if cached is not None and cached.starter.is_file():
-        _cache.move_to_end(version.id)
-        return cached
-    stem = f"{exercise.code}-ban-{version.revision}"
-    starter = store.path(str(version.published_file_path))
+def save_lesson(
+    store: FileStore, exercise: Exercise, version: ScriptVersion, starter_path: str
+) -> dict[str, Any]:
+    """Dựng và lưu gói kịch bản cùng mục danh sách của một bản phát hành; trả về mục danh sách.
+
+    Gọi lúc phát hành, để máy chủ vừa khởi động chỉ việc đọc lại. Tên bài không lưu vì còn đổi được.
+    """
     payload = {
         "version_id": str(version.id),
         "content": version.content,
         "references": published_references(store, exercise, version),
     }
     script = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+    stem = f"{exercise.code}-ban-{version.revision}"
     meta = version.content.get("exercise", {})
     entry = {
-        "code": exercise.code,
-        "title": exercise.title,
         "summary": meta.get("summary", ""),
         "skills": meta.get("skills", []),
-        "revision": version.revision,
         "steps": [step.get("title", "") for step in version.content.get("steps", [])],
         "starter_file": f"{stem}.xlsx",
-        "starter_sha256": _sha256(starter.read_bytes()),
+        "starter_sha256": _sha256(store.path(starter_path).read_bytes()),
         "script_file": f"{stem}.json",
         "script_sha256": _sha256(script),
     }
-    files = LessonFiles(entry, starter, script)
-    _cache[version.id] = files
-    if len(_cache) > CACHE_SIZE:
-        _cache.popitem(last=False)
-    return files
+    # Gói trước, mục danh sách sau: đã có mục thì chắc chắn có gói
+    store.save(_saved_path(exercise.id, version.revision, "goi"), script)
+    store.save(
+        _saved_path(exercise.id, version.revision, "muc"),
+        json.dumps(entry, ensure_ascii=False).encode("utf-8"),
+    )
+    return entry
+
+
+def _rebuild(db: Session, store: FileStore, lesson: PublishedLesson) -> dict[str, Any]:
+    """Bài phát hành trước khi có file lưu sẵn: dựng một lần rồi lưu."""
+    exercise, version = db.get(Exercise, lesson.exercise_id), db.get(ScriptVersion, lesson.version_id)
+    if exercise is None or version is None:
+        raise NotFoundError("Bài vừa bị xóa", code="lesson_not_found")
+    return save_lesson(store, exercise, version, lesson.starter_path)
+
+
+def _entries(db: Session, store: FileStore, lessons: list[PublishedLesson]) -> list[dict[str, Any]]:
+    saved = store.read_many([lesson.entry_path for lesson in lessons])
+    result = []
+    for lesson in lessons:
+        data = saved.get(lesson.entry_path)
+        entry = json.loads(data) if data is not None else _rebuild(db, store, lesson)
+        result.append({"code": lesson.code, "title": lesson.title, "revision": lesson.revision, **entry})
+    return result
 
 
 def catalog(db: Session, store: FileStore, codes: Collection[str] | None = None) -> dict[str, Any]:
-    lessons = [lesson_files(store, exercise, version).entry for exercise, version in _published(db, codes)]
+    lessons = _entries(db, store, _published(db, codes))
     return {"format": LIBRARY_FORMAT, "generated_at": utcnow().isoformat(), "lessons": lessons}
 
 
-def lesson_file(db: Session, store: FileStore, name: str) -> tuple[str, Path | bytes]:
-    """File đề (đường dẫn) hoặc gói kịch bản (nội dung) theo tên trong catalog.json."""
+def _lesson_path(db: Session, store: FileStore, lesson: PublishedLesson, kind: str) -> Path:
+    if kind == "xlsx":
+        return store.path(lesson.starter_path)
+    path = store.path(lesson.script_path)
+    if not path.is_file():
+        _rebuild(db, store, lesson)
+    return path
+
+
+def lesson_file(db: Session, store: FileStore, name: str) -> tuple[str, Path]:
+    """File đề hoặc gói kịch bản theo tên trong catalog.json."""
     match = FILE_NAME.match(name)
     if match is not None:
-        code, revision, kind = match["code"], int(match["revision"]), match["kind"]
-        for exercise, version in _published(db):
-            if exercise.code == code and version.revision == revision:
-                files = lesson_files(store, exercise, version)
-                return kind, files.starter if kind == "xlsx" else files.script
+        for lesson in _published(db, [match["code"]]):
+            if lesson.revision == int(match["revision"]):
+                return match["kind"], _lesson_path(db, store, lesson, match["kind"])
     raise NotFoundError("Bài không có trong thư viện hoặc đã có bản phát hành mới", code="lesson_not_found")
 
 
@@ -127,9 +171,8 @@ def export_library(
     """Ghi file của các bài đang phát hành (tất cả, hoặc chỉ các mã `codes`) và catalog.json vào `out_dir`."""
     out_dir.mkdir(parents=True, exist_ok=True)
     result = catalog(db, store, codes)
-    for exercise, version in _published(db, codes):
-        files = lesson_files(store, exercise, version)
-        shutil.copyfile(files.starter, out_dir / files.entry["starter_file"])
-        (out_dir / files.entry["script_file"]).write_bytes(files.script)
+    for lesson, entry in zip(_published(db, codes), result["lessons"], strict=True):
+        shutil.copyfile(_lesson_path(db, store, lesson, "xlsx"), out_dir / entry["starter_file"])
+        shutil.copyfile(_lesson_path(db, store, lesson, "json"), out_dir / entry["script_file"])
     (out_dir / CATALOG_FILE).write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
     return result

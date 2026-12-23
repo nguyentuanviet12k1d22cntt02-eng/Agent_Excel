@@ -10,7 +10,7 @@ Máy chủ không có ổ đĩa lâu dài (Render gói Free) thì truyền `engi
 import logging
 import shutil
 import uuid
-from collections.abc import Iterator
+from collections.abc import Collection, Iterator
 from pathlib import Path, PurePosixPath
 
 from sqlalchemy import delete, insert, select
@@ -55,6 +55,30 @@ class FileStore:
             if data is not None:
                 self._write_local(target, data)
         return target
+
+    def read_many(self, relatives: Collection[str]) -> dict[str, bytes]:
+        """Nội dung các file đang có trong kho; file thiếu thì không có trong kết quả.
+
+        File chưa có trên ổ đĩa được lấy bằng **một** câu truy vấn: hỏi CSDL từng file một thì vài chục bài
+        đã mất cả phút trên máy chủ gói Free vừa khởi động.
+        """
+        found: dict[str, bytes] = {}
+        missing: dict[str, str] = {}
+        for relative in relatives:
+            target = self._local(relative)
+            if target.is_file():
+                found[relative] = target.read_bytes()
+            else:
+                missing[self._key(relative)] = relative
+        if self.engine is not None and missing:
+            with self.engine.connect() as connection:
+                rows = connection.execute(
+                    select(StoredFile.path, StoredFile.data).where(StoredFile.path.in_(missing))
+                ).all()
+            for key, data in rows:
+                self._write_local(self._local(key), data)
+                found[missing[key]] = data
+        return found
 
     @staticmethod
     def _write_local(target: Path, data: bytes) -> None:
