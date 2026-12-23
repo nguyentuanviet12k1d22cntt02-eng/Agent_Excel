@@ -13,9 +13,11 @@ import uuid
 from collections.abc import Collection, Iterator
 from pathlib import Path, PurePosixPath
 
-from sqlalchemy import delete, insert, select
+from sqlalchemy import delete, select
+from sqlalchemy.dialects import postgresql, sqlite
 from sqlalchemy.engine import Engine
 
+from tutor_backend.db.base import utcnow
 from tutor_backend.models import StoredFile
 
 logger = logging.getLogger(__name__)
@@ -93,8 +95,14 @@ class FileStore:
             return
         key = self._key(relative)
         with self.engine.begin() as connection:
-            connection.execute(delete(StoredFile).where(StoredFile.path == key))
-            connection.execute(insert(StoredFile).values(path=key, data=data, size=len(data)))
+            # Một câu ghi đè: xóa rồi thêm thì hai yêu cầu cùng lưu một file mới sẽ báo trùng khóa
+            insert = postgresql.insert if connection.dialect.name == "postgresql" else sqlite.insert
+            values = {"data": data, "size": len(data), "updated_at": utcnow()}
+            connection.execute(
+                insert(StoredFile)
+                .values(path=key, **values)
+                .on_conflict_do_update(index_elements=[StoredFile.path], set_=values)
+            )
 
     def save(self, relative: str, data: bytes) -> str:
         target = self._local(relative)

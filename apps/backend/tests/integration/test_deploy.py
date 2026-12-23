@@ -4,7 +4,9 @@ chuyển dữ liệu từ dev.db sang CSDL khác."""
 import hashlib
 import json
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from threading import Barrier
 
 import pytest
 from fastapi.testclient import TestClient
@@ -63,6 +65,23 @@ def test_database_store_survives_an_empty_disk(app, tmp_path: Path):
     restarted.delete_dir("exercises/x")
     with engine.connect() as connection:
         assert connection.scalar(select(func.count()).select_from(StoredFile)) == 0
+
+
+def test_two_requests_can_save_the_same_new_file(app, tmp_path: Path):
+    """Hai yêu cầu cùng dựng một file chưa có: PostgreSQL từng báo trùng khóa và API trả 500."""
+    engine, workers = app.state.engine, 4
+    barrier = Barrier(workers)
+
+    def save(worker: int) -> None:
+        store = FileStore(tmp_path / f"may-{worker}", engine)
+        for number in range(10):
+            barrier.wait(timeout=30)
+            store.save(f"exercises/x/{number}.json", b"{}")
+
+    with ThreadPoolExecutor(workers) as pool:
+        list(pool.map(save, range(workers)))
+    with engine.connect() as connection:
+        assert connection.scalar(select(func.count()).select_from(StoredFile)) == 10
 
 
 def test_library_api_is_public_and_matches_checksums(
