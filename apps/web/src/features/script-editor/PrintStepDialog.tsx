@@ -3,6 +3,7 @@ import { useId, useState } from "react";
 import { Field } from "@/components/Field";
 import { Modal } from "@/components/Modal";
 
+import { groupLabel, newGroupOptions } from "./authoring";
 import type { NewStep, SheetStepGroup } from "./authoring";
 import { printStep } from "./printStep";
 
@@ -33,10 +34,8 @@ export function PrintStepDialog({
 }) {
   const formId = useId();
   const options = [
-    ...groups.map(({ sheet }, groupIndex) => ({ sheet, groupIndex })),
-    ...sheets
-      .filter((sheet) => !groups.some((group) => group.sheet === sheet))
-      .map((sheet) => ({ sheet, groupIndex: -1 })),
+    ...groups.map((group, groupIndex) => ({ sheet: group.sheet, groupIndex, label: groupLabel(group) })),
+    ...newGroupOptions(groups, sheets),
   ];
   const [position, setPosition] = useState(Math.max(0, activeGroup));
   const [from, setFrom] = useState("");
@@ -100,7 +99,7 @@ export function PrintStepDialog({
             <select {...props} value={position} onChange={(e) => setPosition(Number(e.target.value))}>
               {options.map((option, index) => (
                 <option key={index} value={index}>
-                  {option.sheet}
+                  {option.label}
                 </option>
               ))}
             </select>

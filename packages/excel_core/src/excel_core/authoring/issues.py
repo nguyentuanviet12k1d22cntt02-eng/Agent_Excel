@@ -21,7 +21,6 @@ class Code(StrEnum):
     STEP_ID_DUPLICATE = "step_id_duplicate"
     BLOCK_ID_DUPLICATE = "block_id_duplicate"
     GROUP_SHEET_MISSING = "group_sheet_missing"
-    GROUP_SHEET_DUPLICATE = "group_sheet_duplicate"
     GROUP_EMPTY = "group_empty"  # cảnh báo
     TASK_MISSING = "task_missing"
     TASK_DUPLICATE = "task_duplicate"

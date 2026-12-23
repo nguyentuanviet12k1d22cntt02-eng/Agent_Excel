@@ -1,7 +1,7 @@
 """Suy ra điều kiện soạn bài từ khác biệt giữa hai workbook, rồi kiểm lại bằng bộ chấm."""
 
 import re
-from collections.abc import Mapping
+from collections.abc import Iterable
 from dataclasses import asdict, replace
 from typing import Any
 
@@ -266,7 +266,7 @@ def _candidates(change: Change, starter: WorkbookSnapshot, solution: WorkbookSna
         return [
             {**base, "type": "is_formula"},
             *([] if _depends_on_filter(change.sheet, address, starter, solution) else [same_value]),
-            *_formula_candidates(sheet, address, solution.names or {}),
+            *_formula_candidates(sheet, address, defined_words(solution)),
         ]
     if kind not in {ChangeKind.FONT, ChangeKind.FILL, ChangeKind.NUMBER_FORMAT, ChangeKind.ALIGNMENT}:
         return []
@@ -307,7 +307,13 @@ def _shows_text(info: NumberFormatInfo) -> bool:
     return not dated and not display_text(info.code).plain
 
 
-def _formula_candidates(sheet: SheetSnapshot, address: str, defined: Mapping[str, str]) -> list[Check]:
+def defined_words(workbook: WorkbookSnapshot) -> list[str]:
+    """Tên vùng và tên Excel Table, đúng chữ đã đặt (công thức trong snapshot viết hoa tên)."""
+    tables = [table.name for sheet in workbook.sheets.values() for table in sheet.tables]
+    return [*(workbook.names or {}), *tables]
+
+
+def _formula_candidates(sheet: SheetSnapshot, address: str, defined: Iterable[str]) -> list[Check]:
     """Ba mức chặt cho ô công thức của đáp án (GĐ5 bước 5.5), giảng viên chọn mức muốn kiểm:
 
     1. `formula_uses_function`: dùng đúng hàm chính (hàm ngoài cùng của ô đầu, mọi ô cùng hàm);

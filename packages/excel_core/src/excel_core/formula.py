@@ -18,6 +18,12 @@ ARITHMETIC_OPERATORS = frozenset({"+", "-", "*", "/", "^"})
 _STRUCTURED_REF = re.compile(r"\[[^\]\-0-9]")
 
 
+# Tên Table đứng trước ngoặc vuông; R1C1 như RC[-3] cũng có dạng này nên phải loại ra
+_TABLE_NAME = re.compile(r"[^\W\d][\w.\\]*(?=\[)")
+_R1C1_OFFSET = re.compile(r"(?:R\d*)?(?:C\d*)?\[-?\d+\]", re.IGNORECASE)
+_THIS_ROW = re.compile(r"\[#This Row\]\s*[,;]\s*", re.IGNORECASE)
+
+
 class FormulaError(ValueError):
     """Công thức không phân tích được."""
 
@@ -47,6 +53,65 @@ def function_name(token_value: str) -> str:
         if name.startswith(prefix.upper()):
             return name[len(prefix) :]
     return name
+
+
+def bracket_end(text: str, start: int) -> int:
+    """Vị trí ngay sau ngoặc vuông mở tại `start` (kể cả ngoặc lồng); chưa đóng thì tới cuối. Trong tên cột,
+    dấu nháy đơn đứng trước ký tự đặc biệt: "[Giá '[x']]"."""
+    depth, i = 0, start
+    while i < len(text):
+        if text[i] == "'":
+            i += 1
+        elif text[i] == "[":
+            depth += 1
+        elif text[i] == "]":
+            depth -= 1
+            if depth == 0:
+                return i + 1
+        i += 1
+    return len(text)
+
+
+def table_reference_at(text: str, start: int) -> str | None:
+    """Tham chiếu Table bắt đầu tại `start`: "tbX[Cột]", "[@[Cột]]", "tbX[[#All],[Cột]]"; không phải thì None.
+    Bỏ qua R1C1 (RC[-3]) và tên workbook đứng trước trang tính ([Sổ.xlsx]Trang!A1)."""
+    name = _TABLE_NAME.match(text, start)
+    opening = name.end() if name else start
+    if opening >= len(text) or text[opening] != "[" or _R1C1_OFFSET.match(text, start):
+        return None
+    end = bracket_end(text, opening)
+    if end < len(text) and (text[end].isalnum() or text[end] in "_!'["):
+        return None
+    return text[start:end]
+
+
+def normalize_table_reference(reference: str, table: str | None = None) -> str | None:
+    """Một cách viết cho mọi dạng Excel trả về của cùng một tham chiếu Table; không phải thì None.
+
+    File ghi `tbX[[#This Row],[Cột]]` và `tbX[]`, Excel đang mở trả về `[@Cột]` và `tbX`. `table`: tên Table
+    chứa ô có công thức; tham chiếu tới chính Table đó bỏ tên, như Excel ghi khi học viên bấm vào ô.
+    """
+    if table_reference_at(reference, 0) != reference or not reference.endswith("]"):
+        return None
+    found = _TABLE_NAME.match(reference)
+    name = found.group() if found else ""
+    inner = reference[len(name) + 1 : -1].strip()
+    if not inner:
+        return name or None
+    row = _THIS_ROW.match(inner)
+    if inner.casefold() == "#this row":
+        body = "[@]"
+    elif row or inner.startswith("@"):
+        columns = inner[row.end() :] if row else inner[1:]
+        if columns and not columns.startswith("["):
+            columns = f"[{columns}]"
+        plain = columns[1:-1]
+        single = plain.isalnum() and bracket_end(columns, 0) == len(columns)
+        body = f"[@{plain}]" if single else f"[@{columns}]"
+    else:
+        body = "[" + re.sub(r"\]\s*[,;]\s*\[", "],[", inner) + "]"
+    own = table is not None and name.casefold() == table.casefold()
+    return body if own else name + body
 
 
 def parse_formula(formula: str) -> FormulaParts:
@@ -122,7 +187,7 @@ def _keep_space(previous: Token | None, following: Token | None) -> bool:
     return left and right
 
 
-def _rebuild(formula: str, row: int | None, col: int | None) -> str:
+def _rebuild(formula: str, row: int | None, col: int | None, table: str | None = None) -> str:
     tokens = _tokens(formula)
     parts = []
     for i, token in enumerate(tokens):
@@ -135,7 +200,11 @@ def _rebuild(formula: str, row: int | None, col: int | None) -> str:
         if token.type == Token.FUNC and token.subtype == Token.OPEN:
             parts.append(function_name(token.value) + "(")
         elif token.type == Token.OPERAND and token.subtype == Token.RANGE:
-            sheet, ref = _split_sheet(token.value)
+            structured = normalize_table_reference(token.value, table)
+            if structured is not None and structured.endswith("]"):
+                parts.append(structured)
+                continue
+            sheet, ref = _split_sheet(structured or token.value)
             ref = ref if _STRUCTURED_REF.search(ref) else ref.upper()
             if row is not None and col is not None:
                 parts.append(reference_to_r1c1(sheet + ref, row, col))
@@ -148,17 +217,18 @@ def _rebuild(formula: str, row: int | None, col: int | None) -> str:
     return "=" + "".join(parts)
 
 
-def normalize_formula(formula: str) -> str:
-    """Bỏ khoảng trắng thừa, chữ hoa tên hàm và địa chỉ, bỏ tiền tố _xlfn. (chuỗi trong nháy giữ nguyên)."""
-    return _rebuild(formula, None, None)
+def normalize_formula(formula: str, table: str | None = None) -> str:
+    """Bỏ khoảng trắng thừa, chữ hoa tên hàm và địa chỉ, bỏ tiền tố _xlfn. (chuỗi trong nháy giữ nguyên).
+    `table`: tên Excel Table chứa ô có công thức (xem `normalize_table_reference`)."""
+    return _rebuild(formula, None, None, table)
 
 
-def to_r1c1(formula: str, row: int, col: int) -> str:
+def to_r1c1(formula: str, row: int, col: int, table: str | None = None) -> str:
     """Công thức A1 tại ô (row, col) → công thức R1C1 đã chuẩn hóa.
 
     Ví dụ: "=SUM(C9:E9)" tại F9 → "=SUM(RC[-3]:RC[-1])"; "=$C$9" → "=R9C3".
     """
-    return _rebuild(formula, row, col)
+    return _rebuild(formula, row, col, table)
 
 
 def normalize_r1c1(formula: str) -> str:
@@ -175,6 +245,10 @@ def is_r1c1_absolute_along(r1c1: str, axis: str) -> bool:
     pattern = re.compile(rf"{axis}(\[-?[0-9]+\]|[0-9]+)?")
     found = False
     for reference in parse_formula(r1c1).references:
+        if (structured := normalize_table_reference(reference)) is not None:
+            if axis == "R" and "[@" in structured:
+                return False  # dòng hiện tại của Table: đổi theo từng dòng
+            continue
         _, ref = _split_sheet(reference)
         for endpoint in ref.split(":"):
             match = pattern.search(endpoint)
@@ -190,7 +264,8 @@ def is_r1c1_absolute_along(r1c1: str, axis: str) -> bool:
 #
 # Bộ tách tự viết, không qua Tokenizer của openpyxl, vì phải đọc cả công thức **đang gõ dở** (thanh công thức
 # lúc học viên chưa Enter, spike S1) và cú pháp theo máy (dấu phân cách ";" khi dấu thập phân là ",").
-# Tách theo ký tự: bỏ qua nội dung chuỗi "...", tên trang tính '...', mảng {...}; mỗi `TÊN(` là một lời gọi.
+# Tách theo ký tự: bỏ qua nội dung chuỗi "...", tên trang tính '...', mảng {...}, cột của Table [...];
+# mỗi `TÊN(` là một lời gọi.
 
 ArgumentKind = str  # reference | number | string | boolean | error | call | expression | empty
 
@@ -276,6 +351,8 @@ def _scan(text: str, i: int, separator: str, stop: str | None) -> tuple[list[Fun
             return calls, i
         if ch in "\"'":
             i = _skip_quoted(text, i, ch)
+        elif ch == "[":
+            i = bracket_end(text, i)
         elif ch == "{":
             end = text.find("}", i)
             i = len(text) if end < 0 else end + 1
@@ -348,8 +425,8 @@ def _is_number(text: str, separator: str) -> bool:
 def _references_outside_strings(text: str) -> list[str]:
     plain, i = [], 0
     while i < len(text):
-        if text[i] == '"':
-            j = _skip_quoted(text, i, '"')
+        if text[i] in '"[':
+            j = _skip_quoted(text, i, '"') if text[i] == '"' else bracket_end(text, i)
             plain.append(" " * (j - i))
             i = j
         else:

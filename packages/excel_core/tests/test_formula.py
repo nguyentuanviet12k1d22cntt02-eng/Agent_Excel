@@ -5,6 +5,7 @@ from excel_core.formula import (
     is_r1c1_absolute_along,
     normalize_formula,
     normalize_r1c1,
+    normalize_table_reference,
     parse_formula,
     reference_to_r1c1,
     to_r1c1,
@@ -24,6 +25,7 @@ R1C1_CASES = [
     ("=sum( c9 , d9 )", 9, 6, "=SUM(RC[-3],RC[-2])"),
     ('=IF(A1>=5,"Đạt ", "Không")', 1, 2, '=IF(RC[-1]>=5,"Đạt ","Không")'),
     ("=Table1[Đơn giá]*2", 3, 3, "=Table1[Đơn giá]*2"),
+    ("=tbA[[#This Row],[SL]]*$B$2", 3, 3, "=tbA[@SL]*R2C2"),
     ("=TaxRate*B2", 2, 3, "=TAXRATE*RC[-1]"),
 ]
 
@@ -88,3 +90,38 @@ def test_is_r1c1_absolute_along(r1c1: str, axis: str, expected: bool):
 def test_formula_must_start_with_equal_sign():
     with pytest.raises(FormulaError):
         to_r1c1("SUM(A1)", 1, 1)
+
+
+# Cách viết trong file và khi Excel đang mở, đọc từ Excel thật (24/12/2026); ô nằm trong Table tbA
+@pytest.mark.parametrize(
+    ("saved", "opened"),
+    [
+        ("=tbA[[#This Row],[SL]]*2", "=[@SL]*2"),
+        ("=tbA[[#This Row],[Đơn giá]]", "=[@[Đơn giá]]"),
+        ("=SUM(tbA[SL])", "=SUM([SL])"),
+        ("=SUM(tbA[[#This Row],[SL]:[Đơn giá]])", "=SUM(tbA[@[SL]:[Đơn giá]])"),
+        ("=COUNTA(tbA[#This Row])", "=COUNTA(tbA[@])"),
+        ("=tbA[[#This Row],[Giá '[x']]]*2", "=[@[Giá '[x']]]*2"),
+        ("=tbA[[#This Row],[2025]]*1", "=[@2025]*1"),
+        ("=VLOOKUP(tbA[[#This Row],[Mã]],tbB[],2,0)", "=VLOOKUP([@Mã],tbB,2,0)"),
+        ("=tbB[[#This Row],[SL]]", "=tbB[@SL]"),
+        ("=ROWS(tbB[[#All],[SL]])", "=ROWS(tbB[[#All],[SL]])"),
+        ("=VLOOKUP(tbA[[#This Row],[Mã]],tbB[[Mã]:[SL]],2,0)", "=VLOOKUP([@Mã],tbB[[Mã]:[SL]],2,0)"),
+    ],
+)
+def test_table_references_read_the_same_from_file_and_from_excel(saved: str, opened: str):
+    assert normalize_formula(saved, "tbA") == normalize_formula(opened, "tbA")
+    assert to_r1c1(saved, 2, 6, "tbA") == to_r1c1(opened, 2, 6, "tbA")
+    assert normalize_formula(normalize_formula(saved, "tbA"), "tbA") == normalize_formula(saved, "tbA")
+
+
+def test_other_tables_and_r1c1_offsets_are_not_mistaken_for_own_columns():
+    assert normalize_formula("=tbB[@SL]", "tbA") != normalize_formula("=[@SL]", "tbA")
+    assert normalize_formula("=SUM(tbB[SL])", "tbA") != normalize_formula("=SUM([SL])", "tbA")
+    assert normalize_table_reference("RC[-3]") is None
+    assert normalize_table_reference("[So.xlsx]Trang1!A1") is None
+    assert normalize_table_reference("A1:B2") is None
+
+
+def test_this_row_of_a_table_is_not_an_absolute_copy():
+    assert not is_r1c1_absolute_along("=VLOOKUP([@Mã],R2C1:R9C3,2,0)", "R")

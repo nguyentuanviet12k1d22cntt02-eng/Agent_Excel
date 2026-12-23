@@ -139,6 +139,8 @@ def test_step_goes_to_the_end_of_its_sheet_group_with_fresh_ids():
     out = append_step(out, {"id": "ghi_3", "blocks": []}, "Tong_hop")
     assert [(g["id"], g["sheet"]) for g in out["groups"]] == [("g1", "Du_lieu"), ("g2", "Tong_hop")]
     assert len(doc["groups"][0]["steps"]) == 1  # tài liệu cũ không đổi
+    out = append_step(out, {"id": "ghi_4", "blocks": []}, "Du_lieu")  # quay lại trang cũ: đúng thứ tự làm
+    assert [(g["id"], g["sheet"]) for g in out["groups"]][-1] == ("g3", "Du_lieu")
 
 
 # ------------------------------------------------------------ cửa sổ ghi

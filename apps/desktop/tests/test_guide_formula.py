@@ -46,6 +46,17 @@ def test_local_formula_keeps_commas_inside_strings_and_sheet_names():
         local_formula("=IF(A1>0,\"a, b\",SUM('X, Y'!A1:A3,2))", ";")
         == "=IF(A1>0;\"a, b\";SUM('X, Y'!A1:A3;2))"
     )
+    # Cột của Excel Table: máy ngăn bằng ";" thì Excel cũng ghi ";" giữa hai cột, tên cột giữ nguyên
+    assert (
+        local_formula("=SUM(tbA[[#All],[Giá, VND]],[@[Số '[1']]],2)", ";")
+        == "=SUM(tbA[[#All];[Giá, VND]];[@[Số '[1']]];2)"
+    )
+
+
+def test_typing_a_table_formula_correctly_is_not_flagged():
+    expected = local_formula("=VLOOKUP(tbTon[[#This Row],[Mã hàng]],tbDanhMuc,2,0)", ";")
+    assert typing_problem("=VLOOKUP([@[Mã hàng]];tbDanhMuc;2;0)", expected, ";") is None
+    assert typing_problem("=VLOOKUP([@[Mã hàng]];tbDanhMuc;2;1)", expected, ";") == "Tham số thứ 4 nên là 0."
 
 
 @pytest.mark.parametrize(

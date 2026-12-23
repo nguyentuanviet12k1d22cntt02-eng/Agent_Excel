@@ -72,6 +72,7 @@ from excel_core.snapshot import (
     WorkbookSnapshot,
     find_sheet,
     parse_number_format,
+    table_at,
 )
 
 logger = logging.getLogger(__name__)
@@ -183,11 +184,11 @@ def normalize_com_value(raw: Any) -> tuple[CellValue, ValueKind]:
     return str(raw), "text"
 
 
-def _formula(text: Any, row: int, col: int) -> tuple[str | None, str | None]:
+def _formula(text: Any, row: int, col: int, table: str | None = None) -> tuple[str | None, str | None]:
     if not isinstance(text, str) or not text.startswith("="):
         return None, None
     try:
-        return normalize_formula(text), to_r1c1(text, row, col)
+        return normalize_formula(text, table), to_r1c1(text, row, col, table)
     except FormulaError:
         logger.warning("Không phân tích được công thức ở %s: %r", cell_address(col, row), text)
         return text, None
@@ -281,8 +282,14 @@ def _read_range(ws: Com, request: RangeRequest) -> dict[tuple[int, int], dict[st
             fields[(row, col)] |= {"value": value, "value_kind": kind}
     if PropertyGroup.FORMULAS in groups:
         formulas = _grid(rng.Formula, box.height, box.width)
+        # Chỉ hỏi Excel các Table khi có công thức dùng Table: đọc bài lặp lại nhiều lần mỗi phút
+        structured = any(
+            isinstance(f, str) and f.startswith("=") and "[" in f for line in formulas for f in line
+        )
+        tables = _read_tables(ws) if structured else ()
         for row, col in cells:
-            formula, r1c1 = _formula(formulas[row - box.min_row][col - box.min_col], row, col)
+            text = formulas[row - box.min_row][col - box.min_col]
+            formula, r1c1 = _formula(text, row, col, table_at(tables, row, col))
             fields[(row, col)] |= {"formula": formula, "formula_r1c1": r1c1}
     if PropertyGroup.NUMBER_FORMAT in groups:
         codes = _uniform(rng, cells, lambda r: get_en_us(r, "NumberFormat"))

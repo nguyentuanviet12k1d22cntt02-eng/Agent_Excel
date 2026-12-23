@@ -376,3 +376,29 @@ def test_pivot_fields_follow_their_position(excel: Any, tmp_path: Path):
         book.Close(SaveChanges=False)
     assert live[2].rows == ("Tên hàng", "Nhóm")
     assert live == read_workbook(saved).sheets["Bao cao"].pivots
+
+
+def test_table_formulas_match_the_file(excel: Any, tmp_path: Path):
+    """Excel trả về "[@SL]", "tbB"; file ghi "tbA[[#This Row],[SL]]", "tbB[]" (24/12/2026)."""
+    from excel_core.readers.com_reader import read_workbook_com  # noqa: PLC0415
+
+    path = tmp_path / "bang.xlsx"
+    book = excel.Workbooks.Add()
+    try:
+        page = book.Worksheets(1)
+        page.Name = "Trang1"
+        rows = (("Mã", "SL", "Đơn giá", "KQ", "KQ2"), ("a", 1, 2, None, None), ("b", 3, 4, None, None))
+        page.Range("A1:E3").Value = rows
+        page.Range("H1:I3").Value = (("Mã", "Tên"), ("a", "x"), ("b", "y"))
+        for area, name in (("A1:E3", "tbA"), ("H1:I3", "tbB")):
+            page.ListObjects.Add(1, page.Range(area), None, 1).Name = name
+        page.Range("D2:D3").Formula = "=[@SL]*[@[Đơn giá]]+SUM([SL])"
+        page.Range("E2:E3").Formula = "=VLOOKUP([@Mã],tbB,2,0)"
+        page.Range("K2").Formula = "=SUM(tbA[SL])+tbA[@SL]"
+        book.SaveAs(str(path), 51)
+        request = ReadRequest((RangeRequest("Trang1", "A1:K3", frozenset({PropertyGroup.FORMULAS})),))
+        opened, saved = read_workbook_com(book, request), read_workbook(path, request)
+    finally:
+        book.Close(False)
+    assert opened.sheet("Trang1").cells == saved.sheet("Trang1").cells
+    assert saved.sheet("Trang1").cell("D2").formula == "=[@SL]*[@[Đơn giá]]+SUM([SL])"

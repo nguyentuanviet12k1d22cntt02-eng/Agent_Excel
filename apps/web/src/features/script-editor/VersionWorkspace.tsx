@@ -14,7 +14,7 @@ import { ReviewActions } from "@/features/publishing/ReviewActions";
 import { SubmissionEvidence } from "@/features/publishing/SubmissionEvidence";
 import { saveBlob } from "@/lib/download";
 
-import { type AuthoringDoc, flatSteps, nodesOfStep, scriptView, stepGroups } from "./authoring";
+import { type AuthoringDoc, flatSteps, groupLabel, nodesOfStep, scriptView, stepGroups } from "./authoring";
 import { EditorTopbar } from "./EditorTopbar";
 import { feedbackCodes, stepFeedback, stepSignals, stepsWithoutAutoCheck } from "./feedback";
 import { FeedbackEditor } from "./FeedbackEditor";
@@ -436,7 +436,7 @@ export function VersionWorkspace({
                   <h1>
                     Bước {activeIndex + 1}: {activeStep.title || "Bước chưa có tên"}
                   </h1>
-                  {currentGroup && <span className="muted small">Trang {currentGroup.sheet}</span>}
+                  {currentGroup && <span className="muted small">Trang {groupLabel(currentGroup)}</span>}
                 </div>
                 <Tabs
                   label="Các phần của bước"

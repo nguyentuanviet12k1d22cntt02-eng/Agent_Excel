@@ -64,10 +64,10 @@ def step_count(doc: Json) -> int:
 
 
 def append_step(doc: Json, step: Json, sheet: str) -> Json:
-    """Tài liệu mới có thêm `step` ở cuối nhóm cuối cùng của trang tính `sheet`."""
+    """Tài liệu mới có thêm `step` ở cuối; quay lại trang tính đã làm trước đó thì mở lượt mới."""
     out = copy.deepcopy(doc)
     groups: list[Json] = out.setdefault("groups", [])
-    group = next((g for g in reversed(groups) if same_sheet(str(g.get("sheet", "")), sheet)), None)
+    group = groups[-1] if groups and same_sheet(str(groups[-1].get("sheet", "")), sheet) else None
     if group is None:
         ids = {g.get("id") for g in groups}
         number = len(groups) + 1

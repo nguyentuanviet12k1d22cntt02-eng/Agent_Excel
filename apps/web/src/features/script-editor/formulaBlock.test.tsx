@@ -28,6 +28,9 @@ describe("dựng công thức", () => {
 
   test("hiện theo dấu phân cách của máy, không đổi dấu phẩy trong chuỗi", () => {
     expect(localFormula('=IF(B2>=5,"Đạt, tốt",ROUND(B2,1))', ";")).toBe('=IF(B2>=5;"Đạt, tốt";ROUND(B2;1))');
+    expect(localFormula("=SUM(tbA[[#All],[Giá, VND]],[@[Số '[1']]],2)", ";")).toBe(
+      "=SUM(tbA[[#All];[Giá, VND]];[@[Số '[1']]];2)",
+    );
   });
 
   test("khối ↔ node giữ nguyên, tóm tắt và báo thiếu", () => {

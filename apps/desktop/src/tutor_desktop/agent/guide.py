@@ -73,15 +73,25 @@ def local_formula(formula: str, separator: str) -> str:
     if separator == ",":
         return formula
     out, quote = [], ""
+    depth, previous, escaped = 0, "", False  # ngoặc vuông của Excel Table: tbX[[#All],[Giá, VND]]
     for ch in formula:
-        if quote:
+        if depth:
+            # Chỉ đổi dấu phẩy giữa hai cột "],["; dấu phẩy trong tên cột giữ nguyên
+            out.append(separator if ch == "," and depth == 1 and previous == "]" else ch)
+            if escaped or ch == "'":
+                escaped = not escaped
+            else:
+                depth += (ch == "[") - (ch == "]")
+        elif quote:
             quote = "" if ch == quote else quote
             out.append(ch)
         elif ch in "\"'":
             quote = ch
             out.append(ch)
         else:
+            depth += ch == "["
             out.append(separator if ch == "," else ch)
+        previous = ch
     return "".join(out)
 
 

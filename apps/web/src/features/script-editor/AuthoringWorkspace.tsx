@@ -38,6 +38,7 @@ import {
   renameStep,
   scriptView,
   setStepNodes,
+  groupLabel,
   stepGroups,
 } from "./authoring";
 import { EditStepDialog } from "./EditStepDialog";
@@ -1068,7 +1069,7 @@ export function AuthoringWorkspace({
                   <h1>
                     Bước {activeIndex + 1}: {activeStep.title || "Bước chưa có tên"}
                   </h1>
-                  {currentGroup && <span className="muted small">Trang {currentGroup.sheet}</span>}
+                  {currentGroup && <span className="muted small">Trang {groupLabel(currentGroup)}</span>}
                 </div>
                 <Tabs
                   label="Các phần của bước"
@@ -1207,7 +1208,7 @@ export function AuthoringWorkspace({
             1
           }
           onClose={() => setEditingIndex(null)}
-          groups={groups.map(({ sheet }) => sheet)}
+          groups={groups.map(groupLabel)}
           groupIndex={groups.findIndex(({ start, end }) => editingIndex >= start && editingIndex < end)}
           onSave={(title, groupIndex) => {
             const from = groups.findIndex(({ start, end }) => editingIndex >= start && editingIndex < end);

@@ -4,6 +4,7 @@ import type { Script, Step } from "@/api/types";
 import { EmptyState } from "@/components/EmptyState";
 import { Menu, type MenuItem } from "@/components/Menu";
 
+import { groupLabel } from "./authoring";
 import type { SheetStepGroup } from "./authoring";
 import {
   AlertTriangleIcon,
@@ -286,11 +287,11 @@ export function StepSidebar({
             }
           />
         ) : (
-          groups.map(({ sheet, start, end }, groupIndex) => (
+          groups.map(({ sheet, visit, start, end }, groupIndex) => (
             <section
               key={`${sheet}-${String(groupIndex)}`}
               className="studio-group"
-              aria-label={sheet}
+              aria-label={groupLabel({ sheet, visit })}
               data-dragging={drag?.kind === "group" && drag.index === groupIndex ? "true" : undefined}
               data-drop={
                 laneSlot === groupIndex && drag?.kind === "group" && drag.index !== groupIndex
@@ -315,11 +316,13 @@ export function StepSidebar({
                 <h3
                   className="studio-group__title"
                   draggable={canMoveGroups}
-                  title={canMoveGroups ? "Kéo tên trang tính để đổi thứ tự nhóm" : sheet}
+                  title={
+                    canMoveGroups ? "Kéo tên trang tính để đổi thứ tự nhóm" : groupLabel({ sheet, visit })
+                  }
                   onDragStart={(event) => startDrag(event, { kind: "group", index: groupIndex })}
                   onDragEnd={endDrag}
                 >
-                  Trang {sheet}
+                  Trang {groupLabel({ sheet, visit })}
                 </h3>
                 {canMoveGroups && (
                   <span className="studio-group__actions">
@@ -327,7 +330,7 @@ export function StepSidebar({
                       type="button"
                       className="btn btn--ghost btn--small studio-group__move"
                       disabled={groupIndex === 0}
-                      aria-label={`Đưa nhóm ${sheet} lên trước`}
+                      aria-label={`Đưa nhóm ${groupLabel({ sheet, visit })} lên trước`}
                       title="Đưa nhóm lên trước"
                       onClick={() => moveGroup(groupIndex, groupIndex - 1)}
                     >
@@ -337,7 +340,7 @@ export function StepSidebar({
                       type="button"
                       className="btn btn--ghost btn--small studio-group__move"
                       disabled={groupIndex === groups.length - 1}
-                      aria-label={`Đưa nhóm ${sheet} xuống sau`}
+                      aria-label={`Đưa nhóm ${groupLabel({ sheet, visit })} xuống sau`}
                       title="Đưa nhóm xuống sau"
                       onClick={() => moveGroup(groupIndex, groupIndex + 1)}
                     >

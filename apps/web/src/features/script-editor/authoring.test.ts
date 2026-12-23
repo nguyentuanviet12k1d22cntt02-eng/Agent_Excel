@@ -10,11 +10,13 @@ import {
   duplicateStep,
   errorCountByStep,
   flatSteps,
+  groupLabel,
   insertStep,
   issueStepIndex,
   moveGroup,
   moveStep,
   moveStepToGroup,
+  newGroupOptions,
   nodesOfStep,
   removeStep,
   renameStep,
@@ -79,6 +81,24 @@ test("thêm bước: mã bước, mã khối đúng mẫu; vào đúng nhóm ho�
     groupIndex: -1,
   });
   expect(fresh.doc.groups.map((g) => g.sheet)).toEqual(["Ban_hang", "Danh_muc", "Bao_cao"]);
+});
+
+test("quay lại trang đã làm: mở lượt mới ở cuối, bước đổi trang vào lượt cuối của trang đó", () => {
+  const source = TWO();
+  const options = newGroupOptions(stepGroups(source), ["Ban_hang", "Danh_muc", "Bao_cao"]);
+  expect(options.map(({ label }) => label)).toEqual([
+    "Ban_hang (lượt 2) · quay lại, ở cuối bài",
+    "Bao_cao · nhóm mới",
+  ]);
+  const { doc } = insertStep(source, {
+    title: "Tính nốt",
+    task: "Tính nốt.",
+    sheet: "Ban_hang",
+    range: "C1",
+    groupIndex: -1,
+  });
+  expect(stepGroups(doc).map(groupLabel)).toEqual(["Ban_hang", "Danh_muc", "Ban_hang (lượt 2)"]);
+  expect(new Set(doc.groups.map(({ id }) => id)).size).toBe(3);
 });
 
 test("xóa bước gỡ khỏi tiêu chí hoàn thành và bỏ nhóm rỗng; đổi thứ tự bước, nhóm, tên", () => {

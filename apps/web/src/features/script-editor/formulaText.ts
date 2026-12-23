@@ -94,14 +94,22 @@ export function localFormula(formula: string, separator: "," | ";"): string {
   if (separator === ",") return formula;
   let out = "";
   let quoted: string | null = null;
+  // Ngoặc vuông của Excel Table: chỉ đổi dấu phẩy giữa hai cột "],[", giữ dấu phẩy trong tên cột
+  let depth = 0;
+  let escaped = false;
   for (const ch of formula) {
-    if (quoted) {
+    if (depth > 0) {
+      out += ch === "," && depth === 1 && out.endsWith("]") ? ";" : ch;
+      if (escaped || ch === "'") escaped = !escaped;
+      else depth += ch === "[" ? 1 : ch === "]" ? -1 : 0;
+    } else if (quoted) {
       if (ch === quoted) quoted = null;
       out += ch;
     } else if (ch === '"' || ch === "'") {
       quoted = ch;
       out += ch;
     } else {
+      if (ch === "[") depth = 1;
       out += ch === "," ? ";" : ch;
     }
   }

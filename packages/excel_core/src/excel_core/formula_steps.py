@@ -14,6 +14,8 @@ import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
 
+from excel_core.formula import normalize_table_reference, table_reference_at
+
 # Tham chiếu ô/vùng: tên trang (có thể trong ngoặc đơn) + ô, vùng ô, cả cột hoặc cả dòng
 _SHEET = r"(?:'(?:[^']|'')+'|[A-Za-z_À-ỹ][\w.À-ỹ]*)!"
 _CELL = r"\$?[A-Za-z]{1,3}\$?\d+"
@@ -75,6 +77,8 @@ def formula_parts(formula: str, target: str, separator: str = ",") -> tuple[Form
             opened.append(name)
         elif kind == "reference":
             parts.append(FormulaPart(_reference_text(text), typed, _local(text), text))
+        elif kind == "table":
+            parts.append(FormulaPart(_table_text(text), typed, None, text))
         elif kind == "separator":
             parts.append(FormulaPart(f"Gõ dấu phân cách {separator} để sang tham số tiếp theo", typed))
         elif kind == "close":
@@ -157,6 +161,19 @@ def _reference_text(reference: str) -> str:
     return action
 
 
+def _table_text(reference: str) -> str:
+    """Cột của Excel Table: bấm chuột vào ô, cột thì Excel tự ghi tên cột."""
+    plain = normalize_table_reference(reference) or reference
+    name, _, inner = plain.partition("[")
+    columns = inner[:-1].removeprefix("@").strip("[]").replace("'", "")
+    where = f" của bảng {name}" if name else ""
+    if "[" in columns or "#" in columns or not columns:
+        return f"Gõ {reference}"
+    if inner.startswith("@"):
+        return f"Bấm vào ô ở cột {columns}{where}, cùng dòng đang nhập (Excel ghi {plain})"
+    return f"Bôi đen dữ liệu cột {columns}{where} (Excel ghi {plain})"
+
+
 def _local(reference: str) -> str | None:
     """Vùng để khoanh trên trang đang làm; tham chiếu sang trang khác thì không khoanh."""
     if "!" in reference:
@@ -184,6 +201,15 @@ def _tokens(body: str, separator: str) -> list[tuple[str, str]]:
             out.append(("literal", body[i : end + 1]))
             i = end + 1
             continue
+        table = (
+            table_reference_at(body, i)
+            if i == 0 or not (body[i - 1].isalnum() or body[i - 1] in "_.")
+            else None
+        )
+        if table:
+            out.append(("table", table))
+            i += len(table)
+            continue
         function = _FUNCTION.match(body, i)
         if function and not _REFERENCE.match(body, i):
             out.append(("function", function.group(0)))
@@ -210,11 +236,30 @@ def _tokens(body: str, separator: str) -> list[tuple[str, str]]:
     return out
 
 
+def _plain_tables(text: str) -> str:
+    """ "tbX[[#This Row],[Mã]]", "tbX[@Mã]" và "[@Mã]" là cùng một ô khi gõ trong Table tbX."""
+    if "[" not in text:
+        return text
+    out, i, quoted = [], 0, False
+    while i < len(text):
+        quoted ^= text[i] == '"'
+        inside = i > 0 and (text[i - 1].isalnum() or text[i - 1] in "_.")
+        found = None if quoted or inside else table_reference_at(text, i)
+        if found is None:
+            out.append(text[i])
+            i += 1
+            continue
+        plain = normalize_table_reference(found) or found
+        out.append(plain[plain.index("[@") :] if "[@" in plain else plain)
+        i += len(found)
+    return "".join(out)
+
+
 def _normal(text: str) -> str:
-    """Chữ hoa, bỏ dấu cách và `$` ngoài chuỗi trong ngoặc kép."""
+    """Chữ hoa, bỏ dấu cách và `$` ngoài chuỗi trong ngoặc kép; cột của Table về một cách viết."""
     out = []
     quoted = False
-    for ch in text:
+    for ch in _plain_tables(text):
         if ch == '"':
             quoted = not quoted
             out.append(ch)

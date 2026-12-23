@@ -132,3 +132,11 @@ def test_formula_being_typed_with_the_local_separator(typed: str, expected: str)
 def test_comma_inside_numbers_when_typing_with_semicolons():
     (call,) = function_calls("=ROUND(B2;1,5)", separator=";")
     assert [(a.text, a.kind) for a in call.arguments] == [("B2", "reference"), ("1,5", "number")]
+
+
+def test_commas_between_table_columns_do_not_split_arguments():
+    (call,) = function_calls("=VLOOKUP(tbX[[#This Row],[Mã A1]],tbDanhMuc[],2,0)")
+    assert [a.text for a in call.arguments] == ["tbX[[#This Row],[Mã A1]]", "tbDanhMuc[]", "2", "0"]
+    assert call.arguments[0].references == ()  # "A1" là chữ trong tên cột
+    (typing,) = function_calls("=VLOOKUP([@[Mã nguyên", separator=";")
+    assert [a.text for a in typing.arguments] == ["[@[Mã nguyên"] and not typing.complete

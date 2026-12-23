@@ -4,8 +4,8 @@ import { Field } from "@/components/Field";
 import { Modal } from "@/components/Modal";
 import { parseRange } from "@/lib/a1";
 
-import type { SheetStepGroup } from "./authoring";
-import type { NewStep } from "./authoring";
+import { groupLabel, newGroupOptions } from "./authoring";
+import type { NewStep, SheetStepGroup } from "./authoring";
 
 export function AddStepDialog({
   groups,
@@ -24,17 +24,15 @@ export function AddStepDialog({
 }) {
   const formId = useId();
   const options = [
-    ...groups.map(({ sheet, end, start }, groupIndex) => ({
+    ...groups.map(({ sheet, visit, end, start }, groupIndex) => ({
       sheet,
       groupIndex,
       label:
         activeGroup === groupIndex && beforeIndex !== undefined && beforeIndex < end
-          ? `${sheet} · trước bước ${String(beforeIndex - start + 1)}`
-          : `${sheet} · sau bước ${String(end - start)}`,
+          ? `${groupLabel({ sheet, visit })} · trước bước ${String(beforeIndex - start + 1)}`
+          : `${groupLabel({ sheet, visit })} · sau bước ${String(end - start)}`,
     })),
-    ...sheets
-      .filter((sheet) => !groups.some((group) => group.sheet === sheet))
-      .map((sheet) => ({ sheet, groupIndex: -1, label: `${sheet} · nhóm mới` })),
+    ...newGroupOptions(groups, sheets),
   ];
   const [position, setPosition] = useState(Math.max(0, activeGroup));
   const [title, setTitle] = useState("");

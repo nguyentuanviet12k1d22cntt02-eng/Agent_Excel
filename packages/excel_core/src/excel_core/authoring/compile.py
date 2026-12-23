@@ -348,7 +348,6 @@ class _Compiler:
         sheet_groups: list[Json] = []
         seen_steps: set[str] = set()
         seen_blocks: set[str] = set()
-        seen_sheets: set[str] = set()
         emit = self.doc.get("emit_sheet_groups", True)
         for g, group in enumerate(self.doc["groups"]):
             gp = f"/groups/{g}"
@@ -358,9 +357,6 @@ class _Compiler:
                 continue
             if emit and not sheet:
                 self.missing(f"{gp}/sheet", "trang tính của nhóm")
-            elif emit and sheet in seen_sheets:
-                self.error(Code.GROUP_SHEET_DUPLICATE, f"{gp}/sheet", f"Trang tính {sheet} đã có nhóm khác.")
-            seen_sheets.add(sheet)
             ids = []
             for s, step in enumerate(group["steps"]):
                 sp = f"{gp}/steps/{s}"

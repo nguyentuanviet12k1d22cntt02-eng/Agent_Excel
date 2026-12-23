@@ -61,7 +61,7 @@ from excel_core.diff.workbook_diff import read_pair
 from excel_core.formula_steps import formula_arguments
 from excel_core.names import names_used, restore_names
 from excel_core.script.cross_reference import COMMAND_ONLY_CHECKS
-from excel_core.script.suggestions import kept_format_check, suggest_checks
+from excel_core.script.suggestions import defined_words, kept_format_check, suggest_checks
 from excel_core.snapshot import SheetSnapshot, SnapshotMissingError, WorkbookSnapshot
 from excel_core.snapshot.model import AlignmentInfo, BorderInfo, CellSnapshot, FillInfo, NumberFormatInfo
 from excel_core.snapshot.number_format import display_text, parse_number_format
@@ -69,6 +69,8 @@ from excel_core.snapshot.number_format import display_text, parse_number_format
 type Json = dict[str, Any]
 
 MAX_STEPS = 60  # như `steps.maxItems` của lược đồ v1: bài dài nhất của THVP02 (Bài 14, 4 bảng) cần 38 bước
+# "[@Mã]", "SUM([Số tiền])": cột của chính Table chứa ô
+_OWN_COLUMN = re.compile(r"(?:^|[=(,+\-*/^&<>: ])\[")
 RANGES_PER_STEP = 10  # mỗi vùng một thao tác "Chọn vùng"; luồng của một bước tối đa 20 thao tác
 
 
@@ -552,9 +554,10 @@ def _uses_tables(solution: WorkbookSnapshot, sheet: str | None) -> bool:
     if sheet not in solution.sheets:
         return False
     page = solution.sheets[sheet]
-    marks = [f"{table.name}[".casefold() for table in page.tables]
-    formulas = [cell.formula.casefold() for cell in page.cells.values() if cell.formula]
-    return any(mark in formula for formula in formulas for mark in marks)
+    tables = [table.name for table in page.tables]
+    formulas = [cell.formula for cell in page.cells.values() if cell.formula]
+    # Công thức nằm trong chính Table ghi cột không kèm tên Table: [@[Số tiền]]
+    return any(names_used(formula, tables) or _OWN_COLUMN.search(formula) for formula in formulas)
 
 
 def _shifted_name(change: Change, moved: Iterable[str]) -> bool:
@@ -1612,7 +1615,7 @@ def _formula_step(ids: _Ids, change: Change, checks: list[Json], solution: Workb
     area = parse_range(address)
     first = area.top_left
     sheet = solution.sheets[change.sheet]
-    formula = restore_names(sheet.cell(first).formula or "", solution.names or {})
+    formula = restore_names(sheet.cell(first).formula or "", defined_words(solution))
     # Cùng công thức R1C1 là sao chép từ ô đầu, kể cả công thức không hàm (=B12+1 xuống B13:B15): trước đây
     # chỉ dựa vào điều kiện formula_consistent (chỉ suy ra khi có hàm) nên bài 14 chỉ dẫn "Chọn vùng" rồi đứng
     copied = area.size > 1 and _copied(sheet, area)

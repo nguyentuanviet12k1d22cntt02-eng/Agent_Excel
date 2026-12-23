@@ -1,8 +1,15 @@
 """formula_arguments (GĐ5 bước 5.3): các ca biên ngoài bộ file mẫu "Công thức"."""
 
-import pytest
+from dataclasses import replace
+from pathlib import Path
 
-from excel_core.checks import CheckStatus, run_check
+import openpyxl
+import pytest
+from openpyxl.worksheet.table import Table
+
+from excel_core.checks import CheckContext, CheckStatus, run_check
+from excel_core.formula import normalize_formula
+from excel_core.readers import read_workbook
 from excel_core.snapshot import CellSnapshot
 
 LOOKUP = {
@@ -134,3 +141,54 @@ def test_schema_accepts_nested_calls_and_expressions():
     assert not valid_step_check(
         {**NESTED, "arguments": [{"position": 1, "call": {"function": "and", "arguments": []}}]}
     )
+
+
+def _table_file(tmp_path, last: int = 0) -> Path:
+    """Như file Excel lưu: Table tbTon có cột Tên tra trong Table tbDanhMuc."""
+    book = openpyxl.Workbook()
+    page = book.active
+    page.title = "Ton"
+    for row in (["Mã", "Tên hàng"], ["A1", None], ["A2", None]):
+        page.append(row)
+    for row in (2, 3):
+        page.cell(row, 2).value = f"=VLOOKUP(tbTon[[#This Row],[Mã]],tbDanhMuc[],2,{last})"
+    page.add_table(Table(displayName="tbTon", ref="A1:B3"))
+    book.save(tmp_path / "a.xlsx")
+    return tmp_path / "a.xlsx"
+
+
+@pytest.mark.parametrize("column", ["[@Mã]", "[@[Mã]]", "tbTon[@Mã]", "tbTon[[#This Row],[Mã]]"])
+def test_table_columns_match_in_every_spelling(tmp_path, column: str):
+    def grade(last: int):
+        book = read_workbook(_table_file(tmp_path, last))
+        check = {
+            "type": "formula_arguments",
+            "range": "B2:B3",
+            "function": "VLOOKUP",
+            "arguments": [
+                {"position": 1, "expression": column},
+                {"position": 2, "expression": "tbDanhMuc"},
+                {"position": 4, "value": 0},
+            ],
+        }
+        return run_check(check, CheckContext(current=book, default_sheet="Ton"))
+
+    assert grade(0).passed
+    assert grade(1).code == "argument_wrong_value"  # tìm gần đúng: trước đây lọt vì không tách được tham số
+
+
+def test_original_table_formulas_are_not_reported_as_overwritten(tmp_path):
+    starter = read_workbook(_table_file(tmp_path))
+    page = starter.sheet("Ton")
+    # Excel đang mở trả về cách viết khác cho cùng công thức
+    typed = "=VLOOKUP([@Mã],tbDanhMuc,2,0)"
+    cells = {
+        **page.cells,
+        **{
+            f"B{row}": replace(page.cell(f"B{row}"), formula=normalize_formula(typed, "tbTon"))
+            for row in (2, 3)
+        },
+    }
+    opened = replace(starter, sheets={"Ton": replace(page, cells=cells)})
+    check = {"type": "data_unchanged", "sheet": "Ton", "range": "A1:B3"}
+    assert run_check(check, CheckContext(current=opened, starter=starter, default_sheet="Ton")).passed

@@ -129,3 +129,22 @@ def test_notes_explain_the_argument_typed_at_each_sub_step():
     assert texts[6] == "Gõ 2"  # tham số chưa giải thích giữ nguyên
     assert texts[8] == "Gõ 0 — tìm khớp chính xác"
     assert with_notes(parts, {}) == parts
+
+
+def test_table_columns_are_picked_with_the_mouse_and_accepted_in_every_spelling():
+    parts = formula_parts("=VLOOKUP([@[Mã hàng]];tbDanhMuc;2;0)", "C9", ";")
+    assert [part.text for part in parts[2:5]] == [
+        "Bấm vào ô ở cột Mã hàng, cùng dòng đang nhập (Excel ghi [@[Mã hàng]])",
+        "Gõ dấu phân cách ; để sang tham số tiếp theo",
+        "Gõ tbDanhMuc",
+    ]
+    assert formula_parts("=SUM(tbNhap[SL])", "C9")[2].text == (
+        "Bôi đen dữ liệu cột SL của bảng tbNhap (Excel ghi tbNhap[SL])"
+    )
+    for typed in (
+        "=vlookup([@[Mã hàng]]",
+        "=VLOOKUP(tbTon[@[Mã hàng]]",
+        "=VLOOKUP(tbTon[[#This Row];[Mã hàng]]",
+    ):
+        assert current_part(parts, typed, at_cell=True) == 3
+    assert current_part(parts, "=VLOOKUP([@[Mã h", at_cell=True) == 2

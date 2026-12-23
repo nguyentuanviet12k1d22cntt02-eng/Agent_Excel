@@ -44,8 +44,8 @@ kịch bản
 └─ completion      lời kết + đối chiếu tiêu chí của giảng viên với các bước
 ```
 
-`sheet_groups` mô tả các đoạn liên tiếp trong `steps`. Mỗi trang tính có tối đa một nhóm và mỗi bước thuộc
-đúng một nhóm. Trang tính của nhóm khớp với vùng `target` đầu tiên của bước, hoặc vùng `source` đầu tiên
+`sheet_groups` mô tả các đoạn liên tiếp trong `steps`. Một trang tính có thể có nhiều nhóm (làm dở, sang trang
+khác rồi quay lại) và mỗi bước thuộc đúng một nhóm. Trang tính của nhóm khớp với vùng `target` đầu tiên của bước, hoặc vùng `source` đầu tiên
 khi bước chỉ yêu cầu quan sát. Trường `sheet` bỏ trống ở vùng vẫn lấy từ `exercise.sheet`.
 Trình sửa dùng nhóm để đánh số bước và chọn trang tính xem trước. Bản v1 chưa có `sheet_groups` được
 hiển thị theo các đoạn liên tiếp có cùng trang tính. Thứ tự thực hiện và chấm vẫn lấy từ `steps`.

@@ -510,10 +510,6 @@ function scriptRuleIssues(script: Script, add: AddIssue) {
   // Nhóm trang tính: mỗi bước đúng một nhóm, giữ thứ tự, trang tính chính của bước khớp nhóm
   const groups = script.sheet_groups;
   if (!groups) return;
-  const names = groups.map(({ sheet }) => sheet);
-  for (const sheet of [...new Set(names.filter((name, i) => names.indexOf(name) !== i))]) {
-    add("/sheet_groups", `Trang tính ${sheet} xuất hiện ở nhiều nhóm.`);
-  }
   const order = groups.flatMap(({ step_ids }) => step_ids);
   if (order.join("\n") !== script.steps.map(({ id }) => id).join("\n")) {
     add("/sheet_groups", "Mỗi bước phải thuộc đúng một nhóm và giữ thứ tự các bước.");

@@ -200,7 +200,7 @@ Trường nào không có trong `ReadRequest` thì là `None` / rỗng. Điều 
 |---|---|---|---|
 | `value` | Mở file **2 lần**: `data_only=True` lấy giá trị đã tính, `data_only=False` lấy công thức | `Range.Value` cả vùng (tuple 2 chiều) | `pywintypes.datetime` → `datetime` thường; số nguyên dạng `float` giữ `float`; lỗi `#DIV/0!` → `ErrorValue`; chuỗi rỗng → `None` |
 | `value_kind` | Theo kiểu Python + định dạng ngày | Như trên | Số có định dạng ngày → `date`. Số lưu dạng chữ (`"1250"`) → `text` (để `value_type` bắt lỗi `stored_as_text`) |
-| `formula` | `cell.value` khi `data_only=False` | `Range.Formula` cả vùng | Luôn cú pháp tiếng Anh (COM `Formula` không bị dịch theo vùng, T1.2) |
+| `formula` | `cell.value` khi `data_only=False` | `Range.Formula` cả vùng | Luôn cú pháp tiếng Anh (COM `Formula` không bị dịch theo vùng, T1.2). Tham chiếu Excel Table đưa về một cách viết: `tbX[[#This Row],[Mã]]` trong file và `[@Mã]` của Excel là một, `tbX[]` là `tbX`; trong chính Table đó thì bỏ tên Table |
 | `formula_r1c1` | **Tự chuyển A1 → R1C1** (viết ở `excel_core`, T4.4) | `Range.FormulaR1C1` | Bỏ khoảng trắng thừa; chữ hoa tên hàm |
 | `number_format.code` | `cell.number_format` | `NumberFormat` gọi **Invoke LCID 1033** (quy tắc code 2.3 mục 6) | Mã dựng sẵn id 14 (`mm-dd-yy` ở openpyxl, `m/d/yyyy` ở COM) → `date_pattern="short_date"` (T2.1) |
 | `number_format.category…` | Phân tích `code` bằng cùng một hàm `parse_number_format()` | Như openpyxl | Phần định dạng số dương (trước `;` đầu tiên) quyết định số chữ số thập phân và dấu nghìn. `_(* #,##0_)` → `accounting`. Có `%` → `percent` |

@@ -948,12 +948,7 @@
     ]
    },
    "expect": {
-    "errors": [
-     [
-      "group_sheet_duplicate",
-      "/groups/1/sheet"
-     ]
-    ],
+    "errors": [],
     "warnings": [
      [
       "no_auto_check",

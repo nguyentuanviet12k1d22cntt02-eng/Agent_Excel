@@ -7,6 +7,7 @@ Mọi lớp đều bất biến (`frozen`). Các trường kiểu `Mapping` là 
 from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import dataclass, field
 from datetime import datetime
+from functools import lru_cache
 from typing import Literal
 
 from excel_core.address import CellRange, parse_range
@@ -187,6 +188,18 @@ class TableInfo:
     range: str
     totals_row: bool = False
     style: str | None = None  # "TableStyleMedium2"; None: không kiểu
+
+
+_table_area = lru_cache(maxsize=256)(parse_range)
+
+
+def table_at(tables: Iterable[TableInfo], row: int, col: int) -> str | None:
+    """Tên Excel Table chứa ô (dòng, cột); ô nằm ngoài mọi Table thì None."""
+    for table in tables:
+        area = _table_area(table.range)
+        if area.min_row <= row <= area.max_row and area.min_col <= col <= area.max_col:
+            return table.name
+    return None
 
 
 @dataclass(frozen=True)

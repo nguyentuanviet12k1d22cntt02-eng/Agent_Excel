@@ -330,10 +330,7 @@ def _normalize_groups(content: Content) -> None:
             groups[-1]["step_ids"].extend(group["step_ids"])
         else:
             groups.append(group)
-    if len({group["sheet"] for group in groups}) < len(groups):
-        content.pop("sheet_groups")
-    else:
-        content["sheet_groups"] = groups
+    content["sheet_groups"] = groups
 
 
 def preview_transfer(

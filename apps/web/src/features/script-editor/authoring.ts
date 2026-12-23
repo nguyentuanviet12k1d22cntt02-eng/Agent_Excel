@@ -35,6 +35,8 @@ export interface SheetStepGroup {
   sheet: string;
   start: number;
   end: number;
+  /** Lần thứ mấy làm trên trang này (từ 2; bỏ trống là lần đầu). */
+  visit?: number;
 }
 
 export const AUTHORING_FORMAT = "authoring/1";
@@ -194,12 +196,33 @@ export function flatSteps(doc: AuthoringDoc): FlatStep[] {
 /** Nhóm trang tính theo khoảng chỉ số bước (dùng cho sơ đồ kịch bản). */
 export function stepGroups(doc: AuthoringDoc): SheetStepGroup[] {
   let start = 0;
+  const visits = new Map<string, number>();
   return doc.groups.map((group) => {
     const end = start + group.steps.length;
-    const out = { sheet: group.sheet ?? doc.exercise.sheet ?? "", start, end };
+    const sheet = group.sheet ?? doc.exercise.sheet ?? "";
+    const visit = (visits.get(sheet) ?? 0) + 1;
+    visits.set(sheet, visit);
+    const out = { sheet, start, end, ...(visit > 1 && { visit }) };
     start = end;
     return out;
   });
+}
+
+/** Tên nhóm để hiện: trang làm lại lần nữa ghi thêm lượt, "TH Luong (lượt 2)". */
+export const groupLabel = ({ sheet, visit }: Pick<SheetStepGroup, "sheet" | "visit">): string =>
+  visit ? `${sheet} (lượt ${String(visit)})` : sheet;
+
+/** Lựa chọn trang tính khi thêm bước: các nhóm đang có, trang chưa có nhóm, và quay lại trang đã làm trước đó. */
+export function newGroupOptions(groups: readonly SheetStepGroup[], sheets: readonly string[]) {
+  const last = groups.at(-1)?.sheet;
+  return sheets
+    .filter((sheet) => sheet !== last)
+    .map((sheet) => {
+      const visit = groups.filter((group) => group.sheet === sheet).length + 1;
+      const label =
+        visit > 1 ? `${groupLabel({ sheet, visit })} · quay lại, ở cuối bài` : `${sheet} · nhóm mới`;
+      return { sheet, groupIndex: -1, label };
+    });
 }
 
 const isTarget = (block: Block): block is Extract<Block, { kind: "range" }> =>
@@ -623,7 +646,7 @@ export interface NewStep {
   task: string;
   sheet: string;
   range: string;
-  /** Nhóm trang tính nhận bước (chỉ số trong `stepGroups`); không có thì mở nhóm mới cho trang `sheet`. */
+  /** Nhóm trang tính nhận bước (chỉ số trong `stepGroups`); -1 thì mở nhóm mới ở cuối cho trang `sheet`. */
   groupIndex: number;
   /** Chèn trước bước có chỉ số này (phải thuộc nhóm); bỏ trống thì nối cuối nhóm. */
   beforeIndex?: number;
@@ -667,8 +690,10 @@ export function insertStep(doc: AuthoringDoc, input: NewStep): { doc: AuthoringD
     step.blocks.push({ ...block, id } as Block);
   }
   const target =
-    doc.groups[input.groupIndex] ??
-    doc.groups.find((group) => (group.sheet ?? doc.exercise.sheet) === input.sheet);
+    input.groupIndex < 0
+      ? undefined
+      : (doc.groups[input.groupIndex] ??
+        doc.groups.find((group) => (group.sheet ?? doc.exercise.sheet) === input.sheet));
   if (!target) {
     return {
       doc: { ...doc, groups: [...doc.groups, { id: newGroupId(doc), sheet: input.sheet, steps: [step] }] },
@@ -727,7 +752,7 @@ export function renameStep(doc: AuthoringDoc, index: number, title: string): Aut
 
 /**
  * Ghi các node của Sơ đồ nội dung vào bước. Trang tính chính đổi (khối Chọn vùng sang trang khác) thì bước
- * chuyển xuống cuối nhóm của trang đó (chưa có thì mở nhóm mới ở cuối), giữ đúng thứ tự làm bài theo nhóm.
+ * chuyển xuống cuối nhóm (lượt cuối) của trang đó (chưa có thì mở nhóm mới ở cuối), giữ đúng thứ tự làm bài theo nhóm.
  */
 export function setStepNodes(doc: AuthoringDoc, index: number, nodes: StepContentNode[]): AuthoringDoc {
   const at = locate(doc, index);
@@ -741,7 +766,7 @@ export function setStepNodes(doc: AuthoringDoc, index: number, nodes: StepConten
   const groups = updated.groups.map((group, g) =>
     g === at.group ? { ...group, steps: group.steps.filter((s) => s.id !== step.id) } : group,
   );
-  const target = groups.findIndex((group) => (group.sheet ?? fallback) === sheet);
+  const target = groups.findLastIndex((group) => (group.sheet ?? fallback) === sheet);
   const moved =
     target >= 0
       ? groups.map((group, g) => (g === target ? { ...group, steps: [...group.steps, step] } : group))
@@ -947,7 +972,6 @@ export function fixHint(issue: AuthoringIssue): string {
       return "Bước có quá nhiều thao tác Chọn vùng / Chức năng: tách bớt sang một bước mới.";
     case "too_many_notices":
       return "Mỗi bước tối đa 5 lời nhắn cho học viên: gộp hoặc xóa bớt.";
-    case "group_sheet_duplicate":
     case "step_id_duplicate":
     case "block_id_duplicate":
       return "Tải lại trang; nếu vẫn còn, xóa rồi tạo lại bước bị trùng.";

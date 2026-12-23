@@ -27,9 +27,10 @@ from excel_core.checks.base import (
     Read,
     cell_read,
     check_range,
+    sheet_read,
 )
 from excel_core.formula import FormulaArgument, FormulaError, FunctionCall, all_calls, to_r1c1
-from excel_core.snapshot import PropertyGroup
+from excel_core.snapshot import PropertyGroup, table_at
 
 TYPE = "formula_arguments"
 CODES = (
@@ -46,7 +47,10 @@ _ENDPOINT = re.compile(r"^(\$?)([A-Za-z]{1,3})(\$?)([0-9]{1,7})$")
 
 
 def reads(check: CheckSpec, sheet: str) -> list[Read]:
-    return [cell_read("current", sheet, check["range"], PropertyGroup.VALUES, PropertyGroup.FORMULAS)]
+    cells = cell_read("current", sheet, check["range"], PropertyGroup.VALUES, PropertyGroup.FORMULAS)
+    # Tham số ghi theo cột của Excel Table: cần biết ô nằm trong Table nào: "[@Mã]" là "tbX[@Mã]"
+    structured = any("[" in text for text in _expressions(list(check["arguments"])))
+    return [cells, *([sheet_read("current", sheet, PropertyGroup.TABLES)] if structured else [])]
 
 
 def _split(reference: str) -> tuple[str, list[tuple[bool, int, bool, int]]]:
@@ -118,19 +122,27 @@ def _value_matches(expected: Any, argument: FormulaArgument) -> bool:
 
 
 def _expression_matches(
-    expected: str, argument: FormulaArgument, first: tuple[int, int], here: tuple[int, int]
+    expected: str,
+    argument: FormulaArgument,
+    first: tuple[int, int],
+    here: tuple[int, int],
+    table: str | None,
 ) -> bool:
     """So biểu thức theo R1C1: biểu thức mong đợi tính ở ô đầu, biểu thức học viên tính ở chính ô của nó."""
     try:
-        want = to_r1c1(f"={expected}", first[1], first[0])
-        got = to_r1c1(f"={argument.text}", here[1], here[0])
+        want = to_r1c1(f"={expected}", first[1], first[0], table)
+        got = to_r1c1(f"={argument.text}", here[1], here[0], table)
     except FormulaError:
         return False
     return want.upper() == got.upper()
 
 
 def _call_code(
-    call: FunctionCall, expected: list[Mapping[str, Any]], first: tuple[int, int], here: tuple[int, int]
+    call: FunctionCall,
+    expected: list[Mapping[str, Any]],
+    first: tuple[int, int],
+    here: tuple[int, int],
+    table: str | None,
 ) -> str | None:
     dcol, drow = here[0] - first[0], here[1] - first[1]
     codes = []
@@ -147,10 +159,10 @@ def _call_code(
             inner = argument.calls[0] if argument.kind == "call" else None
             if inner is None or inner.name != str(nested["function"]).upper():
                 codes.append("wrong_function")
-            elif code := _call_code(inner, list(nested["arguments"]), first, here):
+            elif code := _call_code(inner, list(nested["arguments"]), first, here, table):
                 codes.append(code)
         elif "expression" in item:
-            if not _expression_matches(str(item["expression"]), argument, first, here):
+            if not _expression_matches(str(item["expression"]), argument, first, here, table):
                 codes.append("argument_wrong_value")
         elif not _value_matches(item.get("value"), argument):
             codes.append("argument_wrong_value")
@@ -167,6 +179,16 @@ def _ranges(items: list[Mapping[str, Any]]) -> list[str]:
     return found
 
 
+def _expressions(items: list[Mapping[str, Any]]) -> list[str]:
+    found = []
+    for item in items:
+        if "expression" in item:
+            found.append(str(item["expression"]))
+        elif "call" in item:
+            found += _expressions(list(item["call"].get("arguments", [])))
+    return found
+
+
 def evaluate(check: CheckSpec, ctx: CheckContext) -> CheckResult:
     target = check_range(check)
     sheet = ctx.sheet(check)
@@ -176,6 +198,7 @@ def evaluate(check: CheckSpec, ctx: CheckContext) -> CheckResult:
     for text in _ranges(expected):
         _split(text)  # tham số sai cú pháp: báo ngay, không đợi gặp ô có công thức
     first_col, first_row = parse_cell(target.top_left)
+    tables = sheet.tables if PropertyGroup.TABLES in sheet.sheet_groups else ()
     failures = Failures(CODES)
     for address, cell in sheet.iter_cells(target):
         if cell.formula is None:
@@ -185,6 +208,8 @@ def evaluate(check: CheckSpec, ctx: CheckContext) -> CheckResult:
         if call is None:
             failures.add("wrong_function", address)
             continue
-        if code := _call_code(call, expected, (first_col, first_row), parse_cell(address)):
+        col, row = parse_cell(address)
+        table = table_at(tables, row, col)
+        if code := _call_code(call, expected, (first_col, first_row), (col, row), table):
             failures.add(code, address)
     return failures.result()

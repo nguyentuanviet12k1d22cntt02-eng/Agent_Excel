@@ -50,6 +50,7 @@ from excel_core.snapshot import (
     WorkbookSnapshot,
     find_sheet,
     parse_number_format,
+    table_at,
 )
 
 logger = logging.getLogger(__name__)
@@ -232,8 +233,10 @@ def _read_cells(
             for col in rng.cols():
                 groups_by_cell[(row, col)] = groups_by_cell.get((row, col), frozenset()) | request.groups
     cells = {}
+    tables = read_tables(ws_f)
     for (row, col), groups in groups_by_cell.items():
-        snapshot = _cell_snapshot(ws_f.cell(row, col), ws_v.cell(row, col), groups, palette)
+        table = table_at(tables, row, col)
+        snapshot = _cell_snapshot(ws_f.cell(row, col), ws_v.cell(row, col), groups, palette, table)
         if snapshot != CellSnapshot():
             cells[cell_address(col, row)] = snapshot
     return cells
@@ -244,6 +247,7 @@ def _cell_snapshot(
     cell_v: Cell | MergedCell,
     groups: frozenset[PropertyGroup],
     palette: tuple[str, ...],
+    table: str | None = None,
 ) -> CellSnapshot:
     value: CellValue = None
     kind: ValueKind = "empty"
@@ -251,7 +255,7 @@ def _cell_snapshot(
     if PropertyGroup.VALUES in groups:
         value, kind = normalize_value(cell_v.value, cell_v.data_type)
     if PropertyGroup.FORMULAS in groups:
-        formula, formula_r1c1 = _formula(cell_f)
+        formula, formula_r1c1 = _formula(cell_f, table)
     style = PropertyGroup.STYLE in groups
     return CellSnapshot(
         value=value,
@@ -289,7 +293,7 @@ def normalize_value(raw: object, data_type: str | None = None) -> tuple[CellValu
     return str(raw), "text"
 
 
-def _formula(cell: Cell | MergedCell) -> tuple[str | None, str | None]:
+def _formula(cell: Cell | MergedCell, table: str | None) -> tuple[str | None, str | None]:
     raw = cell.value
     if isinstance(raw, ArrayFormula):
         text = raw.text
@@ -300,7 +304,7 @@ def _formula(cell: Cell | MergedCell) -> tuple[str | None, str | None]:
     if not text:
         return None, None
     try:
-        return normalize_formula(text), to_r1c1(text, cell.row, cell.column)
+        return normalize_formula(text, table), to_r1c1(text, cell.row, cell.column, table)
     except FormulaError:
         logger.warning("Không phân tích được công thức ở %s: %r", cell.coordinate, text)
         return text, None

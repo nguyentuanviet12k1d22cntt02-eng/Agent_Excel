@@ -260,8 +260,6 @@ def _sheet_group_issues(script: Script, step_ids: list[str]) -> Iterator[ScriptI
     if groups is None:
         return
     sheets = [group["sheet"] for group in groups for _ in group["step_ids"]]
-    for sheet in sorted(_duplicates([group["sheet"] for group in groups])):
-        yield ScriptIssue("/sheet_groups", f"trang tính {sheet} xuất hiện ở nhiều nhóm")
     if [step_id for group in groups for step_id in group["step_ids"]] != step_ids:
         yield ScriptIssue("/sheet_groups", "mỗi bước phải thuộc đúng một nhóm và giữ thứ tự trong steps")
         return

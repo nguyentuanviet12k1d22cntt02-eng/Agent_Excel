@@ -39,7 +39,8 @@ Web **không** biên dịch và **không** lưu nội dung soạn trong `localSt
 | `completion` | `{ message?, criteria[]: { text, step_ids[] } }` | Tùy chọn |
 | `groups[]` | `Group` | Thứ tự nhóm là thứ tự làm bài |
 
-`Group = { id, sheet, steps[]: Step }`. Biên dịch ra `sheet_groups` và nối `steps` theo đúng thứ tự nhóm.
+`Group = { id, sheet, steps[]: Step }`. Biên dịch ra `sheet_groups` và nối `steps` theo đúng thứ tự nhóm. Một trang tính có thể có
+nhiều nhóm: làm dở, sang trang khác rồi quay lại.
 
 ### 2.2. Bước
 

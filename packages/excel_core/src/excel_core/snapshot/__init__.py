@@ -27,6 +27,7 @@ from excel_core.snapshot.model import (
     WorkbookSnapshot,
     find_sheet,
     same_sheet,
+    table_at,
 )
 from excel_core.snapshot.number_format import (
     SHORT_DATE,
@@ -50,6 +51,7 @@ from excel_core.snapshot.serialize import SnapshotFormatError, snapshot_from_dic
 __all__ = [
     "find_sheet",
     "same_sheet",
+    "table_at",
     "ALL_GROUPS",
     "CELL_GROUPS",
     "EMPTY_CELL",

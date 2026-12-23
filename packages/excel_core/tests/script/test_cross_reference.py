@@ -109,6 +109,15 @@ def test_sheet_groups_use_step_order_and_primary_sheet(b22: dict):
         {"sheet": "Bài 02", "step_ids": [third["id"]]},
     ]
     assert broken(b22, lambda _: None) == []
+
+    def come_back(script: dict) -> None:
+        """Làm dở một trang, sang trang khác rồi quay lại."""
+        script["steps"].insert(1, script["steps"].pop())
+        groups = script["sheet_groups"]
+        script["sheet_groups"] = [{**groups[0], "step_ids": [first["id"]]}, groups[1]]
+        script["sheet_groups"].append({**groups[0], "step_ids": [second["id"]]})
+
+    assert broken(b22, come_back) == []
     assert broken(b22, lambda s: s["sheet_groups"][0]["step_ids"].reverse()) == [
         "/sheet_groups: mỗi bước phải thuộc đúng một nhóm và giữ thứ tự trong steps"
     ]
