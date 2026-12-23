@@ -116,3 +116,18 @@ def test_invalid_input_is_rejected(client, teacher, url, b22):
 def test_students_cannot_preview(client, make_user, auth, url, b22):
     student = auth(make_user("student"))
     assert client.post(url, json={"content": b22}, headers=student).status_code == 403
+
+
+def test_whole_column_print_area_and_print_titles_are_accepted(client, teacher, url, b22):
+    """Vùng in "B:I" từng bị báo sai định dạng nên không nhập được bài in ấn (Mở Rộng 05, 06)."""
+    doc = copy.deepcopy(b22)
+    checks = doc["groups"][0]["steps"][0]["blocks"][2]["criteria"]
+    checks.append({"type": "page_setup", "print_area": "A:B", "title_rows": "1"})
+    checks.append({"type": "page_setup", "print_area": "A:XFD", "title_cols": "XFD"})
+    result = preview(client, url, teacher, content=doc, sheet_map={"Bài 01": SHEET_B})
+    last = len(checks) - 1
+    base = "/groups/0/steps/0/blocks/2/criteria"
+    levels = {loc["path"]: loc["level"] for loc in result["locations"]}  # chỉ gồm chỗ cần xem lại
+    assert not [path for path in levels if path.startswith(f"{base}/{last - 1}/")]
+    # Ngoài vùng dữ liệu thì chỉ cảnh báo, không chặn
+    assert [levels[f"{base}/{last}/{key}"] for key in ("print_area", "title_cols")] == ["warning", "warning"]

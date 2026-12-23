@@ -48,6 +48,8 @@ const FIELD: Record<string, string> = {
   sheet: "trang tính",
   data_range: "vùng dữ liệu",
   print_area: "vùng in",
+  title_rows: "dòng lặp lại khi in",
+  title_cols: "cột lặp lại khi in",
 };
 
 /** "Bước 2 “Sao chép” · khối 3 · vùng", "Điều kiện toàn bài 1 · vùng", "Trang tính mở đầu". */

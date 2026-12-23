@@ -9,6 +9,8 @@ from typing import Any
 from openpyxl import load_workbook
 
 from excel_core.address import (
+    MAX_COL,
+    MAX_ROW,
     AddressError,
     CellRange,
     column_index,
@@ -52,7 +54,17 @@ from tutor_backend.services.workbook_job import workbook_job
 
 type Content = dict[str, Any]
 CHANGE_PAGE_SIZE = 50
-CELL_FIELDS = ("range", "data_range", "print_area", "rows", "cols", "same_as")
+CELL_FIELDS = ("range", "data_range", "print_area", "rows", "cols", "same_as", "title_rows", "title_cols")
+
+
+def _first_cells(check: Content) -> str | None:
+    """Vùng khoanh của điều kiện trang in. Chỉ nhận địa chỉ ô: vùng in cả cột "B:I" thì lấy B1:I1."""
+    if "print_area" not in check:
+        return None
+    area = parse_area(check["print_area"])
+    last_row = 1 if area.height == MAX_ROW else area.max_row
+    last_col = 1 if area.width == MAX_COL else area.max_col
+    return str(CellRange(area.min_col, area.min_row, last_col, last_row))
 
 
 def _touches(change: Change, area: CellRange | None) -> bool:
@@ -93,7 +105,7 @@ def workbook_suggestions(
     for index, change in matches[offset : offset + CHANGE_PAGE_SIZE]:
         checks = suggest_checks(change, starter, solution) if change.sheet not in moved_sheets else []
         candidate_range = next(
-            (region for check in checks if (region := check.get("range") or check.get("print_area"))),
+            (region for check in checks if (region := check.get("range") or _first_cells(check))),
             None,
         )
         target_range = candidate_range or change.range or "A1"
@@ -226,7 +238,7 @@ def _ranges(node: Content, base: str, sheet: str, scope: str = "either") -> Iter
     sheet = node.get("sheet") or sheet
     for key in CELL_FIELDS:
         if key in node:
-            address_type = key
+            address_type = key.removeprefix("title_")
             if key == "same_as":
                 address_type = "rows" if node[key].isdigit() else "cols"
             yield _RangeUse(f"{base}/{key}", node, key, sheet, scope, address_type)
@@ -272,8 +284,13 @@ def _outside(address: str, key: str, bounds: list[str]) -> bool:
     if key == "cols":
         cols = parse_cols(address)
         return not any(column_index(cols[-1]) <= parse_range(bound).max_col for bound in bounds)
-    area = parse_range(address)
-    return not any(parse_range(bound).contains(area) for bound in bounds)
+    area = parse_area(address) if key == "print_area" else parse_range(address)
+    boxes = [parse_range(bound) for bound in bounds]
+    if area.height == MAX_ROW:  # vùng in theo cả cột "B:I": chỉ so theo cột
+        return not any(area.max_col <= box.max_col for box in boxes)
+    if area.width == MAX_COL:
+        return not any(area.max_row <= box.max_row for box in boxes)
+    return not any(box.contains(area) for box in boxes)
 
 
 def _location(use: _RangeUse, starter: dict[str, str], solution: dict[str, str]) -> WorkbookLocation:
