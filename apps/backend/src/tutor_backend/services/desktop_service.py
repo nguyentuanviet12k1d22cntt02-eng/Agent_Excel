@@ -2,9 +2,11 @@
 
 Desktop không có file đáp án, nhưng điều kiện `expected: solution` và `data_unchanged` cần giá trị của file
 đáp án và file đề. Backend đọc **đúng các vùng kịch bản cần** (`excel_core.checks.reference_requests`) rồi gửi
-kèm dạng JSON (snapshot.md mục 7). Bản phát hành không đổi nội dung, nên kết quả được nhớ theo version_id.
+kèm dạng JSON (snapshot.md mục 7). File đề, đáp án và nội dung một bản không bao giờ đổi, nên kết quả được nhớ
+theo version_id; bản phát hành còn được lưu vào kho file để máy chủ vừa khởi động không phải đọc lại Excel.
 """
 
+import json
 import uuid
 from collections import OrderedDict
 from typing import Any
@@ -23,6 +25,8 @@ from tutor_backend.services.storage import FileStore
 from tutor_backend.services.workbook_job import workbook_job
 
 REFERENCE_CACHE_SIZE = 32
+# Tăng khi đổi dạng JSON của snapshot hoặc cách đọc file: gói đã lưu theo số cũ bị bỏ qua và dựng lại
+REFERENCE_FILE_FORMAT = 1
 _reference_cache: OrderedDict[uuid.UUID, dict[str, Any]] = OrderedDict()
 
 
@@ -76,6 +80,29 @@ def assignments(db: Session, student: User) -> list[Assignment]:
     return sorted(result, key=lambda a: a.exercise_code)
 
 
+def _remember(version_id: uuid.UUID, references: dict[str, Any]) -> dict[str, Any]:
+    _reference_cache[version_id] = references
+    if len(_reference_cache) > REFERENCE_CACHE_SIZE:
+        _reference_cache.popitem(last=False)
+    return references
+
+
+def published_references(store: FileStore, exercise: Exercise, version: ScriptVersion) -> dict[str, Any]:
+    """Snapshot tham chiếu của bản phát hành, đọc từ kho file; chưa có thì dựng rồi lưu.
+
+    Đọc lại Excel của mọi bài mất cả phút trên máy chủ gói Free, lâu hơn thời gian Desktop chờ.
+    """
+    relative = f"exercises/{exercise.id}/tham-chieu-v{REFERENCE_FILE_FORMAT}-r{version.revision}.json"
+    saved = store.path(relative)
+    if saved.is_file():
+        if version.id in _reference_cache:
+            return _reference_cache[version.id]
+        return _remember(version.id, json.loads(saved.read_bytes()))
+    references = reference_snapshots(store, exercise, version)
+    store.save(relative, json.dumps(references, ensure_ascii=False).encode("utf-8"))
+    return references
+
+
 def reference_snapshots(store: FileStore, exercise: Exercise, version: ScriptVersion) -> dict[str, Any]:
     if version.id in _reference_cache:
         _reference_cache.move_to_end(version.id)
@@ -94,10 +121,7 @@ def _build_references(store: FileStore, exercise: Exercise, version: ScriptVersi
         source: snapshot_to_dict(read_workbook(store.path(files[source]), request))
         for source, request in reference_requests(checks, content["exercise"]["sheet"]).items()
     }
-    _reference_cache[version.id] = references
-    if len(_reference_cache) > REFERENCE_CACHE_SIZE:
-        _reference_cache.popitem(last=False)
-    return references
+    return _remember(version.id, references)
 
 
 def published_script(db: Session, store: FileStore, student: User, exercise_code: str) -> DesktopScript:
@@ -111,5 +135,5 @@ def published_script(db: Session, store: FileStore, student: User, exercise_code
         version_id=version.id,
         mode=session_mode([group for _, group in memberships]),
         content=version.content,
-        references=reference_snapshots(store, exercise, version),
+        references=published_references(store, exercise, version),
     )

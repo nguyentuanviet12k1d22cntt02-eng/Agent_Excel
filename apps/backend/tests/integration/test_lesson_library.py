@@ -13,6 +13,7 @@ from excel_core.script import validate_script
 from tutor_backend.__main__ import main
 from tutor_backend.core.config import Settings
 from tutor_backend.models import User
+from tutor_backend.services import desktop_service, lesson_library_service
 
 EXAMPLE = (
     Path(__file__).resolve().parents[4]
@@ -84,3 +85,26 @@ def test_export_selected_codes_and_unknown_code(
 
     assert main(["export-lessons", "--out", str(tmp_path / "b"), "--code", "khong-co"], settings) == 1
     assert not (tmp_path / "b" / "catalog.json").exists()
+
+
+def test_catalog_after_restart_does_not_read_excel_again(
+    client: TestClient, staff: dict, exercise_files, monkeypatch: pytest.MonkeyPatch
+):
+    """Máy chủ gói Free ngủ rồi khởi động lại: gói đã lưu lúc phát hành phải dùng lại được ngay."""
+    exercise = _exercise(client, staff, exercise_files, CODE, publish=False)
+    (version,) = client.get(f"/api/v1/exercises/{exercise['id']}/scripts", headers=staff).json()
+    # Chạy thử trước đã nạp gói vào bộ nhớ: phát hành vẫn phải lưu xuống kho
+    url = f"/api/v1/scripts/{version['id']}"
+    assert client.get(f"{url}/preview-bundle", headers=staff).status_code == 200
+    for action in ("approve", "publish"):
+        assert client.post(f"{url}/{action}", headers=staff).status_code == 200
+    before = client.get("/api/v1/library/catalog.json").json()["lessons"]
+    desktop_service._reference_cache.clear()
+    lesson_library_service._cache.clear()
+
+    def fail(*_: object) -> None:
+        raise AssertionError("đọc lại file Excel")
+
+    monkeypatch.setattr(desktop_service, "read_workbook", fail)
+    after = client.get("/api/v1/library/catalog.json").json()["lessons"]
+    assert after == before  # cả SHA-256 của gói kịch bản

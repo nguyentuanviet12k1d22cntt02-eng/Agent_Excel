@@ -17,6 +17,7 @@ from tutor_backend.core.errors import NotFoundError
 from tutor_backend.db.base import utcnow
 from tutor_backend.models import ClassExercise, ClassMember, Exercise, ScriptVersion, User
 from tutor_backend.models.enums import Role, ScriptStatus
+from tutor_backend.services.desktop_service import published_references
 from tutor_backend.services.script_service import transition
 from tutor_backend.services.storage import FileStore
 
@@ -44,6 +45,7 @@ def publish(db: Session, store: FileStore, version: ScriptVersion) -> ScriptVers
         {EXERCISE_ID_PROPERTY: exercise.code, REVISION_PROPERTY: str(version.revision)},
     )
     store.persist(relative)
+    published_references(store, exercise, version)  # dựng và lưu sẵn: học viên mở thư viện không phải chờ
     previous = published_version(db, exercise.id)
     if previous is not None:
         previous.status = ScriptStatus.ARCHIVED

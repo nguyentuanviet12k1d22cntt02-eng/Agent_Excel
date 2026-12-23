@@ -29,7 +29,7 @@ from tutor_backend.core.errors import NotFoundError
 from tutor_backend.db.base import utcnow
 from tutor_backend.models import Exercise, ScriptVersion
 from tutor_backend.models.enums import ScriptStatus
-from tutor_backend.services.desktop_service import reference_snapshots
+from tutor_backend.services.desktop_service import published_references
 from tutor_backend.services.storage import FileStore
 
 LIBRARY_FORMAT = 1
@@ -81,7 +81,7 @@ def lesson_files(store: FileStore, exercise: Exercise, version: ScriptVersion) -
     payload = {
         "version_id": str(version.id),
         "content": version.content,
-        "references": reference_snapshots(store, exercise, version),
+        "references": published_references(store, exercise, version),
     }
     script = json.dumps(payload, ensure_ascii=False).encode("utf-8")
     meta = version.content.get("exercise", {})
