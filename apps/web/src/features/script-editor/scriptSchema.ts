@@ -40,7 +40,9 @@ export function stepCodes(step: Step): string[] {
 
 const PATTERN_MESSAGES: Record<string, string> = {
   range: "Địa chỉ vùng không hợp lệ (ví dụ F10:F14 hoặc H10, không ghi tên sheet, không ghép nhiều vùng).",
-  print_area: "Địa chỉ vùng không hợp lệ (ví dụ A1:H20).",
+  print_area: "Địa chỉ vùng in không hợp lệ (ví dụ A1:H20 hoặc cả cột B:I).",
+  title_rows: "Dòng lặp lại viết dạng 11 hoặc 10:11.",
+  title_cols: "Cột lặp lại viết dạng A hoặc A:B.",
   data_range: "Địa chỉ vùng không hợp lệ (ví dụ A1:H20).",
   id: "Mã chỉ gồm chữ thường không dấu, số, gạch dưới và bắt đầu bằng chữ (ví dụ nhap_so_luong).",
   code: "Mã lỗi chỉ gồm chữ thường không dấu, số, gạch dưới.",

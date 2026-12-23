@@ -1,17 +1,23 @@
 """Đọc các đối tượng theo sheet bằng openpyxl: bộ lọc, thiết lập trang in, biểu đồ (T2.3 đã thử)."""
 
 import logging
+import re
+import zipfile
+from pathlib import Path
 
 from openpyxl.workbook.workbook import Workbook
 from openpyxl.worksheet.worksheet import Worksheet
+from openpyxl.xml.constants import SHEET_MAIN_NS
+from openpyxl.xml.functions import fromstring
 
-from excel_core.address import cell_address, parse_area, parse_range, split_sheet_reference
+from excel_core.address import area_text, cell_address, parse_area, parse_range, split_sheet_reference
 from excel_core.names import is_user_name, normalize_refers_to
 from excel_core.snapshot import AutoFilterInfo, ChartInfo, ChartSeriesInfo, FrozenPanes, PageSetupInfo
 
 logger = logging.getLogger(__name__)
 
 CM_PER_INCH = 2.54
+_WHOLE_LINES = re.compile(r"!(\$?[A-Z]{1,3}:\$?[A-Z]{1,3}|\$?\d+:\$?\d+)(?=,|$)")
 PAPER_SIZES = {1: "letter", 5: "legal", 8: "A3", 9: "A4", 11: "A5"}
 _OPERATORS = {
     None: "",
@@ -83,12 +89,36 @@ def read_autofilter(ws_formulas: Worksheet, ws_values: Worksheet) -> AutoFilterI
     return AutoFilterInfo(str(rng), columns)
 
 
-def _print_area(ws: Worksheet) -> str | None:
+def read_print_areas(path: Path | str) -> dict[int, str]:
+    """Vùng in theo cả cột hoặc cả dòng ("B:I"), theo thứ tự trang tính trong file.
+
+    openpyxl bỏ hẳn vùng in kiểu này khi mở file (chỉ cảnh báo "Print area cannot be set"), nên phải đọc
+    thẳng tên `_xlnm.Print_Area` trong workbook.xml.
+    """
+    with zipfile.ZipFile(path) as package:
+        try:
+            root = fromstring(package.read("xl/workbook.xml"))
+        except KeyError:
+            return {}
+    found = {}
+    for item in root.iter(f"{{{SHEET_MAIN_NS}}}definedName"):
+        index = item.get("localSheetId")
+        match = _WHOLE_LINES.search(item.text or "")
+        if item.get("name") == "_xlnm.Print_Area" and index is not None and match:
+            found[int(index)] = match[1].replace("$", "")
+    return found
+
+
+def _print_area(ws: Worksheet, whole_lines: str | None) -> str | None:
     area = ws.print_area
     if not area:
-        return None
+        return whole_lines and area_text(parse_area(whole_lines))
     first = area.split(",")[0] if isinstance(area, str) else area[0]
-    return str(parse_area(split_sheet_reference(first)[1]))
+    return area_text(parse_area(split_sheet_reference(first)[1]))
+
+
+def _lines(text: str | None) -> str | None:
+    return text.replace("$", "") if text else None
 
 
 def _fit_to_pages(ws: Worksheet) -> tuple[int | None, int | None]:
@@ -110,7 +140,8 @@ def _header_footer(ws: Worksheet) -> dict[str, str]:
     return parts
 
 
-def read_page_setup(ws: Worksheet) -> PageSetupInfo:
+def read_page_setup(ws: Worksheet, whole_lines_area: str | None = None) -> PageSetupInfo:
+    """`whole_lines_area`: vùng in theo cả cột/dòng của trang này, từ `read_print_areas`."""
     setup, margins = ws.page_setup, ws.page_margins
     paper = PAPER_SIZES.get(int(setup.paperSize)) if setup.paperSize else None
     return PageSetupInfo(
@@ -122,8 +153,10 @@ def read_page_setup(ws: Worksheet) -> PageSetupInfo:
         ),
         fit_to_pages=_fit_to_pages(ws),
         center_horizontally=bool(ws.print_options.horizontalCentered),
-        print_area=_print_area(ws),
+        print_area=_print_area(ws, whole_lines_area),
         header_footer=_header_footer(ws),
+        title_rows=_lines(ws.print_title_rows),
+        title_cols=_lines(ws.print_title_cols),
     )
 
 

@@ -232,3 +232,13 @@ def test_frozen_rows_follow_inserted_and_deleted_rows_like_excel():
     assert rows_after(delete) == 4
     assert rows_after(delete, insert) == 5
     assert rows_after({**insert, "lines": [6]}) == 5
+
+
+def test_print_area_and_titles_follow_inserted_and_deleted_lines():
+    check = {"type": "page_setup", "print_area": "B:I", "title_rows": "11:11"}
+    delete_row = Operation.from_json({"action": "delete", "axis": "rows", "lines": [3]})
+    insert_col = Operation.from_json({"action": "insert", "axis": "cols", "lines": ["A"]})
+    assert relocate_check(check, [delete_row]) == {**check, "title_rows": "10:10"}
+    assert relocate_check(check, [insert_col]) == {**check, "print_area": "C:J"}
+    box = {"type": "page_setup", "print_area": "B7:I20"}
+    assert relocate_check(box, [delete_row]) == {**box, "print_area": "B6:I19"}

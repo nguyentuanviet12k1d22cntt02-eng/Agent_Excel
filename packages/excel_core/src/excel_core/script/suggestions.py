@@ -95,6 +95,9 @@ def _candidates(change: Change, starter: WorkbookSnapshot, solution: WorkbookSna
             "margins_cm": dict(zip(("top", "bottom", "left", "right"), data.margins_cm, strict=True)),
             **({"paper_size": data.paper_size} if data.paper_size else {}),
             **({"print_area": data.print_area} if data.print_area else {}),
+            **({"print_area_cleared": True} if before and before.print_area and not data.print_area else {}),
+            **({"title_rows": data.title_rows} if data.title_rows else {}),
+            **({"title_cols": data.title_cols} if data.title_cols else {}),
             **dict(
                 (key, value)
                 for key, value in zip(
@@ -113,6 +116,9 @@ def _candidates(change: Change, starter: WorkbookSnapshot, solution: WorkbookSna
                 "margins_cm": before.margins_cm == data.margins_cm,
                 "paper_size": before.paper_size == data.paper_size,
                 "print_area": before.print_area == data.print_area,
+                "print_area_cleared": before.print_area == data.print_area,
+                "title_rows": before.title_rows == data.title_rows,
+                "title_cols": before.title_cols == data.title_cols,
                 "fit_to_pages_wide": before.fit_to_pages[0] == data.fit_to_pages[0],
                 "fit_to_pages_tall": before.fit_to_pages[1] == data.fit_to_pages[1],
             }

@@ -25,6 +25,7 @@ from xml.etree import ElementTree
 
 from excel_core.address import (
     CellRange,
+    area_text,
     cell_address,
     column_letter,
     parse_area,
@@ -427,7 +428,7 @@ def _read_page_setup(ws: Com) -> PageSetupInfo:
     if setup.Zoom is False:
         fit = (int(setup.FitToPagesWide) or None, int(setup.FitToPagesTall) or None)
     area = str(setup.PrintArea or "")
-    print_area = str(parse_area(split_sheet_reference(area.split(",")[0])[1])) if area else None
+    print_area = area_text(parse_area(split_sheet_reference(area.split(",")[0])[1])) if area else None
     return PageSetupInfo(
         orientation="landscape" if setup.Orientation == 2 else "portrait",  # noqa: PLR2004 — xlLandscape
         paper_size=PAPER_SIZES.get(int(setup.PaperSize)),
@@ -438,6 +439,8 @@ def _read_page_setup(ws: Com) -> PageSetupInfo:
         header_footer={
             key: text for key, prop in _HEADER_FOOTER.items() if (text := str(getattr(setup, prop) or ""))
         },
+        title_rows=str(setup.PrintTitleRows or "").replace("$", "") or None,
+        title_cols=str(setup.PrintTitleColumns or "").replace("$", "") or None,
     )
 
 

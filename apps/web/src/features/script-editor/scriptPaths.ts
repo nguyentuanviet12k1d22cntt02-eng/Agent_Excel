@@ -21,6 +21,8 @@ const SEGMENT_NAMES: Record<string, string> = {
   skills: "Kỹ năng",
   range: "Vùng",
   print_area: "Vùng in",
+  title_rows: "Dòng lặp lại khi in",
+  title_cols: "Cột lặp lại khi in",
   data_range: "Vùng dữ liệu biểu đồ",
   expected: "Giá trị kỳ vọng",
   same_as: "Dòng hoặc cột đối chiếu",

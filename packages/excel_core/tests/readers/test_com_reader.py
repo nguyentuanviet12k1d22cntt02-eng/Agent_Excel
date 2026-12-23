@@ -9,8 +9,7 @@ Chỗ khác hợp lệ giữa hai bộ đọc (so theo ý nghĩa, như điều k
   "m/d/yyyy");
 - viền: COM thấy cả cạnh chung do ô bên cạnh kẻ (điều kiện border vốn chấp nhận cả hai phía);
 - độ rộng cột: Excel làm tròn theo pixel của màn hình (150% → 8,09 thay vì 8,43), lệch dưới 0,5 ký tự;
-- khổ giấy: file không ghi thì Excel báo theo máy in mặc định;
-- vùng in cả cột ($B:$J): openpyxl bỏ qua (có cảnh báo), COM đọc được B1:J1048576.
+- khổ giấy: file không ghi thì Excel báo theo máy in mặc định.
 """
 
 import os

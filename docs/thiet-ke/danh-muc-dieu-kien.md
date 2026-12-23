@@ -69,7 +69,7 @@ Tên loại (`check`, `signal`) viết tiếng Anh theo [bảng thuật ngữ](.
 
 | `type` | Ý nghĩa | Tham số chính | Mã lỗi | Bài dùng | Nguồn đọc |
 |---|---|---|---|---|---|
-| `page_setup` | Hướng giấy, khổ giấy, lề, vừa trang, vùng in | các thuộc tính cần kiểm | `wrong_orientation`, `wrong_paper_size` | b13 | COM: đọc `PageSetup` **chậm** (gọi driver máy in), chỉ đọc khi bước hiện tại cần (T2.3 đo) |
+| `page_setup` | Hướng giấy, khổ giấy, lề, vừa trang, vùng in (cả vùng ô và cả cột `B:I`), đã bỏ vùng in, dòng/cột tiêu đề lặp lại | các thuộc tính cần kiểm | `wrong_orientation`, `wrong_paper_size` | b13 | COM: đọc `PageSetup` **chậm** (gọi driver máy in), chỉ đọc khi bước hiện tại cần (T2.3 đo) |
 | `header_footer` | Số trang ở đầu/cuối trang, vị trí trái/giữa/phải | `position`, `contains` (`&P`) | `missing_page_number`, `wrong_position` | b13 | Cả hai |
 | `header_footer_empty` | Vị trí ở đầu/cuối trang đã trống (đã xóa số trang cũ) | `position` | `header_footer_not_empty` | b13 | Cả hai |
 
@@ -152,7 +152,7 @@ Code: `packages/excel_core/src/excel_core/checks/`, mỗi loại một file. Mã
 | `autofilter` | `no_filter`, `wrong_column`, `wrong_criteria` |
 | `visible_rows` | `wrong_rows_visible` |
 | `sorted_by` | `rows_broken`, `wrong_order`, `not_sorted` |
-| `page_setup` | `wrong_orientation`, `wrong_paper_size`, `wrong_margins`, `wrong_fit`, `wrong_centering`, `wrong_print_area` |
+| `page_setup` | `wrong_orientation`, `wrong_paper_size`, `wrong_margins`, `wrong_fit`, `wrong_centering`, `wrong_print_area`, `print_area_not_cleared`, `missing_print_titles`, `wrong_print_titles` |
 | `header_footer` | `wrong_position`, `missing_page_number`, `missing_header_footer` |
 | `header_footer_empty` | `header_footer_not_empty` |
 | `chart` | `missing_chart`, `wrong_chart_type`, `wrong_data_range`, `missing_title` |

@@ -42,6 +42,25 @@ def test_page_setup_margins_and_print_area(kit):
     assert kit.run(check, kit.book(kit.sheet(page_setup=wide))).code == "wrong_margins"
 
 
+@pytest.mark.parametrize(
+    ("setup", "check", "code"),
+    [
+        (page(print_area="B:I"), {"print_area": "B:I"}, None),
+        (page(print_area="B:J"), {"print_area": "B:I"}, "wrong_print_area"),
+        (page(print_area="B7:I20"), {"print_area": "B:I"}, "wrong_print_area"),
+        (page(), {"print_area_cleared": True}, None),
+        (page(print_area="B7:I20"), {"print_area_cleared": True}, "print_area_not_cleared"),
+        (page(title_rows="11:11"), {"title_rows": "11"}, None),
+        (page(title_rows="10:11"), {"title_rows": "11:11"}, "wrong_print_titles"),
+        (page(), {"title_rows": "11"}, "missing_print_titles"),
+        (page(title_cols="A:B"), {"title_cols": "A:B"}, None),
+        (page(title_cols="A:A"), {"title_cols": "B"}, "wrong_print_titles"),
+    ],
+)
+def test_page_setup_print_titles_and_whole_columns(kit, setup: PageSetupInfo, check: dict, code: str | None):
+    assert kit.run({"type": "page_setup", **check}, kit.book(kit.sheet(page_setup=setup))).code == code
+
+
 # ---------------------------------------------------------------- header_footer
 @pytest.mark.parametrize(
     ("parts", "code"),

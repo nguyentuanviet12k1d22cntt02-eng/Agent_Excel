@@ -533,7 +533,7 @@ export const CRITERION_TYPES: readonly CriterionType[] = [
     type: "page_setup",
     label: "Thiết lập trang in",
     group: "print",
-    desc: "Hướng giấy, khổ giấy, lề, vừa số trang, căn giữa, vùng in.",
+    desc: "Hướng giấy, khổ giấy, lề, vừa số trang, căn giữa, vùng in, tiêu đề lặp lại.",
     fields: [
       {
         kind: "choice",
@@ -562,13 +562,24 @@ export const CRITERION_TYPES: readonly CriterionType[] = [
       { kind: "number", key: "fit_to_pages_wide", label: "Vừa số trang ngang", min: 1, step: 1 },
       { kind: "number", key: "fit_to_pages_tall", label: "Vừa số trang dọc", min: 1, step: 1 },
       { kind: "tri", key: "center_horizontally", label: "Căn giữa trang theo chiều ngang" },
-      { kind: "range", key: "print_area", label: "Vùng in", optional: true },
+      { kind: "range", key: "print_area", label: "Vùng in (A1:H20 hoặc cả cột B:I)", optional: true },
+      { kind: "flag", key: "print_area_cleared", label: "Đã bỏ vùng in (Clear Print Area)" },
+      {
+        kind: "text",
+        key: "title_rows",
+        label: "Dòng lặp lại ở đầu mỗi trang",
+        placeholder: "11 hoặc 10:11",
+      },
+      { kind: "text", key: "title_cols", label: "Cột lặp lại bên trái mỗi trang", placeholder: "A:B" },
     ],
     detail: (c) =>
       join(
         c.orientation === "landscape" ? "ngang" : c.orientation === "portrait" ? "dọc" : "",
         typeof c.paper_size === "string" && c.paper_size,
         typeof c.print_area === "string" && `vùng in ${c.print_area}`,
+        c.print_area_cleared === true && "đã bỏ vùng in",
+        typeof c.title_rows === "string" && `lặp dòng ${c.title_rows}`,
+        typeof c.title_cols === "string" && `lặp cột ${c.title_cols}`,
       ),
   },
   {
@@ -850,6 +861,8 @@ function templatesFor(control: string): Template[] {
   if (control === "PageOrientationGallery") return [{ type: "page_setup", orientation: "landscape" }];
   if (/^PageSize/.test(control)) return [{ type: "page_setup", paper_size: "A4" }];
   if (control === "PageMarginsGallery") return [{ type: "page_setup" }];
+  if (control === "PrintAreaClearPrintArea") return [{ type: "page_setup", print_area_cleared: true }];
+  if (control === "PrintTitles") return [{ type: "page_setup" }];
   if (control === "PrintAreaSetPrintArea") return [{ type: "page_setup", print_area: "" }];
   if (control === "FreezeTopRow") return [{ type: "freeze_panes", frozen_rows: 1, frozen_cols: 0 }];
   if (control === "FreezeFirstColumn") return [{ type: "freeze_panes", frozen_rows: 0, frozen_cols: 1 }];

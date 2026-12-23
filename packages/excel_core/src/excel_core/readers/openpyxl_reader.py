@@ -26,6 +26,7 @@ from excel_core.readers.openpyxl_objects import (
     read_frozen,
     read_names,
     read_page_setup,
+    read_print_areas,
 )
 from excel_core.snapshot import (
     CELL_GROUPS,
@@ -65,6 +66,7 @@ class _Book:
     formulas: Workbook
     values: Workbook
     palette: tuple[str, ...]
+    print_areas: dict[int, str]  # vùng in theo cả cột mà openpyxl bỏ qua, theo thứ tự trang tính
 
 
 def used_range(ws: Worksheet) -> str:
@@ -133,8 +135,14 @@ def read_workbook(
     lớn (định dạng phủ A1:Z1000) mỗi lần mở mất cả giây."""
     path = Path(path)
     formulas = loaded if loaded is not None else openpyxl.load_workbook(path)
-    book = _Book(formulas, openpyxl.load_workbook(path, data_only=True), theme_palette(formulas.loaded_theme))
     request = request or full_request(formulas)
+    needs_print = any(PropertyGroup.PAGE_SETUP in sheet.groups for sheet in request.sheets)
+    book = _Book(
+        formulas,
+        openpyxl.load_workbook(path, data_only=True),
+        theme_palette(formulas.loaded_theme),
+        read_print_areas(path) if needs_print else {},
+    )
     sheets = {}
     for name in request.sheet_names:
         # Tab đặt khác hoa thường với kịch bản vẫn là trang đó; lưu theo tên trong yêu cầu đọc
@@ -202,7 +210,9 @@ def _read_sheet(
         row_heights=heights,
         col_widths=widths,
         autofilter=read_autofilter(ws_f, ws_v) if PropertyGroup.FILTER in sheet_groups else None,
-        page_setup=read_page_setup(ws_f) if PropertyGroup.PAGE_SETUP in sheet_groups else None,
+        page_setup=read_page_setup(ws_f, book.print_areas.get(book.formulas.sheetnames.index(name)))
+        if PropertyGroup.PAGE_SETUP in sheet_groups
+        else None,
         charts=read_charts(ws_f) if PropertyGroup.CHARTS in sheet_groups else (),
         frozen=read_frozen(ws_f) if PropertyGroup.VIEW in sheet_groups else None,
     )

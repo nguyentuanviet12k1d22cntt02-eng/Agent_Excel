@@ -27,6 +27,8 @@ from pathlib import Path
 from typing import Any
 
 from excel_core.address import (
+    MAX_COL,
+    MAX_ROW,
     AddressError,
     CellRange,
     cell_address,
@@ -463,6 +465,8 @@ def _with_blank_sheets(
             center_horizontally=False,
             print_area=None,
             header_footer={},
+            title_rows=None,
+            title_cols=None,
         )
         blank[name] = SheetSnapshot(
             name=name,
@@ -1962,6 +1966,27 @@ def _freeze_step(ids: _Ids, sheet: str | None, checks: list[Json], *, refreeze: 
     return _step(ids, Task.FREEZE, f"Cố định {what}", text, blocks, checks)
 
 
+def _line_names(lines: str) -> str:
+    """ "11:11" → "11"; "10:11" → "10 đến 11"."""
+    first, _, last = lines.partition(":")
+    return first if last in ("", first) else f"{first} đến {last}"
+
+
+def _page_target(setup: Json) -> str:
+    """Vùng khoanh trên trang. Khối vùng chỉ nhận địa chỉ ô: cả cột thì lấy ô tiêu đề cột ở dòng 1."""
+    if setup.get("print_area"):
+        area = parse_area(setup["print_area"])
+        if area.max_row == MAX_ROW:
+            area = replace(area, max_row=1)
+        if area.max_col == MAX_COL:
+            area = replace(area, max_col=1)
+        return str(area)
+    if setup.get("title_rows"):
+        first, _, last = setup["title_rows"].partition(":")
+        return f"A{first}" if last in ("", first) else f"A{first}:A{last}"
+    return "A1"
+
+
 def _page_step(ids: _Ids, sheet: str | None, checks: list[Json]) -> Json:
     setup = next((check for check in checks if check["type"] == "page_setup"), {})
     parts = []
@@ -1975,7 +2000,15 @@ def _page_step(ids: _Ids, sheet: str | None, checks: list[Json]) -> Json:
     elif wide or tall:
         parts.append(f"vừa {wide} trang theo chiều ngang" if wide else f"vừa {tall} trang theo chiều dọc")
     if setup.get("print_area"):
-        parts.append("chỉ in vùng được khoanh")
+        whole = ":" in setup["print_area"] and not any(char.isdigit() for char in setup["print_area"])
+        first, last = setup["print_area"].partition(":")[::2]
+        parts.append(f"chỉ in từ cột {first} đến cột {last}" if whole else "chỉ in vùng được khoanh")
+    if setup.get("print_area_cleared"):
+        parts.append("bỏ vùng in đã đặt")
+    if setup.get("title_rows"):
+        parts.append(f"lặp lại dòng tiêu đề {_line_names(setup['title_rows'])} ở đầu mỗi trang")
+    if setup.get("title_cols"):
+        parts.append(f"lặp lại cột {_line_names(setup['title_cols'])} ở bên trái mỗi trang")
     # Mỗi thay đổi trang in kèm lại cùng điều kiện đầu/cuối trang: mỗi vị trí chỉ hướng dẫn một lần
     texts = list({check["position"]: check for check in checks if check["type"] == "header_footer"}.values())
     # Xóa chữ cũ trước rồi mới đặt chữ mới
@@ -1985,7 +2018,7 @@ def _page_step(ids: _Ids, sheet: str | None, checks: list[Json]) -> Json:
     text = "Thiết lập trang in" + (f": {_list(parts)}." if parts else " theo đề bài.")
     # Vùng in chỉ là vùng mục tiêu (khoanh ở gợi ý cấp 3); luồng làm trong hộp thoại Page Setup. Trước đây
     # luồng chỉ có "Chọn vùng B1:H24": chọn xong gia sư đứng yên, học viên không biết làm gì tiếp (bài 14)
-    area = setup.get("print_area") or "A1"
+    area = _page_target(setup)
     actions = _page_actions(ids, setup, texts)
     blocks = [_range_block(ids, sheet, area, in_guide=not actions), *actions]
     return _step(ids, Task.PAGE, "Thiết lập trang in", text, blocks, checks)
@@ -2065,6 +2098,16 @@ def _page_actions(ids: _Ids, setup: Json, texts: list[Json]) -> list[Json]:
     actions.extend(dialog(*_header_footer_action(check)) for check in texts)
     if setup.get("print_area"):
         actions.append(dialog("print_area", f"Thẻ Sheet, ô Print area: gõ {setup['print_area']}."))
+    if setup.get("print_area_cleared"):
+        actions.append(dialog("print_area", "Thẻ Sheet, ô Print area: xóa trống."))
+    for key, control, name in (
+        ("title_rows", "rows_to_repeat", "Rows to repeat at top"),
+        ("title_cols", "columns_to_repeat", "Columns to repeat at left"),
+    ):
+        if setup.get(key):
+            first, _, last = setup[key].partition(":")
+            text = f"${first}:${last or first}"
+            actions.append(dialog(control, f"Thẻ Sheet, ô {name}: gõ {text}."))
     if not actions:
         return []
     opener: Json = {

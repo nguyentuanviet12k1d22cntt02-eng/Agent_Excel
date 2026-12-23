@@ -142,8 +142,10 @@ class PageSetupInfo:
     margins_cm: tuple[float, float, float, float]  # trên, dưới, trái, phải
     fit_to_pages: tuple[int | None, int | None]  # (rộng, cao); None = không ép số trang
     center_horizontally: bool
-    print_area: str | None  # "A1:H20"
+    print_area: str | None  # "A1:H20", "B:I" (cả cột)
     header_footer: Mapping[str, str]  # "header_center" → "Trang &P"
+    title_rows: str | None = None  # dòng lặp lại ở đầu mỗi trang in: "11:11"
+    title_cols: str | None = None  # cột lặp lại bên trái mỗi trang in: "A:B"
 
 
 @dataclass(frozen=True)

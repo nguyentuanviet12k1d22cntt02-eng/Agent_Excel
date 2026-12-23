@@ -3932,7 +3932,7 @@ export interface components {
             /** @default true */
             has_header: boolean;
         };
-        /** @description Thiết lập trang in. COM đọc PageSetup chậm: Desktop chỉ đọc khi bước hiện tại cần. Mã lỗi: wrong_orientation, wrong_paper_size, wrong_margins, wrong_fit, wrong_centering, wrong_print_area. */
+        /** @description Thiết lập trang in. COM đọc PageSetup chậm: Desktop chỉ đọc khi bước hiện tại cần. Mã lỗi: wrong_orientation, wrong_paper_size, wrong_margins, wrong_fit, wrong_centering, wrong_print_area, print_area_not_cleared, missing_print_titles, wrong_print_titles. */
         check_page_setup: {
             /** @constant */
             type: "page_setup";
@@ -3954,7 +3954,17 @@ export interface components {
             fit_to_pages_wide?: number;
             fit_to_pages_tall?: number;
             center_horizontally?: boolean;
-            print_area?: components["schemas"]["range"];
+            /** @description Vùng in: một vùng ô (A1:H20), cả cột (B:I) hoặc cả dòng (1:40). */
+            print_area?: string;
+            /**
+             * @description Trang tính không còn vùng in (đã Clear Print Area).
+             * @constant
+             */
+            print_area_cleared?: true;
+            /** @description Dòng lặp lại ở đầu mỗi trang in, ví dụ 11 hoặc 10:11. */
+            title_rows?: components["schemas"]["rows"];
+            /** @description Cột lặp lại bên trái mỗi trang in, ví dụ A:B. */
+            title_cols?: components["schemas"]["cols"];
         };
         /** @description Đầu/cuối trang có nội dung yêu cầu (ví dụ số trang &P). Mã lỗi: wrong_position, missing_page_number, missing_header_footer. */
         check_header_footer: {
@@ -4984,7 +4994,7 @@ export interface components {
                     /** @default true */
                     has_header: boolean;
                 };
-                /** @description Thiết lập trang in. COM đọc PageSetup chậm: Desktop chỉ đọc khi bước hiện tại cần. Mã lỗi: wrong_orientation, wrong_paper_size, wrong_margins, wrong_fit, wrong_centering, wrong_print_area. */
+                /** @description Thiết lập trang in. COM đọc PageSetup chậm: Desktop chỉ đọc khi bước hiện tại cần. Mã lỗi: wrong_orientation, wrong_paper_size, wrong_margins, wrong_fit, wrong_centering, wrong_print_area, print_area_not_cleared, missing_print_titles, wrong_print_titles. */
                 check_page_setup: {
                     /** @constant */
                     type: "page_setup";
@@ -5006,7 +5016,17 @@ export interface components {
                     fit_to_pages_wide?: number;
                     fit_to_pages_tall?: number;
                     center_horizontally?: boolean;
-                    print_area?: components["schemas"]["range"];
+                    /** @description Vùng in: một vùng ô (A1:H20), cả cột (B:I) hoặc cả dòng (1:40). */
+                    print_area?: string;
+                    /**
+                     * @description Trang tính không còn vùng in (đã Clear Print Area).
+                     * @constant
+                     */
+                    print_area_cleared?: true;
+                    /** @description Dòng lặp lại ở đầu mỗi trang in, ví dụ 11 hoặc 10:11. */
+                    title_rows?: components["schemas"]["rows"];
+                    /** @description Cột lặp lại bên trái mỗi trang in, ví dụ A:B. */
+                    title_cols?: components["schemas"]["cols"];
                 };
                 /** @description Đầu/cuối trang có nội dung yêu cầu (ví dụ số trang &P). Mã lỗi: wrong_position, missing_page_number, missing_header_footer. */
                 check_header_footer: {

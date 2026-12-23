@@ -8,7 +8,17 @@ sau khi xóa dòng 15 là B16:H17.
 from collections.abc import Mapping, Sequence
 from typing import Any
 
-from excel_core.address import CellRange, column_index, column_letter, parse_cols, parse_range, parse_rows
+from excel_core.address import (
+    MAX_COL,
+    CellRange,
+    area_text,
+    column_index,
+    column_letter,
+    parse_area,
+    parse_cols,
+    parse_range,
+    parse_rows,
+)
 from excel_core.procedure import Operation, move_range
 from excel_core.snapshot import same_sheet
 
@@ -16,7 +26,7 @@ type Script = Mapping[str, Any]
 
 RENAMED = "tên vùng còn được sửa hoặc xóa ở bước sau, chỉ chấm được ngay lúc làm bước này"
 MOVED_AWAY = "ô của điều kiện bị xóa hoặc đổi chỗ ở bước sau, chỉ chấm được ngay lúc làm bước này"
-# Tham số còn chứa địa chỉ khác (đối số công thức, công thức R1C1, vùng in…) hoặc so với file đề cùng địa chỉ
+# Tham số còn chứa địa chỉ khác (đối số công thức, công thức R1C1…) hoặc so với file đề cùng địa chỉ
 _NOT_MOVABLE = frozenset({"formula_arguments", "formula_matches_r1c1", "data_unchanged", "visible_rows"})
 
 
@@ -67,6 +77,17 @@ def _moved_lines(operations: Sequence[Operation], text: str, *, is_col: bool) ->
     return start if start == end and ":" not in text else f"{start}:{end}"
 
 
+def _moved_area(operations: Sequence[Operation], text: str) -> str | None:
+    """Vùng in sau khi dời; vùng theo cả cột "B:I" chỉ dời theo cột, theo cả dòng chỉ dời theo dòng."""
+    area = parse_area(text)
+    if area_text(area) != str(area):
+        return _moved_lines(
+            operations, text.replace("$", ""), is_col=area.min_row == 1 and area.width < MAX_COL
+        )
+    moved = move_range(operations, area)
+    return str(moved) if moved else None
+
+
 def relocate_check(check: Mapping[str, Any], operations: Sequence[Operation]) -> dict[str, Any] | None:
     """Điều kiện với địa chỉ sau khi làm thêm `operations`; None: không dời được (ô bị xóa, địa chỉ lồng)."""
     if not operations:
@@ -77,9 +98,14 @@ def relocate_check(check: Mapping[str, Any], operations: Sequence[Operation]) ->
         if rng is None:
             return None
         moved["range"] = str(rng)
-    for key in ("rows", "cols"):
+    if "print_area" in check:
+        area = _moved_area(operations, str(check["print_area"]))
+        if area is None:
+            return None
+        moved["print_area"] = area
+    for key in ("rows", "cols", "title_rows", "title_cols"):
         if key in check:
-            lines = _moved_lines(operations, check[key], is_col=key == "cols")
+            lines = _moved_lines(operations, check[key], is_col=key.endswith("cols"))
             if lines is None:
                 return None
             moved[key] = lines

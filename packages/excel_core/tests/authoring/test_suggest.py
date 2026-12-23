@@ -591,6 +591,30 @@ def test_page_setup_is_guided_inside_the_page_setup_dialog():
     assert compile_authoring(suggested("trang-in")[0], "trang-in").ok
 
 
+def test_print_titles_and_cleared_print_area_are_guided(tmp_path: Path):
+    """Mở Rộng 04, 06: bỏ vùng in cũ, lặp lại dòng tiêu đề ở đầu mỗi trang."""
+    starter = _save(tmp_path / "de.xlsx", [["Tên", "Số"], ["Bút", 1]])
+    solution = _save(tmp_path / "dap-an.xlsx", [["Tên", "Số"], ["Bút", 1]])
+    book = load_workbook(starter)
+    book["Du_lieu"].print_area = "A1:B1"
+    book.save(starter)
+    book = load_workbook(solution)
+    book["Du_lieu"].print_title_rows = "1:1"
+    book.save(solution)
+    (step,) = suggest_steps_from_files(starter, solution).steps
+    (check,) = step.step["blocks"][-1]["criteria"]
+    assert check == {
+        "type": "page_setup",
+        "sheet": "Du_lieu",
+        "print_area_cleared": True,
+        "title_rows": "1:1",
+    }
+    dialogs = {b["control"]: b.get("instruction") for b in step.step["blocks"] if b["kind"] == "dialog"}
+    assert dialogs["rows_to_repeat"].endswith("gõ $1:$1.")
+    assert dialogs["print_area"].endswith("xóa trống.")
+    assert "lặp lại dòng tiêu đề 1 ở đầu mỗi trang" in step.step["blocks"][0]["text"]
+
+
 def test_merged_rows_and_differently_formatted_rows_are_not_selected_together(tmp_path: Path):
     """Bài 14: B8:H8, B9:H9 gộp ô, B10:H10 tô nền từng bị ghép thành một vùng B8:H10 (cùng các cột, liền nhau)
     rồi dẫn gộp và tô cả vùng. Chỉ ghép vùng định dạng giống hệt nhau, không ghép vùng gộp ô."""

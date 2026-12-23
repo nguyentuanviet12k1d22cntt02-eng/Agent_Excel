@@ -191,6 +191,15 @@ def parse_area(address: str) -> CellRange:
     return parse_range(text)
 
 
+def area_text(area: CellRange) -> str:
+    """Ngược lại của parse_area: phủ mọi dòng thì ghi "B:I", phủ mọi cột thì ghi "3:5" như Excel."""
+    if (area.min_row, area.max_row) == (1, MAX_ROW):
+        return f"{column_letter(area.min_col)}:{column_letter(area.max_col)}"
+    if (area.min_col, area.max_col) == (1, MAX_COL):
+        return f"{area.min_row}:{area.max_row}"
+    return str(area)
+
+
 def split_sheet_reference(reference: str) -> tuple[str | None, str]:
     """ "'Bài 01'!$G$10:$G$14" → ("Bài 01", "G10:G14"). Không có sheet thì phần đầu là None."""
     text = reference.strip()

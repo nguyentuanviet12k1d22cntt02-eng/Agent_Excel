@@ -1,3 +1,4 @@
+import zipfile
 from datetime import datetime
 from pathlib import Path
 
@@ -282,3 +283,28 @@ def test_sheet_named_with_other_letter_case_is_the_same_sheet(tmp_path: Path):
     assert snapshot.sheet(wanted).cell("B2").value == 7
     assert snapshot.sheet("bài làm - bảng báo giá").cell("B2").value == 7
     assert not snapshot.has_sheet("Bảng Báo Giá")
+
+
+def test_whole_column_print_area_and_print_titles(tmp_path: Path):
+    """openpyxl bỏ vùng in $B:$I khi mở file (Mở Rộng 05, 06): phải đọc từ workbook.xml."""
+    book = openpyxl.Workbook()
+    book.active.title = "Đầu"
+    target = book.create_sheet("In")
+    target["B1"] = 1
+    target.print_area = "B1:I9"
+    target.print_title_rows = "11:11"
+    target.print_title_cols = "A:B"
+    book.save(tmp_path / "goc.xlsx")
+    path = tmp_path / "ca-cot.xlsx"
+    with zipfile.ZipFile(tmp_path / "goc.xlsx") as source, zipfile.ZipFile(path, "w") as out:
+        for name in source.namelist():
+            data = source.read(name)
+            if name == "xl/workbook.xml":
+                assert b"$B$1:$I$9" in data
+                data = data.replace(b"$B$1:$I$9", b"$B:$I")
+            out.writestr(name, data)
+    sheets = read_workbook(path).sheets
+    setup = sheets["In"].page_setup
+    assert setup is not None
+    assert (setup.print_area, setup.title_rows, setup.title_cols) == ("B:I", "11:11", "A:B")
+    assert sheets["Đầu"].page_setup is not None and sheets["Đầu"].page_setup.print_area is None

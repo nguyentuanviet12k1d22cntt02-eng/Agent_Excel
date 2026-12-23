@@ -168,7 +168,9 @@ class PageSetupInfo:
     margins_cm: tuple[float, float, float, float]
     fit_to_pages: tuple[int | None, int | None]
     center_horizontally: bool
-    print_area: str | None
+    print_area: str | None  # "A1:H20" hoặc "B:I"
+    title_rows: str | None  # "11:11"
+    title_cols: str | None
     header_footer: Mapping[str, str]  # "header_center" → "&P"…
 
 
