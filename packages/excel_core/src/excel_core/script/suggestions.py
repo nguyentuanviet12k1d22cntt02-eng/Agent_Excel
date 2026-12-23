@@ -11,7 +11,13 @@ from excel_core.diff import Change, ChangeKind
 from excel_core.formula import FormulaError, all_calls, function_calls
 from excel_core.names import name_target, restore_names
 from excel_core.script.schema import valid_step_check
-from excel_core.snapshot import SheetSnapshot, SnapshotMissingError, WorkbookSnapshot
+from excel_core.snapshot import (
+    NumberFormatInfo,
+    SheetSnapshot,
+    SnapshotMissingError,
+    WorkbookSnapshot,
+    display_text,
+)
 
 type Check = dict[str, Any]
 
@@ -178,6 +184,7 @@ def _candidates(change: Change, starter: WorkbookSnapshot, solution: WorkbookSna
                 "thousands_separator": value.thousands_separator,
                 **({"decimals": value.decimals} if value.decimals is not None else {}),
                 **({"date_pattern": value.date_pattern} if value.date_pattern else {}),
+                **({"match_solution": True} if _shows_text(value) else {}),
             }
         ]
     return [
@@ -189,6 +196,12 @@ def _candidates(change: Change, starter: WorkbookSnapshot, solution: WorkbookSna
             **({"vertical": [value.vertical]} if value.vertical != "distributed" else {}),
         }
     ]
+
+
+def _shows_text(info: NumberFormatInfo) -> bool:
+    """Định dạng số có ký hiệu tiền, chữ đơn vị, dấu ngăn hoặc màu: phải so phần đó với đáp án."""
+    dated = info.category in {"general", "text", "date", "time", "fraction", "scientific"}
+    return not dated and not display_text(info.code).plain
 
 
 def _formula_candidates(sheet: SheetSnapshot, address: str, defined: Mapping[str, str]) -> list[Check]:

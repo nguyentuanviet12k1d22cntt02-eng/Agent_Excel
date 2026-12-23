@@ -5,6 +5,8 @@ en-US cho mã khác nhau, Comma Style mỗi máy một kiểu (`_(* #,##0.00_)..
 """
 
 import re
+import unicodedata
+from dataclasses import dataclass
 from functools import lru_cache
 
 from excel_core.snapshot.model import NumberCategory, NumberFormatInfo
@@ -20,20 +22,31 @@ _ESCAPED = re.compile(r"\\(.)")
 _PAD_OR_FILL = re.compile(r"[_*](.)")
 
 
+def _sections(code: str) -> list[str]:
+    """Tách mã theo dấu ";" nằm ngoài nháy, ngoài ngoặc vuông và không bị thoát: dương; âm; không; chữ."""
+    parts = [""]
+    quoted = bracketed = escaped = False
+    for char in code:
+        if escaped:
+            escaped = False
+        elif char == '"':
+            quoted = not quoted
+        elif not quoted and char == "\\":
+            escaped = True
+        elif not quoted and char == "[":
+            bracketed = True
+        elif not quoted and char == "]":
+            bracketed = False
+        elif char == ";" and not quoted and not bracketed:
+            parts.append("")
+            continue
+        parts[-1] += char
+    return parts
+
+
 def _first_section(code: str) -> str:
-    """Phần định dạng cho số dương: trước dấu ";" đầu tiên nằm ngoài nháy và ngoặc vuông."""
-    depth_quote = False
-    depth_bracket = False
-    for i, char in enumerate(code):
-        if char == '"':
-            depth_quote = not depth_quote
-        elif not depth_quote and char == "[":
-            depth_bracket = True
-        elif not depth_quote and char == "]":
-            depth_bracket = False
-        elif char == ";" and not depth_quote and not depth_bracket:
-            return code[:i]
-    return code
+    """Phần định dạng cho số dương."""
+    return _sections(code)[0]
 
 
 def _has_currency(section: str) -> bool:
@@ -137,3 +150,75 @@ def parse_number_format(code: str | None) -> NumberFormatInfo:
     else:
         category = "number"
     return NumberFormatInfo(raw, category, decimals, thousands)
+
+
+_COLOR = re.compile(r"(black|blue|cyan|green|magenta|red|white|yellow|color ?\d+)", re.IGNORECASE)
+_TOKEN = re.compile(r'"([^"]*)"|\[([^\]]*)\]|\\(.)|[_*].|(General|[0#?.,]+)|(.)', re.IGNORECASE | re.DOTALL)
+
+
+@dataclass(frozen=True)
+class DisplayText:
+    """Phần nhìn thấy ngoài chữ số của mã định dạng, theo ba trường hợp: số dương, số âm, số 0."""
+
+    texts: tuple[str, str, str]  # chữ và vị trí so với số: "USD#", "#Cái", "0000-000-000"
+    colors: tuple[str | None, str | None, str | None]
+
+    @property
+    def plain(self) -> bool:
+        """Chỉ có số: không ký hiệu tiền, đơn vị, dấu ngăn hay màu. Số âm hiện dấu trừ hay ngoặc đơn,
+        số 0 hiện gạch ngang vẫn là chỉ có số."""
+        others = {text.strip("-()") for text in self.texts[1:]}
+        return self.texts[0] in ("#", "#%") and others <= {"", "#", "#%"} and not any(self.colors)
+
+
+def _section_text(section: str) -> tuple[str, str | None]:
+    """Chữ hiển thị của một phần: bỏ khoảng trắng, ký tự đệm; cụm chữ số thành "#", hoặc các số 0 khi phần đó
+    bắt buộc nhiều chữ số (số điện thoại 0000-000-000; "0###" hiện như "0000")."""
+    out: list[str] = []
+    color = None
+    padded = False
+    in_decimals = False
+    for quoted, bracket, escaped, digits, bare in _TOKEN.findall(section):
+        if bracket:
+            if _COLOR.fullmatch(bracket):
+                color = bracket.lower().replace(" ", "")
+            elif bracket.startswith("$"):
+                out.append(bracket[1:].split("-", 1)[0])
+            elif bracket[0] in "<>=":
+                out.append(f"[{bracket}]")
+        elif digits:
+            whole, dot, _ = digits.partition(".")
+            run = ""
+            if not in_decimals:
+                for char in whole:
+                    padded = padded or char == "0"
+                    run += "0" if padded and char in "0#?" else ""
+            in_decimals = in_decimals or bool(dot)
+            out.append(run or "#")
+        else:
+            out.append(quoted or escaped or bare)
+    text = "".join("".join(out).split())
+    if text.count("0") <= 1:
+        text = text.replace("0", "#")
+    return unicodedata.normalize("NFC", text), color
+
+
+@lru_cache(maxsize=1024)
+def display_text(code: str | None) -> DisplayText:
+    """Chữ và màu người học nhìn thấy quanh con số. Hai mã viết khác nhau mà hiện giống nhau thì bằng nhau:
+    `0 "Cái"` và `0\\ "Cái"`, `"USD"` và `[$USD]`; phần âm và phần 0 không ghi thì lấy theo phần dương.
+
+    Tiền tệ, kế toán: số âm và số 0 mỗi máy một kiểu (dấu trừ, ngoặc đơn, gạch ngang) nên chỉ so phần dương.
+    """
+    raw = (code or "General").strip() or "General"
+    parts = _sections(raw)[:3]
+    found = [_section_text(part) for part in parts]
+    positive, color = found[0]
+    if parse_number_format(raw).category in ("currency", "accounting"):
+        return DisplayText((positive,) * 3, (color,) * 3)
+    if len(found) < 2:
+        found.append((f"-{positive}", color))
+    if len(found) < 3:
+        found.append(found[0])
+    texts, colors = zip(*found, strict=True)
+    return DisplayText(texts, colors)

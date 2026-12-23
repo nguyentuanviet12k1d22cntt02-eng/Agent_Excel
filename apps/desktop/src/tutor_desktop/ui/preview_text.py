@@ -31,6 +31,8 @@ FORMAT_REQUIREMENTS = {
     "unexpected_separator": "Bỏ dấu phân cách hàng nghìn",
     "wrong_decimals": "Chỉnh số chữ số thập phân",
     "wrong_date_pattern": "Chỉnh mẫu ngày",
+    "wrong_unit": "Thêm hoặc sửa ký hiệu tiền, chữ đơn vị cho giống mẫu",
+    "wrong_format_color": "Chỉnh màu chữ trong mã định dạng cho giống mẫu",
 }
 FORMAT_NAMES = {
     "general": "Chung (General)",
@@ -68,7 +70,9 @@ def format_failure(state: CheckState) -> str:
     requirement = FORMAT_REQUIREMENTS.get(state.result.code or "", "Kiểm tra lại định dạng")
     if state.result.code == "wrong_category":
         expected = ", ".join(FORMAT_NAMES.get(kind, kind) for kind in state.check.get("categories", ()))
-        if expected:
+        # Mã tùy chỉnh có đơn vị ("#,##0 VNĐ"): nêu tên loại sẽ khiến học viên chọn nhầm Currency
+        custom = state.check.get("match_solution") and "accounting" not in state.check.get("categories", ())
+        if expected and not custom:
             requirement = f"{requirement} ({expected})"
     return f"{requirement} ở {_cells(state)}."
 

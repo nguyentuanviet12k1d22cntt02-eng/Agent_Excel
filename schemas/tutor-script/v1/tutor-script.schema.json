@@ -805,7 +805,7 @@
       "additionalProperties": false
     },
     "check_number_format": {
-      "description": "Định dạng số so theo ý nghĩa, không so chuỗi mã. Mã lỗi: wrong_category, missing_separator, unexpected_separator, wrong_decimals, wrong_date_pattern.",
+      "description": "Định dạng số so theo ý nghĩa, không so chuỗi mã. Mã lỗi: wrong_category, missing_separator, unexpected_separator, wrong_decimals, wrong_date_pattern, wrong_unit, wrong_format_color.",
       "type": "object",
       "required": ["type", "range"],
       "properties": {
@@ -820,13 +820,15 @@
         },
         "decimals": { "type": "integer", "minimum": 0, "maximum": 10 },
         "thousands_separator": { "type": "boolean" },
-        "date_pattern": { "description": "Mẫu ngày theo mã en-US, ví dụ dd/mm/yyyy.", "type": "string", "maxLength": 40 }
+        "date_pattern": { "description": "Mẫu ngày theo mã en-US, ví dụ dd/mm/yyyy.", "type": "string", "maxLength": 40 },
+        "match_solution": { "type": "boolean", "description": "So ký hiệu tiền, chữ đơn vị và màu trong định dạng với đáp án (Desktop từ 0.6.3)." }
       },
       "anyOf": [
         { "required": ["categories"] },
         { "required": ["decimals"] },
         { "required": ["thousands_separator"] },
-        { "required": ["date_pattern"] }
+        { "required": ["date_pattern"] },
+        { "required": ["match_solution"] }
       ],
       "additionalProperties": false
     },

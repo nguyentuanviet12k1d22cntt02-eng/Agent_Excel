@@ -39,7 +39,7 @@ Tên loại (`check`, `signal`) viết tiếng Anh theo [bảng thuật ngữ](.
 
 | `type` | Ý nghĩa | Tham số chính | Mã lỗi | Bài dùng | Nguồn đọc |
 |---|---|---|---|---|---|
-| `number_format` | Định dạng số theo ý nghĩa | `range`, `category` (number / accounting / percent / date / text), `decimals`, `thousands_separator`, `date_pattern` | `wrong_decimals`, `missing_separator`, `wrong_category` | b09, b10, b11 | **COM phải dùng LCID 1033** ([quy-tac-code](../quy-uoc/quy-tac-code.md) mục 2.3) |
+| `number_format` | Định dạng số theo ý nghĩa | `range`, `category` (number / accounting / percent / date / text), `decimals`, `thousands_separator`, `date_pattern`, `match_solution` (so ký hiệu tiền, chữ đơn vị, màu với đáp án) | `wrong_decimals`, `missing_separator`, `wrong_category` | b09, b10, b11 | **COM phải dùng LCID 1033** ([quy-tac-code](../quy-uoc/quy-tac-code.md) mục 2.3) |
 | `alignment` | Căn lề ngang/dọc, xuống dòng | `range`, `horizontal` (chấp nhận `general` cho số khi yêu cầu căn phải), `wrap_text` | `wrong_alignment` | b07, b09 | Cả hai |
 | `font` | Đậm, nghiêng, cỡ, kiểu, màu chữ | `range`, các thuộc tính cần kiểm | `wrong_font` | b05 (in đậm tiêu đề), b14 | Cả hai |
 | `fill` | Màu nền | `range`, `color` hoặc `any` | `wrong_fill` | b14 | Cả hai. Màu theme cần quy đổi |
@@ -138,7 +138,7 @@ Code: `packages/excel_core/src/excel_core/checks/`, mỗi loại một file. Mã
 | `formula_consistent` | `absolute_reference`, `inconsistent_formula`, `empty` |
 | `formula_matches_r1c1` | `hardcoded_value`, `wrong_formula`, `empty` |
 | `formula_arguments` | `hardcoded_value`, `wrong_function`, `argument_missing`, `argument_not_absolute`, `argument_wrong_range`, `argument_wrong_value`, `empty` |
-| `number_format` | `wrong_category`, `missing_separator`, `unexpected_separator`, `wrong_decimals`, `wrong_date_pattern` |
+| `number_format` | `wrong_category`, `missing_separator`, `unexpected_separator`, `wrong_decimals`, `wrong_date_pattern`, `wrong_unit`, `wrong_format_color` |
 | `alignment` | `wrong_alignment`, `not_wrapped` |
 | `font` | `wrong_font` |
 | `fill` | `no_fill`, `wrong_fill` |
@@ -192,7 +192,7 @@ Kết quả chấm gồm `passed`, `failed` và `not_evaluable`. Chấm trên fi
 | `formula_uses_function` | Phép toán trên từng ô lẻ, kể cả `=SUM(C9+D9+E9)`, → `used_operator_instead`; `=SUM(C9,D9,E9)` đạt | Theo phương án nháp của câu hỏi GVHD b22 |
 | `formula_consistent` | Đồng nhất R1C1 mà mọi tham chiếu cố định theo chiều sao chép → `absolute_reference` | Bắt lỗi `$` mà R1C1 không bắt được |
 | `formula_matches_r1c1` | Ô bị gõ đè số → `hardcoded_value` (không phải `wrong_formula`) | Khớp phản hồi ngay của b09 bước 4 |
-| `number_format` | Kiểm theo thứ tự: loại → dấu nghìn → số lẻ → mẫu ngày. Ô chưa định dạng = General | Còn General thì báo sai loại trước |
+| `number_format` | Kiểm theo thứ tự: loại → dấu nghìn → số lẻ → mẫu ngày → chữ quanh số → màu. Ô chưa định dạng = General. `match_solution` so cái nhìn thấy, bỏ khoảng trắng: `"USD"` = `[$USD]`, `0###` = `0000`; Currency, Accounting chỉ so phần số dương | Còn General thì báo sai loại trước |
 | `border` | Đọc rộng 1 ô quanh vùng; cạnh chung giữa hai ô lưu ở ô nào cũng được | Excel lưu viền ở ô bên này hoặc bên kia |
 | `fill`, `font` | So màu có ngưỡng 3/255 mỗi kênh | Màu theme quy đổi lệch ±1 |
 | `row_col_size` `autofit` | So với kích thước của chính dòng/cột đó trong file đáp án | Không đo được chữ theo phông từ file |

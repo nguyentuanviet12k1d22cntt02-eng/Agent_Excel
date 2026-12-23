@@ -657,6 +657,47 @@ def test_overwritten_source_data_and_lost_number_format_fail(tmp_path: Path):
     assert failed(_price_table(tmp_path / "ghi-de.xlsx", title="Xin chào", money=PLAIN, filled=True))
 
 
+def test_currency_symbol_and_unit_are_suggested_and_checked(tmp_path: Path):
+    """T13: nhập VND thay USD, "Bộ" thay "Cái" từng được chấm đạt."""
+
+    def book(name: str, *formats: str) -> Path:
+        wb = Workbook()
+        ws = wb.active
+        ws.title = "Gia"
+        for col, (header, code) in enumerate(zip(("Giá", "Số lượng"), formats, strict=True), start=2):
+            ws.cell(3, col, header)
+            for row in (4, 5):
+                ws.cell(row, col, row * 10).number_format = code
+        wb.save(tmp_path / name)
+        return tmp_path / name
+
+    usd, unit = "_([$USD]\\ * #,##0.00_);_([$USD]\\ * \\(#,##0.00\\);_(@_)", '0\\ "Cái"'
+    starter, solution = book("de.xlsx", "General", "General"), book("dap-an.xlsx", usd, unit)
+    result = suggest_steps_from_files(starter, solution)
+    assert [item.step["title"].split(" kiểu ")[1] for item in result.steps] == [
+        "Accounting, ký hiệu USD",
+        'Custom, mã 0 "Cái"',
+    ]
+    controls = [
+        [item["control"] for item in step.step["blocks"] if item["kind"] == "dialog"] for step in result.steps
+    ]
+    assert controls == [
+        ["category_accounting", "decimal_places", "currency_symbol", "ok"],
+        ["category_custom", "custom_type", "ok"],
+    ]
+    doc = result.doc("Đơn vị", "Gia")
+    assert compile_authoring(doc, "don-vi").ok
+
+    def codes(name: str, *formats: str) -> set[str | None]:
+        report = draft_try_out(doc, "don-vi", book(name, *formats), starter, solution).report
+        assert report is not None
+        return {c["code"] for step in report["steps"] for c in step["checks"] if c["status"] == "failed"}
+
+    assert codes("dung.xlsx", usd, unit) == set()
+    assert codes("sai-tien.xlsx", usd.replace("USD", "VND"), unit) == {"wrong_unit"}
+    assert codes("sai-don-vi.xlsx", usd, '0 "Bộ"') == {"wrong_unit"}
+
+
 def test_untouched_data_never_covers_cells_the_learner_changes():
     for group_id in sorted(GROUPS):
         result = suggest_steps_from_files(folder(group_id) / "de.xlsx", folder(group_id) / "dap-an.xlsx")

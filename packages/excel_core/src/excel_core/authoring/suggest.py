@@ -60,8 +60,8 @@ from excel_core.names import names_used, restore_names
 from excel_core.script.cross_reference import COMMAND_ONLY_CHECKS
 from excel_core.script.suggestions import kept_format_check, suggest_checks
 from excel_core.snapshot import SheetSnapshot, SnapshotMissingError, WorkbookSnapshot
-from excel_core.snapshot.model import AlignmentInfo, BorderInfo, CellSnapshot, FillInfo
-from excel_core.snapshot.number_format import parse_number_format
+from excel_core.snapshot.model import AlignmentInfo, BorderInfo, CellSnapshot, FillInfo, NumberFormatInfo
+from excel_core.snapshot.number_format import display_text, parse_number_format
 
 type Json = dict[str, Any]
 
@@ -770,7 +770,7 @@ def _ranged_steps(
     )
     kinds: dict[str, list[_Unit]] = {}
     for unit in units:
-        kinds.setdefault(_category(unit.checks) if task == Task.TYPE else "", []).append(unit)
+        kinds.setdefault(_type_kind(unit.checks, solution) if task == Task.TYPE else "", []).append(unit)
     out = []
     for kind, members in kinds.items():
         parts = _guided_parts(members)
@@ -891,9 +891,9 @@ def _unit(
     target, label = _target(address, changes[0].kind, solution, sheet, starter)
     name = label or address
     if task == Task.TYPE:
-        category = _category(checks)
-        actions = _type_actions(checks)
-        done = f"Đã định dạng {name} kiểu {CATEGORY_NAMES.get(category, category)}"
+        kind = _type_kind(checks, solution)
+        actions = _type_actions(checks, solution)
+        done = f"Đã định dạng {name} kiểu {CATEGORY_NAMES.get(kind, kind)}"
     elif task == Task.FORMAT:
         actions = _format_actions(changes, starter, solution)
         done = f"Đã định dạng {name}"
@@ -1001,10 +1001,40 @@ def _category(checks: list[Json]) -> str:
     return next((c["categories"][0] for c in checks if c.get("categories")), "general")
 
 
-def _type_actions(checks: list[Json]) -> list[Json]:
+def _shown_format(checks: list[Json], solution: WorkbookSnapshot) -> NumberFormatInfo | None:
+    """Định dạng số của đáp án khi điều kiện so cả ký hiệu tiền, chữ đơn vị."""
+    check = next((c for c in checks if c["type"] == "number_format" and c.get("match_solution")), None)
+    if check is None or check.get("sheet") not in solution.sheets:
+        return None
+    return solution.sheets[check["sheet"]].cell(parse_range(check["range"]).top_left).number_format
+
+
+def _symbol(info: NumberFormatInfo) -> str | None:
+    """Ký hiệu tiền chọn được ở ô Symbol của loại Currency, Accounting; None khi phải gõ mã tùy chỉnh."""
+    if info.category not in {"currency", "accounting"} or "[$" not in info.code:
+        return None
+    return display_text(info.code).texts[0].replace("#", "")
+
+
+def _type_kind(checks: list[Json], solution: WorkbookSnapshot) -> str:
+    """Tên kiểu định dạng của vùng: các vùng cùng loại nhưng khác đơn vị phải thành các bước riêng."""
+    category = _category(checks)
+    info = _shown_format(checks, solution)
+    if info is None:
+        return category
+    if symbol := _symbol(info):
+        return f"{CATEGORY_NAMES.get(category, category)}, ký hiệu {symbol}"
+    return f"Custom, mã {info.code.replace(chr(92) + ' ', ' ')}"
+
+
+def _type_actions(checks: list[Json], solution: WorkbookSnapshot) -> list[Json]:
     """Thẻ Home → nút mở rộng nhóm Number → Format Cells: chọn loại, số thập phân hoặc kiểu ngày, OK."""
     check = next((c for c in checks if c.get("categories")), {})
     category = _category(checks)
+    info = _shown_format(checks, solution)
+    symbol = _symbol(info) if info else None
+    if info and not symbol:
+        category = "custom"
     actions: list[Json] = [
         {
             "kind": "ribbon",
@@ -1027,6 +1057,16 @@ def _type_actions(checks: list[Json]) -> list[Json]:
                 "control": "decimal_places",
                 "instruction": f"Trong hộp thoại Format Cells, đặt Decimal places là {check['decimals']}.",
             }
+        )
+    if info:
+        typed = info.code.replace("\\ ", " ")
+        control = "currency_symbol" if symbol else "custom_type"
+        instruction = f"Ở ô Symbol, chọn {symbol}." if symbol else f"Ở ô Type, xóa mã cũ rồi gõ {typed}"
+        if not symbol and re.search(r"[0#][.,][0#]", typed):
+            # Excel đọc mã gõ vào theo dấu của Windows: máy đặt vùng Việt Nam phải gõ #.##0,0
+            instruction += " (máy ngăn hàng nghìn bằng dấu chấm thì đổi chỗ dấu chấm và dấu phẩy trong mã)"
+        actions.append(
+            {"kind": "dialog", "dialog": "FormatCells", "control": control, "instruction": instruction}
         )
     if category == "date" and check.get("date_pattern"):
         pattern = check["date_pattern"]
@@ -1408,7 +1448,7 @@ def _feedback(task: Task, sheet: str | None, units: list[_Unit], solution: Workb
             },
         ]
     if task == Task.TYPE:
-        return [
+        found = [
             {
                 "code": "wrong_category",
                 "message": "Chưa đúng loại định dạng: mở lại Format Cells và chọn đúng loại. "
@@ -1416,6 +1456,15 @@ def _feedback(task: Task, sheet: str | None, units: list[_Unit], solution: Workb
                 "trước khi định dạng, xóa các ô đó (phím Delete), định dạng xong rồi mới gõ.",
             }
         ]
+        if any(check.get("match_solution") for unit in units for check in unit.checks):
+            found.append(
+                {
+                    "code": "wrong_unit",
+                    "message": "Số đã hiện nhưng ký hiệu tiền hoặc chữ đơn vị chưa giống mẫu: mở lại Format"
+                    " Cells rồi xem lại ký hiệu, chữ và vị trí của nó so với số.",
+                }
+            )
+        return found
     if task != Task.DATA or sheet not in solution.sheets:
         return []
     if _all_answers(units):

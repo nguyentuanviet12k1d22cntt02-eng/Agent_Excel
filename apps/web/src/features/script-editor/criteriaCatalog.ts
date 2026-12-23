@@ -262,19 +262,21 @@ export const CRITERION_TYPES: readonly CriterionType[] = [
     type: "number_format",
     label: "Định dạng số",
     group: "format",
-    desc: "Loại định dạng, số chữ số thập phân, dấu phân cách hàng nghìn, mẫu ngày.",
+    desc: "Loại định dạng, số chữ số thập phân, dấu phân cách hàng nghìn, mẫu ngày, ký hiệu tiền và đơn vị.",
     fields: [
       RANGE,
       { kind: "multi", key: "categories", label: "Loại được chấp nhận", options: NUMBER_CATEGORY_OPTIONS },
       { kind: "number", key: "decimals", label: "Số chữ số thập phân", min: 0, max: 10, step: 1 },
       { kind: "tri", key: "thousands_separator", label: "Dấu phân cách hàng nghìn" },
       { kind: "text", key: "date_pattern", label: "Mẫu ngày", placeholder: "dd/mm/yyyy" },
+      { kind: "tri", key: "match_solution", label: "So ký hiệu tiền, đơn vị, màu với đáp án" },
     ],
     detail: (c) =>
       join(
         labelsOf(NUMBER_CATEGORY_OPTIONS, c.categories),
         typeof c.decimals === "number" && `${String(c.decimals)} số lẻ`,
         yesNo(c.thousands_separator, "có phân cách nghìn", "không phân cách nghìn"),
+        c.match_solution === true && "đúng ký hiệu, đơn vị như đáp án",
       ),
   },
   {

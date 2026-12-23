@@ -57,6 +57,42 @@ def test_number_format_unformatted_cell_counts_as_general(kit):
     assert kit.run(check, kit.book({})).code == "wrong_decimals"
 
 
+USD = '_([$USD]\\ * #,##0.00_);_([$USD]\\ * \\(#,##0.00\\);_([$USD]\\ * "-"??_);_(@_)'
+PROFIT = '[Blue]#,##0\\ "Lãi";[Red]\\-#,##0\\ "Lỗ";"Hòa vốn"'
+
+
+@pytest.mark.parametrize(
+    ("wanted", "found", "code"),
+    [
+        (USD, '_-[$USD]\\ * #,##0.00_-;\\-[$USD]\\ * #,##0.00_-;_-[$USD]\\ * "-"??_-;_-@_-', None),
+        (USD, USD.replace("USD", "VND"), "wrong_unit"),
+        (USD, COMMA_2, "wrong_unit"),
+        ('0\\ "Cái"', '0"Cái"', None),  # chỉ khác khoảng trắng
+        ('0\\ "Cái"', "0", "wrong_unit"),
+        ('0\\ "Cái"', '0 "Bộ"', "wrong_unit"),
+        ('0\\ "Cái"', '"Cái" 0', "wrong_unit"),  # đơn vị đứng sai phía
+        ('0\\ "Cái"', '0 "Cái";-0 "Cái"', None),  # ghi rõ phần âm, hiện như nhau
+        ('0000"-"000"-"000', "0###-###-###", None),
+        ('0000"-"000"-"000', "0000000000", "wrong_unit"),
+        (PROFIT, '[Blue]#,##0 "Lãi";[Red]-#,##0 "Lỗ";"Hòa vốn"', None),
+        (PROFIT, '#,##0 "Lãi";-#,##0 "Lỗ";"Hòa vốn"', "wrong_format_color"),
+        (PROFIT, '[Blue]#,##0 "Lãi";[Red]-#,##0 "Lỗ"', "wrong_unit"),  # thiếu phần số 0
+        ("0", "[Red]0", None),  # đáp án không có màu thì không bắt lỗi màu
+    ],
+)
+def test_number_format_text_around_number_matches_solution(kit, wanted: str, found: str, code: str | None):
+    check = {"type": "number_format", "range": "F10", "match_solution": True}
+    solution = kit.book({"F10": kit.number(5, wanted)})
+    assert kit.run(check, kit.book({"F10": kit.number(5, found)}), solution=solution).code == code
+
+
+def test_number_format_missing_unit_is_reported_before_category(kit):
+    check = {"type": "number_format", "range": "F10", "categories": ["currency"], "match_solution": True}
+    solution = kit.book({"F10": kit.number(5, '#,##0 "VNĐ"')})
+    assert kit.run(check, kit.book({"F10": kit.number(5, "#,##0")}), solution=solution).code == "wrong_unit"
+    assert kit.run(check, kit.book({"F10": kit.number(5)}), solution=solution).code == "wrong_category"
+
+
 # ---------------------------------------------------------------- alignment
 def aligned(kit, value: CellSnapshot | None, horizontal: str = "general", wrap: bool = False) -> CellSnapshot:
     base = value or CellSnapshot()

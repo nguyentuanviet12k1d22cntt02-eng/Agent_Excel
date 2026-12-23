@@ -25,7 +25,13 @@ from excel_core.snapshot.model import (
     find_sheet,
     same_sheet,
 )
-from excel_core.snapshot.number_format import SHORT_DATE, normalize_date_pattern, parse_number_format
+from excel_core.snapshot.number_format import (
+    SHORT_DATE,
+    DisplayText,
+    display_text,
+    normalize_date_pattern,
+    parse_number_format,
+)
 from excel_core.snapshot.request import (
     ALL_GROUPS,
     CELL_GROUPS,
@@ -73,6 +79,8 @@ __all__ = [
     "WorkbookSnapshot",
     "merge_requests",
     "normalize_date_pattern",
+    "DisplayText",
+    "display_text",
     "parse_number_format",
     "snapshot_from_dict",
     "snapshot_to_dict",

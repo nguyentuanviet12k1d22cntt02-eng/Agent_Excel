@@ -3725,7 +3725,7 @@ export interface components {
             function: string;
             arguments: components["schemas"]["formula_argument"][];
         };
-        /** @description Định dạng số so theo ý nghĩa, không so chuỗi mã. Mã lỗi: wrong_category, missing_separator, unexpected_separator, wrong_decimals, wrong_date_pattern. */
+        /** @description Định dạng số so theo ý nghĩa, không so chuỗi mã. Mã lỗi: wrong_category, missing_separator, unexpected_separator, wrong_decimals, wrong_date_pattern, wrong_unit, wrong_format_color. */
         check_number_format: {
             /** @constant */
             type: "number_format";
@@ -3739,7 +3739,9 @@ export interface components {
             thousands_separator?: boolean;
             /** @description Mẫu ngày theo mã en-US, ví dụ dd/mm/yyyy. */
             date_pattern?: string;
-        } | unknown | unknown | unknown | unknown;
+            /** @description So ký hiệu tiền, chữ đơn vị và màu trong định dạng với đáp án (Desktop từ 0.6.3). */
+            match_solution?: boolean;
+        } | unknown | unknown | unknown | unknown | unknown;
         /** @description Căn lề. Căn ngang so theo căn lề hiển thị thực tế: ô General chứa số/ngày tính là right, chứa chữ tính là left, ô trống General không tính là căn gì. Mã lỗi: wrong_alignment, not_wrapped. */
         check_alignment: {
             /** @constant */
@@ -4781,7 +4783,7 @@ export interface components {
                     range: components["schemas"]["range"];
                     r1c1: string;
                 };
-                /** @description Định dạng số so theo ý nghĩa, không so chuỗi mã. Mã lỗi: wrong_category, missing_separator, unexpected_separator, wrong_decimals, wrong_date_pattern. */
+                /** @description Định dạng số so theo ý nghĩa, không so chuỗi mã. Mã lỗi: wrong_category, missing_separator, unexpected_separator, wrong_decimals, wrong_date_pattern, wrong_unit, wrong_format_color. */
                 check_number_format: {
                     /** @constant */
                     type: "number_format";
@@ -4795,7 +4797,9 @@ export interface components {
                     thousands_separator?: boolean;
                     /** @description Mẫu ngày theo mã en-US, ví dụ dd/mm/yyyy. */
                     date_pattern?: string;
-                } | unknown | unknown | unknown | unknown;
+                    /** @description So ký hiệu tiền, chữ đơn vị và màu trong định dạng với đáp án (Desktop từ 0.6.3). */
+                    match_solution?: boolean;
+                } | unknown | unknown | unknown | unknown | unknown;
                 /** @description Căn lề. Căn ngang so theo căn lề hiển thị thực tế: ô General chứa số/ngày tính là right, chứa chữ tính là left, ô trống General không tính là căn gì. Mã lỗi: wrong_alignment, not_wrapped. */
                 check_alignment: {
                     /** @constant */

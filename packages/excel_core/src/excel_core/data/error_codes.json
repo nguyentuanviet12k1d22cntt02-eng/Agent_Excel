@@ -53,6 +53,8 @@
     "wrong_data_range": "Biểu đồ lấy sai vùng dữ liệu",
     "wrong_date_pattern": "Sai mẫu hiển thị ngày",
     "wrong_decimals": "Sai số chữ số thập phân",
+    "wrong_unit": "Thiếu hoặc sai ký hiệu tiền, chữ đơn vị, dấu ngăn trong định dạng số",
+    "wrong_format_color": "Sai màu chữ trong mã định dạng số",
     "wrong_fill": "Sai màu nền",
     "wrong_fit": "Thiết lập co giãn trang in chưa đúng",
     "wrong_font": "Phông chữ (tên, cỡ, đậm, nghiêng, màu) chưa đúng",
