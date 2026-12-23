@@ -2,7 +2,8 @@
   "description": "Danh mục hộp thoại Excel trong phạm vi môn học (GĐ6 bước 6.1, spike S2): nút mở trên Ribbon (`openers`: idMso trong ribbon_catalog.json và thẻ chứa nút), lớp cửa sổ, tên tab và điều khiển để Desktop tìm qua UI Automation, nhãn tiếng Việt cho trình soạn. Điều khiển trong hộp thoại không có AutomationId: tìm theo loại UIA (`type`) và tên hiển thị (`uia_names`, đổi theo ngôn ngữ giao diện Office); `match: prefix` khi tên có thêm trạng thái (`Color Automatic`); `within` là mã điều khiển chứa nó (tìm trong điều khiển đó) khi tên trùng; `nth` là lần xuất hiện thứ mấy (từ 1) khi tên vẫn trùng; `after` là điều khiển phải chọn hoặc bấm trước thì điều khiển này mới hiện. `embedded`: không phải cửa sổ riêng mà nằm trong cửa sổ Excel (trang File → Print), nhận ra bằng lớp cửa sổ con và điều khiển đầu danh sách; `open_hint`: lời chỉ cách mở khi không có nút Ribbon mở thẳng. `uia_names` chỉ ghi tên đã kiểm trên Excel thật (xem `verified`).",
   "verified": [
     {"version": "16.0", "build": "20326", "language": "en-US", "date": "2026-12-01", "dialogs": ["FormatCells", "Sort", "PageSetup", "InsertChart"]},
-    {"version": "16.0", "build": "20326", "language": "en-US", "date": "2026-12-22", "dialogs": ["RowHeight", "ColumnWidth", "CustomFilter", "InsertFunction", "Print"]}
+    {"version": "16.0", "build": "20326", "language": "en-US", "date": "2026-12-22", "dialogs": ["RowHeight", "ColumnWidth", "CustomFilter", "InsertFunction", "Print"]},
+    {"version": "16.0", "build": "20326", "language": "en-US", "date": "2026-12-23", "dialogs": ["CreateTable"]}
   ],
   "dialogs": [
     {
@@ -253,6 +254,20 @@
         {"id": "go", "type": "ButtonControl", "label": "Nút tìm (Go)", "uia_names": ["Go"]},
         {"id": "category", "type": "ComboBoxControl", "label": "Nhóm hàm", "uia_names": ["Or select a category:"]},
         {"id": "function", "type": "ListControl", "label": "Danh sách hàm", "uia_names": ["Select a function:"]},
+        {"id": "ok", "type": "ButtonControl", "label": "Nút OK", "uia_names": ["OK"]},
+        {"id": "cancel", "type": "ButtonControl", "label": "Nút Hủy (Cancel)", "uia_names": ["Cancel"]}
+      ]
+    },
+    {
+      "id": "CreateTable",
+      "label": "Tạo Table",
+      "class_name": "NUIDialog",
+      "uia_names": ["Create Table"],
+      "openers": [{"control": "TableInsertExcel", "tab": "TabInsert"}],
+      "tabs": [],
+      "controls": [
+        {"id": "range", "type": "EditControl", "label": "Ô vùng dữ liệu", "uia_names": ["Where is the data for your table?"]},
+        {"id": "has_headers", "type": "CheckBoxControl", "label": "Ô My table has headers (bảng có dòng tiêu đề)", "uia_names": ["My table has headers"]},
         {"id": "ok", "type": "ButtonControl", "label": "Nút OK", "uia_names": ["OK"]},
         {"id": "cancel", "type": "ButtonControl", "label": "Nút Hủy (Cancel)", "uia_names": ["Cancel"]}
       ]

@@ -754,3 +754,22 @@ def test_authored_b22_guides_formulas_reads_typing_and_grades_on_excel(isolated_
         assert evaluate().advanced and session.finished
     finally:
         link.workbook.Close(SaveChanges=False)
+
+
+def test_table_design_tab_and_table_name_box_are_found(open_sample):
+    """Thẻ Table Design không có AutomationId: đang ở thẻ khác thì khoanh thẻ (tìm theo tên), mở thẻ rồi thì
+    khoanh ô Table Name."""
+    link = open_sample("b09")
+    sheet = link.workbook.Worksheets(SHEET)
+    table = sheet.ListObjects.Add(1, sheet.Range("L1:M4"), None, 1)
+    sheet.Range("L2").Select()
+    time.sleep(1)
+    _select_tab(link)
+    found = link.ribbon_rect("TableName", "TabTableToolsDesignExcel")
+    assert found is not None and found[1] == "tab"
+    tab = link._ribbon_control("TabTableToolsDesignExcel")
+    tab.GetSelectionItemPattern().Select()
+    time.sleep(1)
+    found = link.ribbon_rect("TableName", "TabTableToolsDesignExcel")
+    assert found is not None and found[1] == "control"
+    table.Unlist()

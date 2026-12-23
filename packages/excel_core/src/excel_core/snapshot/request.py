@@ -20,6 +20,7 @@ class PropertyGroup(StrEnum):
     PAGE_SETUP = "page_setup"  # hướng, khổ, lề, đầu/cuối trang (theo sheet; COM chậm)
     CHARTS = "charts"  # theo sheet
     NAMES = "names"  # tên vùng (của cả workbook, đặt trong yêu cầu của một trang tính bất kỳ)
+    TABLES = "tables"  # Excel Table (theo sheet)
     VIEW = "view"  # cố định khung (theo sheet; COM chỉ đọc được trang đang mở)
 
 
@@ -38,6 +39,7 @@ SHEET_GROUPS = frozenset(
         PropertyGroup.PAGE_SETUP,
         PropertyGroup.CHARTS,
         PropertyGroup.VIEW,
+        PropertyGroup.TABLES,
         PropertyGroup.NAMES,
     }
 )

@@ -1675,7 +1675,7 @@ components:
                 description: Trang tính của bước; null = trang tính mặc định của bài
               task:
                 type: string
-                enum: [sheet, structure, type, data, formula, sort, format, layout, filter, chart, page, freeze, name]
+                enum: [sheet, structure, type, data, formula, sort, format, layout, filter, chart, page, freeze, name, table]
               title: { type: string }
               changes: { type: array, items: { $ref: "#/components/schemas/SuggestedChange" } }
               step:

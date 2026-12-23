@@ -86,13 +86,14 @@ class Task(StrEnum):
     CHART = "chart"
     PAGE = "page"
     FREEZE = "freeze"  # cố định khung
+    TABLE = "table"  # chuyển thành Excel Table, đặt tên bảng; làm khi dữ liệu đã nhập, sửa xong
     NAME = "name"  # đặt, sửa, xóa tên vùng, làm trước công thức dùng tên đó
 
 
 # Trên một trang tính: các việc theo vùng ô được gom theo từng dải dòng liền nhau (mỗi bảng một cụm bước, theo
 # thứ tự kiểu dữ liệu → nhập → công thức → định dạng), sau đó tới các việc của cả trang tính
 BAND_TASKS = (Task.TYPE, Task.DATA, Task.FORMULA, Task.FORMAT)
-SHEET_TASKS = (Task.SORT, Task.LAYOUT, Task.FREEZE, Task.FILTER, Task.CHART, Task.PAGE)
+SHEET_TASKS = (Task.TABLE, Task.SORT, Task.LAYOUT, Task.FREEZE, Task.FILTER, Task.CHART, Task.PAGE)
 FORMAT_KINDS = {
     ChangeKind.FONT: "phông chữ",
     ChangeKind.FILL: "màu nền",
@@ -327,6 +328,10 @@ def suggest_steps(starter: WorkbookSnapshot, solution: WorkbookSnapshot) -> Step
         if items := buckets.get((sheet, Task.SHEET)):
             steps += _build(Task.SHEET, sheet, items, sorts, starter, solution, ids)
         steps += name_steps(sheet)
+        sheet_tasks = SHEET_TASKS
+        if (tables := buckets.get((sheet, Task.TABLE))) and _uses_tables(solution, sheet):
+            steps += _build(Task.TABLE, sheet, tables, sorts, starter, solution, ids)
+            sheet_tasks = tuple(task for task in SHEET_TASKS if task != Task.TABLE)
         banded = {task: buckets.get((sheet, task), []) for task in BAND_TASKS}
         bands = _bands([_rows(change) for items in banded.values() for change, _ in items])
         for first, last in bands:
@@ -340,7 +345,7 @@ def suggest_steps(starter: WorkbookSnapshot, solution: WorkbookSnapshot) -> Step
                     for item in built:
                         item.step["title"] = (item.step["title"] + where)[:120]
                 steps += built
-        for task in SHEET_TASKS:
+        for task in sheet_tasks:
             if items := buckets.get((sheet, task)):
                 steps += _build(task, sheet, items, sorts, starter, solution, ids)
     for extra in steps[MAX_STEPS:]:
@@ -531,6 +536,16 @@ def _bands(spans: list[tuple[int, int]]) -> list[tuple[int, int]]:
     return bands
 
 
+def _uses_tables(solution: WorkbookSnapshot, sheet: str | None) -> bool:
+    """Công thức của trang gọi Table theo tên (Bang1[Số tiền]): phải tạo Table trước khi nhập công thức."""
+    if sheet not in solution.sheets:
+        return False
+    page = solution.sheets[sheet]
+    marks = [f"{table.name}[".casefold() for table in page.tables]
+    formulas = [cell.formula.casefold() for cell in page.cells.values() if cell.formula]
+    return any(mark in formula for formula in formulas for mark in marks)
+
+
 def _shifted_name(change: Change, moved: Iterable[str]) -> bool:
     """Tên vùng có sẵn trỏ vào trang vừa chèn, xóa dòng/cột: Excel tự dời địa chỉ, không phải việc của bài."""
     known = bool(change.before and change.after)
@@ -558,6 +573,8 @@ def _task_of(change: Change, solution: WorkbookSnapshot) -> Task:
         return Task.PAGE
     if kind == ChangeKind.FREEZE_PANES:
         return Task.FREEZE
+    if kind == ChangeKind.TABLE:
+        return Task.TABLE
     if kind == ChangeKind.DEFINED_NAME:
         return Task.NAME
     return Task.DATA
@@ -710,6 +727,12 @@ def _build(
         return [one([change], _chart_step(ids, sheet, found, solution)) for change, found in items]
     if task == Task.PAGE:
         return [one(changes, _page_step(ids, sheet, checks))]
+    if task == Task.TABLE:
+        return [
+            one([change], _table_step(ids, sheet, change, check))
+            for change, found in items
+            for check in found
+        ]
     if task == Task.FREEZE:
         refreeze = sheet in starter.sheets and starter.sheets[sheet].frozen is not None
         return [one(changes, _freeze_step(ids, sheet, checks, refreeze=refreeze))]
@@ -1928,6 +1951,102 @@ def _union(addresses: list[str]) -> str | None:
     for area in areas[1:]:
         box = box.union(area)
     return str(box)
+
+
+def _table_step(ids: _Ids, sheet: str | None, change: Change, check: Json) -> Json:
+    """Một việc trên Excel Table: tạo (Insert → Table), chuyển về vùng thường, hoặc đặt tên, dòng tổng, kiểu ở
+    thẻ Table Design (thẻ chỉ hiện khi đang chọn một ô trong bảng)."""
+    area = check["range"]
+    design = {"kind": "ribbon", "tab": "TabTableToolsDesignExcel"}
+
+    def dialog(control: str, note: str) -> Json:
+        return {
+            "id": ids.block(),
+            "kind": "dialog",
+            "dialog": "CreateTable",
+            "control": control,
+            "instruction": note,
+        }
+
+    if check.get("exists") is False:
+        text = f"Chuyển bảng ở {area} từ Table về vùng dữ liệu thường, giữ nguyên dữ liệu."
+        blocks = [
+            _range_block(ids, sheet, area, "bảng cần chuyển về vùng thường"),
+            {
+                "id": ids.block(),
+                **design,
+                "control": "TableConvertToRange",
+                "label": "Convert to Range",
+                "instruction": "Thẻ Table Design, nhóm Tools: bấm Convert to Range rồi bấm Yes.",
+            },
+        ]
+        return _step(ids, Task.TABLE, "Chuyển Table về vùng thường", text, blocks, [check])
+    fields = check.keys() & {"name", "totals_row", "style"}
+    if not fields:
+        text = "Chuyển vùng dữ liệu được khoanh thành Excel Table, dòng đầu của vùng là dòng tiêu đề."
+        blocks = [
+            _range_block(ids, sheet, area, "vùng dữ liệu, kể cả dòng tiêu đề"),
+            {
+                "id": ids.block(),
+                "kind": "ribbon",
+                "tab": "TabInsert",
+                "control": "TableInsertExcel",
+                "label": "Table",
+                "instruction": "Thẻ Insert, nhóm Tables: bấm Table (hoặc nhấn Ctrl+T).",
+            },
+            dialog("has_headers", "Đánh dấu My table has headers vì dòng đầu là tiêu đề."),
+            dialog("ok", "Bấm OK."),
+        ]
+        return _step(ids, Task.TABLE, "Chuyển dữ liệu thành Table", text, blocks, [check])
+    todo: list[str] = []
+    buttons: list[Json] = []
+    if "name" in fields:
+        todo.append(f"đặt tên bảng là {check['name']}")
+        buttons.append(
+            {
+                "control": "TableName",
+                "label": "ô Table Name",
+                "instruction": f"Thẻ Table Design, ô Table Name bên trái: gõ {check['name']} rồi nhấn Enter.",
+            }
+        )
+    if "totals_row" in fields:
+        turn_on = check["totals_row"]
+        todo.append("bật dòng tổng ở cuối bảng" if turn_on else "tắt dòng tổng của bảng")
+        mark = "đánh dấu" if turn_on else "bỏ dấu"
+        buttons.append(
+            {
+                "control": "TableStyleTotalsRow",
+                "label": "Total Row",
+                "instruction": f"Thẻ Table Design, nhóm Table Style Options: {mark} Total Row.",
+            }
+        )
+    if "style" in fields:
+        style = _table_style_name(check["style"])
+        todo.append(f"đổi kiểu bảng sang {style}")
+        buttons.append(
+            {
+                "control": "TableStylesGalleryExcel",
+                "label": "Table Styles",
+                "instruction": f"Thẻ Table Design, nhóm Table Styles: mở danh sách kiểu, chọn {style}.",
+            }
+        )
+    text = _list(todo)
+    text = f"{text[0].upper()}{text[1:]}."
+    title = f"Đặt tên Table {check['name']}" if fields == {"name"} else "Chỉnh Table vừa tạo"
+    if change.before:
+        title = title.replace(" vừa tạo", "")
+    first = cell_address(parse_range(area).min_col, parse_range(area).min_row)
+    blocks = [
+        _range_block(ids, sheet, first, "một ô trong bảng"),
+        *({"id": ids.block(), **design, **button} for button in buttons),
+    ]
+    return _step(ids, Task.TABLE, title, text, blocks, [check])
+
+
+def _table_style_name(style: str) -> str:
+    """ "TableStyleMedium9" → "Medium 9", như tên Excel hiện khi rê chuột (kiểu tự tạo giữ nguyên tên)."""
+    match = re.fullmatch(r"TableStyle(Light|Medium|Dark)(\d+)", style)
+    return f"{match[1]} {match[2]}" if match else style
 
 
 def _freeze_step(ids: _Ids, sheet: str | None, checks: list[Json], *, refreeze: bool) -> Json:

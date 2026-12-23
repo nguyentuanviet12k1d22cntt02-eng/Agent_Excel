@@ -21,6 +21,7 @@ describe("danh mục hộp thoại", () => {
       "ColumnWidth",
       "CustomFilter",
       "InsertFunction",
+      "CreateTable",
       "Print",
     ]);
     expect(findDialog("FormatCells")?.openers[0]).toEqual({

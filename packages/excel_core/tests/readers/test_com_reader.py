@@ -24,6 +24,7 @@ import pytest
 from excel_core.address import CellRange, parse_range
 from excel_core.readers import full_request, read_workbook
 from excel_core.snapshot import (
+    AutoFilterInfo,
     BorderInfo,
     CellSnapshot,
     FrozenPanes,
@@ -31,6 +32,7 @@ from excel_core.snapshot import (
     RangeRequest,
     ReadRequest,
     SheetSnapshot,
+    TableInfo,
 )
 
 pytestmark = [
@@ -313,3 +315,32 @@ def test_filter_by_date_group_is_read_without_criteria(excel: Any, tmp_path: Pat
     finally:
         workbook.Close(SaveChanges=False)
     assert info is not None and info.columns == {"Ngày bán": ()}
+
+
+def test_tables_match_the_file(excel: Any, tmp_path: Path):
+    from excel_core.readers.com_reader import read_workbook_com  # noqa: PLC0415
+
+    workbook = excel.Workbooks.Add()
+    try:
+        sheet = workbook.Worksheets(1)
+        sheet.Name = "Bai 01"
+        for row in range(1, 7):
+            sheet.Range(f"A{row}:C{row}").Value = [["Mã", "Tên", "Tiền"] if row == 1 else [row, "x", row * 2]]
+            sheet.Range(f"F{row}:G{row}").Value = [["Mã", "Tiền"] if row == 1 else [row, row * 2]]
+        first = sheet.ListObjects.Add(1, sheet.Range("A1:C6"), None, 1)
+        first.Name = "Bang_ke"
+        first.ShowTotals = True
+        first.Range.AutoFilter(2, "x")
+        second = sheet.ListObjects.Add(1, sheet.Range("F1:G6"), None, 1)
+        second.TableStyle = ""
+        live = read_workbook_com(workbook).sheets["Bai 01"]
+        assert live.tables == (
+            TableInfo("Bang_ke", "A1:C7", True, "TableStyleMedium2"),
+            TableInfo(str(second.Name), "F1:G6", False, None),
+        )
+        workbook.SaveAs(str(tmp_path / "bang.xlsx"), 51)
+    finally:
+        workbook.Close(SaveChanges=False)
+    saved = read_workbook(tmp_path / "bang.xlsx").sheets["Bai 01"]
+    assert saved.tables == live.tables
+    assert saved.autofilter == live.autofilter == AutoFilterInfo("A1:C6", {"Tên": ("x",)})

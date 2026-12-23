@@ -215,6 +215,11 @@ def apply_operation(sheet: SheetSnapshot, op: Operation) -> SheetSnapshot:
         rng = _move_range(op, parse_range(text))
         if rng is not None and rng.size > 1:
             merged.append(str(rng))
+    tables = []
+    for table in sheet.tables:
+        rng = _move_range(op, parse_range(table.range))
+        if rng is not None:
+            tables.append(dataclasses.replace(table, range=str(rng)))
     reads = []
     for read in sheet.read_ranges:
         rng = _move_range(op, parse_range(read.range))
@@ -227,7 +232,13 @@ def apply_operation(sheet: SheetSnapshot, op: Operation) -> SheetSnapshot:
         for offset in range(op.count):
             if left in sizes and left not in hidden:
                 moved_sizes[letter(op.lines[0] + offset)] = sizes[left]
-    shifted = dataclasses.replace(sheet, cells=cells, merged=tuple(sorted(merged)), read_ranges=tuple(reads))
+    shifted = dataclasses.replace(
+        sheet,
+        cells=cells,
+        merged=tuple(sorted(merged)),
+        read_ranges=tuple(reads),
+        tables=tuple(tables),
+    )
     return _with_lines(shifted, op, moved_hidden, moved_sizes)
 
 

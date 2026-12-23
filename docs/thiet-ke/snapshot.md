@@ -88,6 +88,7 @@ class SheetSnapshot:
     page_setup: PageSetupInfo | None
     charts: tuple[ChartInfo, ...]
     frozen: FrozenPanes | None  # cố định khung: dòng, cột cuối bị khóa
+    tables: tuple[TableInfo, ...]  # Excel Table: tên, vùng, dòng tổng, kiểu
 
 
 @dataclass(frozen=True)
@@ -210,6 +211,7 @@ Trường nào không có trong `ReadRequest` thì là `None` / rỗng. Điều 
 | `charts` | `ws._charts` (loại, tiêu đề, vùng tham chiếu) | `ChartObjects(i).Chart` (`ChartType`, `SeriesCollection().Formula`) | `ChartType` 51/57/4/5… → tên loại; vùng tách từ `=SERIES(...)` |
 | `names` (của `WorkbookSnapshot`) | `wb.defined_names`, `ws.defined_names` | `Workbook.Names` (`Name`, `RefersTo`, `Visible`) | Nhóm NAMES. `None`: chưa đọc. Bỏ tên Excel tự tạo (vùng in, vùng lọc); tên của riêng một trang ghi `Trang!tên` |
 | `frozen` | `ws.sheet_view.pane` (`ySplit`, `xSplit`, tính từ `topLeftCell`) | `Window.SplitRow`, `SplitColumn`, `Panes(1).ScrollRow` | COM chỉ đọc được của trang đang mở; trang khác coi như chưa đọc nhóm VIEW |
+| `tables` | `ws.tables` (`ref`, `displayName`, `totalsRowCount`, `tableStyleInfo`) | `ListObjects(i)` (`Name`, `Range`, `ShowTotals`, `TableStyle`) | Nhóm TABLES. Vùng gồm cả dòng tổng nếu đang bật |
 | `exercise_id` | `wb.custom_doc_props["tutor_exercise_id"]` | `CustomDocumentProperties("tutor_exercise_id")` | — |
 
 **Lưu ý openpyxl:** giá trị ô công thức chỉ có khi file **đã được Excel lưu** (giá trị cache). File đáp án do giảng viên tải lên đều thỏa. File tạo bằng code (không qua Excel) thì phải mở bằng Excel và lưu lại trước (đã gặp ở T1.2).

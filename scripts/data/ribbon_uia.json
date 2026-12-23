@@ -108,6 +108,7 @@
   },
   "controls": [
     {"id":"NameBox","name_en":"Name Box","kind":"surface","automation_id":"13","class_name":"ComboBox"},
+    {"id":"TabTableToolsDesignExcel","name_en":"Table Design","kind":"tab","uia_names":["Table Design"]},
     {"id":"FormulaBar","name_en":"Formula Bar","kind":"surface"},
     {"id":"MergeCenter","name_en":"Merge & Center","kind":"button","tab":"TabHome","group":"GroupAlignmentExcel"},
     {"id":"MergeCenterMenu_Dropdown","name_en":"Merge & Center dropdown","kind":"menu","tab":"TabHome","group":"GroupAlignmentExcel"},

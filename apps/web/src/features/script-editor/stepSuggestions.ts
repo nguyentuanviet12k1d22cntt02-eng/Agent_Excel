@@ -30,6 +30,7 @@ export const CHANGE_LABELS: Record<string, string> = {
   chart: "Biểu đồ",
   freeze_panes: "Cố định khung",
   defined_name: "Tên vùng",
+  excel_table: "Excel Table",
   sheet_added: "Thêm trang tính",
   sheet_removed: "Xóa trang tính",
   col_inserted: "Chèn cột",
@@ -51,6 +52,7 @@ export const TASK_LABELS: Record<SuggestionTask, string> = {
   chart: "Biểu đồ",
   page: "Trang in",
   freeze: "Cố định khung",
+  table: "Excel Table",
   name: "Tên vùng",
 };
 

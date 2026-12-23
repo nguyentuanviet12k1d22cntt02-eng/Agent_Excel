@@ -90,6 +90,10 @@ export function describeCriterionSentence(criterion: Criterion): string {
       return criterion.exists === false
         ? `Tên vùng ${detail || "…"} đã xóa`
         : `Có tên vùng ${detail || "…"}${text(criterion.range) ? ` trỏ tới ${text(criterion.range)}` : ""}`;
+    case "excel_table":
+      return criterion.exists === false
+        ? `${subjectOf(criterion.range, "Bảng")} không còn là Table`
+        : `${subjectOf(criterion.range, "Bảng")} là Table${detail ? ` (${detail})` : ""}`;
     case "autofilter":
       return `${subjectOf(criterion.range, "Bảng")} bật bộ lọc${detail ? ` (${detail})` : ""}`;
     case "visible_rows":

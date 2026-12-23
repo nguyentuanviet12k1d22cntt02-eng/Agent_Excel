@@ -516,6 +516,31 @@ export const CRITERION_TYPES: readonly CriterionType[] = [
     detail: (c) => text(c.name),
   },
   {
+    type: "excel_table",
+    label: "Excel Table",
+    group: "sheet",
+    desc: "Vùng dữ liệu đã được chuyển thành Table (Ctrl+T), đúng tên, dòng tổng, kiểu bảng. Bỏ trống ô nào thì không kiểm ô đó.",
+    fields: [
+      {
+        kind: "range",
+        key: "range",
+        label: "Vùng dữ liệu, kể cả dòng tiêu đề, không tính dòng tổng",
+        optional: true,
+      },
+      { kind: "text", key: "name", label: "Tên bảng (ô Table Name)", placeholder: "Bang_ban_hang" },
+      { kind: "tri", key: "totals_row", label: "Dòng tổng (Total Row)" },
+      { kind: "text", key: "style", label: "Mã kiểu bảng (Table Styles)", placeholder: "TableStyleMedium2" },
+      { kind: "tri", key: "exists", label: "Phải là Table (Không: đã chuyển về vùng thường)" },
+    ],
+    detail: (c) =>
+      join(
+        text(c.name),
+        c.totals_row === true && "có dòng tổng",
+        c.totals_row === false && "không dòng tổng",
+        text(c.style),
+      ),
+  },
+  {
     type: "chart",
     label: "Biểu đồ",
     group: "sheet",
@@ -868,6 +893,10 @@ function templatesFor(control: string): Template[] {
   if (control === "FreezeFirstColumn") return [{ type: "freeze_panes", frozen_rows: 0, frozen_cols: 1 }];
   if (/FreezePanes/.test(control)) return [{ type: "freeze_panes" }];
   if (/^(NameBox|NameDefine|NameDefineMenu|NameManager)$/.test(control)) return [{ type: "defined_name" }];
+  if (control === "TableConvertToRange") return [{ type: "excel_table", exists: false }];
+  if (control === "TableStyleTotalsRow") return [{ type: "excel_table", totals_row: true }];
+  if (/^(TableInsertExcel|FormatAsTableGallery|TableName|TableResize|TableStylesGalleryExcel)$/.test(control))
+    return [{ type: "excel_table" }];
   if (/^HeaderFooter/.test(control)) return [{ type: "header_footer" }];
   if (/^SheetInsert/.test(control)) return [{ type: "sheet_exists" }];
   return [];

@@ -688,6 +688,7 @@ class PreviewSession:
                 sheet.page_setup,
                 sheet.charts,
                 sheet.frozen,
+                sheet.tables,
             )
             for name, sheet in current.sheets.items()
         }

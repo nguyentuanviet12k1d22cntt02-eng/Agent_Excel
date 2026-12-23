@@ -46,6 +46,7 @@ from excel_core.snapshot import (
     ReadRequest,
     SheetRequest,
     SheetSnapshot,
+    TableInfo,
     WorkbookSnapshot,
     find_sheet,
 )
@@ -73,6 +74,7 @@ class ChangeKind(StrEnum):
     DEFINED_NAME = (
         "defined_name"  # tên vùng: before/after là "tên = Trang!vùng", rỗng khi chưa có hoặc đã xóa
     )
+    TABLE = "excel_table"  # vùng là bảng trong đáp án (bảng bị bỏ: trong đề, tính theo vị trí ở đáp án)
     SHEET_ADDED = "sheet_added"
     SHEET_REMOVED = "sheet_removed"
     # Chèn/xóa cột, dòng: vùng là dải cột "D:E" / dòng "5:7"; xóa tính theo file đề, chèn theo file đáp án.
@@ -413,8 +415,55 @@ def _frozen_text(sheet: SheetSnapshot) -> str | None:
     return ", ".join(parts + ([f"{frozen.cols} cột đầu"] if frozen.cols else []))
 
 
-def _sheet_object_diff(name: str, before: SheetSnapshot, after: SheetSnapshot) -> list[Change]:
-    changes = []
+def table_text(table: TableInfo) -> str:
+    parts = [table.name, *(["có dòng tổng"] if table.totals_row else []), table.style or "không kiểu"]
+    return ", ".join(parts)
+
+
+def _table_diff(
+    name: str, before: SheetSnapshot, after: SheetSnapshot, layout: SheetLayout
+) -> tuple[list[Change], bool]:
+    """Table thêm, bỏ, đổi (ghép theo vùng, không thì theo tên); và bộ lọc của trang có phải chỉ là
+    nút lọc Excel tự bật khi tạo Table không."""
+    if PropertyGroup.TABLES not in before.sheet_groups or PropertyGroup.TABLES not in after.sheet_groups:
+        return [], False
+    old = [replace(table, range=_moved_table(table.range, layout)) for table in before.tables]
+    changes, created = [], []
+    for table in after.tables:
+        area = parse_range(table.range)
+        match = next((t for t in old if t.name.casefold() == table.name.casefold()), None) or next(
+            (t for t in old if parse_range(t.range).intersects(area)), None
+        )
+        if match is None:
+            created.append(area)
+            changes.append(Change(name, ChangeKind.TABLE, table.range, "", table_text(table)))
+            continue
+        old.remove(match)
+        if match != table:
+            changes.append(Change(name, ChangeKind.TABLE, table.range, table_text(match), table_text(table)))
+    changes = [Change(name, ChangeKind.TABLE, t.range, table_text(t), "") for t in old] + changes
+    found = after.autofilter
+    automatic = (
+        before.autofilter is None
+        and found is not None
+        and not found.columns
+        and any(area.contains(parse_range(found.range)) for area in created)
+    )
+    return changes, automatic
+
+
+def _moved_table(text: str, layout: SheetLayout) -> str:
+    """Vùng của Table trong đề theo vị trí ở đáp án; góc bị xóa thì lấy dòng, cột còn lại gần nhất."""
+    area = parse_range(text)
+    rows = [r for row in area.rows() if (r := layout.rows.solution(row)) is not None]
+    cols = [c for col in area.cols() if (c := layout.cols.solution(col)) is not None]
+    return str(CellRange(min(cols), min(rows), max(cols), max(rows))) if rows and cols else text
+
+
+def _sheet_object_diff(
+    name: str, before: SheetSnapshot, after: SheetSnapshot, layout: SheetLayout
+) -> list[Change]:
+    changes, automatic_filter = _table_diff(name, before, after, layout)
     compared = (
         (ChangeKind.AUTOFILTER, PropertyGroup.FILTER, before.autofilter, after.autofilter),
         (ChangeKind.PAGE_SETUP, PropertyGroup.PAGE_SETUP, before.page_setup, after.page_setup),
@@ -423,6 +472,8 @@ def _sheet_object_diff(name: str, before: SheetSnapshot, after: SheetSnapshot) -
     )
     for kind, group, old_object, new_object in compared:
         if group not in before.sheet_groups or group not in after.sheet_groups:
+            continue
+        if kind == ChangeKind.AUTOFILTER and automatic_filter:
             continue
         for old, new in object_changes(old_object, new_object):
             changes.append(Change(name, kind, None, old, new))
@@ -471,7 +522,7 @@ def diff_workbooks(starter: WorkbookSnapshot, solution: WorkbookSnapshot) -> Wor
         layout = sheet_layout(before, after)
         changes += [change for _, change in _cell_diff(name, before, after, layout)]
         changes += _structure_diff(name, before, after, layout)
-        changes += _sheet_object_diff(name, before, after)
+        changes += _sheet_object_diff(name, before, after, layout)
     for name in starter.sheet_names:
         if find_sheet(solution.sheet_names, name) is None:
             changes.append(Change(name, ChangeKind.SHEET_REMOVED, None, "có sheet", "xóa sheet"))

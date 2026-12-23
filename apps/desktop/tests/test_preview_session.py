@@ -12,6 +12,7 @@ from excel_core.snapshot import (
     CellSnapshot,
     FrozenPanes,
     PropertyGroup,
+    TableInfo,
     parse_number_format,
     snapshot_to_dict,
 )
@@ -623,3 +624,32 @@ def test_naming_a_range_counts_as_work_and_is_kept_until_a_later_step_changes_it
 
     broken = preview.evaluate(book())
     assert broken.regressed and broken.rewound_to == 1
+
+
+def test_creating_a_table_counts_as_work():
+    """Chuyển thành Table, đổi tên bảng không sửa ô nào, vẫn là thao tác của bước."""
+    script = deepcopy(SCRIPT)
+    script["global_checks"] = []
+    base = {"type": "excel_table", "sheet": "Bài 01", "range": "B8:D19"}
+    checks = ([base], [{**base, "name": "Bang_phi"}], [{**base, "totals_row": True}])
+    for step, wanted in zip(script["steps"], checks, strict=True):
+        step["checks"] = wanted
+        step.pop("checkpoints", None)
+    preview = session(script)
+    starter = read("de.xlsx")
+
+    def book(*tables: TableInfo):
+        return replace(
+            starter, sheets={**starter.sheets, "Bài 01": replace(starter.sheets["Bài 01"], tables=tables)}
+        )
+
+    assert not preview.evaluate(book()).advanced
+    before = preview._baseline
+    made = TableInfo("Table1", "B8:D19")
+    assert preview._evidence(book(made)) != before
+    assert preview.evaluate(book(made)).advanced
+    assert preview.evaluate(book(made)).status == CheckStatus.FAILED
+    named_table = replace(made, name="Bang_phi")
+    assert preview.evaluate(book(named_table)).advanced
+    last = preview.evaluate(book(replace(named_table, range="B8:D20", totals_row=True)))
+    assert last.advanced and last.finished

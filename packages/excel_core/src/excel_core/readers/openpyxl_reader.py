@@ -27,6 +27,7 @@ from excel_core.readers.openpyxl_objects import (
     read_names,
     read_page_setup,
     read_print_areas,
+    read_tables,
 )
 from excel_core.snapshot import (
     CELL_GROUPS,
@@ -215,6 +216,7 @@ def _read_sheet(
         else None,
         charts=read_charts(ws_f) if PropertyGroup.CHARTS in sheet_groups else (),
         frozen=read_frozen(ws_f) if PropertyGroup.VIEW in sheet_groups else None,
+        tables=read_tables(ws_f) if PropertyGroup.TABLES in sheet_groups else (),
     )
 
 

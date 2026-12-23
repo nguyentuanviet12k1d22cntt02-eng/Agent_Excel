@@ -4661,7 +4661,7 @@
     {"id": "TabSmartArtToolsDesign", "kind": "tab", "context": "TabSetSmartArtTools"},
     {"id": "TabSmartArtToolsFormat", "kind": "tab", "context": "TabSetSmartArtTools"},
     {"id": "TabSparklineDesign", "kind": "tab", "context": "TabSetSparkline"},
-    {"id": "TabTableToolsDesignExcel", "kind": "tab", "context": "TabSetTableToolsExcel"},
+    {"id": "TabTableToolsDesignExcel", "kind": "tab", "context": "TabSetTableToolsExcel", "name_en": "Table Design", "uia_names": ["Table Design"]},
     {"id": "TabTimeSlicerDesign", "kind": "tab", "context": "TabSetTimeSlicerTools"},
     {"id": "TabView", "kind": "tab"},
     {"id": "TextboxFlyoutMenuAnchor", "kind": "menu", "tab": "TabDrawingToolsFormat", "group": "GroupShapes", "context": "TabSetDrawingTools"},

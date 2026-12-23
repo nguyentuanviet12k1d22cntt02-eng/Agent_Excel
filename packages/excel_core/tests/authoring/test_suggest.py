@@ -1031,3 +1031,78 @@ def test_subtotal_without_filter_still_compares_the_value(tmp_path: Path):
     (item,) = suggest_steps_from_files(starter, solution).steps
     types = {c["type"] for c in item.step["blocks"][-1]["criteria"]}
     assert "value_equals" in types and "formula_arguments" not in types
+
+
+def _table_book(path: Path, *, blank_row: bool = False, **table) -> Path:
+    from openpyxl.worksheet.table import Table, TableStyleInfo
+
+    book = Workbook()
+    sheet = book.active
+    sheet.title = "Ban"
+    sheet["A1"] = "Bảng kê bán hàng"
+    sheet.append([])
+    rows = [["Mã", "Tên", "Tiền"], *([f"H{n}", f"Hàng số {n}", n * 100] for n in range(1, 7))]
+    if blank_row:
+        rows.insert(4, [])
+    for index, row in enumerate(rows, start=3):
+        for col, value in enumerate(row, start=1):
+            sheet.cell(index, col, value)
+    if table:
+        style = TableStyleInfo(name=table.pop("style", "TableStyleMedium2"), showRowStripes=True)
+        added = Table(displayName=table.pop("name"), ref=table.pop("ref", "A3:C9"), **table)
+        added.tableStyleInfo = style
+        sheet.add_table(added)
+    book.save(path)
+    return path
+
+
+@pytest.mark.parametrize("blank_row", [False, True])
+def test_table_is_created_then_named_and_its_filter_is_not_a_task(tmp_path: Path, blank_row: bool):
+    starter = _table_book(tmp_path / "de.xlsx", blank_row=blank_row)
+    solution = _table_book(tmp_path / "dap-an.xlsx", name="Bang_ke")
+    result = suggest_steps_from_files(starter, solution)
+    assert [s.task for s in result.steps] == [*(["structure"] if blank_row else []), "table", "table"]
+    made, named = (s.step for s in result.steps[-2:])
+    base = {"type": "excel_table", "range": "A3:C9", "sheet": "Ban"}
+    assert made["blocks"][-1]["criteria"] == [base]
+    assert named["blocks"][-1]["criteria"] == [{**base, "name": "Bang_ke"}]
+    assert [b["control"] for b in made["blocks"] if b["kind"] in {"ribbon", "dialog"}] == [
+        "TableInsertExcel",
+        "has_headers",
+        "ok",
+    ]
+    doc = result.doc("Bảng", "Ban")
+    assert compile_authoring(doc, "bang").ok
+    assert set(_statuses(doc, solution, starter, solution)) == {"passed"}
+    default_name = _table_book(tmp_path / "chua-dat-ten.xlsx", name="Table1")
+    assert _statuses(doc, default_name, starter, solution)[-2:] == ["passed", "failed"]
+    short = _table_book(tmp_path / "thieu-dong.xlsx", name="Bang_ke", ref="A3:C8")
+    assert _statuses(doc, short, starter, solution)[-2:] == ["failed", "failed"]
+
+
+def test_default_table_name_is_not_asked_and_totals_style_are(tmp_path: Path):
+    starter = _table_book(tmp_path / "de.xlsx")
+    plain = suggest_steps_from_files(starter, _table_book(tmp_path / "a.xlsx", name="Table1"))
+    assert [s.step["title"] for s in plain.steps] == ["Chuyển dữ liệu thành Table"]
+    solution = _table_book(
+        tmp_path / "b.xlsx", name="Table1", ref="A3:C10", totalsRowCount=1, style="TableStyleLight9"
+    )
+    rich = suggest_steps_from_files(starter, solution).steps[-1].step
+    assert rich["blocks"][-1]["criteria"] == [
+        {
+            "type": "excel_table",
+            "range": "A3:C9",
+            "totals_row": True,
+            "style": "TableStyleLight9",
+            "sheet": "Ban",
+        }
+    ]
+    assert "Light 9" in rich["blocks"][0]["text"]
+
+
+def test_table_turned_back_into_a_range(tmp_path: Path):
+    starter = _table_book(tmp_path / "de.xlsx", name="Bang_ke")
+    solution = _table_book(tmp_path / "dap-an.xlsx")
+    result = suggest_steps_from_files(starter, solution)
+    checks = [c for s in result.steps for c in s.step["blocks"][-1]["criteria"]]
+    assert {"type": "excel_table", "range": "A3:C9", "exists": False, "sheet": "Ban"} in checks

@@ -3,6 +3,7 @@
 import logging
 import re
 import zipfile
+from collections.abc import Iterable
 from pathlib import Path
 
 from openpyxl.workbook.workbook import Workbook
@@ -12,7 +13,14 @@ from openpyxl.xml.functions import fromstring
 
 from excel_core.address import area_text, cell_address, parse_area, parse_range, split_sheet_reference
 from excel_core.names import is_user_name, normalize_refers_to
-from excel_core.snapshot import AutoFilterInfo, ChartInfo, ChartSeriesInfo, FrozenPanes, PageSetupInfo
+from excel_core.snapshot import (
+    AutoFilterInfo,
+    ChartInfo,
+    ChartSeriesInfo,
+    FrozenPanes,
+    PageSetupInfo,
+    TableInfo,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -87,6 +95,28 @@ def read_autofilter(ws_formulas: Worksheet, ws_values: Worksheet) -> AutoFilterI
         title = str(header).strip() if header not in (None, "") else cell_address(col, rng.min_row)
         columns[title] = _filter_criteria(column)
     return AutoFilterInfo(str(rng), columns)
+
+
+def read_tables(ws: Worksheet) -> tuple[TableInfo, ...]:
+    """Các Excel Table của trang, theo vị trí từ trên xuống."""
+    tables = [
+        TableInfo(
+            name=table.displayName or table.name,
+            range=str(parse_range(table.ref)),
+            totals_row=bool(table.totalsRowCount),
+            style=(table.tableStyleInfo.name or None) if table.tableStyleInfo else None,
+        )
+        for table in ws.tables.values()
+    ]
+    return sort_tables(tables)
+
+
+def sort_tables(tables: Iterable[TableInfo]) -> tuple[TableInfo, ...]:
+    def corner(table: TableInfo) -> tuple[int, int]:
+        area = parse_range(table.range)
+        return area.min_row, area.min_col
+
+    return tuple(sorted(tables, key=corner))
 
 
 def read_print_areas(path: Path | str) -> dict[int, str]:

@@ -667,6 +667,7 @@
         { "$ref": "#/$defs/check_sheet_exists" },
         { "$ref": "#/$defs/check_freeze_panes" },
         { "$ref": "#/$defs/check_defined_name" },
+        { "$ref": "#/$defs/check_excel_table" },
         { "$ref": "#/$defs/check_autofilter" },
         { "$ref": "#/$defs/check_visible_rows" },
         { "$ref": "#/$defs/check_sorted_by" },
@@ -971,6 +972,20 @@
         "name": { "description": "Tên vùng, ví dụ tbData.Gia.", "type": "string", "pattern": "^[^\\s!:;,()+*/=<>&\"'-]+$", "maxLength": 255 },
         "range": { "$ref": "#/$defs/range" },
         "exists": { "description": "false: tên phải không còn. Mặc định true.", "type": "boolean" }
+      },
+      "additionalProperties": false
+    },
+    "check_excel_table": {
+      "description": "Excel Table (Ctrl+T): vùng range (kể cả dòng tiêu đề, không tính dòng tổng) đã là Table, đúng tên, dòng tổng, kiểu bảng; exists = false là vùng đó không còn là Table. Không có range thì xét mọi Table của trang. Tên không phân biệt hoa thường. Mã lỗi: missing_table, wrong_table_range, wrong_table_name, wrong_totals_row, wrong_table_style, table_still_exists.",
+      "type": "object",
+      "required": ["type"],
+      "properties": {
+        "type": { "const": "excel_table" }, "id": true, "sheet": true, "description": true,
+        "range": { "$ref": "#/$defs/range" },
+        "name": { "description": "Tên bảng ở ô Table Name, ví dụ Bang_ban_hang.", "type": "string", "pattern": "^[^\\s!:;,()+*/=<>&\"'-]+$", "maxLength": 255 },
+        "totals_row": { "description": "Dòng tổng (Total Row) phải bật hoặc phải tắt.", "type": "boolean" },
+        "style": { "description": "Mã kiểu bảng, ví dụ TableStyleMedium2.", "type": "string", "minLength": 1, "maxLength": 255 },
+        "exists": { "description": "false: vùng phải không còn là Table. Mặc định true.", "type": "boolean" }
       },
       "additionalProperties": false
     },

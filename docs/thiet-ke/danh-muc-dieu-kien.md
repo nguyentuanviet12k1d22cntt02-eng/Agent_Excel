@@ -55,6 +55,7 @@ Tên loại (`check`, `signal`) viết tiếng Anh theo [bảng thuật ngữ](.
 | `layout_matches` | Bảng sau khi chèn/xóa dòng, cột khớp bố cục đáp án | `range`, `key_column` | `wrong_layout` | b05, b06 | Cả hai. Địa chỉ ô **dịch chuyển** sau khi chèn/xóa, nên không so theo địa chỉ cố định |
 | `sheet_exists` | Có sheet mới (theo tên hoặc theo nội dung) | `name_pattern` | `missing_sheet` | b14 | Cả hai |
 | `defined_name` | Tên vùng (Name Manager) đã đặt và trỏ đúng vùng, hoặc đã xóa. Không phân biệt hoa thường | `name`, `sheet` + `range` (vùng phải trỏ tới), `exists: false` (tên phải không còn) | `missing_name`, `wrong_name_scope` (tên chỉ dùng trong một trang), `wrong_name_range`, `name_still_exists` | Mở Rộng 19–22 | Cả hai. Công thức dùng tên vùng: `formula_arguments` với tham số `expression` là tên |
+| `excel_table` | Vùng dữ liệu đã là Excel Table (Ctrl+T), đúng tên, dòng tổng, kiểu bảng; hoặc đã chuyển về vùng thường. Tên không phân biệt hoa thường | `range` (kể cả dòng tiêu đề, không tính dòng tổng), `name`, `totals_row`, `style`, `exists: false` | `missing_table`, `wrong_table_range`, `wrong_table_name`, `wrong_totals_row`, `wrong_table_style`, `table_still_exists` | Nâng Cao 10 | Cả hai. Nút lọc Excel tự bật khi tạo Table không tính là yêu cầu lọc |
 
 ### 2.5. Dữ liệu: lọc, sắp xếp
 

@@ -2,7 +2,7 @@
 
 import re
 from collections.abc import Mapping
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from typing import Any
 
 from excel_core.address import parse_range
@@ -24,6 +24,9 @@ type Check = dict[str, Any]
 # Chữ đề đặt sẵn ở ô chờ trả lời: "?", "…", "Trả lời:"
 _ANSWER_SLOT = re.compile(r"\s*(\?+|…+|\.{3,}|(câu )?trả lời\s*:?\s*[?….]*)\s*", re.IGNORECASE)
 MIN_ANSWER_WORDS = 4
+# Tên và kiểu Excel tự đặt khi nhấn Ctrl+T: không phải yêu cầu của bài
+AUTO_TABLE_NAME = re.compile(r"(Table|Bảng)_?\s*\d+", re.IGNORECASE)
+DEFAULT_TABLE_STYLE = "TableStyleMedium2"
 # Hàm chỉ tính các dòng đang hiện: kết quả đổi theo bộ lọc
 VISIBLE_ONLY_FUNCTIONS = frozenset({"SUBTOTAL", "AGGREGATE"})
 
@@ -56,6 +59,26 @@ def _depends_on_filter(
         except FormulaError:
             continue
     return False
+
+
+def _table_checks(change: Change, sheet: SheetSnapshot) -> list[Check]:
+    """Hai điều kiện: đã là Table đúng vùng; tên, dòng tổng, kiểu bảng nếu khác mặc định của Excel."""
+    base = {"type": "excel_table", "range": change.range}
+    if not change.after:
+        return [{**base, "exists": False}]
+    table = next(t for t in sheet.tables if t.range == change.range)
+    area = parse_range(table.range)
+    if table.totals_row:
+        base["range"] = str(replace(area, max_row=area.max_row - 1))
+    fields: Check = {}
+    if not AUTO_TABLE_NAME.fullmatch(table.name):
+        fields["name"] = table.name
+    if table.totals_row or "có dòng tổng" in change.before:
+        fields["totals_row"] = table.totals_row
+    if table.style and table.style != DEFAULT_TABLE_STYLE:
+        fields["style"] = table.style
+    made = [] if change.before else [base]
+    return [*made, *([{**base, **fields}] if fields else [])]
 
 
 def _candidates(change: Change, starter: WorkbookSnapshot, solution: WorkbookSnapshot) -> list[Check]:
@@ -145,6 +168,8 @@ def _candidates(change: Change, starter: WorkbookSnapshot, solution: WorkbookSna
             return [{"type": "defined_name", "name": name, "exists": False}]
         target = name_target(refers_to)
         return [{"type": "defined_name", "name": name, **({"range": str(target[1])} if target else {})}]
+    if kind == ChangeKind.TABLE:
+        return _table_checks(change, sheet)
     if not address:
         return []
     if kind in {ChangeKind.ROW_HIDDEN, ChangeKind.COL_HIDDEN}:

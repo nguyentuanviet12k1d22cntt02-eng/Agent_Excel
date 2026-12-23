@@ -34,7 +34,7 @@ from excel_core.address import (
 )
 from excel_core.formula import FormulaError, normalize_formula, to_r1c1
 from excel_core.names import is_user_name, normalize_refers_to
-from excel_core.readers.openpyxl_objects import CM_PER_INCH, PAPER_SIZES
+from excel_core.readers.openpyxl_objects import CM_PER_INCH, PAPER_SIZES, sort_tables
 from excel_core.readers.openpyxl_reader import DEFAULT_FONT_COLOR, EXERCISE_ID_PROPERTY
 from excel_core.snapshot import (
     CELL_GROUPS,
@@ -57,6 +57,7 @@ from excel_core.snapshot import (
     ReadRequest,
     SheetRequest,
     SheetSnapshot,
+    TableInfo,
     ValueKind,
     WorkbookSnapshot,
     find_sheet,
@@ -386,10 +387,19 @@ def _criterion(text: Any) -> str:
 
 
 def _read_autofilter(ws: Com) -> AutoFilterInfo | None:
-    if not ws.AutoFilterMode or ws.AutoFilter is None:
-        return None
-    auto = ws.AutoFilter
+    # Lọc của Excel Table không bật AutoFilterMode của trang: lấy bảng đầu tiên đang có nút lọc, như file
+    table = None
+    if ws.AutoFilterMode and ws.AutoFilter is not None:
+        auto = ws.AutoFilter
+    else:
+        table = next((t for t in _list_objects(ws) if t.ShowAutoFilter and t.AutoFilter is not None), None)
+        if table is None:
+            return None
+        auto = table.AutoFilter
     box = parse_range(_address(auto.Range))
+    if table is not None and table.ShowTotals:
+        body = parse_range(_address(table.Range))
+        box = CellRange(body.min_col, body.min_row, body.max_col, body.max_row - 1)  # bỏ dòng tổng, như file
     columns: dict[str, tuple[str, ...]] = {}
     for index in range(1, auto.Filters.Count + 1):
         item = auto.Filters(index)
@@ -406,6 +416,28 @@ def _read_autofilter(ws: Com) -> AutoFilterInfo | None:
             criteria += [_criterion(v) for v in raw] if isinstance(raw, tuple) else [_criterion(raw)]
         columns[title] = tuple(criteria)
     return AutoFilterInfo(str(box), columns)
+
+
+def _list_objects(ws: Com) -> list[Com]:
+    return [ws.ListObjects(index) for index in range(1, ws.ListObjects.Count + 1)]
+
+
+def _table_style(table: Com) -> str | None:
+    style = table.TableStyle  # không kiểu: chuỗi rỗng hoặc "\0"
+    name = style if isinstance(style, str) else getattr(style, "Name", None)
+    return str(name or "").strip("\0 ") or None
+
+
+def _read_tables(ws: Com) -> tuple[TableInfo, ...]:
+    return sort_tables(
+        TableInfo(
+            name=str(table.Name),
+            range=str(parse_range(_address(table.Range))),
+            totals_row=bool(table.ShowTotals),
+            style=_table_style(table),
+        )
+        for table in _list_objects(ws)
+    )
 
 
 def _optional(read: Callable[[], Any]) -> Any:
@@ -545,6 +577,7 @@ def _read_sheet(ws: Com, ranges: list[RangeRequest], sheet_groups: frozenset[Pro
         page_setup=_read_page_setup(ws) if PropertyGroup.PAGE_SETUP in sheet_groups else None,
         charts=_read_charts(ws) if PropertyGroup.CHARTS in sheet_groups else (),
         frozen=_read_frozen(window) if window is not None else None,
+        tables=_read_tables(ws) if PropertyGroup.TABLES in sheet_groups else (),
         **structure,
     )
 

@@ -469,9 +469,21 @@ class ExcelLink:
                 search["ClassName"] = locator.class_name
             control = window.Control(searchDepth=UIA_SEARCH_DEPTH, **search)
             if not control.Exists(0, 0):
+                control = self._contextual_tab(locator)
+            if control is None:
                 return None
             self._ribbon[automation_id] = control
         return control
+
+    def _contextual_tab(self, locator: RibbonLocator | None) -> auto.Control | None:
+        """Thẻ chỉ hiện theo ngữ cảnh (Table Design) không có AutomationId: tìm theo tên thẻ."""
+        if locator is None or locator.kind != "tab":
+            return None
+        for name in locator.names:
+            found = self._uia_window().TabItemControl(searchDepth=UIA_SEARCH_DEPTH, Name=name)
+            if found.Exists(0, 0):
+                return found
+        return None
 
     def _expanded(self, control: auto.Control) -> bool:
         pattern = control.GetPattern(auto.PatternId.ExpandCollapsePattern)

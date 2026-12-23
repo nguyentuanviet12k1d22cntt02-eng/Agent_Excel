@@ -156,6 +156,10 @@ FIXED_HINTS: dict[str, Json] = {
         "Tên vùng gồm chữ, số, dấu chấm, dấu gạch dưới, không có khoảng trắng. Gõ đúng tên đề bài yêu cầu.",
         "Đặt tên mới bằng Hộp Tên bên trái thanh công thức; sửa hoặc xóa tên bằng Formulas, Name Manager.",
     ),
+    "table": hints(
+        "Table giúp Excel hiểu cả vùng là một bảng: tự mở rộng khi thêm dòng, có nút lọc và tên riêng.",
+        "Bấm một ô trong bảng rồi nhấn Ctrl+T để tạo Table; tên, dòng tổng, kiểu bảng ở thẻ Table Design.",
+    ),
     "freeze": hints(
         "Khi cuộn trang, phần nào của bảng cần luôn nhìn thấy?",
         "Excel khóa các dòng phía trên và các cột bên trái ô đang chọn: thẻ View, nút Freeze Panes.",
