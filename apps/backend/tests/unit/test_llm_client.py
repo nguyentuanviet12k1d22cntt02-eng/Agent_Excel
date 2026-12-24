@@ -6,7 +6,13 @@ from typing import Any
 import httpx
 import pytest
 
-from tutor_backend.ai.llm_client import LLMError, LLMOutputError, OpenAICompatibleClient
+from tutor_backend.ai.llm_client import (
+    LLMError,
+    LLMOutputError,
+    OpenAICompatibleClient,
+    mask_contacts,
+    unmask_contacts,
+)
 
 SCHEMA = {"type": "object", "properties": {"steps": {"type": "array"}}}
 
@@ -113,3 +119,39 @@ def test_reasoning_effort_is_sent_only_when_set():
         ).complete_json("hệ thống", "người dùng", SCHEMA, "step_writing")
     assert "reasoning_effort" not in bodies[0]
     assert bodies[1]["reasoning_effort"] == "high"
+
+
+@pytest.mark.parametrize(
+    ("text", "masked"),
+    [
+        ("gọi 0823000111.", "gọi SO_LIEN_HE_1."),
+        ("0901 000 222 hoặc 0901.000.222", "SO_LIEN_HE_1 hoặc SO_LIEN_HE_2"),
+        ("0823000111, 0823000112, 0823000111", "SO_LIEN_HE_1, SO_LIEN_HE_2, SO_LIEN_HE_1"),
+        ('"CCCD": "001200000345"', '"CCCD": "SO_LIEN_HE_1"'),
+        ("gửi hoc.vien@vi-du.com.vn nhé", "gửi EMAIL_1 nhé"),
+    ],
+)
+def test_contacts_are_masked_and_restored(text: str, masked: str):
+    result, originals = mask_contacts(text)
+    assert result == masked
+    assert unmask_contacts({"steps": [{"task": result}, 3]}, originals) == {"steps": [{"task": text}, 3]}
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["=ROUND(A1*0.0823000111,2)", "12000000000 đồng", "0,0823000111", "$B$4:$D$10", "25/12/2026", "#,##0.00"],
+)
+def test_amounts_formulas_and_formats_are_not_masked(text: str):
+    assert mask_contacts(text) == (text, {})
+
+
+def test_service_sees_codes_and_the_answer_gets_the_numbers_back():
+    sent: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        sent.append(json.loads(request.content)["messages"][1]["content"])
+        return reply('{"steps": [{"task": "Nhập SO_LIEN_HE_1 vào cột SĐT, bỏ qua SO_LIEN_HE_9"}]}')
+
+    response = client(handler).complete_json("hệ thống", "Số ĐT: 0823000111", SCHEMA, "step_writing")
+    assert sent == ["Số ĐT: SO_LIEN_HE_1"]
+    assert response.data == {"steps": [{"task": "Nhập 0823000111 vào cột SĐT, bỏ qua SO_LIEN_HE_9"}]}

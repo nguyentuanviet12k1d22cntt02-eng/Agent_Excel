@@ -146,6 +146,8 @@ Còn lại:
 
 Thêm ngày 24/12/2026 theo [kế hoạch soạn bằng AI](../quan-ly/ke-hoach-soan-bang-ai.md), giai đoạn 3 đến 5. Nguyên tắc A8 giữ nguyên: AI không viết điều kiện chấm.
 
+**Che thông tin liên hệ.** `llm_client.mask_contacts` thay số điện thoại, số CCCD, email bằng mã tạm trước khi gửi và trả lại chữ gốc khi nhận câu trả lời. Họ tên **không** được che: nhiều bài lọc, thay thế, tách chuỗi dựa vào chính họ tên đó.
+
 **Chạy nền.** `POST /exercises/{id}/ai-compose-jobs` tạo lượt soạn, Web hỏi lại tiến độ. Đóng trang không mất kết quả. Các khâu:
 
 1. **Đọc đề:** gom chữ trong ô, chữ trong hình vẽ và đề dạng chữ thành các câu có mã; gom thay đổi giữa đề và lời giải thành các việc có mã.

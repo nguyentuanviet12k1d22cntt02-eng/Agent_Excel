@@ -18,6 +18,40 @@ logger = logging.getLogger(__name__)
 
 _FENCE = re.compile(r"^```(?:json)?\s*|\s*```$")
 
+# Thông tin liên hệ, định danh che trước khi gửi ra ngoài: số điện thoại Việt Nam (có thể cách bằng dấu
+# cách, chấm, gạch), số CCCD 12 chữ số, email. Số tiền không bắt đầu bằng 0 nên không bị che nhầm.
+_CONTACT = re.compile(
+    r"(?P<so>(?<![\w.,])(?:0[235789]\d{2}(?:[ .-]?\d{3}){2}|0\d{11})(?![\w]|[.,]\d))"
+    r"|(?P<email>[\w.+-]+@[\w-]+(?:\.[\w-]+)+)"
+)
+_PLACEHOLDER = re.compile(r"\b(?:SO_LIEN_HE|EMAIL)_\d+\b")
+
+
+def mask_contacts(text: str) -> tuple[str, dict[str, str]]:
+    """Thay số điện thoại, số CCCD và email bằng mã tạm (SO_LIEN_HE_1, EMAIL_2); trả kèm bảng mã → chữ gốc.
+
+    Dùng mã thay vì xóa để AI vẫn nhắc được đúng số trong lời, rồi `unmask_contacts` trả lại chữ gốc.
+    """
+    codes: dict[str, str] = {}
+
+    def hide(match: re.Match[str]) -> str:
+        prefix = "SO_LIEN_HE" if match.lastgroup == "so" else "EMAIL"
+        return codes.setdefault(match.group(), f"{prefix}_{len(codes) + 1}")
+
+    masked = _CONTACT.sub(hide, text)
+    return masked, {code: original for original, code in codes.items()}
+
+
+def unmask_contacts(data: Any, originals: dict[str, str]) -> Any:
+    """Trả chữ gốc vào mọi chuỗi của câu trả lời; mã lạ để nguyên."""
+    if isinstance(data, str):
+        return _PLACEHOLDER.sub(lambda match: originals.get(match.group(), match.group()), data)
+    if isinstance(data, list):
+        return [unmask_contacts(item, originals) for item in data]
+    if isinstance(data, dict):
+        return {key: unmask_contacts(value, originals) for key, value in data.items()}
+    return data
+
 
 class LLMError(RuntimeError):
     """Không lấy được kết quả từ LLM (mạng, khóa, giới hạn lượt gọi, trả về không dùng được)."""
@@ -84,6 +118,7 @@ class OpenAICompatibleClient:
             "type": "json_schema",
             "json_schema": {"name": schema_name, "strict": True, "schema": schema},
         }
+        user, originals = mask_contacts(user)
         start = time.perf_counter()
         response = self._post(system, user, structured)
         if response.status_code == httpx.codes.BAD_REQUEST and "response_format" in response.text:
@@ -106,6 +141,8 @@ class OpenAICompatibleClient:
             raise LLMOutputError(
                 str(exc), prompt_tokens=tokens[0], completion_tokens=tokens[1], duration_ms=duration_ms
             ) from exc
+        if originals:
+            data = unmask_contacts(data, originals)
         return LLMResponse(data, *tokens, duration_ms)
 
     def _post(self, system: str, user: str, response_format: dict[str, Any]) -> httpx.Response:
