@@ -92,3 +92,24 @@ def test_key_echoed_by_the_service_is_masked():
     with pytest.raises(LLMError) as caught:
         client(lambda _: httpx.Response(400, text="bad key khoa-thu")).complete_json("s", "u", SCHEMA, "x")
     assert "khoa-thu" not in str(caught.value) and "***" in str(caught.value)
+
+
+def test_reasoning_effort_is_sent_only_when_set():
+    bodies: list[dict[str, Any]] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        bodies.append(json.loads(request.content))
+        return reply('{"steps": []}')
+
+    for effort in (None, "high"):
+        OpenAICompatibleClient(
+            base_url="http://may-chu-ai.test/v1",
+            api_key="khoa-thu",
+            model="mo-hinh-thu",
+            timeout=5,
+            max_tokens=100,
+            reasoning_effort=effort,
+            transport=httpx.MockTransport(handler),
+        ).complete_json("hệ thống", "người dùng", SCHEMA, "step_writing")
+    assert "reasoning_effort" not in bodies[0]
+    assert bodies[1]["reasoning_effort"] == "high"

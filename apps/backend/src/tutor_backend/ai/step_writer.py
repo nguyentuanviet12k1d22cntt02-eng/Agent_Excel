@@ -14,6 +14,7 @@ bước nhỏ gõ tham số ("Bấm vào ô B2 — mã hàng cần tra"). Yêu c
 
 import copy
 import json
+import logging
 import re
 from collections.abc import Iterable, Iterator, Sequence
 from dataclasses import dataclass, field
@@ -23,10 +24,14 @@ from excel_core.address import AddressError, parse_range
 from excel_core.authoring.compile import call_text
 from excel_core.formula_steps import formula_arguments, formula_functions, formula_parts, same_argument
 from excel_core.function_catalog import function_catalog
+from tutor_backend.ai.llm_client import LLMClient, LLMOutputError
 from tutor_backend.ai.prompts import load_prompt
 
 Json = dict[str, Any]
 
+logger = logging.getLogger(__name__)
+
+ATTEMPTS = 2  # AI trả lời hỏng (không phải JSON, bị cắt) thì gọi lại một lần
 MAX_TITLE = 120  # steps[].title của lược đồ v1
 MAX_TEXT = 600  # message và text của tài liệu soạn
 STEPS_PER_CALL = 15  # mỗi lần gọi AI viết tối đa 15 bước (bài dài chia nhiều lần, kèm dàn ý cả bài)
@@ -108,6 +113,62 @@ class WriteReport:
 
     written: int = 0
     notes: list[str] = field(default_factory=list)
+    kept: set[str] = field(default_factory=set)  # mã bước còn trường giữ lời gợi ý
+
+
+@dataclass
+class LessonWriting:
+    """Lời AI viết cho cả bài: các bước đã áp lời, báo cáo và số đo của các lần gọi."""
+
+    steps: list[DraftStep]
+    report: WriteReport
+    calls: int = 0
+    duration_ms: int = 0
+    prompt_tokens: int = 0
+    completion_tokens: int = 0
+
+
+def write_lesson(
+    client: LLMClient,
+    title: str,
+    prompt_text: str | None,
+    default_sheet: str,
+    items: Sequence[DraftStep],
+) -> LessonWriting:
+    """AI viết lời cho mọi bước của bài, bài dài chia nhiều lần gọi. Lỗi dịch vụ ném `LLMError`.
+
+    Dùng chung cho Web (`services/ai_writing_service.py`) và bộ đo (`ai/evaluation.py`)."""
+    result = LessonWriting([], WriteReport())
+    for part in chunks(items):
+        # Dàn ý dùng tên AI đã viết ở các lần gọi trước để phần sau không đặt trùng tên
+        outline = result.steps + list(items[len(result.steps) :])
+        prompt = user_prompt(title, prompt_text, default_sheet, outline, part)
+        steps, report = apply_writing(part, _ask(client, prompt, result))
+        result.steps += steps
+        result.report.written += report.written
+        result.report.notes += report.notes
+        result.report.kept |= report.kept
+    return result
+
+
+def _ask(client: LLMClient, prompt: str, stats: LessonWriting) -> object:
+    for attempt in range(1, ATTEMPTS + 1):
+        stats.calls += 1
+        try:
+            response = client.complete_json(SYSTEM_PROMPT, prompt, RESPONSE_SCHEMA, "step_writing")
+        except LLMOutputError as exc:
+            logger.warning("AI trả lời hỏng (lần %d): %s", attempt, exc)
+            stats.duration_ms += exc.duration_ms
+            stats.prompt_tokens += exc.prompt_tokens
+            stats.completion_tokens += exc.completion_tokens
+            if attempt == ATTEMPTS:
+                raise
+            continue
+        stats.duration_ms += response.duration_ms
+        stats.prompt_tokens += response.prompt_tokens
+        stats.completion_tokens += response.completion_tokens
+        return response.data
+    raise AssertionError("không tới được")  # pragma: no cover
 
 
 def chunks[T](items: Sequence[T], size: int = STEPS_PER_CALL) -> Iterator[Sequence[T]]:
@@ -252,6 +313,7 @@ def apply_writing(items: Sequence[DraftStep], answer: Any) -> tuple[list[DraftSt
         entry = written.pop(step_id, None)
         if entry is None:
             report.notes.append(f"{_name(item)}: AI không viết bước này, giữ lời gợi ý.")
+            report.kept.add(step_id)
             out.append(item)
             continue
         step = copy.deepcopy(item.step)
@@ -266,6 +328,7 @@ def apply_writing(items: Sequence[DraftStep], answer: Any) -> tuple[list[DraftSt
             text, problem = _checked(entry.get(key), limit, allowed)
             if problem:
                 report.notes.append(f"{_name(item)}: {_FIELD_NAMES[key]} {problem}, giữ lời gợi ý.")
+                report.kept.add(step_id)
                 continue
             _put(step, key, text)
             changed = True

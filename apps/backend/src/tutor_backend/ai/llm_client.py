@@ -67,12 +67,14 @@ class OpenAICompatibleClient:
         model: str,
         timeout: float,
         max_tokens: int,
+        reasoning_effort: str | None = None,
         transport: httpx.BaseTransport | None = None,
     ) -> None:
         self.model = model
         self._url = base_url.rstrip("/") + "/chat/completions"
         self._api_key = api_key
         self._max_tokens = max_tokens
+        self._reasoning_effort = reasoning_effort  # None: theo mặc định của dịch vụ
         self._client = httpx.Client(
             timeout=timeout, transport=transport, headers={"Authorization": f"Bearer {api_key}"}
         )
@@ -107,12 +109,14 @@ class OpenAICompatibleClient:
         return LLMResponse(data, *tokens, duration_ms)
 
     def _post(self, system: str, user: str, response_format: dict[str, Any]) -> httpx.Response:
-        body = {
+        body: dict[str, Any] = {
             "model": self.model,
             "max_tokens": self._max_tokens,
             "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
             "response_format": response_format,
         }
+        if self._reasoning_effort:
+            body["reasoning_effort"] = self._reasoning_effort
         try:
             return self._client.post(self._url, json=body)
         except httpx.TimeoutException as exc:

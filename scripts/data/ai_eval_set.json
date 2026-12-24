@@ -1,0 +1,177 @@
+{
+  "description": "Bộ bài đo AI soạn hướng dẫn (T5.8): bài nhóm tự soạn, số liệu giả. held_out: bài giữ kín, chỉ dùng để chấm, không xem khi chỉnh lời nhắc.",
+  "root": "../..",
+  "lessons": [
+    {
+      "id": "b22",
+      "title": "Hàm tính tổng SUM",
+      "sheet": "Bài 01",
+      "held_out": false,
+      "starter": "packages/excel_core/tests/fixtures/b22/de.xlsx",
+      "solution": "packages/excel_core/tests/fixtures/b22/dap-an.xlsx",
+      "script": "schemas/tutor-script/v1/examples/b22-ham-tinh-tong.json"
+    },
+    {
+      "id": "b14",
+      "title": "Tạo bảng điểm",
+      "sheet": "Bang_Diem",
+      "held_out": false,
+      "starter": "packages/excel_core/tests/fixtures/b14/de.xlsx",
+      "solution": "packages/excel_core/tests/fixtures/b14/dap-an.xlsx"
+    },
+    {
+      "id": "bang-luong",
+      "title": "Bảng lương",
+      "sheet": "Bang_luong",
+      "held_out": false,
+      "starter": "packages/excel_core/tests/fixtures/authoring/cong-thuc/de.xlsx",
+      "solution": "packages/excel_core/tests/fixtures/authoring/cong-thuc/dap-an.xlsx",
+      "script": "schemas/tutor-script/v1/examples/bang-luong-vlookup.json"
+    },
+    {
+      "id": "ham-long",
+      "title": "Hàm lồng nhau",
+      "sheet": "Ket_qua",
+      "held_out": false,
+      "starter": "packages/excel_core/tests/fixtures/ham-long/de.xlsx",
+      "solution": "packages/excel_core/tests/fixtures/ham-long/dap-an.xlsx"
+    },
+    {
+      "id": "nhap-lieu-dinh-dang",
+      "title": "Nhập liệu và định dạng",
+      "sheet": "Nhap_lieu",
+      "held_out": false,
+      "starter": "packages/excel_core/tests/fixtures/authoring/nhap-lieu-dinh-dang/de.xlsx",
+      "solution": "packages/excel_core/tests/fixtures/authoring/nhap-lieu-dinh-dang/dap-an.xlsx",
+      "checks": {
+        "file": "packages/excel_core/tests/fixtures/authoring_cases.json",
+        "group": "nhap-lieu-dinh-dang"
+      }
+    },
+    {
+      "id": "sap-xep-loc",
+      "title": "Sắp xếp và lọc",
+      "sheet": "Nhan_vien",
+      "held_out": false,
+      "starter": "packages/excel_core/tests/fixtures/authoring/sap-xep-loc/de.xlsx",
+      "solution": "packages/excel_core/tests/fixtures/authoring/sap-xep-loc/dap-an.xlsx",
+      "checks": {
+        "file": "packages/excel_core/tests/fixtures/authoring_cases.json",
+        "group": "sap-xep-loc"
+      }
+    },
+    {
+      "id": "trang-in",
+      "title": "Thiết lập trang in",
+      "sheet": "Bao_cao",
+      "held_out": false,
+      "starter": "packages/excel_core/tests/fixtures/authoring/trang-in/de.xlsx",
+      "solution": "packages/excel_core/tests/fixtures/authoring/trang-in/dap-an.xlsx",
+      "checks": {
+        "file": "packages/excel_core/tests/fixtures/authoring_cases.json",
+        "group": "trang-in"
+      }
+    },
+    {
+      "id": "quy-trinh-b01",
+      "title": "Chèn, xóa dòng cột",
+      "sheet": "Bài tập",
+      "held_out": false,
+      "starter": "packages/excel_core/tests/fixtures/quy-trinh/b01/de.xlsx",
+      "solution": "packages/excel_core/tests/fixtures/quy-trinh/b01/dap-an.xlsx"
+    },
+    {
+      "id": "quy-trinh-b05",
+      "title": "Chỉnh cấu trúc bảng",
+      "sheet": "Bài tập",
+      "held_out": false,
+      "starter": "packages/excel_core/tests/fixtures/quy-trinh/b05/de.xlsx",
+      "solution": "packages/excel_core/tests/fixtures/quy-trinh/b05/dap-an.xlsx"
+    },
+    {
+      "id": "b09",
+      "title": "Định dạng dữ liệu số",
+      "sheet": "2. Bang_Ke_Ban_Hang",
+      "held_out": true,
+      "starter": "packages/excel_core/tests/fixtures/b09/de.xlsx",
+      "solution": "packages/excel_core/tests/fixtures/b09/dap-an.xlsx",
+      "script": "schemas/tutor-script/v1/examples/b09-du-lieu-dang-so.json"
+    },
+    {
+      "id": "b16",
+      "title": "Sắp xếp dữ liệu",
+      "sheet": "Bai 01",
+      "held_out": true,
+      "starter": "packages/excel_core/tests/fixtures/b16/de.xlsx",
+      "solution": "packages/excel_core/tests/fixtures/b16/dap-an.xlsx"
+    },
+    {
+      "id": "dia-chi-nhieu-trang",
+      "title": "Địa chỉ ô và nhiều trang tính",
+      "sheet": "Ban_hang",
+      "held_out": true,
+      "starter": "packages/excel_core/tests/fixtures/authoring/dia-chi-nhieu-trang/de.xlsx",
+      "solution": "packages/excel_core/tests/fixtures/authoring/dia-chi-nhieu-trang/dap-an.xlsx",
+      "checks": {
+        "file": "packages/excel_core/tests/fixtures/authoring_cases.json",
+        "group": "dia-chi-nhieu-trang"
+      }
+    },
+    {
+      "id": "bieu-do",
+      "title": "Vẽ biểu đồ",
+      "sheet": "Doanh_thu",
+      "held_out": true,
+      "starter": "packages/excel_core/tests/fixtures/authoring/bieu-do/de.xlsx",
+      "solution": "packages/excel_core/tests/fixtures/authoring/bieu-do/dap-an.xlsx",
+      "checks": {
+        "file": "packages/excel_core/tests/fixtures/authoring_cases.json",
+        "group": "bieu-do"
+      }
+    },
+    {
+      "id": "cau-truc",
+      "title": "Ẩn, cố định và độ rộng cột",
+      "sheet": "Cau_truc",
+      "held_out": true,
+      "starter": "packages/excel_core/tests/fixtures/authoring/cau-truc/de.xlsx",
+      "solution": "packages/excel_core/tests/fixtures/authoring/cau-truc/dap-an.xlsx",
+      "checks": {
+        "file": "packages/excel_core/tests/fixtures/authoring_cases.json",
+        "group": "cau-truc"
+      }
+    },
+    {
+      "id": "quy-trinh-a37",
+      "title": "Di chuyển và nhập dữ liệu",
+      "sheet": "Bài tập",
+      "held_out": true,
+      "starter": "packages/excel_core/tests/fixtures/quy-trinh/a37/de.xlsx",
+      "solution": "packages/excel_core/tests/fixtures/quy-trinh/a37/dap-an.xlsx"
+    },
+    {
+      "id": "quy-trinh-b04",
+      "title": "Sắp lại dòng, cột",
+      "sheet": "Bài tập",
+      "held_out": true,
+      "starter": "packages/excel_core/tests/fixtures/quy-trinh/b04/de.xlsx",
+      "solution": "packages/excel_core/tests/fixtures/quy-trinh/b04/dap-an.xlsx"
+    },
+    {
+      "id": "quy-trinh-b06",
+      "title": "Bảng tính tiền",
+      "sheet": "Bài tập",
+      "held_out": true,
+      "starter": "packages/excel_core/tests/fixtures/quy-trinh/b06/de.xlsx",
+      "solution": "packages/excel_core/tests/fixtures/quy-trinh/b06/dap-an.xlsx"
+    },
+    {
+      "id": "quy-trinh-b09",
+      "title": "Sao chép giữa hai trang tính",
+      "sheet": "Bài tập",
+      "held_out": true,
+      "starter": "packages/excel_core/tests/fixtures/quy-trinh/b09/de.xlsx",
+      "solution": "packages/excel_core/tests/fixtures/quy-trinh/b09/dap-an.xlsx"
+    }
+  ]
+}

@@ -7,10 +7,10 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
+from tutor_backend.ai import step_writer
 from tutor_backend.ai.llm_client import LLMError, LLMOutputError, LLMResponse
 from tutor_backend.ai.step_writer import chunks
 from tutor_backend.api.deps import get_llm_client
-from tutor_backend.services import ai_writing_service
 
 FIXTURES = Path(__file__).resolve().parents[4] / "packages/excel_core/tests/fixtures/authoring/cong-thuc"
 XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
@@ -115,7 +115,7 @@ def test_written_steps_still_compile_and_pass_self_check(client: TestClient, exe
 
 def test_later_calls_see_titles_written_earlier(client: TestClient, exercise, monkeypatch):
     base, teacher = exercise
-    monkeypatch.setattr(ai_writing_service, "chunks", lambda items: chunks(items, 2))
+    monkeypatch.setattr(step_writer, "chunks", lambda items: chunks(items, 2))
     ai = FakeAI()
     use(client, ai)
     body = client.post(f"{base}/step-suggestions/ai", headers=teacher).json()

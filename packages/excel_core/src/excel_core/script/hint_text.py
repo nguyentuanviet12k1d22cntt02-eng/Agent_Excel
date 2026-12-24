@@ -44,7 +44,8 @@ def _texts(step: Mapping[str, Any]) -> Iterator[str]:
             yield hint["alternative"]
 
 
-def _addresses(text: str) -> list[str]:
+def mentioned_addresses(text: str) -> list[str]:
+    """Địa chỉ ô, vùng ghi trong chữ (bỏ khổ giấy A4 và phím F4)."""
     found = []
     for match in _ADDRESS.finditer(text):
         token = match.group(0)
@@ -109,7 +110,7 @@ def hint_text_issues(
         ]
         step_pool = pool + sizes
         for text in _texts(step):
-            for address in _addresses(text):
+            for address in mentioned_addresses(text):
                 yield {
                     "step_id": step["id"],
                     "text": address,

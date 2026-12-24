@@ -8,15 +8,7 @@ lời gợi ý.
 import logging
 
 from tutor_backend.ai.llm_client import LLMClient, LLMError, LLMOutputError, LLMQuotaError
-from tutor_backend.ai.step_writer import (
-    RESPONSE_SCHEMA,
-    SYSTEM_PROMPT,
-    DraftStep,
-    WriteReport,
-    apply_writing,
-    chunks,
-    user_prompt,
-)
+from tutor_backend.ai.step_writer import DraftStep, LessonWriting, write_lesson
 from tutor_backend.core.errors import TooManyRequestsError, UnavailableError, UpstreamError
 from tutor_backend.models import Exercise
 from tutor_backend.schemas.script_authoring import AiStepSuggestions, AiWriting, StepSuggestion
@@ -24,8 +16,6 @@ from tutor_backend.services import script_authoring_service
 from tutor_backend.services.storage import FileStore
 
 logger = logging.getLogger(__name__)
-
-ATTEMPTS = 2  # AI trả lời hỏng (không phải JSON, bị cắt) thì gọi lại một lần
 
 
 def ai_step_suggestions(store: FileStore, exercise: Exercise, client: LLMClient | None) -> AiStepSuggestions:
@@ -38,25 +28,14 @@ def ai_step_suggestions(store: FileStore, exercise: Exercise, client: LLMClient 
     items = [
         DraftStep(s.sheet, s.task, s.step, [change.model_dump() for change in s.changes]) for s in base.steps
     ]
-    report = WriteReport()
-    stats = {"calls": 0, "duration_ms": 0, "prompt_tokens": 0, "completion_tokens": 0}
-    written: list[DraftStep] = []
-    for part in chunks(items):
-        # Dàn ý dùng tên AI đã viết ở các lần gọi trước để phần sau không đặt trùng tên
-        outline = written + items[len(written) :]
-        prompt = user_prompt(exercise.title, exercise.prompt_text, exercise.sheet_name, outline, part)
-        answer = _ask(client, prompt, stats)
-        steps, part_report = apply_writing(part, answer)
-        written += steps
-        report.written += part_report.written
-        report.notes += part_report.notes
+    writing = _write(client, exercise, items)
     logger.info(
         "AI viết lời bài %s: %d/%d bước, %d lần gọi, %d ms",
         exercise.code,
-        report.written,
+        writing.report.written,
         len(items),
-        stats["calls"],
-        stats["duration_ms"],
+        writing.calls,
+        writing.duration_ms,
     )
     return AiStepSuggestions(
         total_changes=base.total_changes,
@@ -64,30 +43,28 @@ def ai_step_suggestions(store: FileStore, exercise: Exercise, client: LLMClient 
             StepSuggestion(
                 sheet=item.sheet, task=old.task, title=item.step["title"], changes=old.changes, step=item.step
             )
-            for item, old in zip(written, base.steps, strict=True)
+            for item, old in zip(writing.steps, base.steps, strict=True)
         ],
         skipped=base.skipped,
         global_checks=base.global_checks,
-        ai=AiWriting(model=client.model, written=report.written, notes=report.notes, **stats),
+        ai=AiWriting(
+            model=client.model,
+            written=writing.report.written,
+            notes=writing.report.notes,
+            calls=writing.calls,
+            duration_ms=writing.duration_ms,
+            prompt_tokens=writing.prompt_tokens,
+            completion_tokens=writing.completion_tokens,
+        ),
     )
 
 
-def _ask(client: LLMClient, prompt: str, stats: dict[str, int]) -> object:
-    for attempt in range(1, ATTEMPTS + 1):
-        stats["calls"] += 1
-        try:
-            response = client.complete_json(SYSTEM_PROMPT, prompt, RESPONSE_SCHEMA, "step_writing")
-        except LLMOutputError as exc:
-            logger.warning("AI trả lời hỏng (lần %d): %s", attempt, exc)
-            if attempt == ATTEMPTS:
-                raise UpstreamError(f"AI trả lời không dùng được: {exc}", code="ai_failed") from exc
-            continue
-        except LLMQuotaError as exc:
-            raise TooManyRequestsError(str(exc), code="ai_quota_exceeded") from exc
-        except LLMError as exc:
-            raise UpstreamError(str(exc), code="ai_failed") from exc
-        stats["duration_ms"] += response.duration_ms
-        stats["prompt_tokens"] += response.prompt_tokens
-        stats["completion_tokens"] += response.completion_tokens
-        return response.data
-    raise AssertionError("không tới được")  # pragma: no cover
+def _write(client: LLMClient, exercise: Exercise, items: list[DraftStep]) -> LessonWriting:
+    try:
+        return write_lesson(client, exercise.title, exercise.prompt_text, exercise.sheet_name, items)
+    except LLMOutputError as exc:
+        raise UpstreamError(f"AI trả lời không dùng được: {exc}", code="ai_failed") from exc
+    except LLMQuotaError as exc:
+        raise TooManyRequestsError(str(exc), code="ai_quota_exceeded") from exc
+    except LLMError as exc:
+        raise UpstreamError(str(exc), code="ai_failed") from exc
