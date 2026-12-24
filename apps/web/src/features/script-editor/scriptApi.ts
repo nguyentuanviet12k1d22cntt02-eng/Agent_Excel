@@ -9,7 +9,7 @@ import type { Script, ScriptVersion } from "@/api/types";
 import type { AuthoringDoc } from "./authoring";
 import type { GlobalCheck } from "./globalChecks";
 import type { DraftSelfCheck } from "./selfCheck";
-import type { AiStepSuggestion, AiUncoveredLine, StepSuggestion } from "./stepSuggestions";
+import type { AiOptionalStep, AiStepSuggestion, AiUncoveredLine, StepSuggestion } from "./stepSuggestions";
 import type { TransferPreview as AuthoringTransferPreview } from "./transfer";
 import type { DraftTryOut } from "./TryOutPanel";
 
@@ -95,6 +95,11 @@ export type AiWriting = components["schemas"]["AiStepSuggestions"]["ai"];
 
 export type AiComposeStatus = "queued" | "running" | "done" | "failed";
 export type AiComposePhase = "read" | "outline" | "write" | "check";
+export type AiComposeReviewStep = components["schemas"]["AiComposeReviewStep"];
+export type AiComposeReview = components["schemas"]["AiComposeReview"];
+export type AiRewriteOutlineItem = components["schemas"]["AiRewriteOutlineItem"];
+export type AiRewriteStepRequest = components["schemas"]["AiRewriteStepRequest"];
+export type AiRewriteStepOut = components["schemas"]["AiRewriteStepOut"];
 
 export interface AiStepSuggestionsResult {
   ordered?: boolean;
@@ -105,6 +110,7 @@ export interface AiStepSuggestionsResult {
   ai: AiWriting;
   lesson_doubts?: string[];
   uncovered?: AiUncoveredLine[];
+  optional?: AiOptionalStep[];
 }
 
 export interface AiComposeJob {
@@ -123,7 +129,11 @@ export interface AiComposeJob {
   finished_at: string | null;
   /** Đã thêm vào bản soạn hoặc đã đóng: mở lại trang không hiện nữa. */
   handled_at: string | null;
+  /** Ánh xạ bước đã thêm vào bản soạn và trạng thái đã xem của giảng viên. */
+  review?: AiComposeReview | null;
 }
+
+const asAiComposeJob = (data: unknown) => data as AiComposeJob;
 
 export const AI_COMPOSE_POLL_MS = 2000;
 
@@ -218,6 +228,66 @@ export function useAiComposeJob(jobId: string | null) {
     enabled: Boolean(jobId),
     staleTime: AI_COMPOSE_POLL_MS,
     refetchInterval: (query) => (isAiComposeActive(query.state.data) ? AI_COMPOSE_POLL_MS : false),
+  });
+}
+
+export interface UpdateAiReviewInput {
+  jobId: string;
+  review: AiComposeReview;
+  /** Mặc định true: cập nhật lạc quan khi đánh dấu đã xem, lỗi thì hoàn lại. */
+  optimistic?: boolean;
+}
+
+/** Lưu ánh xạ bước AI và trạng thái đã xem của giảng viên (GĐ5). */
+export function useUpdateAiReview(exerciseId: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ jobId, review }: UpdateAiReviewInput) => {
+      const data = await unwrap(
+        api.PUT("/ai-compose-jobs/{job_id}/review", {
+          params: { path: { job_id: jobId } },
+          body: review,
+        }),
+      );
+      return asAiComposeJob(data);
+    },
+    onMutate: async ({ jobId, review, optimistic = true }) => {
+      if (!optimistic) return undefined;
+      const latestKey = latestAiComposeKey(exerciseId);
+      const jobKey = aiComposeJobKey(jobId);
+      await Promise.all([
+        client.cancelQueries({ queryKey: latestKey }),
+        client.cancelQueries({ queryKey: jobKey }),
+      ]);
+      const prevLatest = client.getQueryData<AiComposeJob | null>(latestKey);
+      const prevJob = client.getQueryData<AiComposeJob | null>(jobKey);
+      const patch = (job: AiComposeJob | null | undefined) => (job?.id === jobId ? { ...job, review } : job);
+      client.setQueryData<AiComposeJob | null>(latestKey, patch);
+      client.setQueryData<AiComposeJob | null>(jobKey, patch);
+      return { jobId, prevLatest, prevJob };
+    },
+    onError: (_error, _vars, context) => {
+      if (!context) return;
+      client.setQueryData(latestAiComposeKey(exerciseId), context.prevLatest);
+      client.setQueryData(aiComposeJobKey(context.jobId), context.prevJob);
+    },
+    onSuccess: (job) => {
+      client.setQueryData(latestAiComposeKey(exerciseId), job);
+      client.setQueryData(aiComposeJobKey(job.id), job);
+    },
+  });
+}
+
+/** Nhờ AI viết lại lời một bước trong bản soạn kèm yêu cầu của giảng viên (GĐ5). */
+export function useRewriteStep(exerciseId: string) {
+  return useMutation({
+    mutationFn: async (body: AiRewriteStepRequest): Promise<AiRewriteStepOut> =>
+      await unwrap(
+        api.POST("/exercises/{exercise_id}/ai-rewrite-step", {
+          params: { path: { exercise_id: exerciseId } },
+          body,
+        }),
+      ),
   });
 }
 

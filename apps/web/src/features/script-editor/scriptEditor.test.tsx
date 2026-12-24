@@ -13,8 +13,14 @@ import { exercise, EXERCISE_ID, VERSION_ID } from "@/test/fixtures";
 import { renderApp, signIn } from "@/test/renderApp";
 
 import { type AuthoringDoc, type AuthoringIssue, flatSteps } from "./authoring";
-import type { AiComposeJob, AiStepSuggestionsResult } from "./scriptApi";
-import type { StepSuggestion } from "./stepSuggestions";
+import type {
+  AiComposeJob,
+  AiComposeReview,
+  AiRewriteStepOut,
+  AiRewriteStepRequest,
+  AiStepSuggestionsResult,
+} from "./scriptApi";
+import type { AiOptionalStep, AiStepSuggestion, StepSuggestion } from "./stepSuggestions";
 
 // Trang soạn đầy đủ (sơ đồ, khối, phần toàn bài): mỗi test 1–2,5 s khi chạy riêng, chạy song song cả bộ có lúc
 // vượt 5 s mặc định
@@ -2033,8 +2039,20 @@ function setupAi(draft: AuthoringDoc | null, available = true) {
     const found = jobs.get(params.job_id!);
     return found ? json(found) : problem(404, "ai_compose_job_not_found", "Không tìm thấy công việc");
   });
+  api.on("PUT", "/ai-compose-jobs/:job_id/review", (_req, params, body) => {
+    const id = params.job_id!;
+    const current = jobs.get(id) ?? (latest?.id === id ? latest : aiComposeJob({ id }));
+    const updated: AiComposeJob = { ...current, review: body as AiComposeReview };
+    jobs.set(id, updated);
+    if (latest?.id === id) latest = updated;
+    return json(updated);
+  });
   api.on("POST", "/ai-compose-jobs/:job_id/handled", (_req, params) => {
-    if (latest && latest.id === params.job_id) latest = { ...latest, handled_at: "2026-11-28T03:00:05Z" };
+    const id = params.job_id!;
+    const handledAt = "2026-11-28T03:00:05Z";
+    const current = jobs.get(id);
+    if (current) jobs.set(id, { ...current, handled_at: handledAt });
+    if (latest && latest.id === id) latest = { ...latest, handled_at: handledAt };
     return new Response(null, { status: 204 });
   });
   return {
@@ -2052,9 +2070,14 @@ test("soạn bằng AI: nút cạnh Soạn thủ công, bản trống thì AI so
   const user = userEvent.setup();
   await user.click(await screen.findByRole("link", { name: "Soạn bằng AI" }));
   const board = await canvas();
-  expect(await screen.findByText(/AI \(mo-hinh-thu\) đã soạn 2 bước trong 4 giây/)).toBeInTheDocument();
+  expect(await screen.findByText(/AI đã soạn 2 bước: 0 bước đã kiểm, 2 bước cần xem/)).toBeInTheDocument();
   expect(screen.getByText("1 chỗ giữ lời gợi ý gốc")).toBeInTheDocument();
   expect(board.getByRole("button", { name: /^1\. Nhập số lượng hàng bán/ })).toBeInTheDocument();
+  await waitFor(() =>
+    expect(api.callsTo("PUT", `/ai-compose-jobs/99999999-9999-4999-8999-000000000001/review`)).toHaveLength(
+      1,
+    ),
+  );
   await saveNow(server, user);
   const first = server.doc?.groups[0]?.steps[0];
   expect(first?.title).toBe("Nhập số lượng hàng bán");
@@ -2084,7 +2107,7 @@ test("soạn bằng AI khi bản đang soạn đã có bước: hỏi trước k
     await screen.findByText(new RegExp(`Bản đang soạn đã có ${String(before)} bước`)),
   ).toBeInTheDocument();
   await user.click(screen.getByRole("button", { name: "Thêm 2 bước AI soạn" }));
-  expect(await screen.findByText(/AI \(mo-hinh-thu\) đã soạn 2 bước/)).toBeInTheDocument();
+  expect(await screen.findByText(/AI đã soạn 2 bước: 0 bước đã kiểm, 2 bước cần xem/)).toBeInTheDocument();
   await saveNow(server, user);
   const titles = server.doc?.groups.flatMap((group) => group.steps.map((step) => step.title)) ?? [];
   expect(titles).toHaveLength(before + 2);
@@ -2148,7 +2171,7 @@ test("soạn bằng AI: vào trang thấy việc đang chạy thì theo dõi ti�
   expect(api.callsTo("POST", `/exercises/${EXERCISE_ID}/ai-compose-jobs`)).toHaveLength(0);
 
   expect(
-    await screen.findByText(/AI \(mo-hinh-thu\) đã soạn 2 bước/, {}, { timeout: 5000 }),
+    await screen.findByText(/AI đã soạn 2 bước: 0 bước đã kiểm, 2 bước cần xem/, {}, { timeout: 5000 }),
   ).toBeInTheDocument();
   const user = userEvent.setup();
   await saveNow(server, user);
@@ -2183,27 +2206,466 @@ test("soạn bằng AI: việc bị gián đoạn khi máy chủ khởi động 
   expect(await screen.findByText("Máy chủ khởi động lại giữa chừng: bấm Soạn lại.")).toBeInTheDocument();
   const user = userEvent.setup();
   await user.click(screen.getByRole("button", { name: "Soạn lại" }));
-  expect(await screen.findByText(/AI \(mo-hinh-thu\) đã soạn 2 bước/)).toBeInTheDocument();
+  expect(await screen.findByText(/AI đã soạn 2 bước: 0 bước đã kiểm, 2 bước cần xem/)).toBeInTheDocument();
 });
 
 test("soạn bằng AI với ordered=true: quay lại trang tính cũ vẫn giữ đúng thứ tự các nhóm", async () => {
-  const { api, server } = setupAi(null);
-  api.on("POST", "/exercises/:id/ai-compose-jobs", () =>
-    json(
-      aiComposeJob({
-        id: "99999999-9999-4999-8999-000000000077",
-        result: aiComposed([suggestedStep("s3_data", "Bài 01", "Tổng hợp lại")]),
-      }),
-      202,
-    ),
-  );
+  const { api, server, setLatest } = setupAi(null);
+  api.on("POST", "/exercises/:id/ai-compose-jobs", () => {
+    const created = aiComposeJob({
+      id: "99999999-9999-4999-8999-000000000077",
+      result: aiComposed([suggestedStep("s3_data", "Bài 01", "Tổng hợp lại")]),
+    });
+    setLatest(created);
+    return json(created, 202);
+  });
   renderApp(`/exercises/${EXERCISE_ID}`);
   const user = userEvent.setup();
   await user.click(await screen.findByRole("link", { name: "Soạn bằng AI" }));
   await canvas();
-  expect(await screen.findByText(/AI \(mo-hinh-thu\) đã soạn 3 bước/)).toBeInTheDocument();
+  expect(await screen.findByText(/AI đã soạn 3 bước: 0 bước đã kiểm, 3 bước cần xem/)).toBeInTheDocument();
   await saveNow(server, user);
   expect(server.doc?.groups.map((group) => group.sheet)).toEqual(["Bài 01", "Bài 02", "Bài 01"]);
+});
+
+// ------------------------------------------------ màn hình duyệt bài AI soạn (GĐ5)
+
+function reviewedAiFixture() {
+  const s1: AiStepSuggestion = {
+    sheet: "Bài 01",
+    task: "data",
+    title: "Nhập số lượng",
+    changes: [{ sheet: "Bài 01", kind: "value", range: "C4:C6", before: "", after: "10" }],
+    status: "checked",
+    sources: [{ id: "d1", sheet: "Bài 01", text: "Câu 1: Nhập số lượng vào bảng." }],
+    doubts: [],
+    step: {
+      id: "step_ai_1",
+      title: "Nhập số lượng",
+      blocks: [
+        { id: "b100001", kind: "task", text: "Nhập số lượng theo bảng dữ liệu." },
+        { id: "b100002", kind: "range", range: "C4:C6" },
+        {
+          id: "b100003",
+          kind: "verify",
+          criteria: [{ type: "value_equals", range: "C4:C6", expected: { from: "solution" } }],
+        },
+      ],
+      hints: { "1": { text: "Gõ đúng số lượng." }, "2": { text: "Điền từng dòng." } },
+    },
+  };
+  const s2: AiStepSuggestion = {
+    sheet: "Bài 01",
+    task: "formula",
+    title: "Tính cột Phụ cấp",
+    changes: [{ sheet: "Bài 01", kind: "formula", range: "E4:E6", before: "", after: "=IF(C4>=10,500,0)" }],
+    status: "review",
+    sources: [{ id: "d2", sheet: "Bài 01", text: "Câu 2: Tính cột Phụ cấp theo số lượng." }],
+    doubts: ["Chưa nêu rõ mốc hưởng phụ cấp."],
+    step: {
+      id: "step_ai_2",
+      title: "Tính cột Phụ cấp",
+      blocks: [
+        { id: "b200001", kind: "task", text: "Tính cột Phụ cấp." },
+        { id: "b200002", kind: "range", range: "E4:E6" },
+        { id: "b200003", kind: "verify", criteria: [{ type: "is_formula", range: "E4:E6" }] },
+      ],
+      hints: { "1": { text: "Dùng hàm điều kiện." }, "2": { text: "Sao chép xuống hết cột." } },
+    },
+  };
+  const s3: AiStepSuggestion = {
+    sheet: "Bài 02",
+    task: "format",
+    title: "Kẻ viền bảng",
+    changes: [{ sheet: "Bài 02", kind: "border", range: "A1:D6", before: "", after: "viền mỏng" }],
+    status: "review",
+    sources: [],
+    doubts: ["Không thấy câu đề nào yêu cầu bước này."],
+    step: {
+      id: "step_ai_3",
+      title: "Kẻ viền bảng",
+      blocks: [
+        { id: "b300001", kind: "task", text: "Kẻ viền mảnh cho toàn bộ bảng." },
+        { id: "b300002", kind: "verify", criteria: [{ type: "border", range: "A1:D6", sides: ["outline"] }] },
+      ],
+    },
+  };
+  const optionalItem: AiOptionalStep = {
+    sheet: "Bài 01",
+    task: "layout",
+    title: "Chỉnh độ rộng cột",
+    changes: [{ sheet: "Bài 01", kind: "col_width", range: "C:C", before: "8.4", after: "15" }],
+    status: "review",
+    sources: [],
+    doubts: [],
+    reason: "Đề bài không yêu cầu đổi độ rộng cột.",
+    step: {
+      id: "step_opt_1",
+      title: "Chỉnh độ rộng cột",
+      blocks: [
+        { id: "b400001", kind: "task", text: "Chỉnh lại độ rộng cột cho dễ đọc." },
+        { id: "b400002", kind: "verify", criteria: [{ type: "row_col_size", cols: "C:C", autofit: true }] },
+      ],
+    },
+  };
+  const doc: AuthoringDoc = {
+    format: "authoring/1",
+    exercise: { title: "Bài duyệt AI", sheet: "Bài 01" },
+    groups: [
+      { id: "g1", sheet: "Bài 01", steps: [structuredClone(s1.step), structuredClone(s2.step)] },
+      { id: "g2", sheet: "Bài 02", steps: [structuredClone(s3.step)] },
+    ],
+  };
+  const result: AiStepSuggestionsResult = {
+    ordered: true,
+    total_changes: 3,
+    steps: [s1, s2, s3],
+    skipped: [],
+    lesson_doubts: ["Kiểm tra lại thứ tự câu 2 và câu 3."],
+    uncovered: [
+      { id: "d9", sheet: "Bài 01", text: "Câu 4: In thử trang đầu.", reason: "Không lưu trên file." },
+    ],
+    optional: [optionalItem],
+    ai: {
+      model: "mo-hinh-thu",
+      written: 3,
+      notes: [],
+      calls: 2,
+      duration_ms: 2100,
+      prompt_tokens: 600,
+      completion_tokens: 200,
+    },
+  };
+  const job = aiComposeJob({
+    id: AI_JOB_ID,
+    result,
+    handled_at: "2026-11-28T03:00:05Z",
+    review: {
+      steps: {
+        step_ai_1: { suggestion: 0, seen: false },
+        step_ai_2: { suggestion: 1, seen: false },
+        step_ai_3: { suggestion: 2, seen: false },
+      },
+    },
+  });
+  return { doc, job };
+}
+
+test("duyệt bài AI: thêm bước gửi PUT review đúng mã rồi mới handled; PUT lỗi vẫn giữ bước và cho Thử lại", async () => {
+  const existing = draftDoc();
+  existing.groups[0]!.steps[0]!.id = "s1_data";
+  const { api } = setupAi(existing);
+  let failReview = true;
+  api.on("PUT", "/ai-compose-jobs/:job_id/review", (_req, params, body) => {
+    if (failReview) return problem(500, "internal_error", "Máy chủ tạm bận");
+    return json(aiComposeJob({ id: params.job_id!, review: body as AiComposeReview }));
+  });
+
+  renderApp(`/exercises/${EXERCISE_ID}`);
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole("link", { name: "Soạn bằng AI" }));
+  await canvas();
+  await user.click(await screen.findByRole("button", { name: "Thêm 2 bước AI soạn" }));
+
+  // PUT review lỗi: bước vẫn đã thêm, hiện thông báo nhẹ + Thử lại và CHƯA gọi handled
+  expect(await screen.findByText(/Chưa lưu được nhãn duyệt/)).toBeInTheDocument();
+  expect(api.callsTo("POST", "/ai-compose-jobs/99999999-9999-4999-8999-000000000001/handled")).toHaveLength(
+    0,
+  );
+  const firstPut = api.callsTo("PUT", "/ai-compose-jobs/99999999-9999-4999-8999-000000000001/review")[0];
+  expect(firstPut?.body).toEqual({
+    steps: {
+      s1_data_2: { suggestion: 0, seen: false },
+      s2_data: { suggestion: 1, seen: false },
+    },
+  });
+
+  // Bấm Thử lại: PUT thành công rồi mới gọi handled
+  failReview = false;
+  await user.click(screen.getByRole("button", { name: "Thử lại" }));
+  await waitFor(() =>
+    expect(api.callsTo("POST", "/ai-compose-jobs/99999999-9999-4999-8999-000000000001/handled")).toHaveLength(
+      1,
+    ),
+  );
+  expect(screen.queryByText(/Chưa lưu được nhãn duyệt/)).not.toBeInTheDocument();
+});
+
+test("duyệt bài AI: tải lại vẫn có nhãn, Bước tiếp theo, đánh dấu đã xem/bỏ đánh dấu và hoàn lại khi lỗi", async () => {
+  const { doc, job } = reviewedAiFixture();
+  const { api, setLatest } = setupAi(doc);
+  setLatest(job);
+
+  renderApp(COMPOSE);
+  const board = await canvas();
+  const user = userEvent.setup();
+
+  // Tải lại trang vẫn có thanh tiến độ duyệt và nhãn từng bước dù khung báo đã đóng
+  expect(await board.findByText("Còn 2 bước cần xem")).toBeInTheDocument();
+  expect(board.getByText("Đã kiểm")).toBeInTheDocument();
+  expect(board.getAllByText("Cần xem")).toHaveLength(2);
+
+  // Bước 1 là checked: mặc định thu còn một dòng
+  const reviewBox1 = within(screen.getByRole("region", { name: "AI soạn bước này" }));
+  expect(reviewBox1.getByText("Phần mềm đã kiểm: lời giải đạt, làm sai bị bắt.")).toBeInTheDocument();
+
+  // Nút Bước tiếp theo nhảy sang bước 2, rồi bước 3, rồi vòng lại bước 2
+  await user.click(board.getByRole("button", { name: "Bước tiếp theo" }));
+  expect(screen.getByRole("heading", { level: 1, name: /Bước 2: Tính cột Phụ cấp/ })).toBeInTheDocument();
+  const reviewBox2 = within(screen.getByRole("region", { name: "AI soạn bước này" }));
+  expect(reviewBox2.getByText("Câu 2: Tính cột Phụ cấp theo số lượng.")).toBeInTheDocument();
+  expect(reviewBox2.getByText("Chưa nêu rõ mốc hưởng phụ cấp.")).toBeInTheDocument();
+
+  await user.click(board.getByRole("button", { name: "Bước tiếp theo" }));
+  expect(screen.getByRole("heading", { level: 1, name: /Bước 3: Kẻ viền bảng/ })).toBeInTheDocument();
+  expect(
+    within(screen.getByRole("region", { name: "AI soạn bước này" })).getByText(
+      "Không tìm thấy câu đề nào cho bước này.",
+    ),
+  ).toBeInTheDocument();
+
+  await user.click(board.getByRole("button", { name: "Bước tiếp theo" }));
+  expect(screen.getByRole("heading", { level: 1, name: /Bước 2: Tính cột Phụ cấp/ })).toBeInTheDocument();
+
+  // Đánh dấu đã xem → gửi seen=true, giảm còn 1 bước cần xem; bấm Bỏ đánh dấu → quay lại 2 bước cần xem
+  await user.click(screen.getByRole("button", { name: "Đã xem, bước này ổn" }));
+  expect(await board.findByText("Còn 1 bước cần xem")).toBeInTheDocument();
+  expect(screen.getByText("Bạn đã xem bước này.")).toBeInTheDocument();
+  await waitFor(() => expect(api.callsTo("PUT", `/ai-compose-jobs/${AI_JOB_ID}/review`)).toHaveLength(1));
+  const putSeen = api.callsTo("PUT", `/ai-compose-jobs/${AI_JOB_ID}/review`)[0];
+  expect((putSeen?.body as AiComposeReview).steps.step_ai_2?.seen).toBe(true);
+
+  await user.click(screen.getByRole("button", { name: "Bỏ đánh dấu" }));
+  expect(await board.findByText("Còn 2 bước cần xem")).toBeInTheDocument();
+
+  // Lỗi khi đánh dấu đã xem: hoàn lại trạng thái Cần xem
+  api.on("PUT", "/ai-compose-jobs/:job_id/review", () =>
+    problem(500, "internal_error", "Không lưu được lúc này"),
+  );
+  await user.click(screen.getByRole("button", { name: "Đã xem, bước này ổn" }));
+  expect(await screen.findByText("Không lưu được lúc này")).toBeInTheDocument();
+  expect(board.getByText("Còn 2 bước cần xem")).toBeInTheDocument();
+});
+
+test("duyệt bài AI: nhờ AI viết lại gửi đúng thân, Giữ lời cũ không đổi gì, Dùng lời mới giữ khối sửa tay và Hoàn tác được", async () => {
+  const { doc, job } = reviewedAiFixture();
+  const { api, server, setLatest } = setupAi(doc);
+  setLatest(job);
+
+  const rewrittenOut: AiRewriteStepOut = {
+    step: {
+      id: "step_ai_2",
+      title: "Tính phụ cấp nhân viên",
+      blocks: [
+        { id: "b200001", kind: "task", text: "Viết công thức tính phụ cấp theo mức quy định." },
+        { id: "b200002", kind: "range", range: "E4:E6" },
+        { id: "b200003", kind: "verify", criteria: [{ type: "is_formula", range: "E4:E6" }] },
+      ],
+      hints: {
+        "1": { text: "Kiểm tra số lượng đạt từ 10 trở lên." },
+        "2": { text: "Sao chép xuống hết cột." },
+      },
+    },
+    issues: ["Nhắc thêm đơn vị tiền tệ nếu cần."],
+    notes: [],
+    model: "mo-hinh-thu",
+    duration_ms: 900,
+  };
+  api.on("POST", "/exercises/:id/ai-rewrite-step", () => json(rewrittenOut));
+
+  renderApp(COMPOSE);
+  const board = await canvas();
+  const user = userEvent.setup();
+  await user.click(await board.findByRole("button", { name: /^2\. Tính cột Phụ cấp/ }));
+
+  const reviewBox = within(screen.getByRole("region", { name: "AI soạn bước này" }));
+  await user.click(reviewBox.getByRole("button", { name: "Nhờ AI viết lại" }));
+  await user.click(reviewBox.getByRole("button", { name: "Ngắn hơn" }));
+  await user.click(reviewBox.getByRole("button", { name: "Gửi AI viết lại" }));
+
+  // Kiểm thân gửi lên máy chủ
+  await waitFor(() =>
+    expect(api.callsTo("POST", `/exercises/${EXERCISE_ID}/ai-rewrite-step`)).toHaveLength(1),
+  );
+  const sent = api.callsTo("POST", `/exercises/${EXERCISE_ID}/ai-rewrite-step`)[0]
+    ?.body as AiRewriteStepRequest;
+  expect(sent.request).toBe("Ngắn hơn");
+  expect(sent.sheet).toBe("Bài 01");
+  expect(sent.task).toBe("formula");
+  expect(sent.sources).toEqual(["Câu 2: Tính cột Phụ cấp theo số lượng."]);
+  expect(sent.outline?.map((item) => item.id)).toEqual(["step_ai_1", "step_ai_3"]);
+
+  // Bảng so sánh hiện đúng phần đổi và issues còn lại
+  expect(await reviewBox.findByText("Tính phụ cấp nhân viên")).toBeInTheDocument();
+  expect(reviewBox.getByText("Còn chỗ cần xem")).toBeInTheDocument();
+  expect(reviewBox.getByText("Nhắc thêm đơn vị tiền tệ nếu cần.")).toBeInTheDocument();
+
+  // Giữ lời cũ: không đổi tên bước
+  await user.click(reviewBox.getByRole("button", { name: "Giữ lời cũ" }));
+  expect(screen.getByRole("heading", { level: 1, name: /Bước 2: Tính cột Phụ cấp/ })).toBeInTheDocument();
+
+  // Gửi lại, sửa tay một khối khác rồi bấm Dùng lời mới: giữ sửa tay và Hoàn tác được
+  await user.click(reviewBox.getByRole("button", { name: "Nhờ AI viết lại" }));
+  await user.click(reviewBox.getByRole("button", { name: "Gửi AI viết lại" }));
+  expect(await reviewBox.findByText("Tính phụ cấp nhân viên")).toBeInTheDocument();
+
+  // Sửa tay khối Chọn vùng của bước 2 trong lúc bảng so sánh đang mở
+  const stepContent = within(screen.getByRole("region", { name: "Nội dung bước 2" }));
+  await user.click(stepContent.getAllByRole("button", { name: /Chọn vùng/ })[0]!);
+  const config = within(screen.getByRole("region", { name: "Cấu hình khối bước 2" }));
+  const rangeInput = config.getByLabelText("Địa chỉ vùng ô (A1)");
+  await user.clear(rangeInput);
+  await user.type(rangeInput, "E4:E12");
+
+  await user.click(reviewBox.getByRole("button", { name: "Dùng lời mới" }));
+  expect(
+    await screen.findByRole("heading", { level: 1, name: /Bước 2: Tính phụ cấp nhân viên/ }),
+  ).toBeInTheDocument();
+  await saveNow(server, user);
+  const updatedStep = server.doc?.groups[0]?.steps[1];
+  expect(updatedStep?.title).toBe("Tính phụ cấp nhân viên");
+  // Khối sửa tay E4:E12 vẫn được giữ nguyên
+  expect(updatedStep?.blocks[1]).toMatchObject({ id: "b200002", range: "E4:E12" });
+
+  // Hoàn tác khôi phục lại tên bước trước khi bấm Dùng lời mới
+  await user.click(screen.getByRole("button", { name: "Hoàn tác" }));
+  expect(
+    await screen.findByRole("heading", { level: 1, name: /Bước 2: Tính cột Phụ cấp/ }),
+  ).toBeInTheDocument();
+});
+
+test("duyệt bài AI: đổi bước khi đang chờ viết lại kết quả vẫn về đúng bước, và Hủy chờ bỏ qua kết quả muộn", async () => {
+  const { doc, job } = reviewedAiFixture();
+  const { api, setLatest } = setupAi(doc);
+  setLatest(job);
+
+  const resolvers: ((value: Response) => void)[] = [];
+  api.on("POST", "/exercises/:id/ai-rewrite-step", () => {
+    return new Promise<Response>((resolve) => {
+      resolvers.push(resolve);
+    });
+  });
+
+  renderApp(COMPOSE);
+  const board = await canvas();
+  const user = userEvent.setup();
+  await user.click(await board.findByRole("button", { name: /^2\. Tính cột Phụ cấp/ }));
+
+  const reviewBox = within(screen.getByRole("region", { name: "AI soạn bước này" }));
+  await user.click(reviewBox.getByRole("button", { name: "Nhờ AI viết lại" }));
+  await user.click(reviewBox.getByRole("button", { name: "Gửi AI viết lại" }));
+  expect(reviewBox.getByRole("button", { name: "Đang nhờ AI viết lại…" })).toBeDisabled();
+
+  // Đổi sang bước 3 trong khi bước 2 đang chờ
+  await user.click(board.getByRole("button", { name: /^1\. Kẻ viền bảng/ }));
+  expect(screen.getByRole("heading", { level: 1, name: /Bước 3: Kẻ viền bảng/ })).toBeInTheDocument();
+
+  // Kết quả bước 2 về trong lúc đang đứng ở bước 3: không hiện nhầm ở bước 3
+  await waitFor(() => expect(resolvers.length).toBeGreaterThanOrEqual(1));
+  resolvers[0]?.(
+    json({
+      step: {
+        id: "step_ai_2",
+        title: "Tên mới bước 2",
+        blocks: [{ id: "b200001", kind: "task", text: "Lời mới" }],
+      },
+      issues: [],
+      notes: [],
+      model: "mo-hinh-thu",
+      duration_ms: 500,
+    }),
+  );
+  expect(screen.queryByText("Tên mới bước 2")).not.toBeInTheDocument();
+
+  // Quay lại bước 2: kết quả đã sẵn sàng đúng bước
+  await user.click(board.getByRole("button", { name: /^2\. Tính cột Phụ cấp/ }));
+  expect(await screen.findByText("Tên mới bước 2")).toBeInTheDocument();
+
+  // Bấm Viết lại lần nữa rồi Hủy chờ: kết quả về muộn bị bỏ qua
+  await user.click(screen.getByRole("button", { name: "Viết lại lần nữa" }));
+  await user.click(screen.getByRole("button", { name: "Gửi AI viết lại" }));
+  await waitFor(() => expect(resolvers.length).toBeGreaterThanOrEqual(2));
+  await user.click(screen.getByRole("button", { name: "Hủy chờ" }));
+  resolvers[1]?.(
+    json({
+      step: {
+        id: "step_ai_2",
+        title: "Kết quả về muộn",
+        blocks: [{ id: "b200001", kind: "task", text: "Muộn" }],
+      },
+      issues: [],
+      notes: [],
+      model: "mo-hinh-thu",
+      duration_ms: 500,
+    }),
+  );
+  await waitFor(() => expect(screen.queryByText("Kết quả về muộn")).not.toBeInTheDocument());
+});
+
+test("báo cáo cả bài: mở lại từ menu, thêm việc đề không yêu cầu, kết quả cũ thiếu trường và AI tắt ẩn nút viết lại", async () => {
+  const { doc, job } = reviewedAiFixture();
+  const { server, setLatest } = setupAi(doc);
+  setLatest(job);
+
+  const firstView = renderApp(COMPOSE);
+  await canvas();
+  const user = userEvent.setup();
+
+  // Mở lại "Báo cáo AI soạn" từ menu ⋯
+  const more = await openMoreMenu(user);
+  await user.click(more.getByRole("menuitem", { name: "Báo cáo AI soạn" }));
+  expect(await screen.findByText("AI đã soạn 3 bước: 1 bước đã kiểm, 2 bước cần xem.")).toBeInTheDocument();
+  expect(screen.getByText("Cần xem ở cả bài (1)")).toBeInTheDocument();
+  expect(screen.getByText("Câu đề chưa thành bước (1)")).toBeInTheDocument();
+  expect(screen.getByText("Việc AI cho là đề không yêu cầu (1)")).toBeInTheDocument();
+
+  // Thêm việc AI cho là đề không yêu cầu: chèn cuối, chọn bước đó, nút đổi thành Đã thêm
+  await user.click(screen.getByText("Việc AI cho là đề không yêu cầu (1)"));
+  const addOptBtn = screen.getByRole("button", { name: "Thêm bước này" });
+  await user.click(addOptBtn);
+  expect(screen.getByRole("button", { name: "Đã thêm" })).toBeDisabled();
+  expect(screen.getByRole("heading", { level: 1, name: /Bước 4: Chỉnh độ rộng cột/ })).toBeInTheDocument();
+  await saveNow(server, user);
+  expect(flatSteps(server.doc!)).toHaveLength(4);
+  firstView.unmount();
+
+  // Kết quả cũ thiếu optional/lesson_doubts/status + AI tắt: vẫn hiện nhãn duyệt và ẩn nút viết lại
+  const legacyJob = aiComposeJob({
+    id: "99999999-9999-4999-8999-000000000055",
+    handled_at: "2026-11-28T03:00:05Z",
+    result: {
+      ordered: true,
+      total_changes: 1,
+      steps: [
+        {
+          sheet: "Bài 01",
+          task: "data",
+          title: "Bước cũ",
+          changes: [{ sheet: "Bài 01", kind: "value", range: "C4", before: "", after: "5" }],
+          step: structuredClone(doc.groups[0]!.steps[0]!),
+        },
+      ],
+      skipped: [],
+      ai: {
+        model: "mo-hinh-cu",
+        written: 1,
+        notes: [],
+        calls: 1,
+        duration_ms: 1000,
+        prompt_tokens: 100,
+        completion_tokens: 50,
+      },
+    },
+    review: { steps: { step_ai_1: { suggestion: 0, seen: false } } },
+  });
+  const second = setupAi(doc, false);
+  second.setLatest(legacyJob);
+  renderApp(COMPOSE);
+  const board2 = await canvas();
+  expect(await board2.findByText("Còn 1 bước cần xem")).toBeInTheDocument();
+  const box = within(screen.getByRole("region", { name: "AI soạn bước này" }));
+  expect(box.getByRole("button", { name: "Đã xem, bước này ổn" })).toBeInTheDocument();
+  expect(box.queryByRole("button", { name: "Nhờ AI viết lại" })).not.toBeInTheDocument();
 });
 
 test("đề và đáp án giống nhau thì không có gì để thêm", async () => {

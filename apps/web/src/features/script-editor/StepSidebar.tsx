@@ -4,6 +4,7 @@ import type { Script, Step } from "@/api/types";
 import { EmptyState } from "@/components/EmptyState";
 import { Menu, type MenuItem } from "@/components/Menu";
 
+import type { StepReviewInfo } from "./aiReview";
 import { groupLabel } from "./authoring";
 import type { SheetStepGroup } from "./authoring";
 import {
@@ -34,6 +35,7 @@ export interface StepSidebarProps {
   activeArea: SidebarArea;
   currentIndex: number;
   errorCounts?: ReadonlyMap<number, number>;
+  aiReviews?: ReadonlyMap<string, StepReviewInfo>;
   wholeErrorCount?: number;
   readOnly: boolean;
   canAdd: boolean;
@@ -45,6 +47,7 @@ export interface StepSidebarProps {
   /** Hiện mục "Bằng chứng duyệt" (trang chỉ xem khi bản không phải draft). */
   showEvidence?: boolean;
   onSelectStep: (index: number) => void;
+  onNextReview?: () => void;
   onSelectArea: (area: Exclude<SidebarArea, "step">) => void;
   onMoveStep?: (from: number, to: number) => void;
   onMoveGroup?: (from: number, to: number) => void;
@@ -65,6 +68,7 @@ export function StepSidebar({
   activeArea,
   currentIndex,
   errorCounts,
+  aiReviews,
   wholeErrorCount = 0,
   readOnly,
   canAdd,
@@ -73,6 +77,7 @@ export function StepSidebar({
   tryOutBadge,
   showEvidence = false,
   onSelectStep,
+  onNextReview,
   onSelectArea,
   onMoveStep,
   onMoveGroup,
@@ -89,6 +94,10 @@ export function StepSidebar({
 
   const canMoveGroups = onMoveGroup !== undefined && !readOnly && groups.length > 1;
   const groupOf = (index: number) => groups.findIndex(({ start, end }) => index >= start && index < end);
+  const hasAiReviews = (aiReviews?.size ?? 0) > 0;
+  const remainingReviews = hasAiReviews
+    ? script.steps.filter((step) => aiReviews?.get(step.id)?.state === "review").length
+    : 0;
 
   function endDrag() {
     setDrag(null);
@@ -167,6 +176,7 @@ export function StepSidebar({
     const selected = activeArea === "step" && currentIndex === index;
     const title = step.title || "Bước chưa có tên";
     const errors = errorCounts?.get(index) ?? 0;
+    const aiReview = aiReviews?.get(step.id);
     const before = slot?.groupIndex === groupIndex && slot.beforeIndex === index;
     const after = slot?.groupIndex === groupIndex && slot.beforeIndex === index + 1;
 
@@ -237,11 +247,37 @@ export function StepSidebar({
             {order}
           </span>
           <span className="studio-step__title">{title}</span>
-          {errors > 0 && (
+          {errors > 0 ? (
             <span className="studio-step__err" title={`${String(errors)} lỗi cần sửa`}>
               <AlertTriangleIcon size={12} /> {errors}
             </span>
-          )}
+          ) : aiReview ? (
+            aiReview.state === "review" ? (
+              <span className="studio-step__ai-dot" title="Cần xem">
+                <span className="sr-only">Cần xem</span>
+              </span>
+            ) : (
+              <span
+                className="studio-step__ai-ok"
+                title={aiReview.state === "checked" ? "Đã kiểm" : "Đã xem"}
+              >
+                <svg
+                  width="13"
+                  height="13"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2.6"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <polyline points="20 6 9 17 4 12" />
+                </svg>
+                <span className="sr-only">{aiReview.state === "checked" ? "Đã kiểm" : "Đã xem"}</span>
+              </span>
+            )
+          ) : null}
         </button>
 
         {stepMenuItems.length > 0 && (
@@ -267,6 +303,25 @@ export function StepSidebar({
         <span className="studio-sidebar__heading">CÁC BƯỚC</span>
         <span className="muted small">{script.steps.length}</span>
       </div>
+
+      {hasAiReviews && (
+        <div
+          className={remainingReviews > 0 ? "studio-review-bar" : "studio-review-bar studio-review-bar--done"}
+        >
+          <span className="studio-review-bar__text">
+            {remainingReviews > 0 ? `Còn ${String(remainingReviews)} bước cần xem` : "Đã xem hết"}
+          </span>
+          {remainingReviews > 0 && onNextReview && (
+            <button
+              type="button"
+              className="btn btn--ghost btn--small studio-review-bar__next"
+              onClick={onNextReview}
+            >
+              Bước tiếp theo
+            </button>
+          )}
+        </div>
+      )}
 
       <div className="studio-sidebar__steps">
         {groups.length === 0 ? (

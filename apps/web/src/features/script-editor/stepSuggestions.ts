@@ -24,6 +24,9 @@ export type AiStepSuggestion = StepSuggestion & {
   sources?: AiSourceLine[];
   doubts?: string[];
 };
+export type AiOptionalStep = AiStepSuggestion & {
+  reason: string;
+};
 
 /** Tên loại thay đổi giữa đề và đáp án (diff của excel_core). */
 export const CHANGE_LABELS: Record<string, string> = {

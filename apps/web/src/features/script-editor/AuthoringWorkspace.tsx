@@ -17,7 +17,17 @@ import { clearLegacyEditorStorage } from "@/lib/legacyEditorStorage";
 
 import { AddStepDialog } from "./AddStepDialog";
 import { PrintStepDialog } from "./PrintStepDialog";
-import { AiComposePanel } from "./AiComposePanel";
+import { type AiApplyOutcome, AiComposePanel } from "./AiComposePanel";
+import {
+  buildRewritePayload,
+  IDLE_REWRITE,
+  mergeRewrittenStep,
+  nextReviewStepIndex,
+  reviewOfSteps,
+  type StepRewriteState,
+  withReviewStepSeen,
+} from "./aiReview";
+import { AiStepReview } from "./AiStepReview";
 import {
   type AuthoringDoc,
   type AuthoringIssue,
@@ -79,14 +89,16 @@ import {
   tryOutDraft,
   useAiStatus,
   useLatestAiComposeJob,
+  useRewriteStep,
   useSheetPreview,
+  useUpdateAiReview,
 } from "./scriptApi";
 import { type DraftSelfCheck, resultsByBlock } from "./selfCheck";
 import { SelfCheckPanel } from "./SelfCheckPanel";
 import { SignalsEditor } from "./SignalsEditor";
 import { StepBlocksList } from "./StepBlocksList";
 import { type SidebarArea, StepSidebar } from "./StepSidebar";
-import { insertSuggestedSteps, type StepSuggestion } from "./stepSuggestions";
+import { type AiOptionalStep, insertSuggestedSteps, type StepSuggestion } from "./stepSuggestions";
 import { StudioLayout } from "./StudioLayout";
 import { SuggestStepsDialog } from "./SuggestStepsDialog";
 import { SaveTemplateDialog, UseTemplateDialog } from "./TemplateDialogs";
@@ -185,21 +197,45 @@ export function AuthoringWorkspace({
   // Kết quả AI vừa thêm trong lần mở trang này: vẫn giữ khung báo cho tới khi giảng viên đóng
   const [addedAiJobId, setAddedAiJobId] = useState<string | null>(null);
   const [dismissedJobId, setDismissedJobId] = useState<string | null>(null);
-  const latestAiJob = useLatestAiComposeJob(exercise.id, aiAvailable || aiCompose);
+  const [showAiReport, setShowAiReport] = useState(false);
+  const [addedOptionalByJob, setAddedOptionalByJob] = useState<Record<string, number[]>>({});
+  const [seenErrorByStep, setSeenErrorByStep] = useState<Record<string, unknown>>({});
+  const [rewritesByStep, setRewritesByStep] = useState<Record<string, StepRewriteState>>({});
+  const rewriteSeqRef = useRef<Record<string, number>>({});
+  const docRef = useRef(doc);
+  const latestAiJob = useLatestAiComposeJob(exercise.id);
   const latestJob = latestAiJob.data ?? null;
+  const updateAiReview = useUpdateAiReview(exercise.id);
+  const rewriteStep = useRewriteStep(exercise.id);
   const autoShowAiCompose =
     latestJob !== null &&
     dismissedJobId !== latestJob.id &&
     (isAiComposeActive(latestJob) || !latestJob.handled_at || latestJob.id === addedAiJobId);
-  const showAiCompose = aiCompose || autoShowAiCompose;
+  const showAiCompose = aiCompose || autoShowAiCompose || showAiReport;
   const [importError, setImportError] = useState<string | null>(null);
   const importRef = useRef<HTMLInputElement | null>(null);
   const leaving = useRef(false);
+
+  useEffect(() => {
+    docRef.current = doc;
+  }, [doc]);
+
+  const draftStepIds = useMemo(() => steps.map(({ step }) => step.id), [steps]);
+  const aiReviews = useMemo(() => reviewOfSteps(latestJob, draftStepIds), [latestJob, draftStepIds]);
+  const remainingReviewCount = useMemo(
+    () => draftStepIds.filter((id) => aiReviews.get(id)?.state === "review").length,
+    [draftStepIds, aiReviews],
+  );
+  const addedOptionalIndices = useMemo(
+    () => new Set(latestJob ? (addedOptionalByJob[latestJob.id] ?? []) : []),
+    [addedOptionalByJob, latestJob],
+  );
 
   const rawIndex = view.steps.findIndex(({ id }) => id === selectedId);
   const activeIndex = rawIndex >= 0 ? rawIndex : view.steps.length > 0 ? 0 : -1;
   const activeStep = activeIndex >= 0 ? (view.steps[activeIndex] ?? null) : null;
   const activeAuthoringStep = activeIndex >= 0 ? (steps[activeIndex]?.step ?? null) : null;
+  const activeAiReview = activeAuthoringStep ? aiReviews.get(activeAuthoringStep.id) : undefined;
   const activeGroup = groups.findIndex(({ start, end }) => activeIndex >= start && activeIndex < end);
   const currentGroup = groups[activeGroup];
 
@@ -440,9 +476,9 @@ export function AuthoringWorkspace({
     items: StepSuggestion[],
     globalChecks: GlobalCheck[],
     ordered = false,
-  ): string | null {
+  ): AiApplyOutcome {
     const check = insertSuggestedSteps(doc, items, { ordered });
-    if ("error" in check) return check.error;
+    if ("error" in check) return { error: check.error };
     let created: string[] = [];
     update((current) => {
       const result = insertSuggestedSteps(current, items, { ordered });
@@ -452,17 +488,147 @@ export function AuthoringWorkspace({
     });
     setSelectedId(created[0] ?? null);
     setActiveArea("step");
-    return null;
+    return { stepIds: created };
   }
 
   function applySuggestions(items: StepSuggestion[], globalChecks: GlobalCheck[]): string | null {
-    const problem = insertSuggestions(items, globalChecks);
-    if (problem) return problem;
+    const outcome = insertSuggestions(items, globalChecks);
+    if ("error" in outcome) return outcome.error;
     setSuggesting(false);
     setTemplateNotice(
       `Đã thêm ${String(items.length)} bước gợi ý từ đề và đáp án. Viết gợi ý cấp 1–2 và sửa lời yêu cầu cho hợp bài.`,
     );
     return null;
+  }
+
+  function addOptionalStep(item: AiOptionalStep, index: number, jobId: string): string | null {
+    const outcome = insertSuggestions([item], [], true);
+    if ("error" in outcome) return outcome.error;
+    setAddedOptionalByJob((prev) => {
+      const list = prev[jobId] ?? [];
+      return list.includes(index) ? prev : { ...prev, [jobId]: [...list, index] };
+    });
+    return null;
+  }
+
+  function jumpToReviewStep(fromIndex: number) {
+    const next = nextReviewStepIndex(draftStepIds, aiReviews, fromIndex);
+    if (next >= 0) {
+      selectStep(next);
+      return;
+    }
+    // Ngay sau khi thêm bước, nếu máy chủ chưa kịp trả về nhãn duyệt thì nhảy tới bước cần xem đầu tiên trong kết quả
+    const fallbackIndex = latestJob?.result?.steps.findIndex((item) => item.status !== "checked") ?? -1;
+    if (fallbackIndex >= 0 && fallbackIndex < view.steps.length) {
+      selectStep(fallbackIndex);
+    }
+  }
+
+  function toggleStepSeen(stepId: string, seen: boolean) {
+    if (!latestJob?.review) return;
+    const nextReview = withReviewStepSeen(latestJob.review, stepId, seen);
+    setSeenErrorByStep((prev) => ({ ...prev, [stepId]: null }));
+    updateAiReview.mutate(
+      { jobId: latestJob.id, review: nextReview, optimistic: true },
+      {
+        onError: (error) => {
+          setSeenErrorByStep((prev) => ({ ...prev, [stepId]: error }));
+        },
+      },
+    );
+  }
+
+  function patchStepRewrite(stepId: string, updater: (prev: StepRewriteState) => StepRewriteState) {
+    setRewritesByStep((prev) => ({
+      ...prev,
+      [stepId]: updater(prev[stepId] ?? IDLE_REWRITE),
+    }));
+  }
+
+  function submitStepRewrite(stepId: string) {
+    const entryIndex = steps.findIndex(({ step }) => step.id === stepId);
+    const entry = entryIndex >= 0 ? steps[entryIndex] : undefined;
+    const review = aiReviews.get(stepId);
+    if (!entry || !review) return;
+    const stepGroup = doc.groups[entry.group];
+    const sheet = stepGroup?.sheet ?? review.suggestion.sheet ?? doc.exercise.sheet ?? null;
+    const requestText = (rewritesByStep[stepId] ?? IDLE_REWRITE).requestText;
+    const seq = (rewriteSeqRef.current[stepId] ?? 0) + 1;
+    rewriteSeqRef.current[stepId] = seq;
+
+    patchStepRewrite(stepId, (prev) => ({
+      ...prev,
+      open: true,
+      pending: true,
+      result: null,
+      error: null,
+      notice: null,
+    }));
+
+    const payload = buildRewritePayload({
+      step: entry.step,
+      sheet,
+      suggestion: review.suggestion,
+      allSteps: steps.map(({ step }) => step),
+      request: requestText,
+    });
+
+    void rewriteStep
+      .mutateAsync(payload)
+      .then((out) => {
+        if (rewriteSeqRef.current[stepId] !== seq) return;
+        const stillExists = flatSteps(docRef.current).some(({ step }) => step.id === stepId);
+        if (!stillExists) {
+          patchStepRewrite(stepId, () => IDLE_REWRITE);
+          setTemplateNotice("Bước vừa nhờ AI viết lại không còn trong bản soạn.");
+          return;
+        }
+        patchStepRewrite(stepId, (prev) => ({
+          ...prev,
+          open: true,
+          pending: false,
+          result: out,
+          error: null,
+          notice: null,
+        }));
+      })
+      .catch((error: unknown) => {
+        if (rewriteSeqRef.current[stepId] !== seq) return;
+        patchStepRewrite(stepId, (prev) => ({
+          ...prev,
+          open: true,
+          pending: false,
+          error,
+        }));
+      });
+  }
+
+  function cancelStepRewrite(stepId: string) {
+    rewriteSeqRef.current[stepId] = (rewriteSeqRef.current[stepId] ?? 0) + 1;
+    patchStepRewrite(stepId, (prev) => ({
+      ...prev,
+      pending: false,
+    }));
+  }
+
+  function applyStepRewrite(stepId: string) {
+    const out = rewritesByStep[stepId]?.result;
+    if (!out) return;
+    const exists = flatSteps(doc).some(({ step }) => step.id === stepId);
+    if (!exists) {
+      patchStepRewrite(stepId, (prev) => ({
+        ...prev,
+        result: null,
+        notice: "Bước này không còn trong bản soạn.",
+      }));
+      return;
+    }
+    update((current) => {
+      const idx = flatSteps(current).findIndex(({ step }) => step.id === stepId);
+      if (idx < 0) return current;
+      return changeStep(current, idx, (step) => mergeRewrittenStep(step, out.step));
+    });
+    patchStepRewrite(stepId, () => IDLE_REWRITE);
   }
 
   async function finalize() {
@@ -614,6 +780,18 @@ export function AuthoringWorkspace({
       disabled: busy || status === "saved" || status === "saving" || status === "conflict",
       onSelect: () => void sync.flush(),
     },
+    ...(latestJob?.review && latestJob.result
+      ? [
+          {
+            id: "ai-report",
+            label: "Báo cáo AI soạn",
+            onSelect: () => {
+              setDismissedJobId(null);
+              setShowAiReport(true);
+            },
+          },
+        ]
+      : []),
     {
       id: "save-template",
       label: "Lưu thành mẫu",
@@ -1018,12 +1196,14 @@ export function AuthoringWorkspace({
             activeArea={activeArea}
             currentIndex={activeIndex}
             errorCounts={errorCounts}
+            aiReviews={aiReviews}
             wholeErrorCount={totalWholeErrors}
             readOnly={busy}
             canAdd={!busy && steps.length < MAX_STEPS}
             addMenuItems={addMenuItems}
             tryOutLabel="Chấm thử"
             onSelectStep={selectStep}
+            onNextReview={() => jumpToReviewStep(activeArea === "step" ? activeIndex : -1)}
             onSelectArea={(area) => {
               setActiveArea(area);
               setLeftDrawerOpen(false);
@@ -1055,10 +1235,15 @@ export function AuthoringWorkspace({
                   autoStart={aiCompose}
                   initialJob={latestJob}
                   latestPending={latestAiJob.isPending}
+                  remainingReviewCount={remainingReviewCount}
+                  addedOptionalIndices={addedOptionalIndices}
                   onHandled={setAddedAiJobId}
                   onApply={insertSuggestions}
+                  onAddOptional={addOptionalStep}
+                  onJumpFirstReview={() => jumpToReviewStep(-1)}
                   onClose={() => {
                     setAiCompose(false);
+                    setShowAiReport(false);
                     if (latestJob) setDismissedJobId(latestJob.id);
                   }}
                 />
@@ -1094,6 +1279,53 @@ export function AuthoringWorkspace({
                   </h1>
                   {currentGroup && <span className="muted small">Trang {groupLabel(currentGroup)}</span>}
                 </div>
+                {activeAuthoringStep && activeAiReview && (
+                  <AiStepReview
+                    key={activeAuthoringStep.id}
+                    step={activeAuthoringStep}
+                    review={activeAiReview}
+                    aiAvailable={aiAvailable}
+                    readOnly={busy}
+                    savingSeen={updateAiReview.isPending}
+                    seenError={seenErrorByStep[activeAuthoringStep.id] ?? null}
+                    rewrite={rewritesByStep[activeAuthoringStep.id] ?? IDLE_REWRITE}
+                    onToggleSeen={(seen) => toggleStepSeen(activeAuthoringStep.id, seen)}
+                    onOpenRewrite={() =>
+                      patchStepRewrite(activeAuthoringStep.id, (prev) => ({
+                        ...prev,
+                        open: true,
+                        notice: null,
+                      }))
+                    }
+                    onChangeRewriteText={(text) =>
+                      patchStepRewrite(activeAuthoringStep.id, (prev) => ({
+                        ...prev,
+                        requestText: text,
+                      }))
+                    }
+                    onSubmitRewrite={() => submitStepRewrite(activeAuthoringStep.id)}
+                    onCancelRewrite={() => cancelStepRewrite(activeAuthoringStep.id)}
+                    onApplyRewrite={() => applyStepRewrite(activeAuthoringStep.id)}
+                    onKeepOld={() =>
+                      patchStepRewrite(activeAuthoringStep.id, (prev) => ({
+                        ...prev,
+                        open: false,
+                        result: null,
+                        error: null,
+                        notice: null,
+                      }))
+                    }
+                    onRetryRewrite={() =>
+                      patchStepRewrite(activeAuthoringStep.id, (prev) => ({
+                        ...prev,
+                        open: true,
+                        result: null,
+                        error: null,
+                        notice: null,
+                      }))
+                    }
+                  />
+                )}
                 <Tabs
                   label="Các phần của bước"
                   items={stepTabs}

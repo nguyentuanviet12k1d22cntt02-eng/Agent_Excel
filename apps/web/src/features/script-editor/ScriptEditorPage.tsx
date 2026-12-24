@@ -22,6 +22,7 @@ import { VersionWorkspace } from "./VersionWorkspace";
 
 import "./editor.css";
 import "./stepDetail.css";
+import "./aiReview.css";
 
 /** Trang một phiên bản: chỉ xem; sửa thì mở thành bản đang soạn (soan-thu-cong.md, quyết định Q1). */
 export function ScriptEditorPage() {

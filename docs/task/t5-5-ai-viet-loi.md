@@ -1,6 +1,6 @@
 # T5.5 — AI viết lời cho quy trình gợi ý
 
-**Trạng thái:** 🔄 Phần AI viết lời xong (04/12/2026, `feature/T5.5-ai-viet-loi-quy-trinh`). Còn mở: đánh giá T5.8 trên quy trình mới, AI đọc đề để chia lại bước (T5.9).
+**Trạng thái:** 🔄 Phần AI viết lời xong (04/12/2026, `feature/T5.5-ai-viet-loi-quy-trinh`). Từ 24/12/2026 AI đọc đề, chia bước và tự kiểm (mục 5). Còn mở: đánh giá T5.8 trên quy trình mới.
 
 ## 1. Cách làm
 
@@ -141,3 +141,26 @@ Còn lại:
 - Gợi ý cấp 2 đôi khi gần lộ đáp án, ví dụ "B13 = B12 + 1". Giảng viên đọc lại trước khi lưu.
 - Thời gian dao động 18–46 s mỗi bài.
 - T5.8 đo trên nhiều bài.
+
+## 5. AI đọc đề, tự kiểm và màn hình duyệt
+
+Thêm ngày 24/12/2026 theo [kế hoạch soạn bằng AI](../quan-ly/ke-hoach-soan-bang-ai.md), giai đoạn 3 đến 5. Nguyên tắc A8 giữ nguyên: AI không viết điều kiện chấm.
+
+**Chạy nền.** `POST /exercises/{id}/ai-compose-jobs` tạo lượt soạn, Web hỏi lại tiến độ. Đóng trang không mất kết quả. Các khâu:
+
+1. **Đọc đề:** gom chữ trong ô, chữ trong hình vẽ và đề dạng chữ thành các câu có mã; gom thay đổi giữa đề và lời giải thành các việc có mã.
+2. **Chia bước:** AI xếp các việc vào bước theo câu đề, hoặc ghi "đề không yêu cầu" kèm lý do. Mã lạ, việc bị sót hay bị xếp hai lần thì code sửa lại hoặc trả lại.
+3. **Viết lời:** như mục 1.
+4. **Tự kiểm và sửa lời** (`ai/review.py`, `ai/word_check.py`, `excel_core.authoring.draft_probe`):
+   - lời giải phải đạt, đề phải chưa đạt, bài cố ý làm sai phải bị bắt;
+   - lời không được lộ công thức, bịa số, trùng tên bước, hay thiếu mốc của hàm điều kiện;
+   - lời có lỗi được gửi AI sửa tối đa hai vòng, chỉ nhận bản sửa ít lỗi hơn. Khối thao tác và điều kiện không đổi.
+
+**Kết quả từng bước:** `status` là `checked` khi qua hết các phép kiểm, `review` khi còn nghi ngờ (`doubts` ghi lý do). Cả bài có `lesson_doubts`, `uncovered` (câu đề chưa thành bước) và `optional` (việc AI cho là đề không yêu cầu, thêm lại được).
+
+**Màn hình duyệt trên Web** (`AiStepReview.tsx`, `aiReview.ts`, `AiComposePanel.tsx`):
+
+- nhãn "Đã kiểm", "Cần xem", "Đã xem" ở danh sách bước, nút Bước tiếp theo để đi lần lượt các bước cần xem;
+- khung trên mỗi bước hiện câu đề và lý do cần xem;
+- **Nhờ AI viết lại** một bước kèm yêu cầu của giảng viên (`POST /exercises/{id}/ai-rewrite-step`), so lời cũ với lời mới rồi mới nhận; khối và điều kiện giữ nguyên, hoàn tác được;
+- nhãn duyệt lưu trên máy chủ (`PUT /ai-compose-jobs/{id}/review`), nên đổi máy hay tải lại trang vẫn còn.

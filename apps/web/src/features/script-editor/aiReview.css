@@ -1,0 +1,427 @@
+/* Kiểu cho màn hình duyệt bài AI soạn (GĐ5): cột trái, khung duyệt bước, viết lại lời và báo cáo cả bài. */
+
+/* ===== Cột trái: thanh tiến độ duyệt và nhãn từng bước ===== */
+.studio-review-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin: 0 10px 8px;
+  padding: 6px 8px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-small);
+  background: var(--color-warning-soft);
+  color: var(--color-text);
+  font-size: 0.8rem;
+}
+
+.studio-review-bar--done {
+  background: var(--color-success-soft);
+  color: var(--color-success);
+}
+
+.studio-review-bar__text {
+  font-weight: 600;
+}
+
+.studio-review-bar__next {
+  padding: 2px 7px;
+  font-size: 0.76rem;
+}
+
+.studio-step__ai-dot {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--color-warning);
+  flex-shrink: 0;
+}
+
+.studio-step__ai-ok {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--color-success);
+  flex-shrink: 0;
+}
+
+/* ===== Khung "AI soạn bước này" giữa tiêu đề bước và thẻ ===== */
+.ai-review {
+  margin: 0 0 12px;
+  padding: 10px 14px;
+  border: 1px solid var(--color-border);
+  border-left: 3px solid var(--color-warning);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+}
+
+.ai-review--checked,
+.ai-review--seen {
+  border-left-color: var(--color-success);
+}
+
+.ai-review__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.ai-review__toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 2px 4px;
+  border: 0;
+  border-radius: var(--radius-small);
+  background: transparent;
+  color: var(--color-text);
+  font: inherit;
+  font-size: 0.88rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.ai-review__toggle:hover {
+  background: var(--color-surface-muted);
+}
+
+.ai-review__chevron {
+  display: inline-flex;
+  flex-shrink: 0;
+  color: var(--color-muted);
+  transition: transform 120ms ease;
+}
+
+.ai-review__toggle[aria-expanded="true"] .ai-review__chevron {
+  transform: rotate(180deg);
+}
+
+.ai-review__state-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 600;
+  flex-shrink: 0;
+}
+
+.ai-review__state-badge--review {
+  color: var(--color-warning);
+}
+
+.ai-review__state-badge--ok {
+  color: var(--color-success);
+}
+
+.ai-review__bar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.ai-review__body {
+  display: grid;
+  gap: 8px;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--color-surface-muted);
+  font-size: 0.88rem;
+}
+
+.ai-review__row {
+  display: grid;
+  grid-template-columns: 78px minmax(0, 1fr);
+  gap: 8px;
+  align-items: start;
+}
+
+.ai-review__label {
+  font-weight: 600;
+  color: var(--color-muted);
+  font-size: 0.82rem;
+  padding-top: 1px;
+}
+
+.ai-review__value {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.ai-review__sources {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 4px;
+}
+
+.ai-review__sources--clamped {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.ai-review__sources-toggle {
+  margin-top: 4px;
+  padding: 2px 6px;
+  font-size: 0.8rem;
+}
+
+.ai-review__doubts {
+  margin: 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 3px;
+}
+
+.ai-review__status-line {
+  margin: 0;
+  color: var(--color-text);
+}
+
+.ai-review__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 2px;
+}
+
+/* ===== Khung nhờ AI viết lại ngay trong bước ===== */
+.ai-rewrite {
+  display: grid;
+  gap: 8px;
+  margin-top: 4px;
+  padding-top: 10px;
+  border-top: 1px solid var(--color-border);
+}
+
+.ai-rewrite__label {
+  display: block;
+  font-weight: 600;
+  font-size: 0.84rem;
+  margin-bottom: 4px;
+}
+
+.ai-rewrite__input {
+  width: 100%;
+  max-width: 100%;
+  min-height: 62px;
+  padding: 8px 10px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-small);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  font-size: 0.88rem;
+  resize: vertical;
+}
+
+.ai-rewrite__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.ai-rewrite__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.ai-rewrite__chip {
+  padding: 3px 9px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 999px;
+  background: var(--color-surface-muted);
+  color: var(--color-text);
+  font: inherit;
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+
+.ai-rewrite__chip:hover:not(:disabled) {
+  border-color: var(--color-primary);
+  background: var(--color-primary-soft);
+  color: var(--color-primary);
+}
+
+.ai-rewrite__chip:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.ai-rewrite__table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.86rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-small);
+}
+
+.ai-rewrite__table th,
+.ai-rewrite__table td {
+  padding: 7px 9px;
+  border: 1px solid var(--color-border);
+  vertical-align: top;
+  text-align: left;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.ai-rewrite__table thead th {
+  background: var(--color-surface-muted);
+  font-weight: 600;
+  font-size: 0.8rem;
+  color: var(--color-muted);
+}
+
+.ai-rewrite__col-part {
+  width: 120px;
+  font-weight: 600;
+  background: var(--color-surface-muted);
+}
+
+.ai-rewrite__col-new {
+  background: var(--color-success-soft);
+}
+
+.ai-rewrite__issues {
+  padding: 8px 10px;
+  border: 1px solid var(--color-border);
+  border-left: 3px solid var(--color-warning);
+  border-radius: var(--radius-small);
+  background: var(--color-warning-soft);
+  color: var(--color-text);
+  font-size: 0.84rem;
+}
+
+.ai-rewrite__issues ul {
+  margin: 4px 0 0;
+  padding-left: 18px;
+}
+
+/* ===== Báo cáo cả bài trong AiComposePanel ===== */
+.ai-compose__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.ai-compose__summary {
+  margin: 0;
+  font-weight: 600;
+}
+
+.ai-compose__review-warn {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 6px 0 0;
+  color: var(--color-warning);
+}
+
+.ai-compose__section {
+  margin-top: 8px;
+}
+
+.ai-compose__section summary {
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 0.88rem;
+}
+
+.ai-compose__list {
+  margin: 6px 0 0;
+  padding-left: 20px;
+  display: grid;
+  gap: 4px;
+}
+
+.ai-compose__quote {
+  color: var(--color-text);
+}
+
+.ai-compose__optional-list {
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 6px;
+}
+
+.ai-compose__optional-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 8px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-small);
+  background: var(--color-surface);
+}
+
+.ai-compose__optional-copy {
+  flex: 1 1 180px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* ===== Màn hình hẹp (tới 375px): xếp dọc rõ ràng, không tràn ngang ===== */
+@media (max-width: 640px) {
+  .ai-review {
+    padding: 10px;
+  }
+
+  .ai-review__row {
+    grid-template-columns: 1fr;
+    gap: 2px;
+  }
+
+  .ai-rewrite__table,
+  .ai-rewrite__table tbody,
+  .ai-rewrite__table tr,
+  .ai-rewrite__table td {
+    display: block;
+    width: 100%;
+  }
+
+  .ai-rewrite__table thead {
+    display: none;
+  }
+
+  .ai-rewrite__table tr {
+    border-bottom: 1px solid var(--color-border-strong);
+  }
+
+  .ai-rewrite__table td {
+    border: 0;
+    border-top: 1px solid var(--color-border);
+  }
+
+  .ai-rewrite__col-part {
+    width: auto;
+    border-top: 0;
+  }
+
+  .ai-rewrite__table td[data-label]::before {
+    content: attr(data-label) ": ";
+    display: block;
+    font-weight: 600;
+    font-size: 0.78rem;
+    color: var(--color-muted);
+    margin-bottom: 2px;
+  }
+}
