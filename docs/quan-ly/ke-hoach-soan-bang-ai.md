@@ -1,6 +1,6 @@
 # Kế hoạch: AI soạn quy trình hướng dẫn
 
-**Trạng thái:** trưởng nhóm duyệt ngày 24/12/2026. Giai đoạn 1 đã xong phần code, chờ nhập khóa API trên trang thật.
+**Trạng thái:** trưởng nhóm duyệt ngày 24/12/2026. Giai đoạn 1 xong ngày 24/12/2026: AI đang bật trên trang thật và đã soạn thử một bài nhóm tự soạn ([kết quả](../task/t5-5-ai-viet-loi.md#4-chạy-thật)). Giai đoạn 2 chưa bắt đầu.
 **Task liên quan:** T5.5 (tác tử sinh kịch bản), T5.9 (theo quy trình trong đề), T5.8 (đánh giá).
 
 ## 1. Mục tiêu

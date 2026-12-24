@@ -134,7 +134,7 @@ Bài bảng lương nhóm tự soạn (`tests/fixtures/authoring/cong-thuc`), 3 
 | Token | 7.367 |
 | Kiểm tra trên đề và đáp án | 16/16 điều kiện đạt, phủ 100% |
 
-Một chỗ yếu: cả 3 lời yêu cầu ghi địa chỉ ô (E4, E5:E9), trái quy ước vì gia sư đã khoanh sẵn. Lời nhắc giờ dặn gọi theo tên cột.
+Một chỗ yếu: cả 3 lời yêu cầu ghi địa chỉ ô (E4, E5:E9), trái quy ước vì gia sư đã khoanh sẵn. Lời nhắc giờ dặn gọi theo tên cột. Soạn lại cùng bài (8 s, 6.020 token): cả 3 bước không còn địa chỉ ô, ví dụ "nhập công thức VLOOKUP vào ô đầu tiên của cột Phụ cấp".
 
 Còn lại:
 
