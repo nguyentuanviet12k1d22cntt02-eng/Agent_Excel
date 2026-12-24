@@ -252,3 +252,32 @@ def test_an_unexpected_error_is_reported_instead_of_closing_the_app(app: QApplic
     thread.failed.connect(got.append)
     thread.run()
     assert len(got) == 1 and "win32timezone" in got[0]
+
+
+def test_missing_ribbon_button_is_not_searched_on_every_frame(monkeypatch):
+    """Nút không có trên Ribbon: tìm một lượt rồi nghỉ, không dò lại mỗi khung hình (Excel khựng theo)."""
+    link, searched, now = ExcelLink(Path("ud-nhan-su.xlsx")), [], [100.0]
+    monkeypatch.setattr(link, "_ribbon_root", lambda: object())
+    monkeypatch.setattr(excel_link, "find_first", lambda _root, **by: searched.append(by["automation_id"]))
+    monkeypatch.setattr(excel_link.time, "monotonic", lambda: now[0])
+
+    assert link._ribbon_control("InsertCellstMenu") is None
+    first = list(searched)
+    assert first[0] == "InsertCellstMenu_Dropdown"  # mã thật trên màn hình được tìm trước
+    assert link._ribbon_control("InsertCellstMenu") is None and searched == first
+    now[0] += excel_link.MISSING_SECONDS + 0.1
+    link._ribbon_control("InsertCellstMenu")
+    assert searched == first * 2
+
+
+@pytest.mark.parametrize(
+    ("opened", "kind", "looked"), [(True, "missing", True), (False, "tab", False), (None, "tab", True)]
+)
+def test_open_tab_and_closed_tab_are_told_apart(opened, kind, looked, monkeypatch):
+    box = SimpleNamespace(left=1, top=2, right=30, bottom=20, width=lambda: 29, height=lambda: 18)
+    link, searched = ExcelLink(Path("ud-nhan-su.xlsx")), []
+    link._ribbon["TabHome"] = SimpleNamespace(BoundingRectangle=box)
+    monkeypatch.setattr(link, "_tab_open", lambda _tab: opened)
+    monkeypatch.setattr(link, "_ribbon_control", searched.append)
+    assert link.ribbon_rect("InsertCellstMenu", "TabHome") == ((1, 2, 30, 20), kind)
+    assert bool(searched) is looked  # thẻ chưa mở thì khỏi tìm nút

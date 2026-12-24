@@ -167,6 +167,30 @@ def test_watcher_marks_only_the_current_place_and_reports_moves(app: QApplicatio
     assert moves == [0, 2, 0]  # bỏ chọn vùng: quay về bước chọn
 
 
+def test_open_tab_without_the_button_is_not_asked_to_be_opened_again(app: QApplication):
+    """Thẻ Home đang mở mà không nhận ra nút: bảo tìm trong thẻ, không bảo "mở thẻ" (học viên bấm mãi mà lời
+    dẫn không đổi). Mục menu chưa có tên trong danh mục: menu mở rồi thì dẫn sang mục đó."""
+
+    class RibbonLink(FakeLink):
+        kinds = {"InsertCellstMenu": "missing", "SheetColumnsInsert": "missing"}
+
+        def ui_target(self, control: str, _tab: str | None):
+            return (10, 10, 60, 30), self.kinds[control]
+
+    watcher, link = ExcelWatcher(Path("ud-nhan-su.xlsx")), RibbonLink()
+    link.address = "$D:$F"
+    items = (
+        parse_guide({"guide": GUIDE})[0],
+        GuideItem("click", "Bấm mũi tên ở nút Insert.", control="InsertCellstMenu", tab="TabHome"),
+        GuideItem("click", "Chọn Insert Sheet Columns.", control="SheetColumnsInsert", tab="TabHome"),
+    )
+    (mark,) = watcher._guide_marks(link, Guide(items, SHEET), busy=False)  # type: ignore[arg-type]
+    assert mark.label == "2/3. Tìm trong thẻ đang mở này: Bấm mũi tên ở nút Insert."
+    link.kinds = {"InsertCellstMenu": "control", "SheetColumnsInsert": "open_menu"}
+    (mark,) = watcher._guide_marks(link, Guide(items, SHEET), busy=False)  # type: ignore[arg-type]
+    assert mark.label == "3/3. Chọn trong menu đang mở: Chọn Insert Sheet Columns."
+
+
 def test_verified_format_overlays_entry_cells_even_if_menu_is_closed(app: QApplication):
     class EntryLink(FakeLink):
         def cell_rect(self, address: str, sheet: str) -> tuple[int, int, int, int]:

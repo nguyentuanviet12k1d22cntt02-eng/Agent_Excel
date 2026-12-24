@@ -119,6 +119,7 @@ def build(source: Path) -> str:
         f'  "source": {json.dumps(meta)},\n'
         f'  "names_vi": {json.dumps(extra["names_vi"], ensure_ascii=False, sort_keys=True)},\n'
         f'  "verified": {json.dumps(extra["verified"], ensure_ascii=False)},\n'
+        f'  "screen_ids": {json.dumps(extra["screen_ids"], ensure_ascii=False, sort_keys=True)},\n'
         f'  "controls": [\n{encoded}\n  ]\n'
         "}\n"
     )

@@ -773,3 +773,18 @@ def test_table_design_tab_and_table_name_box_are_found(open_sample):
     found = link.ribbon_rect("TableName", "TabTableToolsDesignExcel")
     assert found is not None and found[1] == "control"
     table.Unlist()
+
+
+def test_insert_button_of_published_lessons_is_boxed_without_slowing_excel(open_sample):
+    """Bài Nhân sự bước 6: kịch bản đã phát hành ghi InsertCellstMenu. Phải khoanh đúng mũi tên, tìm nhanh."""
+    link = open_sample("a01")
+    _select_tab(link)
+    link._forget_ribbon()
+    started = time.perf_counter()
+    target = link.ui_target("InsertCellstMenu", "TabHome")
+    assert target is not None and target[1] == "control"
+    assert link.ui_target("InsertCellstMenu_Dropdown", "TabHome") == target
+    item = link.ui_target("SheetColumnsInsert", "TabHome")
+    assert item == (target[0], "parent")
+    assert link.ui_target("KhongCoNutNay", "TabHome")[1] == "missing"
+    assert time.perf_counter() - started < 3  # trước đây riêng lượt không thấy nút mất 4–10 giây

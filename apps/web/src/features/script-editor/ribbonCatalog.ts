@@ -564,6 +564,11 @@ function menuId(id: string | undefined): string | undefined {
   return id?.replace(/_Dropdown$/, "");
 }
 
+/** Cùng một nút trong bộ chọn: kịch bản ghi mũi tên thật trên Excel (`Xxx_Dropdown`), bộ chọn hiện menu `Xxx`. */
+export function sameRibbonCommand(a: string, b: string): boolean {
+  return menuId(a) === menuId(b);
+}
+
 function groupLabel(groupId: string): Label {
   const known = GROUP_LABELS[groupId];
   if (known) return known;
@@ -882,7 +887,7 @@ export function locateRibbonCommand(control: string, tab: string | undefined): R
   if (!control) return undefined;
   const view = viewTabFor(tab);
   const hits = searchRibbonCommands("", view ?? "ALL", "ALL", "both", Number.MAX_SAFE_INTEGER).filter(
-    (h) => h.node.id === control && (!tab || h.node.tab === tab || !h.node.tab),
+    (h) => sameRibbonCommand(h.node.id, control) && (!tab || h.node.tab === tab || !h.node.tab),
   );
   return hits.find((h) => h.ancestors.length === 0) ?? hits[0];
 }

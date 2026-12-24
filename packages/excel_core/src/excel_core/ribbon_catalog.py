@@ -88,9 +88,22 @@ def _load_locators() -> dict[str, RibbonLocator]:
     }
 
 
+def _load_parents() -> dict[tuple[str, str], str]:
+    """(mã, thẻ) → nút mở menu chứa lệnh, kể cả lệnh chưa ghi nhận tên trên màn hình."""
+    parents: dict[tuple[str, str], str] = {}
+    for row in _catalog()["controls"]:
+        if row["kind"] == "menu_item" and row.get("parent"):
+            parents.setdefault((row["id"], row.get("tab") or ""), row["parent"])
+    return parents
+
+
 LOCATORS = _load_locators()
 MENU_ITEMS = {key: item for key, item in LOCATORS.items() if item.kind == "menu_item"}
 COMMANDS = _load_commands()
+PARENTS = _load_parents()
+# Nút tách (Insert, Delete, Paste, AutoSum…): bảng mã của Microsoft gọi cả menu là `InsertCellstMenu`, còn
+# phần tử bấm được trên Ribbon là mũi tên `InsertCellstMenu_Dropdown`. Bảng này khảo sát trên Excel thật.
+SCREEN_IDS: dict[str, str] = _catalog()["screen_ids"]
 
 
 def ribbon_locator(control: str, tab: str | None) -> RibbonLocator | None:
@@ -99,3 +112,34 @@ def ribbon_locator(control: str, tab: str | None) -> RibbonLocator | None:
     if item and (not tab or not item.tab or tab == item.tab):
         return item
     return None
+
+
+def screen_control(control: str) -> str:
+    """Mã của phần tử thật trên Ribbon ứng với mã trong danh mục: mọi khâu (ghi, lưu quy trình, dẫn) dùng
+    chung hàm này, để nút soạn trên Web, nút ghi được khi bấm và nút Desktop tìm là một."""
+    return SCREEN_IDS.get(control, control)
+
+
+def screen_candidates(control: str) -> tuple[str, ...]:
+    """Các mã cần thử khi tìm nút trên màn hình, theo thứ tự: mã thật, mã gốc, mũi tên của nút."""
+    names = (screen_control(control), control, control + DROPDOWN)
+    return tuple(name for name in dict.fromkeys(names) if name == control or name in COMMANDS)
+
+
+def same_control(expected: str | None, clicked: str | None) -> bool:
+    """Lần bấm vào `clicked` có phải đúng nút `expected` của bước không (mũi tên của nút cũng tính)."""
+    if not expected or not clicked:
+        return False
+    return screen_control(clicked) in screen_candidates(expected)
+
+
+def menu_parent(control: str, tab: str | None) -> str | None:
+    """Nút mở menu chứa lệnh trên thẻ đó; None khi lệnh nằm thẳng trên Ribbon."""
+    if tab:
+        return PARENTS.get((control, tab))
+    return next((parent for (key, _), parent in PARENTS.items() if key == control), None)
+
+
+def menu_name(text: str) -> str:
+    """Tên mục menu để so: bỏ dấu ba chấm (Column Width...), khoảng trắng thừa, không phân biệt hoa thường."""
+    return " ".join(text.replace("…", "").strip().rstrip(".").split()).casefold()

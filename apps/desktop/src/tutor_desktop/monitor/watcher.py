@@ -452,7 +452,7 @@ class ExcelWatcher(QThread):
             if target is not None:
                 found[index] = target
             # Dòng khuất trong danh sách đang mở vẫn tính là đã tới bước đó (chỉ cần cuộn)
-            return target is not None and target[1] in {"control", "scroll"}
+            return target is not None and target[1] in {"control", "scroll", "open_menu"}
 
         names: list[str] | None = None
 
@@ -532,6 +532,11 @@ class ExcelWatcher(QThread):
         rect, kind = target
         if kind == "tab":
             return [MarkRect(rect, f"{index + 1}/{total}. Mở thẻ chứa nút trước: {item.text}", "tab")]
+        if kind == "missing":
+            # Thẻ mở rồi: không bảo mở thẻ nữa (học viên bấm mãi mà lời dẫn không đổi)
+            return [MarkRect(rect, f"{index + 1}/{total}. Tìm trong thẻ đang mở này: {item.text}", "tab")]
+        if kind == "open_menu":
+            return [MarkRect(rect, f"{index + 1}/{total}. Chọn trong menu đang mở: {item.text}", "location")]
         if kind == "scroll":
             return [MarkRect(rect, f"{index + 1}/{total}. Cuộn danh sách để thấy: {item.text}", "location")]
         if kind == "parent":
@@ -594,10 +599,9 @@ class ExcelWatcher(QThread):
         if target is None:
             return []
         rect, kind = target
-        if kind == "tab":
-            return [
-                MarkRect(rect, f"{number}. Mở thẻ chứa nút mở hộp thoại {info.label}: {item.text}", "tab")
-            ]
+        if kind in {"tab", "missing"}:
+            where = "Mở thẻ chứa" if kind == "tab" else "Tìm trong thẻ đang mở này"
+            return [MarkRect(rect, f"{number}. {where} nút mở hộp thoại {info.label}: {item.text}", "tab")]
         return [MarkRect(rect, f"{number}. Mở hộp thoại {info.label} trước: {item.text}", "location")]
 
     def _fill_marks(
@@ -756,10 +760,18 @@ class ExcelWatcher(QThread):
                         label = item.label
                         if kind == "tab":
                             label = f"Mở thẻ chứa nút {item.label}"
+                        elif kind == "missing":
+                            label = f"Tìm trong thẻ đang mở này: {item.label}"
+                        elif kind == "open_menu":
+                            label = f"Chọn trong menu đang mở: {item.label}"
                         elif kind == "parent":
                             label = f"Mở mục được khoanh để đến {item.label}"
                         role = (
-                            "tab" if kind == "tab" else "menu" if popup and kind == "control" else "location"
+                            "tab"
+                            if kind in {"tab", "missing"}
+                            else "menu"
+                            if popup and kind == "control"
+                            else "location"
                         )
                         marks.append(MarkRect(rect, label, role))
             return marks

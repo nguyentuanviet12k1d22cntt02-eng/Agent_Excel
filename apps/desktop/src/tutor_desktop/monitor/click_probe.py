@@ -11,7 +11,7 @@ from typing import Any, Protocol
 
 from excel_core.authoring.record import Action, ActionKind
 from excel_core.dialog_catalog import DialogInfo, dialog_catalog
-from excel_core.ribbon_catalog import COMMANDS, LOCATORS, MENU_ITEMS
+from excel_core.ribbon_catalog import COMMANDS, LOCATORS, MENU_ITEMS, menu_name, same_control
 from tutor_desktop.monitor.dialog_locator import find_control, name_matches
 
 # Loại lệnh không phải thao tác cần dẫn: mở thẻ Ribbon (lệnh trên thẻ đã nêu thẻ), khung nhóm
@@ -83,11 +83,13 @@ def _dialog(node: Element) -> DialogInfo | None:
 
 
 def _menu_item(name: str, last_ribbon: str | None) -> str | None:
-    text = " ".join(name.split())
-    matches = [key for key, item in MENU_ITEMS.items() if text in item.names]
+    # Excel ghi "Column Width...", "Replace...": so như lúc dẫn (bỏ dấu ba chấm), không thì mục đó ghi thành
+    # lần bấm không rõ nút
+    text = menu_name(name)
+    matches = [key for key, item in MENU_ITEMS.items() if text in {menu_name(known) for known in item.names}]
     if not matches:
         return None
-    return next((key for key in matches if MENU_ITEMS[key].parent == last_ribbon), matches[0])
+    return next((key for key in matches if same_control(MENU_ITEMS[key].parent, last_ribbon)), matches[0])
 
 
 def _dialog_action(info: DialogInfo, root: Element, inner: Sequence[Element], same: Callable) -> Action:

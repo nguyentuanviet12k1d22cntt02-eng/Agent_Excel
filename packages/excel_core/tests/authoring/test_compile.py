@@ -278,3 +278,14 @@ def test_print_step_without_cells_compiles_with_its_guide():
     assert [item["text"] for item in compiled["guide"]] == ["Nhập 2.", "Trong trang Print: bấm Print."]
     step["blocks"][3]["criteria"] = [{"type": "printed_to_pdf", "from_page": 3, "to_page": 1}]
     assert not compile_authoring(doc, "bai-in").ok
+
+
+def test_saved_script_names_the_button_that_is_on_the_ribbon():
+    """Chọn "Chèn" trong bộ chọn nút của Web (InsertCellstMenu): kịch bản lưu mã mũi tên thật trên Excel."""
+    doc = json.loads((V1 / "examples" / "hai-trang-tinh.json").read_text(encoding="utf-8"))
+    blocks = doc["groups"][0]["steps"][0]["blocks"]
+    blocks.append({"id": "bzzzzz1", "kind": "ribbon", "tab": "TabHome", "control": "InsertCellstMenu"})
+    result = compile_authoring(doc, "bai-thu")
+    assert result.script is not None, result.errors
+    text = json.dumps(result.script)
+    assert '"InsertCellstMenu_Dropdown"' in text and '"InsertCellstMenu"' not in text

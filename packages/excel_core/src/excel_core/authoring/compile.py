@@ -15,6 +15,7 @@ from excel_core.authoring.issues import AuthoringIssue, Code, Level
 from excel_core.authoring.schema import authoring_schema_issues
 from excel_core.dialog_catalog import dialog_catalog, dialog_instruction
 from excel_core.function_catalog import function_catalog
+from excel_core.ribbon_catalog import screen_control
 from excel_core.script import validate_script
 from excel_core.script.schema import schema_issues
 
@@ -578,6 +579,8 @@ class _StepCompiler:
         if not pattern.match(control):
             self.parent.error(Code.CONTROL_INVALID, f"{path}/control", f"Mã nút {control!r} không hợp lệ.")
             return
+        name = _text(block.get("label")) or control
+        control = screen_control(control)  # kịch bản ghi mã nút thật trên Ribbon, Desktop tìm được ngay
         if tab and not UI_CONTROL.match(tab):
             self.parent.error(Code.CONTROL_INVALID, f"{path}/tab", f"Mã thẻ {tab!r} không hợp lệ.")
             return
@@ -593,7 +596,7 @@ class _StepCompiler:
             self.ui.append(target)
         if in_guide:
             observe = block.get("observe", False)
-            default = f"Quan sát nút {label or control}." if observe else f"Bấm {label or control}."
+            default = f"Quan sát nút {name}." if observe else f"Bấm {name}."
             text = _text(block.get("instruction")) or default
             action = "observe" if observe else "click"
             self.add_guide(

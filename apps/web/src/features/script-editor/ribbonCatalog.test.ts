@@ -113,6 +113,12 @@ describe("danh mục Ribbon phân cấp", () => {
     expect(child(cells, "InsertCellstMenu").children.map((n) => n.id)).toContain("SheetRowsInsert");
   });
 
+  test("nút mũi tên ghi được từ Excel vẫn mở đúng chỗ trong bộ chọn", () => {
+    const hit = locateRibbonCommand("InsertCellstMenu_Dropdown", "TabHome");
+    expect(hit?.node.id).toBe("InsertCellstMenu");
+    expect(locateRibbonCommand("RefreshAllMenu_Dropdown", "TabData")?.node.id).toBe("RefreshAllMenu");
+  });
+
   test("cùng một mã ở hai thẻ được giữ đúng thẻ khi tìm", () => {
     const tabs = searchRibbonCommands("Filter", "ALL", "ALL", "en", 200)
       .filter((h) => h.node.id === "Filter")

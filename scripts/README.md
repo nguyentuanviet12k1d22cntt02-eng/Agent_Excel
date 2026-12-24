@@ -29,3 +29,5 @@ JSON sinh ra lưu URL, SHA-256 và vị trí theo thẻ, nhóm, menu cha. Bảng
 ```
 
 Đưa tên, mã và menu cha đã đối chiếu vào `ribbon_uia.json`. Mục `verified` ghi phiên bản, build, ngôn ngữ và lệnh đã qua kiểm thử Desktop. Bộ chọn dùng dữ liệu đó cho lọc **Đã kiểm trên Excel**. Chạy lại công cụ sinh danh mục sau khi cập nhật.
+
+Mục `screen_ids` ghép mã của nút tách trong bảng Microsoft với mã thật trên Ribbon (`InsertCellstMenu` → `InsertCellstMenu_Dropdown`). Bộ ghi thao tác, kịch bản lưu ra và Desktop cùng dùng bảng này; thiếu một cặp thì Desktop không tìm thấy nút. Không sửa tay `ribbon_catalog.json`: sửa `ribbon_uia.json` rồi sinh lại, kiểm bằng `--check`.

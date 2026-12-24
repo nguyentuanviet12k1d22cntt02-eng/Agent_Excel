@@ -19,6 +19,7 @@ from PyQt6.QtWidgets import QApplication, QDialog  # noqa: E402
 
 from excel_core.authoring import compile_authoring  # noqa: E402
 from excel_core.authoring.record import Action, ActionKind  # noqa: E402
+from excel_core.ribbon_catalog import SCREEN_IDS  # noqa: E402
 from tutor_desktop.agent.record_draft import (  # noqa: E402
     append_step,
     block_id_maker,
@@ -91,6 +92,27 @@ def test_line_style_in_the_borders_menu_is_recognised():
         chain(item, Node("MenuControl", "Borders"), EXCEL), last_ribbon="BordersGallery_Dropdown"
     )
     assert action == Action(ActionKind.RIBBON, control="BorderStyle", tab="TabHome")
+
+
+@pytest.mark.parametrize(
+    ("name", "opened", "control"),
+    [
+        ("Column Width...", "FormatCellsMenu", "ColumnWidth"),  # Excel ghi thêm dấu ba chấm
+        ("Replace...", "SelectMenuExcel", "ReplaceDialog"),
+        ("Insert Sheet Columns", "InsertCellstMenu_Dropdown", "SheetColumnsInsert"),
+        ("Freeze Panes", "ViewFreezePanesGallery", "FreezePanes"),
+    ],
+)
+def test_menu_items_are_recorded_as_the_command_the_guide_can_find(name: str, opened: str, control: str):
+    action = classify(chain(Node("MenuItemControl", name), EXCEL), last_ribbon=opened)
+    assert action is not None and (action.kind, action.control) == (ActionKind.RIBBON, control)
+
+
+@pytest.mark.parametrize("arrow", sorted(SCREEN_IDS.values()))
+def test_every_split_button_arrow_is_recorded(arrow: str):
+    button = Node("MenuItemControl", "More Options", AutomationId=arrow)
+    action = classify(chain(button, RIBBON, EXCEL))
+    assert action is not None and (action.kind, action.control) == (ActionKind.RIBBON, arrow)
 
 
 def test_unknown_button_is_kept_for_the_author_to_see():

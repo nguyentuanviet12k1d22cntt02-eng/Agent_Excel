@@ -267,3 +267,11 @@ def test_session_holds_the_chain_at_red_flags_that_check_the_file():
     assert not [issue for issue in result.issues if issue.level == "error"]
     session = PreviewSession(result.script, {})
     assert session.chain is not None and session.chain.stops == (3,)
+
+
+def test_clicking_the_arrow_counts_for_a_step_that_names_the_menu():
+    """Bước soạn bằng bộ chọn nút ghi InsertCellstMenu, lần bấm thật là mũi tên InsertCellstMenu_Dropdown."""
+    chain = ActionChain((select("I1:I9"), click("InsertCellstMenu"), click("SheetColumnsInsert")), SHEET)
+    chain.note_selection(SHEET, "I1:I9")
+    assert chain.note_click(ribbon("InsertCellstMenu_Dropdown")) and chain.progress == 2
+    assert chain.note_click(ribbon("SheetColumnsInsert")) and chain.complete

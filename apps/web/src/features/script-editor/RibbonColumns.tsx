@@ -3,6 +3,7 @@ import { useEffect, useRef } from "react";
 import {
   type CatalogLanguage,
   findRibbonTab,
+  sameRibbonCommand,
   type RibbonGroup,
   type RibbonNode,
   RIBBON_TABS,
@@ -139,7 +140,7 @@ export function RibbonColumns({
   }, [depth]);
 
   const isPicked = (n: RibbonNode) =>
-    n.id === selectedControl && (!selectedTab || !n.tab || n.tab === selectedTab);
+    sameRibbonCommand(n.id, selectedControl) && (!selectedTab || !n.tab || n.tab === selectedTab);
 
   const tabItems: ColumnItem[] = RIBBON_TABS.map((t, index) => {
     const startsSection = RIBBON_TABS[index - 1]?.category !== t.category;

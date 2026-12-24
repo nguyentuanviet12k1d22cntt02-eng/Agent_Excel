@@ -44,9 +44,17 @@ import win32process
 from excel_core.checks import PrintJob
 from excel_core.dialog_catalog import DialogInfo, dialog_catalog
 from excel_core.readers.com_reader import read_workbook_com
-from excel_core.ribbon_catalog import MENU_ITEMS, RibbonLocator, ribbon_locator
+from excel_core.ribbon_catalog import (
+    MENU_ITEMS,
+    RibbonLocator,
+    menu_name,
+    menu_parent,
+    ribbon_locator,
+    screen_candidates,
+)
 from excel_core.snapshot import ReadRequest, WorkbookSnapshot, find_sheet, same_sheet
 from tutor_desktop.monitor.dialog_locator import SELECTABLE, TOGGLE, find_control, is_done, locate, walk
+from tutor_desktop.monitor.uia_search import find_first
 
 logger = logging.getLogger(__name__)
 
@@ -61,6 +69,9 @@ OPEN_ATTEMPTS = 50  # mở file: Excel có thể bận vài giây (đang tải, 
 XL_MINIMIZED = -4140
 XL_NORMAL = -4143
 UIA_SEARCH_DEPTH = 30
+RIBBON_CLASS = "MsoCommandBar"
+RIBBON_PARENTS = 12  # thẻ Home nằm dưới thanh Ribbon vài cấp
+MISSING_SECONDS = 1.0
 MENU_SEARCH_DEPTH = 8
 MENU_ITEM_TYPES = frozenset({"MenuItemControl", "ListItemControl"})  # mục menu và dòng trong ô chọn (gallery)
 EXPANDED = 1  # ExpandCollapseState.Expanded
@@ -70,11 +81,6 @@ UIA_ERRORS = (LookupError, OSError, _ctypes.COMError)
 
 type Com = Any
 type Rect = tuple[int, int, int, int]  # pixel vật lý: trái, trên, phải, dưới
-
-
-def menu_name(text: str) -> str:
-    """Tên mục menu để so: bỏ dấu ba chấm (Column Width...), khoảng trắng thừa, không phân biệt hoa thường."""
-    return " ".join(text.replace("…", "").strip().rstrip(".").split()).casefold()
 
 
 def dialog_hwnd(owner: int, locator: RibbonLocator) -> int | None:
@@ -270,7 +276,10 @@ class ExcelLink:
         self._window: auto.Control | None = None
         self._hwnd = 0
         self._grid: auto.Control | None = None
-        self._ribbon: dict[str, auto.Control] = {}  # nút Ribbon đã tìm thấy (tìm lại cả cây mất ~100 ms)
+        self._ribbon: dict[str, auto.Control] = {}  # nút Ribbon đã tìm thấy
+        self._missing: dict[str, float] = {}  # nút không thấy: chưa tìm lại trước thời điểm này
+        self._ribbon_bar: auto.Control | None = None
+        self._tab_bar: auto.Control | None = None
         self._formula_bar: auto.Control | None = None
 
     # ------------------------------------------------------------ mở, kiểm còn mở
@@ -385,8 +394,8 @@ class ExcelLink:
         tìm được thanh công thức (tìm theo AutomationId ~180 ms, giữ lại để lần sau đọc ~15–60 ms)."""
         try:
             if self._formula_bar is None or not self._formula_bar.Exists(0, 0):
-                bar = self._uia_window().Control(searchDepth=4, AutomationId="FormulaBar")
-                if not bar.Exists(0, 0):
+                bar = find_first(self._uia_window(), automation_id="FormulaBar")
+                if bar is None:
                     return None
                 self._formula_bar = bar
             pattern = self._formula_bar.GetPattern(auto.PatternId.TextPattern)
@@ -426,8 +435,10 @@ class ExcelLink:
 
     def _uia_grid(self) -> auto.Control | None:
         if self._grid is None:
-            grid = self._uia_window().DataGridControl(searchDepth=UIA_SEARCH_DEPTH, AutomationId="Grid")
-            if not grid.Exists(0, 0):
+            grid = find_first(
+                self._uia_window(), automation_id="Grid", control_type=auto.ControlType.DataGridControl
+            )
+            if grid is None:
                 return None
             self._grid = grid
         return self._grid
@@ -440,11 +451,11 @@ class ExcelLink:
         rects = []
         try:
             for name in names:
-                item = grid.DataItemControl(searchDepth=1, Name=name)
-                if item.Exists(0, 0):
-                    r = item.BoundingRectangle
-                    if r.width() > 0 and r.height() > 0:
-                        rects.append((r.left, r.top, r.right, r.bottom))
+                item = find_first(
+                    grid, name=name, control_type=auto.ControlType.DataItemControl, children_only=True
+                )
+                if item is not None and (rect := _rect(item)) is not None:
+                    rects.append(rect)
         except UIA_ERRORS:
             self._grid = None  # lưới vẽ lại (đổi sheet, cuộn): tìm lại lần sau
             return None
@@ -457,33 +468,67 @@ class ExcelLink:
             max(r[3] for r in rects),
         )
 
-    def _ribbon_control(self, automation_id: str) -> auto.Control | None:
-        control = self._ribbon.get(automation_id)
-        if control is None:
-            window = self._uia_window()
-            locator = ribbon_locator(automation_id, None)
-            search = {
-                "AutomationId": locator.automation_id if locator and locator.automation_id else automation_id
-            }
-            if locator and locator.automation_id and locator.class_name:
-                search["ClassName"] = locator.class_name
-            control = window.Control(searchDepth=UIA_SEARCH_DEPTH, **search)
-            if not control.Exists(0, 0):
-                control = self._contextual_tab(locator)
-            if control is None:
-                return None
-            self._ribbon[automation_id] = control
-        return control
+    def _ribbon_root(self) -> auto.Control:
+        """Thanh Ribbon: chỉ tìm nút trong đó, không dò cả lưới ô."""
+        if self._ribbon_bar is None:
+            node = find_first(self._uia_window(), automation_id="TabHome")
+            for _ in range(RIBBON_PARENTS):
+                if node is None or node.ClassName == RIBBON_CLASS:
+                    break
+                node = node.GetParentControl()
+            if node is None or node.ClassName != RIBBON_CLASS:
+                return self._uia_window()  # Ribbon đang ẩn (trang File) hoặc thẻ Home bị gỡ
+            self._ribbon_bar = node
+        return self._ribbon_bar
 
-    def _contextual_tab(self, locator: RibbonLocator | None) -> auto.Control | None:
-        """Thẻ chỉ hiện theo ngữ cảnh (Table Design) không có AutomationId: tìm theo tên thẻ."""
-        if locator is None or locator.kind != "tab":
+    def _ribbon_control(self, control: str) -> auto.Control | None:
+        """Nút, thẻ trên Ribbon theo mã danh mục; None khi chưa hiện (nhớ một lúc rồi mới tìm lại)."""
+        found = self._ribbon.get(control)
+        if found is not None:
+            return found
+        now = time.monotonic()
+        if now < self._missing.get(control, 0.0):
             return None
+        locator = ribbon_locator(control, None)
+        if locator is not None and locator.automation_id:
+            # Ô ngoài Ribbon (Name Box) có mã UIA riêng
+            found = find_first(
+                self._uia_window(), automation_id=locator.automation_id, class_name=locator.class_name
+            )
+        elif locator is not None and locator.kind == "tab":
+            found = self._contextual_tab(locator)
+        else:
+            for name in screen_candidates(control):
+                found = find_first(self._ribbon_root(), automation_id=name)
+                if found is not None:
+                    break
+        if found is None:
+            self._missing[control] = now + MISSING_SECONDS
+        else:
+            self._ribbon[control] = found
+        return found
+
+    def _contextual_tab(self, locator: RibbonLocator) -> auto.Control | None:
+        """Thẻ chỉ hiện theo ngữ cảnh (Table Design) không có AutomationId: tìm theo tên thẻ."""
         for name in locator.names:
-            found = self._uia_window().TabItemControl(searchDepth=UIA_SEARCH_DEPTH, Name=name)
-            if found.Exists(0, 0):
+            found = find_first(self._ribbon_root(), name=name, control_type=auto.ControlType.TabItemControl)
+            if found is not None:
                 return found
         return None
+
+    def _forget_ribbon(self) -> None:
+        """Ribbon vẽ lại (đổi thẻ, đổi cỡ cửa sổ, mở trang File): tìm lại mọi nút."""
+        self._ribbon.clear()
+        self._missing.clear()
+        self._ribbon_bar = None
+
+    def _tab_open(self, tab: str | None) -> bool | None:
+        """Thẻ đang mở hay không; None khi không thấy thẻ (hoặc lệnh không ghi thẻ)."""
+        element = self._ribbon_control(tab) if tab else None
+        if element is None:
+            return None
+        pattern = element.GetPattern(auto.PatternId.SelectionItemPattern)
+        return None if pattern is None else bool(pattern.IsSelected)
 
     def _expanded(self, control: auto.Control) -> bool:
         pattern = control.GetPattern(auto.PatternId.ExpandCollapsePattern)
@@ -555,14 +600,26 @@ class ExcelLink:
                         return (r.left, r.top, r.right, r.bottom), "control"
                 if not locator.parent:
                     return None
-                parent = self.ui_target(locator.parent, tab or locator.tab)
-                if parent is not None:
-                    return parent[0], "tab" if parent[1] == "tab" else "parent"
-                return None
-            return self.ribbon_rect(control, tab)
+                return self._way_to(locator.parent, tab or locator.tab)
+            found = self.ribbon_rect(control, tab)
+            holder = menu_parent(control, tab)
+            if holder is None or (found is not None and found[1] == "control"):
+                return found
+            # Mục menu chưa ghi nhận tên: dẫn tới nút mở menu; menu mở rồi thì khoanh nút, chọn theo lời dẫn
+            button = self._ribbon_control(holder)
+            if button is not None and self._expanded(button) and (rect := _rect(button)) is not None:
+                return rect, "open_menu"
+            return self._way_to(holder, tab)
         except UIA_ERRORS:
-            self._ribbon.clear()  # Ribbon vẽ lại (đổi thẻ, đổi cỡ cửa sổ): tìm lại lần sau
+            self._forget_ribbon()
             return None
+
+    def _way_to(self, holder: str, tab: str | None) -> tuple[Rect, str] | None:
+        """Chỗ bấm để mở menu `holder`; thẻ chưa mở thì là thẻ."""
+        target = self.ui_target(holder, tab)
+        if target is None:
+            return None
+        return target[0], target[1] if target[1] in {"tab", "missing"} else "parent"
 
     def dialog_state(self, dialog: str, tab: str | None, control: str | None) -> DialogState | None:
         """Chỗ dẫn trong hộp thoại `dialog` (mã danh mục); None khi hộp thoại không mở hoặc không tìm thấy
@@ -646,17 +703,24 @@ class ExcelLink:
         with contextlib.suppress(pywintypes.com_error, AttributeError):
             name = find_sheet(self.sheet_names(), name) or name
         try:
-            tab = self._uia_window().TabItemControl(
-                searchDepth=UIA_SEARCH_DEPTH, AutomationId="SheetTab", Name=name
+            bar = self._sheet_tabs()
+            tab = (
+                find_first(
+                    bar, automation_id="SheetTab", name=name, control_type=auto.ControlType.TabItemControl
+                )
+                if bar is not None
+                else None
             )
-            if not tab.Exists(0, 0):
-                return None
-            r = tab.BoundingRectangle
+            return _rect(tab) if tab is not None else None
         except UIA_ERRORS:
+            self._tab_bar = None
             return None
-        if r.width() <= 0 or r.height() <= 0:
-            return None
-        return r.left, r.top, r.right, r.bottom
+
+    def _sheet_tabs(self) -> auto.Control | None:
+        """Thanh tab trang tính ở đáy cửa sổ."""
+        if self._tab_bar is None:
+            self._tab_bar = find_first(self._uia_window(), class_name="ExcelBookTabControl")
+        return self._tab_bar
 
     def sheet_names(self) -> list[str]:
         """Tên các trang của file chạy thử theo thứ tự tab (kể cả trang biểu đồ)."""
@@ -668,8 +732,8 @@ class ExcelLink:
         Thanh tab (UIA ExcelBookTabControl) có các nút cuộn trái/phải và nút +, cùng AutomationId "SheetTab";
         tên nút đổi theo ngôn ngữ Office nên lấy theo vị trí: nút + nằm sau mọi tab, là nút bên phải nhất."""
         try:
-            bar = self._uia_window().TabControl(searchDepth=UIA_SEARCH_DEPTH, ClassName="ExcelBookTabControl")
-            if not bar.Exists(0, 0):
+            bar = self._sheet_tabs()
+            if bar is None:
                 return None
             buttons = [
                 child.BoundingRectangle
@@ -677,6 +741,7 @@ class ExcelLink:
                 if child.ControlTypeName == "ButtonControl" and child.AutomationId == "SheetTab"
             ]
         except UIA_ERRORS:
+            self._tab_bar = None
             return None
         shown = [r for r in buttons if r.width() > 0 and r.height() > 0]
         if not shown:
@@ -685,26 +750,31 @@ class ExcelLink:
         return r.left, r.top, r.right, r.bottom
 
     def _uia_cell(self, address: str) -> Rect | None:
-        item = self._uia_window().DataItemControl(searchDepth=UIA_SEARCH_DEPTH, Name=address)
-        if not item.Exists(0, 0):
+        grid = self._uia_grid()
+        if grid is None:
             return None
-        r = item.BoundingRectangle
-        return r.left, r.top, r.right, r.bottom
+        item = find_first(grid, name=address, control_type=auto.ControlType.DataItemControl)
+        return _rect(item) if item is not None else None
 
     def ribbon_rect(self, control: str, tab: str | None) -> tuple[Rect, str] | None:
-        """(vùng, "control" | "tab"). Nút chưa hiện (đang chọn thẻ khác) thì chỉ vào thẻ (T2.7, QĐ 5)."""
-        for automation_id, kind in ((control, "control"), (tab, "tab")):
-            if not automation_id:
-                continue
-            try:
-                found = self._ribbon_control(automation_id)
-                r = found.BoundingRectangle if found is not None else None
-            except UIA_ERRORS:
-                self._ribbon.pop(automation_id, None)  # nút đã lưu bị Ribbon vẽ lại: tìm lại lần sau
-                continue
-            if r is not None and r.width() > 0 and r.height() > 0:
-                return (r.left, r.top, r.right, r.bottom), kind
-        return None
+        """(vùng, loại). "control": nút đang hiện. "tab": nút ở thẻ khác, vùng là thẻ cần mở (T2.7, QĐ 5).
+        "missing": thẻ đang mở rồi mà không nhận ra nút (nhóm bị thu gọn, bản Excel khác danh mục)."""
+        opened = self._tab_open(tab)
+        if opened is not False:  # thẻ chưa mở thì nút chắc chắn chưa hiện, khỏi tìm
+            found = self._ribbon_control(control)
+            rect = _rect(found) if found is not None else None
+            if rect is not None:
+                return rect, "control"
+            self._ribbon.pop(control, None)  # nút đã lưu thuộc lần vẽ trước của Ribbon: tìm lại lần sau
+        header = self._ribbon.get(tab) if tab else None
+        rect = _rect(header) if header is not None else None
+        return None if rect is None else (rect, "missing" if opened else "tab")
+
+
+def _rect(element: auto.Control) -> Rect | None:
+    """Khung của phần tử trên màn hình; None khi phần tử không hiện."""
+    r = element.BoundingRectangle
+    return (r.left, r.top, r.right, r.bottom) if r.width() > 0 and r.height() > 0 else None
 
 
 def pump_messages() -> None:

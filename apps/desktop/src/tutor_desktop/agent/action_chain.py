@@ -17,6 +17,7 @@ import time
 from collections.abc import Callable, Iterable, Sequence
 
 from excel_core.authoring.record import Action, ActionKind
+from excel_core.ribbon_catalog import same_control
 from excel_core.snapshot import same_sheet
 from tutor_desktop.agent.guide import ADD_SHEET, DIALOG, UNSUPPORTED, GuideItem, selection_matches
 
@@ -175,7 +176,7 @@ class ActionChain:
 
 def _matches(item: GuideItem, action: Action) -> bool:
     if item.action == "click":
-        return action.kind == ActionKind.RIBBON and action.control == item.control
+        return action.kind == ActionKind.RIBBON and same_control(item.control, action.control)
     if item.action == DIALOG:
         if action.kind != ActionKind.DIALOG or action.dialog != item.dialog:
             return False
