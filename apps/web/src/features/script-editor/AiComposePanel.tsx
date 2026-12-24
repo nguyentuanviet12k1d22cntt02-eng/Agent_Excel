@@ -68,7 +68,13 @@ export function AiComposePanel({
   /** Kết quả vừa được thêm: trang giữ khung mở để giảng viên đọc báo cáo. */
   onHandled: (jobId: string) => void;
   /** Trả danh sách mã bước vừa thêm theo thứ tự, hoặc lỗi nếu không thêm được. */
-  onApply: (steps: StepSuggestion[], globalChecks: GlobalCheck[], ordered: boolean) => AiApplyOutcome;
+  onApply: (
+    steps: StepSuggestion[],
+    globalChecks: GlobalCheck[],
+    ordered: boolean,
+    /** true: bỏ các bước đang có, chỉ giữ bước AI vừa soạn. */
+    replace?: boolean,
+  ) => AiApplyOutcome;
   /** Thêm một việc AI cho là đề không yêu cầu vào cuối bản soạn; trả lỗi nếu không thêm được. */
   onAddOptional: (item: AiOptionalStep, index: number, jobId: string) => string | null;
   /** Nhảy tới bước cần xem đầu tiên trong bản soạn. */
@@ -122,8 +128,14 @@ export function AiComposePanel({
     );
   }
 
-  function add(jobId: string, steps: StepSuggestion[], globalChecks: GlobalCheck[], ordered: boolean) {
-    const outcome = latestApply.current(steps, globalChecks, ordered);
+  function add(
+    jobId: string,
+    steps: StepSuggestion[],
+    globalChecks: GlobalCheck[],
+    ordered: boolean,
+    replace: boolean,
+  ) {
+    const outcome = latestApply.current(steps, globalChecks, ordered, replace);
     if ("error" in outcome) {
       setError(outcome.error);
       return;
@@ -230,9 +242,9 @@ export function AiComposePanel({
     onClose();
   }
 
-  function apply() {
+  function apply(replace: boolean) {
     if (job?.result) {
-      add(job.id, job.result.steps, job.result.global_checks ?? [], job.result.ordered ?? true);
+      add(job.id, job.result.steps, job.result.global_checks ?? [], job.result.ordered ?? true, replace);
     }
   }
 
@@ -337,14 +349,24 @@ export function AiComposePanel({
         <p>
           AI ({ai.model}) đã soạn {steps.length} bước trong {seconds} giây.
           {startSteps > 0 &&
-            ` Bản đang soạn đã có ${String(startSteps)} bước: thêm các bước AI soạn vào cuối bản đang soạn?`}
+            ` Bản đang soạn đã có ${String(startSteps)} bước: thêm các bước AI soạn vào cuối, hay thay các bước cũ?`}
         </p>
         {notes}
         {error && <p className="ai-compose__error">{error}</p>}
         <div className="ai-compose__actions">
-          <button type="button" className="btn btn--primary btn--small" onClick={apply}>
+          <button type="button" className="btn btn--primary btn--small" onClick={() => apply(false)}>
             Thêm {steps.length} bước AI soạn
           </button>
+          {startSteps > 0 && (
+            <button
+              type="button"
+              className="btn btn--small"
+              title="Bỏ các bước đang có. Bấm Hoàn tác để lấy lại."
+              onClick={() => apply(true)}
+            >
+              Thay {startSteps} bước cũ
+            </button>
+          )}
           <button type="button" className="btn btn--small" onClick={dismiss}>
             Bỏ qua
           </button>

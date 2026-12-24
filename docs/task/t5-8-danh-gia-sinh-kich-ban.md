@@ -69,13 +69,15 @@ Cách làm mới ở [t5-5, mục 5](t5-5-ai-viet-loi.md#5-ai-đọc-đề-tự-
 
 Bước phải sửa: 3/24 (**12,5%**, mục tiêu ≤ 20%). Không gặp lời bịa số liệu hay lộ đáp án ở phần đã đọc.
 
-**Ba bước phải sửa và cách xử lý** (sửa ngày 24/12/2026, **chưa cho AI soạn lại trên trang thật** để xác nhận):
+**Ba bước phải sửa và cách xử lý** (sửa ngày 24/12/2026, cho AI soạn lại cả 3 bài trên trang thật để xác nhận):
 
 | Bài | Vấn đề | Nguyên nhân | Đã sửa |
 |---|---|---|---|
 | 1, bước 5 | Định dạng tiền thiếu 2 cột | Phần mềm tưởng định dạng do Excel tự chép theo công thức | Chỉ bỏ qua khi ô nguồn có sẵn định dạng đó trong đề |
 | 4, bước 4 | Lời ghi cột rộng 13,29 trong khi đề ghi 14 | File lời giải đặt lệch số | Sửa file; đề và lời giải lệch cỡ dòng, cột thì bước chuyển thành "Cần xem" |
 | 5, câu e | "Tính xong rồi sắp xếp" bị hiểu thành nhập dữ liệu. AI có báo "Cần xem" | Chưa nhận ra lượt sắp xếp khi bảng có cột tính thêm | Nhận ra sắp xếp; bước tính so theo cột khóa (`row_key`) |
+
+**Soạn lại sau khi sửa:** bài 1 đủ các cột tiền (D4:G10); bài 5 đủ 5 bước, có bước sắp xếp, cả 5 "đã kiểm"; bài 4 chuyển bước độ rộng cột thành "Cần xem" (bài trên trang thật vẫn dùng file lời giải lệch số). Lượt này dùng để kiểm chỗ sửa, không tính vào tỷ lệ ở trên.
 
 **Làm trên Excel thật.** Máy làm lần lượt các bước do phần mềm dựng cho 5 bài (bản đã sửa, 23 bước), chấm bằng phần chấm của app Desktop: làm đúng qua 23/23 bước, chưa làm bị giữ lại 23/23 bước. Lượt này dùng khung bước của phần mềm, không phải đúng bản AI đã chia, và chưa có người làm bằng app.
 

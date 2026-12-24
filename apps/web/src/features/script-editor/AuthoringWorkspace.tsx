@@ -476,12 +476,15 @@ export function AuthoringWorkspace({
     items: StepSuggestion[],
     globalChecks: GlobalCheck[],
     ordered = false,
+    replace = false,
   ): AiApplyOutcome {
-    const check = insertSuggestedSteps(doc, items, { ordered });
+    // Thay cả bản đang soạn: bỏ các bước cũ, giữ điều kiện toàn bài (Hoàn tác lấy lại được)
+    const base = (current: typeof doc) => (replace ? { ...current, groups: [] } : current);
+    const check = insertSuggestedSteps(base(doc), items, { ordered });
     if ("error" in check) return { error: check.error };
     let created: string[] = [];
     update((current) => {
-      const result = insertSuggestedSteps(current, items, { ordered });
+      const result = insertSuggestedSteps(base(current), items, { ordered });
       if ("error" in result) return current;
       created = result.stepIds;
       return addGlobalChecks(result.doc, globalChecks);

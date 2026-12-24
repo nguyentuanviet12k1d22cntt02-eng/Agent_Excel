@@ -2114,6 +2114,25 @@ test("soạn bằng AI khi bản đang soạn đã có bước: hỏi trước k
   expect(titles).toContain("Nhập số lượng hàng bán");
 });
 
+test("soạn bằng AI khi bản đang soạn đã có bước: thay các bước cũ, Hoàn tác lấy lại được", async () => {
+  const { server } = setupAi(draftDoc());
+  const before = server.doc?.groups.flatMap((group) => group.steps.map((step) => step.title)) ?? [];
+  renderApp(`/exercises/${EXERCISE_ID}`);
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole("link", { name: "Soạn bằng AI" }));
+  await canvas();
+  await user.click(await screen.findByRole("button", { name: `Thay ${String(before.length)} bước cũ` }));
+  expect(await screen.findByText(/AI đã soạn 2 bước/)).toBeInTheDocument();
+  await saveNow(server, user);
+  const titles = () => server.doc?.groups.flatMap((group) => group.steps.map((step) => step.title)) ?? [];
+  expect(titles()).toHaveLength(2);
+  expect(titles()).toContain("Nhập số lượng hàng bán");
+
+  await user.click(screen.getByRole("button", { name: /Hoàn tác/ }));
+  await saveNow(server, user);
+  expect(titles()).toEqual(before);
+});
+
 test("soạn bằng AI: máy chủ chưa cấu hình AI thì không có nút; AI lỗi thì báo và thử lại được", async () => {
   setupAi(null, false);
   const first = renderApp(`/exercises/${EXERCISE_ID}`);
