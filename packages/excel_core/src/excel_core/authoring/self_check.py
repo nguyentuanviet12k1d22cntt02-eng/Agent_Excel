@@ -22,13 +22,20 @@ from enum import StrEnum
 from pathlib import Path
 from typing import Any
 
+import openpyxl
 from openpyxl.utils.exceptions import InvalidFileException
 
 from excel_core.authoring.compile import CompileResult, block_at, compile_authoring
 from excel_core.authoring.issues import AuthoringIssue
 from excel_core.checks import LIVE_ONLY_TYPES, CheckStatus, code_descriptions
-from excel_core.script.self_check import CheckOutcome, SelfCheckReport, self_check_files
-from excel_core.snapshot import SheetNotFoundError, SnapshotMissingError
+from excel_core.readers import read_workbook
+from excel_core.script.self_check import (
+    CheckOutcome,
+    SelfCheckReport,
+    self_check,
+    self_check_request,
+)
+from excel_core.snapshot import SheetNotFoundError, SnapshotMissingError, WorkbookSnapshot
 
 
 class CheckState(StrEnum):
@@ -170,6 +177,36 @@ def _views(
     return results, findings
 
 
+def read_self_check_snapshots(
+    script: Mapping[str, Any], starter: Path | str, solution: Path | str
+) -> tuple[WorkbookSnapshot, WorkbookSnapshot]:
+    """Đọc hai file đề và đáp án một lần theo `self_check_request` để dùng chung cho tự kiểm và thăm dò."""
+    starter_wb = openpyxl.load_workbook(starter)
+    solution_wb = openpyxl.load_workbook(solution)
+    request = self_check_request(script, starter_wb, solution_wb)
+    return (
+        read_workbook(starter, request, loaded=starter_wb),
+        read_workbook(solution, request, loaded=solution_wb),
+    )
+
+
+def draft_self_check_snapshots(
+    doc: Any,
+    compiled: CompileResult,
+    starter: WorkbookSnapshot,
+    solution: WorkbookSnapshot,
+) -> DraftSelfCheck:
+    """Tự kiểm tài liệu soạn `doc` trên hai snapshot đã đọc sẵn."""
+    if compiled.script is None:
+        return DraftSelfCheck(False, issues=compiled.errors)
+    report = self_check(compiled.script, starter, solution)
+    results, findings = _views(compiled, compiled.script, report, doc)
+    counts: dict[str, int] = {}
+    for result in results:
+        counts[result.state.value] = counts.get(result.state.value, 0) + 1
+    return DraftSelfCheck(True, (), tuple(results), tuple(findings), report.diff_coverage, counts)
+
+
 def draft_self_check(
     doc: Any, exercise_code: str, starter: Path | str, solution: Path | str
 ) -> DraftSelfCheck:
@@ -178,12 +215,8 @@ def draft_self_check(
     if compiled.script is None:
         return DraftSelfCheck(False, issues=compiled.errors)
     try:
-        report = self_check_files(compiled.script, starter, solution)
+        starter_snapshot, solution_snapshot = read_self_check_snapshots(compiled.script, starter, solution)
     except FILE_ERRORS as exc:
         finding = Finding("error", "", f"Không đọc được file đề hoặc đáp án để tự kiểm: {exc}")
         return DraftSelfCheck(True, findings=(finding,))
-    results, findings = _views(compiled, compiled.script, report, doc)
-    counts: dict[str, int] = {}
-    for result in results:
-        counts[result.state.value] = counts.get(result.state.value, 0) + 1
-    return DraftSelfCheck(True, (), tuple(results), tuple(findings), report.diff_coverage, counts)
+    return draft_self_check_snapshots(doc, compiled, starter_snapshot, solution_snapshot)
