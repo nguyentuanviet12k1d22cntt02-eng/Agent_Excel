@@ -8,7 +8,9 @@ Tách hai pha để Backend giải phóng khóa đọc workbook (`@workbook_job`
 """
 
 import copy
+import logging
 from collections import Counter
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -16,6 +18,7 @@ from typing import Any
 from excel_core.authoring import DraftSelfCheck, StepProbe, draft_probe
 from excel_core.authoring.assignment_text import AssignmentLine, assignment_lines
 from excel_core.authoring.suggest import (
+    StepSuggestion,
     StepSuggestions,
     SuggestionPlan,
     plan_suggestions_from_files,
@@ -35,6 +38,8 @@ from tutor_backend.ai.step_writer import (
 from tutor_backend.ai.word_check import WordIssue
 
 type Json = dict[str, Any]
+
+logger = logging.getLogger(__name__)
 
 OUTLINE_FALLBACK_NOTE = "AI chưa chia được bước theo đề, dùng thứ tự gợi ý."
 
@@ -59,6 +64,14 @@ class StepMeta:
     reviewed: bool = False
 
 
+@dataclass(frozen=True)
+class OptionalStep:
+    """Bước dựng sẵn cho mục AI cho là đề không yêu cầu, kèm lý do để giảng viên thêm lại."""
+
+    suggestion: StepSuggestion
+    reason: str
+
+
 @dataclass
 class Composition:
     """Kết quả soạn bài bằng AI gồm khung bước, lời đã viết, tự kiểm, nguồn và điểm cần xem."""
@@ -70,6 +83,7 @@ class Composition:
     per_step: list[StepMeta]
     lesson_doubts: tuple[str, ...] = ()
     uncovered: tuple[tuple[AssignmentLine, str], ...] = ()
+    optional: tuple[OptionalStep, ...] = ()
     self_check: DraftSelfCheck | None = None
     probes: dict[str, StepProbe] = field(default_factory=dict)
     word_issues: dict[str, tuple[WordIssue, ...]] = field(default_factory=dict)
@@ -173,6 +187,7 @@ def run_composition(
         for src_id, reason in outline_report.no_trace.items()
         if src_id in line_by_id
     )
+    optional = _build_optional_steps(plan, outline_report.not_asked)
     return Composition(
         plan_result=plan_result,
         steps=reviewed.steps,
@@ -181,6 +196,7 @@ def run_composition(
         per_step=per_step,
         lesson_doubts=reviewed.lesson_doubts,
         uncovered=uncovered,
+        optional=optional,
         self_check=reviewed.self_check,
         probes=reviewed.probes,
         word_issues=reviewed.word_issues,
@@ -282,6 +298,20 @@ def _outline_and_arrange(
             )
         )
     return plan_result, outline_report, step_sources, outline_doubts, draft_items
+
+
+def _build_optional_steps(plan: SuggestionPlan, not_asked: Mapping[str, str]) -> tuple[OptionalStep, ...]:
+    """Dựng bước gợi ý cho từng mục trong `not_asked` (không gọi AI); lỗi thì bỏ qua và ghi log."""
+    out: list[OptionalStep] = []
+    for item_id, reason in not_asked.items():
+        try:
+            arranged = plan.arrange([[item_id]])
+        except Exception:
+            logger.exception("Không dựng được bước tùy chọn cho mục %s", item_id)
+            continue
+        for built in arranged.suggestions.steps:
+            out.append(OptionalStep(suggestion=built, reason=reason))
+    return tuple(out)
 
 
 def _change_dict(change: Change) -> Json:

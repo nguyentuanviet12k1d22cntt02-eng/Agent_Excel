@@ -629,6 +629,69 @@ paths:
         "204": { description: Đã đánh dấu }
         "404": { $ref: "#/components/responses/NotFound" }
 
+  /ai-compose-jobs/{job_id}/review:
+    parameters:
+      - name: job_id
+        in: path
+        required: true
+        schema: { $ref: "#/components/schemas/Id" }
+    put:
+      tags: [scripts]
+      summary: Lưu ánh xạ bước đã thêm vào bản soạn và trạng thái đã xem của giảng viên
+      description: >-
+        GĐ5. Thay toàn bộ `review` của công việc soạn AI đã hoàn tất (`done`). Công việc chưa xong trả 409;
+        chỉ số bước vượt `result.steps` trả 422.
+      x-roles: [admin, teacher]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AiComposeReview" }
+      responses:
+        "200":
+          description: Công việc sau khi cập nhật trạng thái duyệt
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AiComposeJob" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          description: Công việc chưa hoàn tất (`ai_compose_job_not_done`)
+          content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } }
+        "422": { $ref: "#/components/responses/Invalid" }
+
+  /exercises/{exercise_id}/ai-rewrite-step:
+    parameters: [{ $ref: "#/components/parameters/ExerciseId" }]
+    post:
+      tags: [scripts]
+      summary: Nhờ AI viết lại lời một bước trong bản soạn kèm yêu cầu của giảng viên
+      description: >-
+        GĐ5. Chỉ đổi tên bước, chữ khối Yêu cầu bước, gợi ý cấp 1–2 và `argument_notes`; mọi khối, điều kiện
+        và mã giữ nguyên. Soát bằng `word_issues` và tự sửa tối đa 1 vòng. AI không viết được trường nào trả
+        502 `ai_failed`.
+      x-roles: [admin, teacher]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AiRewriteStepRequest" }
+      responses:
+        "200":
+          description: Bước đã viết lại lời kèm lỗi còn lại (nếu có)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AiRewriteStepOut" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/Invalid" }
+        "429":
+          description: Đã dùng hết giới hạn token AI của tháng (`ai_quota_exceeded`)
+          content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } }
+        "502":
+          description: Dịch vụ AI lỗi hoặc không viết được đầy đủ lời (`ai_failed`)
+          content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } }
+        "503":
+          description: Máy chủ chưa cấu hình dịch vụ AI (`ai_unavailable`)
+          content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } }
+
   /ai/status:
     get:
       tags: [ai]
@@ -1873,6 +1936,15 @@ components:
               type: array
               items: { type: string }
               description: Lý do giảng viên nên kiểm tra lại bước này
+    AiOptionalStep:
+      allOf:
+        - { $ref: "#/components/schemas/AiStepSuggestion" }
+        - type: object
+          required: [reason]
+          properties:
+            reason:
+              type: string
+              description: Lý do AI cho rằng đề bài không yêu cầu mục này
     AiStepSuggestions:
       allOf:
         - { $ref: "#/components/schemas/StepSuggestions" }
@@ -1894,6 +1966,10 @@ components:
               type: array
               items: { $ref: "#/components/schemas/AiUncoveredLine" }
               description: Các câu đề bài yêu cầu thao tác nhưng không thấy dấu vết trên file lời giải
+            optional:
+              type: array
+              items: { $ref: "#/components/schemas/AiOptionalStep" }
+              description: Bước dựng sẵn cho các mục AI cho là đề không yêu cầu để giảng viên thêm lại nếu cần
             ai:
               type: object
               required: [model, written, notes, calls, duration_ms, prompt_tokens, completion_tokens]
@@ -1908,9 +1984,81 @@ components:
                 duration_ms: { type: integer }
                 prompt_tokens: { type: integer }
                 completion_tokens: { type: integer }
+    AiComposeReviewStep:
+      type: object
+      required: [suggestion, seen]
+      properties:
+        suggestion: { type: integer, minimum: 0 }
+        seen: { type: boolean, default: false }
+    AiComposeReview:
+      type: object
+      required: [steps]
+      properties:
+        steps:
+          type: object
+          additionalProperties: { $ref: "#/components/schemas/AiComposeReviewStep" }
+          description: Ánh xạ mã bước trong bản soạn (1–64 ký tự, tối đa 200 bước) tới kết quả AI và cờ đã xem
+    AiRewriteOutlineItem:
+      type: object
+      required: [id]
+      properties:
+        id: { type: string, minLength: 1, maxLength: 64 }
+        title: { type: string, maxLength: 200 }
+    AiRewriteStepRequest:
+      type: object
+      required: [step]
+      properties:
+        step:
+          type: object
+          additionalProperties: true
+          description: Bước của tài liệu soạn authoring/1
+        sheet: { type: [string, "null"], maxLength: 31 }
+        request: { type: string, maxLength: 500, default: "" }
+        task:
+          type: [string, "null"]
+          enum:
+            - sheet
+            - structure
+            - type
+            - data
+            - formula
+            - sort
+            - format
+            - layout
+            - filter
+            - chart
+            - page
+            - freeze
+            - name
+            - table
+            - pivot
+            - null
+        changes:
+          type: array
+          maxItems: 50
+          items: { $ref: "#/components/schemas/SuggestedChange" }
+        sources:
+          type: array
+          maxItems: 20
+          items: { type: string, maxLength: 1000 }
+        outline:
+          type: array
+          maxItems: 200
+          items: { $ref: "#/components/schemas/AiRewriteOutlineItem" }
+    AiRewriteStepOut:
+      type: object
+      required: [step, issues, notes, model, duration_ms]
+      properties:
+        step:
+          type: object
+          additionalProperties: true
+        issues: { type: array, items: { type: string } }
+        notes: { type: array, items: { type: string } }
+        model: { type: string }
+        duration_ms: { type: integer }
     AiComposeJob:
       type: object
-      description: Công việc soạn quy trình bằng AI chạy nền kèm tiến độ và kết quả (GĐ3)
+      description: Công việc soạn quy trình bằng AI chạy nền kèm tiến độ và kết quả (GĐ3–GĐ5)
       required:
         [id, exercise_id, status, done_calls, total_calls, created_at, updated_at]
       properties:
@@ -1937,6 +2085,11 @@ components:
           type: [string, "null"]
           format: date-time
           description: Lúc giảng viên thêm kết quả vào bản soạn hoặc đóng khung kết quả
+        review:
+          anyOf:
+            - { $ref: "#/components/schemas/AiComposeReview" }
+            - type: "null"
+          description: Ánh xạ bước đã thêm vào bản soạn và trạng thái đã xem của giảng viên
     StepSuggestions:
       type: object
       required: [total_changes, steps, skipped, global_checks]

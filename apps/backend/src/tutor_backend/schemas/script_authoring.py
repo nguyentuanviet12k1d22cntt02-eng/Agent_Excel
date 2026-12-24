@@ -4,7 +4,7 @@ import uuid
 from datetime import datetime
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from excel_core.authoring.suggest import Task
 from tutor_backend.models.enums import AiComposePhase, AiComposeStatus
@@ -84,6 +84,12 @@ class AiStepSuggestion(StepSuggestion):
     doubts: list[str] = Field(default_factory=list)
 
 
+class AiOptionalStep(AiStepSuggestion):
+    """Bước ứng với mục AI cho là đề không yêu cầu, kèm lý do để giảng viên thêm lại nếu cần."""
+
+    reason: str
+
+
 class AiWriting(BaseModel):
     """AI soạn quy trình và viết lời (T5.5): mô hình, số bước đã viết, ghi chú và số đo các lần gọi."""
 
@@ -102,10 +108,34 @@ class AiStepSuggestions(StepSuggestions):
     ai: AiWriting
     lesson_doubts: list[str] = Field(default_factory=list)
     uncovered: list[AiUncoveredLine] = Field(default_factory=list)
+    optional: list[AiOptionalStep] = Field(default_factory=list)
+
+
+class AiComposeReviewStep(BaseModel):
+    """Ánh xạ một bước trong bản soạn tới chỉ số trong `result.steps` và cờ giảng viên đã xem."""
+
+    suggestion: int = Field(ge=0)
+    seen: bool = False
+
+
+class AiComposeReview(BaseModel):
+    """Trạng thái duyệt các bước AI đã thêm vào bản soạn (tối đa 200 bước, mã bước 1–64 ký tự)."""
+
+    steps: dict[str, AiComposeReviewStep] = Field(default_factory=dict)
+
+    @field_validator("steps")
+    @classmethod
+    def _validate_steps(cls, value: dict[str, AiComposeReviewStep]) -> dict[str, AiComposeReviewStep]:
+        if len(value) > 200:
+            raise ValueError("Tối đa 200 bước trong trạng thái duyệt")
+        for step_id in value:
+            if not (1 <= len(step_id) <= 64):
+                raise ValueError("Mã bước phải dài từ 1 đến 64 ký tự")
+        return value
 
 
 class AiComposeJobOut(BaseModel):
-    """Trạng thái và kết quả công việc soạn bằng AI chạy nền (GĐ3)."""
+    """Trạng thái và kết quả công việc soạn bằng AI chạy nền (GĐ3–GĐ5)."""
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -123,6 +153,44 @@ class AiComposeJobOut(BaseModel):
     updated_at: datetime
     finished_at: datetime | None = None
     handled_at: datetime | None = None
+    review: AiComposeReview | None = None
+
+
+class AiRewriteOutlineItem(BaseModel):
+    """Tên một bước khác trong bài để AI không đặt trùng tên khi viết lại một bước."""
+
+    id: str = Field(min_length=1, max_length=64)
+    title: str = Field(default="", max_length=200)
+
+
+class AiRewriteStepRequest(BaseModel):
+    """Yêu cầu AI viết lại lời một bước authoring/1 kèm chỉ dẫn tùy chọn của giảng viên (GĐ5)."""
+
+    step: dict[str, Any]
+    sheet: str | None = Field(default=None, max_length=31)
+    request: str = Field(default="", max_length=500)
+    task: Task | None = None
+    changes: list[SuggestedChange] = Field(default_factory=list, max_length=50)
+    sources: list[str] = Field(default_factory=list, max_length=20)
+    outline: list[AiRewriteOutlineItem] = Field(default_factory=list, max_length=200)
+
+    @field_validator("sources")
+    @classmethod
+    def _validate_sources(cls, value: list[str]) -> list[str]:
+        for line in value:
+            if len(line) > 1000:
+                raise ValueError("Mỗi câu đề tối đa 1000 ký tự")
+        return value
+
+
+class AiRewriteStepOut(BaseModel):
+    """Kết quả AI viết lại một bước: bước đã đổi lời, lỗi lời còn lại và thống kê gọi AI."""
+
+    step: dict[str, Any]
+    issues: list[str]
+    notes: list[str]
+    model: str
+    duration_ms: int
 
 
 class OperationInput(BaseModel):

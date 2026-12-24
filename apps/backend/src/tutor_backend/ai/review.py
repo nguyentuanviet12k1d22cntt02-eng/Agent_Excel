@@ -251,3 +251,96 @@ def review_and_repair(
         probes=probes,
         word_issues=issues_by_step,
     )
+
+
+@dataclass(frozen=True)
+class RewriteOutcome:
+    """Kết quả AI viết lại một bước kèm lỗi lời còn lại và thời gian gọi."""
+
+    step: Json
+    issues: tuple[str, ...]
+    notes: tuple[str, ...]
+    duration_ms: int
+
+
+def rewrite_step(
+    client: LLMClient,
+    title: str,
+    prompt_text: str | None,
+    default_sheet: str,
+    target: DraftStep,
+    outline: Sequence[tuple[str, str]],
+    numbers: Collection[float],
+) -> RewriteOutcome:
+    """Nhờ AI viết lại lời cho đúng một bước, soát bằng `word_issues` và sửa tối đa một vòng.
+
+    Nếu AI không viết được đủ các trường (`kept`) ở lần viết đầu, ném `LLMOutputError` để API trả 502 thay vì
+    trả lại lời cũ như thể đã viết mới.
+    """
+    target_id = str(target.step["id"])
+    other_steps = [
+        DraftStep(
+            sheet=default_sheet,
+            task="data",
+            step={"id": step_id, "title": step_title, "blocks": []},
+        )
+        for step_id, step_title in outline
+        if step_id != target_id
+    ]
+    writing = write_lesson(
+        client,
+        title,
+        prompt_text,
+        default_sheet,
+        [target],
+        full_outline=[*other_steps, target],
+    )
+    if target_id in writing.report.kept:
+        detail = "; ".join(writing.report.notes) or "AI không viết được đầy đủ lời cho bước này"
+        raise LLMOutputError(
+            detail,
+            prompt_tokens=writing.prompt_tokens,
+            completion_tokens=writing.completion_tokens,
+            duration_ms=writing.duration_ms,
+        )
+
+    current = writing.steps[0]
+    issues = word_issues([current, *other_steps], numbers).get(target_id, ())
+    if issues:
+        to_fix = DraftStep(
+            sheet=current.sheet,
+            task=current.task,
+            step=current.step,
+            changes=current.changes,
+            sources=current.sources,
+            issues=tuple(issue.message for issue in issues),
+            request=target.request,
+        )
+        try:
+            repaired = write_lesson(
+                client,
+                title,
+                prompt_text,
+                default_sheet,
+                [to_fix],
+                full_outline=[*other_steps, current],
+            )
+        except LLMError as exc:
+            logger.warning("Vòng sửa lời bước %s gặp lỗi dịch vụ AI: %s", target_id, exc)
+            if isinstance(exc, LLMOutputError):
+                writing.duration_ms += exc.duration_ms
+            writing.report.notes.append(REPAIR_ERROR_NOTE)
+        else:
+            writing.duration_ms += repaired.duration_ms
+            candidate = repaired.steps[0]
+            candidate_issues = word_issues([candidate, *other_steps], numbers).get(target_id, ())
+            if target_id not in repaired.report.kept and len(candidate_issues) < len(issues):
+                current = candidate
+                issues = candidate_issues
+
+    return RewriteOutcome(
+        step=current.step,
+        issues=tuple(issue.message for issue in issues),
+        notes=tuple(writing.report.notes),
+        duration_ms=writing.duration_ms,
+    )

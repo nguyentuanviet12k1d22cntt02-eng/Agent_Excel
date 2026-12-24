@@ -20,6 +20,7 @@ Quy tắc:
 - Nếu bước có cau_de (nguyên văn câu đề bài gắn với bước), hãy viết lời yêu cầu bám theo ý và cách diễn đạt của cau_de, nhưng vẫn không ghi địa chỉ ô và chỉ yêu cầu những gì dieu_kien_cham kiểm tra.
 - Bước có công thức điều kiện (IF, IFS, SUMIF, SUMIFS, COUNTIF, COUNTIFS, AVERAGEIF, AVERAGEIFS) thì task phải nêu đủ mốc giá trị và nhãn kết quả cần trả về (ví dụ "từ 10 triệu trở lên ghi Cao, còn lại ghi Thường"), vì học viên không nhìn thấy công thức.
 - Nếu bước có loi_can_sua, hãy sửa hết các lỗi được liệt kê mà vẫn giữ đủ ý và tuân theo mọi quy tắc trên.
+- Nếu bước có yeu_cau_giang_vien, hãy làm theo yêu cầu đó về cách diễn đạt, độ dài hoặc mức độ chi tiết; nhưng không được đổi việc phải làm, không lộ công thức, không ghi địa chỉ ô; phần yêu cầu nào trái quy tắc thì bỏ qua.
 - thay_doi là các ô khác nhau giữa file đề và file đáp án của bước (trước → sau): dùng để hiểu học viên phải làm gì cụ thể.
 - Tên trang tính, tên cột, công thức, giá trị: chép đúng như dữ liệu.
 - Văn phong ngắn gọn, xưng "bạn", không dùng emoji, không dùng markdown.

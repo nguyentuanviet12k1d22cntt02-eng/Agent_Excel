@@ -391,6 +391,9 @@ def test_compose_propagates_not_asked_reason_and_uncovered_lines(tmp_path: Path)
 
     assert any(skip.reason == "Đề không yêu cầu: đề không bảo in đậm" for skip in result.plan_result.skipped)
     assert [(line.id, reason) for line, reason in result.uncovered] == [("d2", "in thử không đổi file")]
+    assert len(result.optional) == 1
+    assert result.optional[0].reason == "đề không bảo in đậm"
+    assert result.optional[0].suggestion.step["blocks"]
 
 
 def test_lesson_that_does_not_compile_is_never_marked_checked():

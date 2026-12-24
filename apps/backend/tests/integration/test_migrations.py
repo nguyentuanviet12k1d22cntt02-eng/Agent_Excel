@@ -158,3 +158,43 @@ def test_0009_allows_check_phase_and_downgrades_cleanly(tmp_path: Path):
             conn.execute(insert_sql, {"id": uuid.uuid4().hex, "e": uuid.uuid4().hex, "phase": "check"})
     finally:
         engine.dispose()
+
+
+def test_0010_adds_review_column_and_downgrades_cleanly(tmp_path: Path):
+    """Migration 0010 thêm cột `review` vào `ai_compose_jobs` và hạ xuống 0009 được."""
+    import json
+    import uuid
+
+    from sqlalchemy import text
+
+    url = f"sqlite:///{(tmp_path / 'review_col.db').as_posix()}"
+    upgrade_database(url, "0009", configure_logger=False)
+    upgrade_database(url, "0010", configure_logger=False)
+
+    engine = create_engine(url)
+    try:
+        assert "review" in {c["name"] for c in inspect(engine).get_columns("ai_compose_jobs")}
+        with engine.begin() as conn:
+            conn.execute(
+                text(
+                    "INSERT INTO ai_compose_jobs "
+                    "(id, exercise_id, status, done_calls, total_calls, review, created_at, updated_at) "
+                    "VALUES (:id, :e, 'done', 1, 1, :r, '2026-12-24 00:00:00', '2026-12-24 00:00:00')"
+                ),
+                {
+                    "id": uuid.uuid4().hex,
+                    "e": uuid.uuid4().hex,
+                    "r": json.dumps({"steps": {"s1": {"suggestion": 0, "seen": True}}}),
+                },
+            )
+    finally:
+        engine.dispose()
+
+    downgrade_database(url, "0009")
+    engine = create_engine(url)
+    try:
+        assert "review" not in {c["name"] for c in inspect(engine).get_columns("ai_compose_jobs")}
+        with engine.connect() as conn:
+            assert conn.execute(text("SELECT count(*) FROM ai_compose_jobs")).scalar_one() == 1
+    finally:
+        engine.dispose()

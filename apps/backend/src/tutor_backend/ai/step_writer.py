@@ -104,7 +104,7 @@ RESPONSE_SCHEMA: Json = {
 @dataclass(frozen=True)
 class DraftStep:
     """Một bước gợi ý từ đề/đáp án: trang tính (None = trang mặc định), loại việc, bước authoring/1, các thay
-    đổi đề → đáp án mà bước phủ (`kind`, `range`, `before`, `after`), nguyên văn câu đề và lỗi cần sửa."""
+    đổi đề → đáp án mà bước phủ (`kind`, `range`, `before`, `after`), câu đề, lỗi cần sửa và yêu cầu riêng."""
 
     sheet: str | None
     task: str
@@ -112,6 +112,7 @@ class DraftStep:
     changes: Sequence[Json] = ()
     sources: Sequence[str] = ()
     issues: Sequence[str] = ()
+    request: str = ""
 
 
 @dataclass
@@ -243,6 +244,7 @@ def _brief(item: DraftStep, default_sheet: str) -> Json:
             actions.append(
                 f"trong hộp thoại {block.get('dialog')}: {block.get('control') or block.get('tab')}"
             )
+    request_text = item.request.strip()
     return {
         "id": item.step["id"],
         "trang_tinh": item.sheet or default_sheet,
@@ -256,6 +258,7 @@ def _brief(item: DraftStep, default_sheet: str) -> Json:
         **({"so_thay_doi_khac": len(item.changes) - MAX_CHANGES} if len(item.changes) > MAX_CHANGES else {}),
         **({"cau_de": list(item.sources)} if item.sources else {}),
         **({"loi_can_sua": list(item.issues)} if item.issues else {}),
+        **({"yeu_cau_giang_vien": request_text} if request_text else {}),
         **({"cong_thuc": formulas} if formulas else {}),
     }
 

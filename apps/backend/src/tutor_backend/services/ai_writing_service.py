@@ -18,8 +18,16 @@ from sqlalchemy import delete, inspect, select, update
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session, sessionmaker
 
-from excel_core.authoring import DraftSelfCheck, StepProbe, draft_probe
-from excel_core.diff import Change
+from excel_core.authoring import (
+    FORMAT,
+    DraftSelfCheck,
+    StepProbe,
+    authoring_schema_issues,
+    draft_probe,
+)
+from excel_core.diff import Change, pair_request
+from excel_core.readers import read_workbook
+from excel_core.script.hint_text import workbook_numbers
 from tutor_backend.ai.composer import (
     Composition,
     PreparedLesson,
@@ -28,13 +36,26 @@ from tutor_backend.ai.composer import (
     run_composition,
 )
 from tutor_backend.ai.llm_client import LLMClient, LLMError, LLMOutputError, LLMQuotaError
-from tutor_backend.core.errors import NotFoundError, TooManyRequestsError, UnavailableError, UpstreamError
+from tutor_backend.ai.review import rewrite_step
+from tutor_backend.ai.step_writer import DraftStep
+from tutor_backend.core.errors import (
+    ConflictError,
+    InvalidError,
+    NotFoundError,
+    TooManyRequestsError,
+    UnavailableError,
+    UpstreamError,
+)
 from tutor_backend.core.jobs import JobRunner
 from tutor_backend.db.base import utcnow
 from tutor_backend.models import AiComposeJob, Exercise, User
 from tutor_backend.models.enums import AiComposePhase, AiComposeStatus
 from tutor_backend.schemas.script_authoring import (
     AiComposeJobOut,
+    AiComposeReview,
+    AiOptionalStep,
+    AiRewriteStepOut,
+    AiRewriteStepRequest,
     AiSourceLine,
     AiStepSuggestion,
     AiStepSuggestions,
@@ -109,6 +130,14 @@ def _probe(
     return draft_probe(doc, info.code, changes_by_step, info.starter_path, info.solution_path)
 
 
+@workbook_job
+def _read_numbers(info: _ExerciseInput) -> tuple[float, ...]:
+    request = pair_request(info.starter_path, info.solution_path)
+    starter = read_workbook(info.starter_path, request)
+    solution = read_workbook(info.solution_path, request)
+    return tuple(workbook_numbers(starter, solution))
+
+
 def _to_suggestions(composition: Composition, model: str) -> AiStepSuggestions:
     return AiStepSuggestions(
         ordered=True,
@@ -137,6 +166,20 @@ def _to_suggestions(composition: Composition, model: str) -> AiStepSuggestions:
         uncovered=[
             AiUncoveredLine(id=line.id, sheet=line.sheet, text=line.text, reason=reason)
             for line, reason in composition.uncovered
+        ],
+        optional=[
+            AiOptionalStep(
+                sheet=opt.suggestion.sheet,
+                task=opt.suggestion.task,
+                title=opt.suggestion.step["title"],
+                changes=[SuggestedChange(**_change_out(change)) for change in opt.suggestion.changes],
+                step=opt.suggestion.step,
+                status="review",
+                sources=[],
+                doubts=[],
+                reason=opt.reason,
+            )
+            for opt in composition.optional
         ],
         ai=AiWriting(
             model=model,
@@ -257,6 +300,91 @@ def mark_compose_job_handled(db: Session, job_id: uuid.UUID) -> None:
     if job.finished_at is not None and job.handled_at is None:
         job.handled_at = utcnow()
         db.commit()
+
+
+def update_compose_job_review(db: Session, job_id: uuid.UUID, body: AiComposeReview) -> AiComposeJobOut:
+    """Lưu ánh xạ bước trong bản soạn tới kết quả AI và trạng thái đã xem của giảng viên."""
+    job = db.get(AiComposeJob, job_id, populate_existing=True)
+    if job is None:
+        raise NotFoundError("Không tìm thấy công việc soạn bằng AI", code="ai_compose_job_not_found")
+    if job.status != AiComposeStatus.DONE or job.result is None:
+        raise ConflictError(
+            "Công việc soạn bằng AI chưa hoàn tất nên chưa thể lưu trạng thái duyệt",
+            code="ai_compose_job_not_done",
+        )
+    result_steps = job.result.get("steps")
+    step_count = len(result_steps) if isinstance(result_steps, list) else 0
+    for step_id, entry in body.steps.items():
+        if entry.suggestion >= step_count:
+            raise InvalidError(
+                f"Chỉ số bước gợi ý {entry.suggestion} của bước {step_id!r} nằm ngoài kết quả ({step_count})",
+                code="invalid_review_step",
+            )
+    job.review = body.model_dump(mode="json")
+    job.updated_at = utcnow()
+    db.commit()
+    return AiComposeJobOut.model_validate(job)
+
+
+def ai_rewrite_step(
+    store: FileStore,
+    exercise: Exercise,
+    body: AiRewriteStepRequest,
+    client: LLMClient | None,
+) -> AiRewriteStepOut:
+    """Nhờ AI viết lại lời cho một bước authoring/1, soát bằng `word_issues` và sửa tối đa một vòng."""
+    if client is None:
+        raise UnavailableError(UNAVAILABLE_MESSAGE, code="ai_unavailable")
+    sheet = body.sheet or exercise.sheet_name
+    wrapper = {
+        "format": FORMAT,
+        "exercise": {"title": exercise.title or "Bài tập", "sheet": sheet},
+        "groups": [{"id": "g1", "sheet": sheet, "steps": [body.step]}],
+    }
+    schema_issues = authoring_schema_issues(wrapper)
+    if schema_issues:
+        details = [{"path": issue.path, "message": issue.message} for issue in schema_issues]
+        raise InvalidError(
+            f"Bước gửi lên không đúng cấu trúc tài liệu soạn: {schema_issues[0].message}",
+            code="invalid_authoring_step",
+            errors=details,
+        )
+
+    info = _exercise_input(store, exercise)
+    numbers = _read_numbers(info)
+    target = DraftStep(
+        sheet=body.sheet,
+        task=body.task.value if body.task is not None else "data",
+        step=body.step,
+        changes=[change.model_dump(mode="json") for change in body.changes],
+        sources=tuple(body.sources),
+        request=body.request,
+    )
+    outline = [(item.id, item.title) for item in body.outline]
+    try:
+        outcome = rewrite_step(
+            client,
+            info.title,
+            info.prompt_text,
+            info.sheet_name,
+            target,
+            outline,
+            numbers,
+        )
+    except LLMOutputError as exc:
+        raise UpstreamError(f"AI trả lời không dùng được: {exc}", code="ai_failed") from exc
+    except LLMQuotaError as exc:
+        raise TooManyRequestsError(str(exc), code="ai_quota_exceeded") from exc
+    except LLMError as exc:
+        raise UpstreamError(str(exc), code="ai_failed") from exc
+
+    return AiRewriteStepOut(
+        step=outcome.step,
+        issues=list(outcome.issues),
+        notes=list(outcome.notes),
+        model=client.model,
+        duration_ms=outcome.duration_ms,
+    )
 
 
 def _prune_old_jobs(db: Session, exercise_id: uuid.UUID, keep_id: uuid.UUID) -> None:

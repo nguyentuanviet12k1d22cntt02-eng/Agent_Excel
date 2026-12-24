@@ -67,3 +67,5 @@ class AiComposeJob(TimestampMixin, Base):
     finished_at: Mapped[datetime | None] = mapped_column(default=None)
     # Giảng viên đã thêm kết quả vào bản soạn hoặc đã đóng: mở lại trang không hiện, không thêm lần nữa
     handled_at: Mapped[datetime | None] = mapped_column(default=None)
+    # Ánh xạ mã bước trong bản soạn → vị trí trong result.steps và trạng thái đã xem của giảng viên (GĐ5)
+    review: Mapped[dict[str, Any] | None] = mapped_column(default=None)

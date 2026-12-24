@@ -1343,6 +1343,140 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/ai-compose-jobs/{job_id}/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Lưu ánh xạ bước đã thêm vào bản soạn và trạng thái đã xem của giảng viên
+         * @description GĐ5. Thay toàn bộ `review` của công việc soạn AI đã hoàn tất (`done`). Công việc chưa xong trả 409; chỉ số bước vượt `result.steps` trả 422.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    job_id: components["schemas"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["AiComposeReview"];
+                };
+            };
+            responses: {
+                /** @description Công việc sau khi cập nhật trạng thái duyệt */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AiComposeJob"];
+                    };
+                };
+                404: components["responses"]["NotFound"];
+                /** @description Công việc chưa hoàn tất (`ai_compose_job_not_done`) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                422: components["responses"]["Invalid"];
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/exercises/{exercise_id}/ai-rewrite-step": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                exercise_id: components["parameters"]["ExerciseId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Nhờ AI viết lại lời một bước trong bản soạn kèm yêu cầu của giảng viên
+         * @description GĐ5. Chỉ đổi tên bước, chữ khối Yêu cầu bước, gợi ý cấp 1–2 và `argument_notes`; mọi khối, điều kiện và mã giữ nguyên. Soát bằng `word_issues` và tự sửa tối đa 1 vòng. AI không viết được trường nào trả 502 `ai_failed`.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    exercise_id: components["parameters"]["ExerciseId"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["AiRewriteStepRequest"];
+                };
+            };
+            responses: {
+                /** @description Bước đã viết lại lời kèm lỗi còn lại (nếu có) */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AiRewriteStepOut"];
+                    };
+                };
+                404: components["responses"]["NotFound"];
+                422: components["responses"]["Invalid"];
+                /** @description Đã dùng hết giới hạn token AI của tháng (`ai_quota_exceeded`) */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description Dịch vụ AI lỗi hoặc không viết được đầy đủ lời (`ai_failed`) */
+                502: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description Máy chủ chưa cấu hình dịch vụ AI (`ai_unavailable`) */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/ai/status": {
         parameters: {
             query?: never;
@@ -3525,6 +3659,10 @@ export interface components {
             /** @description Lý do giảng viên nên kiểm tra lại bước này */
             doubts?: string[];
         };
+        AiOptionalStep: components["schemas"]["AiStepSuggestion"] & {
+            /** @description Lý do AI cho rằng đề bài không yêu cầu mục này */
+            reason: string;
+        };
         AiStepSuggestions: components["schemas"]["StepSuggestions"] & {
             /**
              * @description true: Web giữ đúng thứ tự các bước thay vì dồn theo trang tính
@@ -3536,6 +3674,8 @@ export interface components {
             lesson_doubts?: string[];
             /** @description Các câu đề bài yêu cầu thao tác nhưng không thấy dấu vết trên file lời giải */
             uncovered?: components["schemas"]["AiUncoveredLine"][];
+            /** @description Bước dựng sẵn cho các mục AI cho là đề không yêu cầu để giảng viên thêm lại nếu cần */
+            optional?: components["schemas"]["AiOptionalStep"][];
             ai: {
                 model: string;
                 /** @description Số bước có ít nhất một trường do AI viết */
@@ -3548,7 +3688,45 @@ export interface components {
                 completion_tokens: number;
             };
         };
-        /** @description Công việc soạn quy trình bằng AI chạy nền kèm tiến độ và kết quả (GĐ3) */
+        AiComposeReviewStep: {
+            suggestion: number;
+            /** @default false */
+            seen: boolean;
+        };
+        AiComposeReview: {
+            /** @description Ánh xạ mã bước trong bản soạn (1–64 ký tự, tối đa 200 bước) tới kết quả AI và cờ đã xem */
+            steps: {
+                [key: string]: components["schemas"]["AiComposeReviewStep"];
+            };
+        };
+        AiRewriteOutlineItem: {
+            id: string;
+            title?: string;
+        };
+        AiRewriteStepRequest: {
+            /** @description Bước của tài liệu soạn authoring/1 */
+            step: {
+                [key: string]: unknown;
+            };
+            sheet?: string | null;
+            /** @default  */
+            request: string;
+            /** @enum {string|null} */
+            task?: "sheet" | "structure" | "type" | "data" | "formula" | "sort" | "format" | "layout" | "filter" | "chart" | "page" | "freeze" | "name" | "table" | "pivot" | null;
+            changes?: components["schemas"]["SuggestedChange"][];
+            sources?: string[];
+            outline?: components["schemas"]["AiRewriteOutlineItem"][];
+        };
+        AiRewriteStepOut: {
+            step: {
+                [key: string]: unknown;
+            };
+            issues: string[];
+            notes: string[];
+            model: string;
+            duration_ms: number;
+        };
+        /** @description Công việc soạn quy trình bằng AI chạy nền kèm tiến độ và kết quả (GĐ3–GĐ5) */
         AiComposeJob: {
             id: components["schemas"]["Id"];
             exercise_id: components["schemas"]["Id"];
@@ -3573,6 +3751,8 @@ export interface components {
              * @description Lúc giảng viên thêm kết quả vào bản soạn hoặc đóng khung kết quả
              */
             handled_at?: string | null;
+            /** @description Ánh xạ bước đã thêm vào bản soạn và trạng thái đã xem của giảng viên */
+            review?: components["schemas"]["AiComposeReview"] | null;
         };
         StepSuggestions: {
             /** @description Điều kiện toàn bài đề xuất: dữ liệu gốc của đề không bị sửa (`data_unchanged`) */

@@ -27,6 +27,9 @@ from tutor_backend.schemas.script import (
 )
 from tutor_backend.schemas.script_authoring import (
     AiComposeJobOut,
+    AiComposeReview,
+    AiRewriteStepOut,
+    AiRewriteStepRequest,
     AiStepSuggestions,
     AuthoringTransferPreview,
     AuthoringTransferRequest,
@@ -145,6 +148,31 @@ def get_ai_compose_job(job_id: uuid.UUID, db: DbSession, _: Staff) -> AiComposeJ
 )
 def mark_ai_compose_job_handled(job_id: uuid.UUID, db: DbSession, _: Staff) -> None:
     ai_writing_service.mark_compose_job_handled(db, job_id)
+
+
+@router.put(
+    "/ai-compose-jobs/{job_id}/review",
+    summary="Lưu ánh xạ bước đã thêm vào bản soạn và trạng thái đã xem của giảng viên",
+)
+def update_ai_compose_job_review(
+    job_id: uuid.UUID, body: AiComposeReview, db: DbSession, _: Staff
+) -> AiComposeJobOut:
+    return ai_writing_service.update_compose_job_review(db, job_id, body)
+
+
+@router.post(
+    "/exercises/{exercise_id}/ai-rewrite-step",
+    summary="Nhờ AI viết lại lời một bước trong bản soạn kèm yêu cầu của giảng viên",
+)
+def ai_rewrite_step(
+    exercise_id: uuid.UUID,
+    body: AiRewriteStepRequest,
+    db: DbSession,
+    store: Store,
+    llm: Llm,
+    _: Staff,
+) -> AiRewriteStepOut:
+    return ai_writing_service.ai_rewrite_step(store, get_exercise(db, exercise_id), body, llm)
 
 
 @router.post(
