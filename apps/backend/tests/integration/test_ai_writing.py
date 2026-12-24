@@ -30,7 +30,14 @@ class FakeAI:
         if self.failures:
             self.failures -= 1
             raise self.error("AI trả về nội dung rỗng")
-        steps = json.loads(user.split("\n", 1)[1])["buoc_can_viet"]
+        payload = json.loads(user.split("\n", 1)[1])
+        if schema_name == "outline":
+            source_ids = [line["ma"] for line in payload["de_bai"][:1]]
+            steps = [{"title": "", "items": [item["ma"]], "sources": source_ids} for item in payload["viec"]]
+            return LLMResponse(
+                {"steps": steps, "not_asked": []}, prompt_tokens=100, completion_tokens=50, duration_ms=12
+            )
+        steps = payload["buoc_can_viet"]
         written = [
             {
                 "id": step["id"],
@@ -38,6 +45,7 @@ class FakeAI:
                 "task": "Bạn làm theo yêu cầu ở vùng được khoanh.",
                 "hint1": "Nhớ lại mục đích của bảng tính.",
                 "hint2": "Dùng thẻ Home hoặc gõ công thức bắt đầu bằng dấu =.",
+                "arguments": [],
             }
             for step in steps
         ]
@@ -69,14 +77,15 @@ def test_ai_rewrites_text_and_keeps_every_block_and_check(client: TestClient, ex
     response = client.post(f"{base}/step-suggestions/ai", headers=teacher)
     assert response.status_code == 200, response.json()
     body = response.json()
+    assert body["ordered"] is True
     assert body["ai"] | {"notes": None} == {
         "model": "mo-hinh-thu",
         "written": 3,
         "notes": None,
-        "calls": 1,
-        "duration_ms": 12,
-        "prompt_tokens": 100,
-        "completion_tokens": 50,
+        "calls": 2,
+        "duration_ms": 24,
+        "prompt_tokens": 200,
+        "completion_tokens": 100,
     }
     assert body["ai"]["notes"] == []
     assert len(body["steps"]) == len(plain["steps"]) == 3
@@ -91,6 +100,8 @@ def test_ai_rewrites_text_and_keeps_every_block_and_check(client: TestClient, ex
             before["task"],
             before["changes"],
         )
+        assert [src["id"] for src in after["sources"]] == ["d1"]
+        assert after["doubts"] == []
     assert body["skipped"] == plain["skipped"]
 
 
@@ -119,8 +130,8 @@ def test_later_calls_see_titles_written_earlier(client: TestClient, exercise, mo
     ai = FakeAI()
     use(client, ai)
     body = client.post(f"{base}/step-suggestions/ai", headers=teacher).json()
-    assert body["ai"]["calls"] == 2 and body["ai"]["written"] == 3
-    first, second = (json.loads(prompt.split("\n", 1)[1]) for prompt in ai.prompts)
+    assert body["ai"]["calls"] == 3 and body["ai"]["written"] == 3
+    first, second = (json.loads(prompt.split("\n", 1)[1]) for prompt in ai.prompts[1:])
     titles = [item["title"] for item in body["steps"]]
     assert [line.split(": ", 1)[1] for line in second["dan_y"]][:2] == titles[:2]
     assert not any(line.split(": ", 1)[1].startswith("AI: ") for line in first["dan_y"])
@@ -132,14 +143,14 @@ def test_broken_answer_is_retried_once(client: TestClient, exercise):
     ai = FakeAI(failures=1)
     use(client, ai)
     body = client.post(f"{base}/step-suggestions/ai", headers=teacher).json()
-    assert body["ai"]["calls"] == 2 and body["ai"]["written"] == 3
+    assert body["ai"]["calls"] == 3 and body["ai"]["written"] == 3
 
 
 @pytest.mark.parametrize(
     ("ai", "status", "code"),
     [
         (None, 503, "ai_unavailable"),
-        (FakeAI(failures=2), 502, "ai_failed"),
+        (FakeAI(failures=4), 502, "ai_failed"),
         (FakeAI(failures=1, error=LLMError), 502, "ai_failed"),
     ],
 )

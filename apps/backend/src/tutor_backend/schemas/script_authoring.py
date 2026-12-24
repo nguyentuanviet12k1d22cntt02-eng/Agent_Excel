@@ -56,12 +56,27 @@ class StepSuggestions(BaseModel):
     )
 
 
+class AiSourceLine(BaseModel):
+    """Một câu trong đề bài mà AI dùng làm căn cứ cho bước."""
+
+    id: str
+    sheet: str | None = None
+    text: str
+
+
+class AiStepSuggestion(StepSuggestion):
+    """Một bước gợi ý sau khi AI lập dàn ý và viết lời, kèm câu đề căn cứ và điểm cần xem."""
+
+    sources: list[AiSourceLine] = Field(default_factory=list)
+    doubts: list[str] = Field(default_factory=list)
+
+
 class AiWriting(BaseModel):
-    """AI viết lời cho các bước gợi ý (T5.5): mô hình, số bước đã viết, trường giữ lời gợi ý và lý do."""
+    """AI soạn quy trình và viết lời (T5.5): mô hình, số bước đã viết, ghi chú và số đo các lần gọi."""
 
     model: str
     written: int = Field(description="Số bước có ít nhất một trường do AI viết")
-    notes: list[str] = Field(description="Trường giữ lời gợi ý (AI thiếu, quá dài, nhắc ô ngoài vùng…)")
+    notes: list[str] = Field(description="Ghi chú giữ lời gợi ý hoặc tự sửa dàn ý")
     calls: int
     duration_ms: int
     prompt_tokens: int
@@ -69,6 +84,8 @@ class AiWriting(BaseModel):
 
 
 class AiStepSuggestions(StepSuggestions):
+    ordered: bool = True
+    steps: list[AiStepSuggestion]
     ai: AiWriting
 
 

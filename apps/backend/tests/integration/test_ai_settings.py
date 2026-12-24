@@ -73,7 +73,11 @@ def answer(content: object, prompt: int = 900, completion: int = 100) -> httpx.R
 
 def write_steps(request: httpx.Request) -> httpx.Response:
     user = json.loads(request.content)["messages"][1]["content"]
-    steps = json.loads(user.split("\n", 1)[1])["buoc_can_viet"]
+    payload = json.loads(user.split("\n", 1)[1])
+    if "viec" in payload:  # khâu lập dàn ý: mỗi việc một bước
+        steps = [{"title": "", "items": [item["ma"]], "sources": []} for item in payload["viec"]]
+        return answer({"steps": steps, "not_asked": []})
+    steps = payload["buoc_can_viet"]
     text = {"task": "Làm ở vùng được khoanh.", "hint1": "Nhớ mục đích.", "hint2": "Dùng thẻ Home."}
     return answer(
         {"steps": [{"id": s["id"], "title": f"AI {i}", "arguments": [], **text} for i, s in enumerate(steps)]}
@@ -183,14 +187,14 @@ def test_composing_counts_tokens_and_stops_at_the_monthly_limit(client: TestClie
     first = client.post(path, headers=admin)
     assert first.status_code == 200, first.json()
     assert first.json()["steps"][0]["title"] == "AI 0"
-    assert client.get(URL, headers=admin).json()["usage"]["total_tokens"] == 1000
+    assert client.get(URL, headers=admin).json()["usage"]["total_tokens"] == 2000  # dàn ý, viết lời
 
     service(lambda _: answer({"reply": "ok"}, 9_000, 0))
     client.post(f"{URL}/test", headers=admin)
     blocked = client.post(path, headers=admin)
     assert (blocked.status_code, blocked.json()["code"]) == (429, "ai_quota_exceeded")
     assert "10.000" in blocked.json()["message"]
-    assert len(sent) == 1  # hết giới hạn thì không gọi dịch vụ AI nữa
+    assert len(sent) == 2  # hết giới hạn thì không gọi dịch vụ AI nữa
 
 
 def test_unusable_answers_count_toward_the_limit(client: TestClient, admin, service):
@@ -202,7 +206,11 @@ def test_unusable_answers_count_toward_the_limit(client: TestClient, admin, serv
     service(lambda _: httpx.Response(200, json=broken))
     assert client.post(make_exercise(client, admin), headers=admin).json()["code"] == "ai_failed"
     usage = client.get(URL, headers=admin).json()["usage"]
-    assert (usage["calls"], usage["failed_calls"], usage["total_tokens"]) == (2, 2, 84)
+    assert (usage["calls"], usage["failed_calls"], usage["total_tokens"]) == (
+        4,
+        4,
+        168,
+    )  # mỗi khâu thử hai lần
 
 
 def test_usage_of_previous_months_is_not_counted(client: TestClient, db: Session, admin):

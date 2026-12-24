@@ -16,7 +16,7 @@ import copy
 import json
 import logging
 import re
-from collections.abc import Iterable, Iterator, Sequence
+from collections.abc import Callable, Iterable, Iterator, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -43,6 +43,7 @@ MAX_NOTE = 100  # ý nghĩa một tham số (argument_notes, lược đồ cho t
 
 TASK_NAMES = {
     "sheet": "thêm trang tính",
+    "structure": "chèn, xóa dòng/cột",
     "type": "định dạng kiểu dữ liệu",
     "data": "nhập dữ liệu",
     "formula": "nhập công thức",
@@ -52,6 +53,10 @@ TASK_NAMES = {
     "filter": "lọc",
     "chart": "biểu đồ",
     "page": "trang in",
+    "freeze": "cố định khung",
+    "table": "bảng Table",
+    "pivot": "PivotTable",
+    "name": "tên vùng",
 }
 
 # Địa chỉ ô (A1, $B$7, AA10) đứng riêng: không dính chữ/số trước sau
@@ -99,12 +104,13 @@ RESPONSE_SCHEMA: Json = {
 @dataclass(frozen=True)
 class DraftStep:
     """Một bước gợi ý từ đề/đáp án: trang tính (None = trang mặc định), loại việc, bước authoring/1, các thay
-    đổi đề → đáp án mà bước phủ (`kind`, `range`, `before`, `after`)."""
+    đổi đề → đáp án mà bước phủ (`kind`, `range`, `before`, `after`), và nguyên văn các câu đề liên quan."""
 
     sheet: str | None
     task: str
     step: Json
     changes: Sequence[Json] = ()
+    sources: Sequence[str] = ()
 
 
 @dataclass
@@ -134,12 +140,16 @@ def write_lesson(
     prompt_text: str | None,
     default_sheet: str,
     items: Sequence[DraftStep],
+    *,
+    on_chunk: Callable[[int, int], None] | None = None,
 ) -> LessonWriting:
     """AI viết lời cho mọi bước của bài, bài dài chia nhiều lần gọi. Lỗi dịch vụ ném `LLMError`.
 
     Dùng chung cho Web (`services/ai_writing_service.py`) và bộ đo (`ai/evaluation.py`)."""
     result = LessonWriting([], WriteReport())
     for part in chunks(items):
+        if on_chunk is not None:
+            on_chunk(len(result.steps), len(items))
         # Dàn ý dùng tên AI đã viết ở các lần gọi trước để phần sau không đặt trùng tên
         outline = result.steps + list(items[len(result.steps) :])
         prompt = user_prompt(title, prompt_text, default_sheet, outline, part)
@@ -238,6 +248,7 @@ def _brief(item: DraftStep, default_sheet: str) -> Json:
         **({"so_dieu_kien_khac": len(criteria) - MAX_CRITERIA} if len(criteria) > MAX_CRITERIA else {}),
         "thay_doi": [_change(change) for change in item.changes[:MAX_CHANGES]],
         **({"so_thay_doi_khac": len(item.changes) - MAX_CHANGES} if len(item.changes) > MAX_CHANGES else {}),
+        **({"cau_de": list(item.sources)} if item.sources else {}),
         **({"cong_thuc": formulas} if formulas else {}),
     }
 
@@ -279,9 +290,14 @@ def _formula_brief(block: Json, formula: str) -> Json:
     }
 
 
+def strip_r1c1(text: str) -> str:
+    """Bỏ phần chú thích R1C1 do diff thêm sau công thức."""
+    return _R1C1_NOTE.sub("", text)
+
+
 def _change(change: Json) -> str:
     """Một thay đổi đề → đáp án dạng chữ: "công thức B13:B15: trống → =B12+1" (bỏ chú thích R1C1)."""
-    after = _R1C1_NOTE.sub("", str(change.get("after", "")))
+    after = strip_r1c1(str(change.get("after", "")))
     before = str(change.get("before", ""))
     where = f" {change['range']}" if change.get("range") else ""
     return f"{change.get('kind')}{where}: {_cut(before)} → {_cut(after)}"
@@ -334,7 +350,7 @@ def apply_writing(items: Sequence[DraftStep], answer: Any) -> tuple[list[DraftSt
             changed = True
         changed |= _apply_notes(item, step, entry.get("arguments"), allowed, report)
         report.written += changed
-        out.append(DraftStep(item.sheet, item.task, step, item.changes))
+        out.append(DraftStep(item.sheet, item.task, step, item.changes, item.sources))
     for step_id in written:
         report.notes.append(f"AI trả về bước {step_id} không có trong quy trình, bỏ qua.")
     return out, report

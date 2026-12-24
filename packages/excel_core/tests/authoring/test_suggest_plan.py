@@ -326,3 +326,39 @@ def test_reversed_single_item_groups_pass_draft_self_check(rel_dir: str, sheet: 
     assert len(arranged.group_of) == len(arranged.suggestions.steps)
     doc = arranged.suggestions.doc("Đảo ngược", sheet, keep_order=True)
     _assert_clean_self_check(doc, starter, solution)
+
+
+def test_default_groups_match_default_steps_and_arrange_cleanly(tmp_path: Path):
+    from openpyxl.worksheet.table import Table, TableStyleInfo
+
+    # 1) Bài nhiều bước gộp vùng (nhap-lieu-dinh-dang)
+    folder = FIXTURES / "authoring" / "nhap-lieu-dinh-dang"
+    plan = plan_suggestions_from_files(folder / "de.xlsx", folder / "dap-an.xlsx")
+    groups = plan.default_groups()
+    assert len(groups) == len(plan.default().steps)
+    assert [item_id for group in groups for item_id in group] == [item.id for item in plan.items]
+    arranged = plan.arrange(groups)
+    assert len(arranged.suggestions.steps) == len(plan.default().steps)
+
+    # 2) Bài có Excel Table (1 mục sinh 2 bước mặc định): mã mục không bị lặp, dựng lại thì gộp thành một bước
+    starter, solution = tmp_path / "de.xlsx", tmp_path / "dap-an.xlsx"
+    book = Workbook()
+    ws = book.active
+    assert ws is not None
+    ws.title = "Ban"
+    ws.append(["Mã", "Tiền"])
+    for n in range(1, 5):
+        ws.append([f"H{n}", n * 100])
+    book.save(starter)
+    tbl = Table(displayName="Bang_ke", ref="A1:B5")
+    tbl.tableStyleInfo = TableStyleInfo(name="TableStyleMedium2", showRowStripes=True)
+    ws.add_table(tbl)
+    book.save(solution)
+
+    tbl_plan = plan_suggestions_from_files(starter, solution)
+    tbl_groups = tbl_plan.default_groups()
+    assert len(tbl_groups) == 1
+    assert len(tbl_plan.default().steps) == 2
+    arranged_table = tbl_plan.arrange(tbl_groups).suggestions
+    assert len(arranged_table.steps) == 1
+    _assert_clean_self_check(arranged_table.doc("Bảng", "Ban", keep_order=True), starter, solution)

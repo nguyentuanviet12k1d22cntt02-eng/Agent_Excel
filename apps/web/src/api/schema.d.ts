@@ -3311,12 +3311,42 @@ export interface components {
             duration_ms: number;
             total_tokens: number;
         };
+        /** @description Một câu trong đề bài mà AI dùng làm căn cứ cho bước */
+        AiSourceLine: {
+            id: string;
+            sheet?: string | null;
+            text: string;
+        };
+        StepSuggestion: {
+            /** @description Trang tính của bước; null = trang tính mặc định của bài */
+            sheet: string | null;
+            /** @enum {string} */
+            task: "sheet" | "structure" | "type" | "data" | "formula" | "sort" | "format" | "layout" | "filter" | "chart" | "page" | "freeze" | "name" | "table" | "pivot";
+            title: string;
+            changes: components["schemas"]["SuggestedChange"][];
+            /** @description Bước của tài liệu soạn authoring/1 */
+            step: {
+                [key: string]: unknown;
+            };
+        };
+        AiStepSuggestion: components["schemas"]["StepSuggestion"] & {
+            /** @description Các câu đề bài làm căn cứ cho bước này */
+            sources?: components["schemas"]["AiSourceLine"][];
+            /** @description Lý do giảng viên nên kiểm tra lại bước này */
+            doubts?: string[];
+        };
         AiStepSuggestions: components["schemas"]["StepSuggestions"] & {
+            /**
+             * @description true: Web giữ đúng thứ tự các bước thay vì dồn theo trang tính
+             * @default true
+             */
+            ordered: boolean;
+            steps?: components["schemas"]["AiStepSuggestion"][];
             ai: {
                 model: string;
                 /** @description Số bước có ít nhất một trường do AI viết */
                 written: number;
-                /** @description Trường giữ lời gợi ý và lý do (AI thiếu, quá dài, nhắc ô ngoài vùng…) */
+                /** @description Ghi chú sửa dàn ý hoặc trường giữ lời gợi ý và lý do */
                 notes: string[];
                 calls: number;
                 duration_ms: number;
@@ -3330,18 +3360,7 @@ export interface components {
                 [key: string]: unknown;
             }[];
             total_changes: number;
-            steps: {
-                /** @description Trang tính của bước; null = trang tính mặc định của bài */
-                sheet: string | null;
-                /** @enum {string} */
-                task: "sheet" | "structure" | "type" | "data" | "formula" | "sort" | "format" | "layout" | "filter" | "chart" | "page" | "freeze" | "name" | "table" | "pivot";
-                title: string;
-                changes: components["schemas"]["SuggestedChange"][];
-                /** @description Bước của tài liệu soạn authoring/1 */
-                step: {
-                    [key: string]: unknown;
-                };
-            }[];
+            steps: components["schemas"]["StepSuggestion"][];
             skipped: (components["schemas"]["SuggestedChange"] & {
                 reason: string;
             })[];

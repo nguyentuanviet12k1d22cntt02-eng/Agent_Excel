@@ -9,7 +9,7 @@ from typing import Any
 import pytest
 from openpyxl import load_workbook
 
-from tutor_backend.ai.evaluation import Flaw, Lesson, evaluate_lesson, load_lessons
+from tutor_backend.ai.evaluation import Flaw, Lesson, compare_scripts, evaluate_lesson, load_lessons
 from tutor_backend.ai.llm_client import LLMError, LLMResponse
 
 ROOT = Path(__file__).resolve().parents[4]
@@ -22,15 +22,22 @@ GOOD = {
 
 
 class FakeClient:
-    """Trả lời mọi bước bằng `GOOD`, ghi đè một vài trường của bước đầu tiên."""
+    """Trả lời cả dàn ý (`outline`) lẫn viết lời (`step_writing`), ghi đè một vài trường của bước đầu."""
 
     model = "gia"
 
-    def __init__(self, first: dict[str, Any] | None = None) -> None:
+    def __init__(self, first: dict[str, Any] | None = None, *, reverse_outline: bool = False) -> None:
         self.first = first or {}
+        self.reverse_outline = reverse_outline
 
     def complete_json(self, system: str, user: str, schema: dict[str, Any], schema_name: str) -> LLMResponse:
-        ids = [step["id"] for step in json.loads(user.split("\n", 1)[1])["buoc_can_viet"]]
+        payload = json.loads(user.split("\n", 1)[1])
+        if schema_name == "outline":
+            items = list(reversed(payload["viec"])) if self.reverse_outline else payload["viec"]
+            source_ids = [line["ma"] for line in payload["de_bai"][:1]]
+            steps = [{"title": "", "items": [item["ma"]], "sources": source_ids} for item in items]
+            return LLMResponse({"steps": steps, "not_asked": []}, 100, 50, 1000)
+        ids = [step["id"] for step in payload["buoc_can_viet"]]
         steps = [{"id": i, "title": f"Việc {n}", "arguments": [], **GOOD} for n, i in enumerate(ids, 1)]
         steps[0] |= self.first
         return LLMResponse({"steps": steps}, 100, 50, 1000)
@@ -64,8 +71,34 @@ def test_clean_writing(lessons: dict[str, Lesson]) -> None:
     assert (result.steps, result.clean_steps, result.flaws) == (3, 3, {})
     assert result.valid
     assert result.steps_right == 1.0
-    assert (result.calls, result.tokens, result.duration_ms) == (1, 150, 1000)
+    assert result.order == 1.0
+    assert (result.doubts, result.not_asked) == (0, 0)
+    assert (result.calls, result.tokens, result.duration_ms) == (2, 300, 2000)
     assert result.details[0]["task"] == GOOD["task"]
+
+    words_only = evaluate_lesson(lessons["bang-luong"], FakeClient(), words_only=True)
+    assert (words_only.calls, words_only.tokens, words_only.order) == (1, 150, 1.0)
+
+    reversed_run = evaluate_lesson(lessons["bang-luong"], FakeClient(reverse_outline=True))
+    assert reversed_run.steps_right == 1.0 and reversed_run.order == 0.0
+
+
+def test_compare_scripts_matches_one_to_one_and_scores_order() -> None:
+    def script_with(ranges: list[str]) -> dict[str, Any]:
+        return {
+            "exercise": {"sheet": "S"},
+            "steps": [{"targets": {"cells": [{"range": r, "role": "target"}]}, "checks": []} for r in ranges],
+        }
+
+    # Hai bước tay cùng trỏ A1:A4 nhưng bản AI chỉ có 1 bước A1:A4 → chỉ tính 1/2
+    right, _, order = compare_scripts(script_with(["A1:A4"]), script_with(["A1:A4", "A1:A4"]))
+    assert right == 0.5 and order is None
+    # Đổi chỗ 2 bước cuối trong 3 bước: 2/3 cặp đúng thứ tự
+    right2, _, order2 = compare_scripts(
+        script_with(["A1:A2", "C1:C2", "B1:B2"]),
+        script_with(["A1:A2", "B1:B2", "C1:C2"]),
+    )
+    assert right2 == 1.0 and order2 == pytest.approx(2 / 3)
 
 
 @pytest.mark.parametrize(
@@ -94,8 +127,8 @@ def test_answer_leak(lessons: dict[str, Lesson]) -> None:
 
 def test_summary_reports_lowest_run_and_errors(script: ModuleType) -> None:
     row = {
-        "held_out": True, "steps": 10, "valid": True, "steps_right": None, "checks_shared": 1.0,
-        "coverage": 1.0, "flaws": {}, "duration_ms": 2000, "tokens": 300,
+        "held_out": True, "steps": 10, "valid": True, "steps_right": None, "order": 0.75,
+        "checks_shared": 1.0, "coverage": 1.0, "doubts": 2, "flaws": {}, "duration_ms": 2000, "tokens": 300,
     }  # fmt: skip
     rows = [
         {**row, "run": 1, "clean_steps": 10},
@@ -106,7 +139,7 @@ def test_summary_reports_lowest_run_and_errors(script: ModuleType) -> None:
     assert (points["clean"], points["clean_min"]) == (0.8, 0.6)
     assert (points["errors"], points["runs"]) == (1, 3)
     text = script.table([{"model": "m", "results": rows}])
-    assert "| m | 80% (60%) | 100% | — | 100% | 100% | 2,0 | 300 | 1/3 |" in text
+    assert "| m | 80% (60%) | 100% | — | 75% | 100% | 100% | 2,0 | 2,0 | 300 | 1/3 |" in text
     assert "Bài để chỉnh lời nhắc" not in text
 
 

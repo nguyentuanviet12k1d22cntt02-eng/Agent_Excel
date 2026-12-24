@@ -25,6 +25,7 @@ from excel_core.authoring import compile_authoring, draft_self_check
 from excel_core.authoring.suggest import StepSuggestions, suggest_steps_from_files
 from excel_core.function_catalog import function_catalog
 from excel_core.script.hint_text import mentioned_addresses
+from tutor_backend.ai.composer import Composition, compose_lesson
 from tutor_backend.ai.llm_client import LLMClient
 from tutor_backend.ai.step_writer import DraftStep, LessonWriting, WriteReport, block_formula, write_lesson
 
@@ -75,6 +76,9 @@ class RunResult:
     coverage: float | None
     steps_right: float | None
     checks_shared: float | None
+    order: float | None = None
+    doubts: int = 0
+    not_asked: int = 0
     flaws: dict[str, int] = field(default_factory=dict)
     calls: int = 0
     duration_ms: int = 0
@@ -108,8 +112,18 @@ def load_lessons(manifest: Path) -> list[Lesson]:
     return lessons
 
 
-def evaluate_lesson(lesson: Lesson, client: LLMClient | None) -> RunResult:
-    """Soạn một bài rồi chấm. `client` None: chỉ lấy lời của phần gợi ý, làm mốc so sánh."""
+def evaluate_lesson(lesson: Lesson, client: LLMClient | None, *, words_only: bool = False) -> RunResult:
+    """Soạn một bài rồi chấm.
+
+    - `client` None: chỉ lấy lời của phần gợi ý, làm mốc so sánh.
+    - `words_only=True`: không lập dàn ý, chỉ viết lời trên khung mặc định (như GĐ2) để so trước/sau.
+    """
+    if client is not None and not words_only:
+        composition = compose_lesson(
+            client, lesson.title, lesson.prompt_text, lesson.sheet, lesson.starter, lesson.solution
+        )
+        return score(lesson, composition.plan_result, composition.writing, composition=composition)
+
     base = suggest_steps_from_files(lesson.starter, lesson.solution)
     items = [
         DraftStep(s.sheet, s.task, s.step, [_change(change) for change in s.changes]) for s in base.steps
@@ -122,7 +136,13 @@ def evaluate_lesson(lesson: Lesson, client: LLMClient | None) -> RunResult:
     return score(lesson, base, writing)
 
 
-def score(lesson: Lesson, base: StepSuggestions, writing: LessonWriting) -> RunResult:
+def score(
+    lesson: Lesson,
+    base: StepSuggestions,
+    writing: LessonWriting,
+    *,
+    composition: Composition | None = None,
+) -> RunResult:
     doc = _document(lesson, base, writing.steps)
     report = draft_self_check(doc, "bo-do", lesson.starter, lesson.solution)
     compiled = compile_authoring(doc, "bo-do")
@@ -132,13 +152,27 @@ def score(lesson: Lesson, base: StepSuggestions, writing: LessonWriting) -> RunR
         and all(finding.level != "error" for finding in report.findings)
         and states <= {"passed", "needs_excel"}
     )
-    steps_right, checks_shared = _against_hand(lesson, compiled.script)
+    steps_right, checks_shared, order = _against_hand(lesson, compiled.script)
     numbers = {f.path: f.message for f in report.findings if NUMBER_ISSUE in f.message.casefold()}
     flaws = _flaws(writing, numbers, doc)
     counts: dict[str, int] = {}
     for found in flaws:
         for flaw in found:
             counts[flaw.value] = counts.get(flaw.value, 0) + 1
+    calls = composition.calls if composition is not None else writing.calls
+    duration_ms = composition.duration_ms if composition is not None else writing.duration_ms
+    tokens = (
+        composition.prompt_tokens + composition.completion_tokens
+        if composition is not None
+        else writing.prompt_tokens + writing.completion_tokens
+    )
+    doubts = sum(bool(meta.doubts) for meta in composition.per_step) if composition is not None else 0
+    not_asked = len(composition.outline.not_asked) if composition is not None else 0
+    notes = (
+        [*composition.outline.notes, *writing.report.notes]
+        if composition is not None
+        else writing.report.notes
+    )
     return RunResult(
         lesson=lesson.id,
         held_out=lesson.held_out,
@@ -148,15 +182,18 @@ def score(lesson: Lesson, base: StepSuggestions, writing: LessonWriting) -> RunR
         coverage=report.diff_coverage,
         steps_right=steps_right,
         checks_shared=checks_shared,
+        order=order,
+        doubts=doubts,
+        not_asked=not_asked,
         flaws=counts,
-        calls=writing.calls,
-        duration_ms=writing.duration_ms,
-        tokens=writing.prompt_tokens + writing.completion_tokens,
+        calls=calls,
+        duration_ms=duration_ms,
+        tokens=tokens,
         details=[
             {**step_words(item.step), "flaws": sorted(flaw.value for flaw in found)}
             for item, found in zip(writing.steps, flaws, strict=True)
         ]
-        + [{"note": note} for note in writing.report.notes],
+        + [{"note": note} for note in notes],
     )
 
 
@@ -228,30 +265,68 @@ def _change(change: Any) -> Json:
 
 
 def _document(lesson: Lesson, base: StepSuggestions, steps: Sequence[DraftStep]) -> Json:
-    """Tài liệu soạn như `StepSuggestions.doc`, thay bước bằng bản đã có lời AI."""
-    doc = base.doc(lesson.title, lesson.sheet)
+    """Tài liệu soạn như `StepSuggestions.doc(keep_order=True)`, thay bước bằng bản đã có lời AI."""
+    doc = base.doc(lesson.title, lesson.sheet, keep_order=True)
     written = {item.step["id"]: item.step for item in steps}
     for group in doc["groups"]:
         group["steps"] = [written[step["id"]] for step in group["steps"]]
     return doc
 
 
-def _against_hand(lesson: Lesson, made: Json | None) -> tuple[float | None, float | None]:
+def _against_hand(lesson: Lesson, made: Json | None) -> tuple[float | None, float | None, float | None]:
     if made is None:
-        return (0.0 if lesson.script else None), (0.0 if lesson.script or lesson.checks else None)
+        return (
+            0.0 if lesson.script else None,
+            0.0 if lesson.script or lesson.checks else None,
+            None,
+        )
     if lesson.script is not None:
         return compare_scripts(made, json.loads(lesson.script.read_text(encoding="utf-8")))
-    return None, _covered(_all_checks(made), _checks(lesson.checks, lesson.sheet))
+    return None, _covered(_all_checks(made), _checks(lesson.checks, lesson.sheet)), None
 
 
-def compare_scripts(made: Json, hand: Json) -> tuple[float | None, float | None]:
-    """(bước đúng, điều kiện trùng) của kịch bản `made` so với kịch bản soạn tay `hand` (lược đồ v1)."""
+def _match_steps(made_targets: Sequence[Cells], hand_targets: Sequence[Cells]) -> list[tuple[int, int]]:
+    """Ghép một-một bước soạn tay với bước AI theo Jaccard cao nhất trước (ngưỡng `JACCARD`)."""
+    candidates: list[tuple[float, int, int]] = []
+    for h_idx, h in enumerate(hand_targets):
+        for m_idx, m in enumerate(made_targets):
+            union = h | m
+            if not union:
+                continue
+            ratio = len(h & m) / len(union)
+            if ratio >= JACCARD:
+                candidates.append((ratio, h_idx, m_idx))
+    candidates.sort(key=lambda item: (-item[0], item[1], item[2]))
+    used_hand: set[int] = set()
+    used_made: set[int] = set()
+    matched: list[tuple[int, int]] = []
+    for _, h_idx, m_idx in candidates:
+        if h_idx not in used_hand and m_idx not in used_made:
+            used_hand.add(h_idx)
+            used_made.add(m_idx)
+            matched.append((h_idx, m_idx))
+    matched.sort(key=lambda pair: pair[0])
+    return matched
+
+
+def compare_scripts(made: Json, hand: Json) -> tuple[float | None, float | None, float | None]:
+    """(bước đúng, điều kiện trùng, đúng thứ tự) của kịch bản `made` so với kịch bản soạn tay `hand`."""
     made_targets = [_targets(step, _sheet(made)) for step in made["steps"]]
     hand_targets = [_targets(step, _sheet(hand)) for step in hand["steps"]]
-    matched = sum(
-        any(len(h & m) / len(h | m) >= JACCARD for m in made_targets if h | m) for h in hand_targets
-    )
-    return matched / len(hand_targets), _covered(_all_checks(made), _all_checks(hand))
+    if not hand_targets:
+        return None, _covered(_all_checks(made), _all_checks(hand)), None
+    matched = _match_steps(made_targets, hand_targets)
+    order: float | None = None
+    if len(matched) >= 2:
+        total_pairs = len(matched) * (len(matched) - 1) // 2
+        in_order = sum(
+            1
+            for i in range(len(matched))
+            for j in range(i + 1, len(matched))
+            if matched[i][1] < matched[j][1]
+        )
+        order = in_order / total_pairs
+    return len(matched) / len(hand_targets), _covered(_all_checks(made), _all_checks(hand)), order
 
 
 def _all_checks(script: Json) -> list[tuple[str, Cells]]:

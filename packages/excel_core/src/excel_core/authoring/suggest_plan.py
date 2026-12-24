@@ -243,6 +243,25 @@ class SuggestionPlan:
         """Danh sách các mục có mã (`c1`, `c2`…) theo đúng thứ tự của `default()`."""
         return tuple(entry.item for entry in self._entries)
 
+    def default_groups(self) -> tuple[tuple[str, ...], ...]:
+        """Nhóm mã mục ứng với từng bước của `default()` theo đúng thứ tự (mỗi mã xuất hiện một lần)."""
+        by_change: dict[Change, list[str]] = {}
+        for entry in self._entries:
+            for change in entry.item.changes:
+                by_change.setdefault(change, []).append(entry.item.id)
+        used: set[str] = set()
+        groups: list[tuple[str, ...]] = []
+        for step in self.default().steps:
+            group: list[str] = []
+            for change in step.changes:
+                for item_id in by_change.get(change, ()):
+                    if item_id not in used:
+                        used.add(item_id)
+                        group.append(item_id)
+            if group:
+                groups.append(tuple(group))
+        return tuple(groups)
+
     def default(self) -> StepSuggestions:
         """Dựng bộ bước gợi ý mặc định (giữ nguyên hành vi `suggest_steps`, không sửa trạng thái plan)."""
         builders = self._builders

@@ -1755,12 +1755,56 @@ components:
         message: { type: string }
         duration_ms: { type: integer }
         total_tokens: { type: integer }
+    AiSourceLine:
+      type: object
+      description: Một câu trong đề bài mà AI dùng làm căn cứ cho bước
+      required: [id, text]
+      properties:
+        id: { type: string }
+        sheet: { type: [string, "null"] }
+        text: { type: string }
+    StepSuggestion:
+      type: object
+      required: [sheet, task, title, changes, step]
+      properties:
+        sheet:
+          type: [string, "null"]
+          description: Trang tính của bước; null = trang tính mặc định của bài
+        task:
+          type: string
+          enum: [sheet, structure, type, data, formula, sort, format, layout, filter, chart, page, freeze, name, table, pivot]
+        title: { type: string }
+        changes: { type: array, items: { $ref: "#/components/schemas/SuggestedChange" } }
+        step:
+          type: object
+          additionalProperties: true
+          description: Bước của tài liệu soạn authoring/1
+    AiStepSuggestion:
+      allOf:
+        - { $ref: "#/components/schemas/StepSuggestion" }
+        - type: object
+          properties:
+            sources:
+              type: array
+              items: { $ref: "#/components/schemas/AiSourceLine" }
+              description: Các câu đề bài làm căn cứ cho bước này
+            doubts:
+              type: array
+              items: { type: string }
+              description: Lý do giảng viên nên kiểm tra lại bước này
     AiStepSuggestions:
       allOf:
         - { $ref: "#/components/schemas/StepSuggestions" }
         - type: object
           required: [ai]
           properties:
+            ordered:
+              type: boolean
+              default: true
+              description: "true: Web giữ đúng thứ tự các bước thay vì dồn theo trang tính"
+            steps:
+              type: array
+              items: { $ref: "#/components/schemas/AiStepSuggestion" }
             ai:
               type: object
               required: [model, written, notes, calls, duration_ms, prompt_tokens, completion_tokens]
@@ -1770,7 +1814,7 @@ components:
                 notes:
                   type: array
                   items: { type: string }
-                  description: Trường giữ lời gợi ý và lý do (AI thiếu, quá dài, nhắc ô ngoài vùng…)
+                  description: Ghi chú sửa dàn ý hoặc trường giữ lời gợi ý và lý do
                 calls: { type: integer }
                 duration_ms: { type: integer }
                 prompt_tokens: { type: integer }
@@ -1786,22 +1830,7 @@ components:
         total_changes: { type: integer }
         steps:
           type: array
-          items:
-            type: object
-            required: [sheet, task, title, changes, step]
-            properties:
-              sheet:
-                type: [string, "null"]
-                description: Trang tính của bước; null = trang tính mặc định của bài
-              task:
-                type: string
-                enum: [sheet, structure, type, data, formula, sort, format, layout, filter, chart, page, freeze, name, table, pivot]
-              title: { type: string }
-              changes: { type: array, items: { $ref: "#/components/schemas/SuggestedChange" } }
-              step:
-                type: object
-                additionalProperties: true
-                description: Bước của tài liệu soạn authoring/1
+          items: { $ref: "#/components/schemas/StepSuggestion" }
         skipped:
           type: array
           items:

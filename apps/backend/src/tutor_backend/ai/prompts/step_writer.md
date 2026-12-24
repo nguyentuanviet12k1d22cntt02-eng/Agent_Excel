@@ -17,6 +17,7 @@ Quy tắc:
 - Giữ nguyên id của từng bước, trả đủ mọi bước được giao, đúng thứ tự.
 - Không ghi địa chỉ ô (như E4, E5:E9) trong title, task, hint1, hint2: gia sư đã khoanh sẵn các ô trên Excel. Gọi theo tên cột, tên dòng, tên bảng trong dữ liệu, ví dụ "ô đầu tiên của cột Phụ cấp, rồi sao chép xuống hết cột"; không có tên thì nói "vùng được khoanh".
 - Chỉ nói tới phần bảng có trong dữ liệu của bước đó (thao_tac, dieu_kien_cham, thay_doi, cong_thuc); không bịa số liệu, tên trang tính hay yêu cầu mới.
+- Nếu bước có cau_de (nguyên văn câu đề bài gắn với bước), hãy viết lời yêu cầu bám theo ý và cách diễn đạt của cau_de, nhưng vẫn không ghi địa chỉ ô và chỉ yêu cầu những gì dieu_kien_cham kiểm tra.
 - thay_doi là các ô khác nhau giữa file đề và file đáp án của bước (trước → sau): dùng để hiểu học viên phải làm gì cụ thể.
 - Tên trang tính, tên cột, công thức, giá trị: chép đúng như dữ liệu.
 - Văn phong ngắn gọn, xưng "bạn", không dùng emoji, không dùng markdown.

@@ -1,21 +1,49 @@
-"""Gợi ý bước từ đề/đáp án, rồi AI viết lời (T5.5).
+"""Soạn bước bằng AI từ đề và đáp án (T5.5, GĐ3): lập dàn ý theo câu đề rồi viết lời.
 
-Khung (bước, vùng, khối, điều kiện) lấy nguyên từ `script_authoring_service.step_suggestions`, không gọi LLM.
-AI chỉ viết tên bước, yêu cầu bước, gợi ý cấp 1–2 qua `ai.step_writer`; trường không đạt kiểm tra giữ
-lời gợi ý.
+Pha đọc file đề/đáp án chạy trong `@workbook_job` để giữ giới hạn bộ nhớ, rồi giải phóng khóa trước khi gọi
+mạng sang dịch vụ AI (không chặn các yêu cầu đọc workbook khác trong lúc chờ AI trả lời).
 """
 
 import logging
 
+from excel_core.diff import Change
+from tutor_backend.ai.composer import Composition, PreparedLesson, prepare_lesson, run_composition
 from tutor_backend.ai.llm_client import LLMClient, LLMError, LLMOutputError, LLMQuotaError
-from tutor_backend.ai.step_writer import DraftStep, LessonWriting, write_lesson
 from tutor_backend.core.errors import TooManyRequestsError, UnavailableError, UpstreamError
 from tutor_backend.models import Exercise
-from tutor_backend.schemas.script_authoring import AiStepSuggestions, AiWriting, StepSuggestion
-from tutor_backend.services import script_authoring_service
+from tutor_backend.schemas.script_authoring import (
+    AiSourceLine,
+    AiStepSuggestion,
+    AiStepSuggestions,
+    AiWriting,
+    SkippedChange,
+    SuggestedChange,
+)
 from tutor_backend.services.storage import FileStore
+from tutor_backend.services.workbook_job import workbook_job
 
 logger = logging.getLogger(__name__)
+
+
+def _change_out(change: Change) -> dict[str, object]:
+    return {
+        "sheet": change.sheet,
+        "kind": change.kind,
+        "range": change.range,
+        "before": change.before[:250],
+        "after": change.after[:250],
+    }
+
+
+@workbook_job
+def _prepare(store: FileStore, exercise: Exercise) -> PreparedLesson:
+    return prepare_lesson(
+        exercise.title,
+        exercise.prompt_text,
+        exercise.sheet_name,
+        store.path(exercise.starter_file_path),
+        store.path(exercise.solution_file_path),
+    )
 
 
 def ai_step_suggestions(store: FileStore, exercise: Exercise, client: LLMClient | None) -> AiStepSuggestions:
@@ -24,44 +52,53 @@ def ai_step_suggestions(store: FileStore, exercise: Exercise, client: LLMClient 
             "Chưa bật dịch vụ AI: quản trị viên nhập khóa ở trang Cài đặt AI",
             code="ai_unavailable",
         )
-    base = script_authoring_service.step_suggestions(store, exercise)
-    items = [
-        DraftStep(s.sheet, s.task, s.step, [change.model_dump() for change in s.changes]) for s in base.steps
-    ]
-    writing = _write(client, exercise, items)
+    prepared = _prepare(store, exercise)
+    composition = _compose(client, prepared)
     logger.info(
-        "AI viết lời bài %s: %d/%d bước, %d lần gọi, %d ms",
+        "AI soạn bài %s: %d/%d bước, %d lần gọi, %d ms",
         exercise.code,
-        writing.report.written,
-        len(items),
-        writing.calls,
-        writing.duration_ms,
+        composition.writing.report.written,
+        len(composition.steps),
+        composition.calls,
+        composition.duration_ms,
     )
     return AiStepSuggestions(
-        total_changes=base.total_changes,
+        ordered=True,
+        total_changes=composition.plan_result.total_changes,
         steps=[
-            StepSuggestion(
-                sheet=item.sheet, task=old.task, title=item.step["title"], changes=old.changes, step=item.step
+            AiStepSuggestion(
+                sheet=written.sheet,
+                task=planned.task,
+                title=written.step["title"],
+                changes=[SuggestedChange(**_change_out(change)) for change in planned.changes],
+                step=written.step,
+                sources=[AiSourceLine(id=line.id, sheet=line.sheet, text=line.text) for line in meta.sources],
+                doubts=list(meta.doubts),
             )
-            for item, old in zip(writing.steps, base.steps, strict=True)
+            for written, planned, meta in zip(
+                composition.steps, composition.plan_result.steps, composition.per_step, strict=True
+            )
         ],
-        skipped=base.skipped,
-        global_checks=base.global_checks,
+        skipped=[
+            SkippedChange(**_change_out(item.change), reason=item.reason)
+            for item in composition.plan_result.skipped
+        ],
+        global_checks=list(composition.plan_result.global_checks),
         ai=AiWriting(
             model=client.model,
-            written=writing.report.written,
-            notes=writing.report.notes,
-            calls=writing.calls,
-            duration_ms=writing.duration_ms,
-            prompt_tokens=writing.prompt_tokens,
-            completion_tokens=writing.completion_tokens,
+            written=composition.writing.report.written,
+            notes=[*composition.outline.notes, *composition.writing.report.notes],
+            calls=composition.calls,
+            duration_ms=composition.duration_ms,
+            prompt_tokens=composition.prompt_tokens,
+            completion_tokens=composition.completion_tokens,
         ),
     )
 
 
-def _write(client: LLMClient, exercise: Exercise, items: list[DraftStep]) -> LessonWriting:
+def _compose(client: LLMClient, prepared: PreparedLesson) -> Composition:
     try:
-        return write_lesson(client, exercise.title, exercise.prompt_text, exercise.sheet_name, items)
+        return run_composition(client, prepared)
     except LLMOutputError as exc:
         raise UpstreamError(f"AI trả lời không dùng được: {exc}", code="ai_failed") from exc
     except LLMQuotaError as exc:
