@@ -1,10 +1,13 @@
 """Dữ liệu xem trước chênh lệch workbook và nhập hoặc sao chép kịch bản."""
 
+import uuid
+from datetime import datetime
 from typing import Any, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from excel_core.authoring.suggest import Task
+from tutor_backend.models.enums import AiComposePhase, AiComposeStatus
 
 
 class WorkbookChange(BaseModel):
@@ -87,6 +90,27 @@ class AiStepSuggestions(StepSuggestions):
     ordered: bool = True
     steps: list[AiStepSuggestion]
     ai: AiWriting
+
+
+class AiComposeJobOut(BaseModel):
+    """Trạng thái và kết quả công việc soạn bằng AI chạy nền (GĐ3)."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    exercise_id: uuid.UUID
+    user_id: uuid.UUID | None = None
+    status: AiComposeStatus
+    phase: AiComposePhase | None = None
+    done_calls: int = 0
+    total_calls: int = 0
+    result: AiStepSuggestions | None = None
+    error_code: str | None = None
+    error_message: str | None = None
+    created_at: datetime
+    updated_at: datetime
+    finished_at: datetime | None = None
+    handled_at: datetime | None = None
 
 
 class OperationInput(BaseModel):

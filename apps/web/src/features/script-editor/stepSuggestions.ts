@@ -64,19 +64,15 @@ export function changeText(change: SuggestedChange): string {
   return `${CHANGE_LABELS[change.kind] ?? change.kind}${where}: ${change.before || "trống"} → ${change.after}`;
 }
 
+export const MAX_GROUPS = 30;
+
 export type InsertResult = { doc: AuthoringDoc; stepIds: string[] } | { error: string };
 
-/**
- * Chèn bản sao các bước gợi ý (mã bước, khối, điều kiện mới) vào cuối nhóm trang tính của từng bước; chưa có
- * nhóm của trang tính đó thì mở nhóm mới ở cuối. Bước không ghi trang tính vào nhóm của trang tính mặc định.
- */
-export function insertSuggestedSteps(doc: AuthoringDoc, items: StepSuggestion[]): InsertResult {
-  if (items.length === 0) return { error: "Chưa chọn bước nào." };
-  const total = flatSteps(doc).length + items.length;
-  if (total > MAX_STEPS)
-    return {
-      error: `Thêm ${String(items.length)} bước thì vượt quá ${String(MAX_STEPS)} bước của một bài. Bỏ chọn bớt bước.`,
-    };
+function insertIntoGroups(
+  doc: AuthoringDoc,
+  items: StepSuggestion[],
+  ordered: boolean,
+): { doc: AuthoringDoc; stepIds: string[] } {
   const fallback = doc.exercise.sheet ?? "";
   const taken = takenIds(doc);
   const groups = doc.groups.map((group) => ({ ...group, steps: [...group.steps] }));
@@ -84,7 +80,12 @@ export function insertSuggestedSteps(doc: AuthoringDoc, items: StepSuggestion[])
   const stepIds: string[] = [];
   for (const item of items) {
     const sheet = item.sheet ?? fallback;
-    let target = groups.find((group) => (group.sheet ?? fallback) === sheet);
+    const last = groups[groups.length - 1];
+    let target = ordered
+      ? last && (last.sheet ?? fallback) === sheet
+        ? last
+        : undefined
+      : groups.find((group) => (group.sheet ?? fallback) === sheet);
     if (!target) {
       let n = groups.length + 1;
       while (groupIds.has(`g${String(n)}`)) n++;
@@ -97,4 +98,28 @@ export function insertSuggestedSteps(doc: AuthoringDoc, items: StepSuggestion[])
     stepIds.push(step.id);
   }
   return { doc: { ...doc, groups }, stepIds };
+}
+
+/**
+ * Chèn bản sao các bước gợi ý (mã bước, khối, điều kiện mới) vào tài liệu soạn.
+ * - Mặc định (`ordered = false`): đưa vào cuối nhóm đã có của cùng trang tính.
+ * - `ordered = true` (kết quả AI): giữ đúng thứ tự, mở nhóm mới mỗi khi đổi trang tính (nhóm cuối cùng trùng
+ *   trang thì thêm vào nhóm đó); quá 30 nhóm thì dồn theo trang như cách cũ.
+ */
+export function insertSuggestedSteps(
+  doc: AuthoringDoc,
+  items: StepSuggestion[],
+  options?: { ordered?: boolean },
+): InsertResult {
+  if (items.length === 0) return { error: "Chưa chọn bước nào." };
+  const total = flatSteps(doc).length + items.length;
+  if (total > MAX_STEPS)
+    return {
+      error: `Thêm ${String(items.length)} bước thì vượt quá ${String(MAX_STEPS)} bước của một bài. Bỏ chọn bớt bước.`,
+    };
+  if (options?.ordered) {
+    const orderedResult = insertIntoGroups(doc, items, true);
+    if (orderedResult.doc.groups.length <= MAX_GROUPS) return orderedResult;
+  }
+  return insertIntoGroups(doc, items, false);
 }

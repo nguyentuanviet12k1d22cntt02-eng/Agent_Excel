@@ -13,6 +13,8 @@ import { exercise, EXERCISE_ID, VERSION_ID } from "@/test/fixtures";
 import { renderApp, signIn } from "@/test/renderApp";
 
 import { type AuthoringDoc, type AuthoringIssue, flatSteps } from "./authoring";
+import type { AiComposeJob, AiStepSuggestionsResult } from "./scriptApi";
+import type { StepSuggestion } from "./stepSuggestions";
 
 // Trang soạn đầy đủ (sơ đồ, khối, phần toàn bài): mỗi test 1–2,5 s khi chạy riêng, chạy song song cả bộ có lúc
 // vượt 5 s mặc định
@@ -1954,11 +1956,14 @@ test("bài đã lưu bản: chọn soạn mới từ đầu thì mở trang tr�
   expect(screen.queryByRole("heading", { name: "Bài này đã có kịch bản" })).not.toBeInTheDocument();
 });
 
+const AI_JOB_ID = "99999999-9999-4999-8999-999999999999";
+
 /** Hai bước gợi ý và bản AI viết lời bước đầu (bước sau giữ lời gợi ý, có ghi chú). */
-function aiComposed() {
+function aiComposed(extraSteps: ReturnType<typeof suggestedStep>[] = []): AiStepSuggestionsResult {
   const plain = [
     suggestedStep("s1_data", null, "Nhập số lượng"),
     suggestedStep("s2_data", "Bài 02", "Nhập giá"),
+    ...extraSteps,
   ];
   const steps = plain.map((item, index) => {
     if (index > 0) return item;
@@ -1970,8 +1975,9 @@ function aiComposed() {
     return { ...item, title, step: { ...item.step, title, blocks, hints } };
   });
   return {
-    total_changes: 2,
-    steps,
+    ordered: true,
+    total_changes: steps.length,
+    steps: steps as unknown as StepSuggestion[],
     skipped: [],
     ai: {
       model: "mo-hinh-thu",
@@ -1985,13 +1991,59 @@ function aiComposed() {
   };
 }
 
+function aiComposeJob(overrides: Partial<AiComposeJob> = {}): AiComposeJob {
+  return {
+    id: AI_JOB_ID,
+    exercise_id: EXERCISE_ID,
+    user_id: "00000000-0000-4000-8000-000000000001",
+    status: "done",
+    phase: "write",
+    done_calls: 2,
+    total_calls: 2,
+    result: aiComposed(),
+    error_code: null,
+    error_message: null,
+    created_at: "2026-11-28T03:00:00Z",
+    updated_at: "2026-11-28T03:00:04Z",
+    finished_at: "2026-11-28T03:00:04Z",
+    handled_at: null,
+    ...overrides,
+  };
+}
+
 function setupAi(draft: AuthoringDoc | null, available = true) {
   const setupResult = setup({ draft });
   const { api } = setupResult;
+  let latest: AiComposeJob | null = null;
+  const jobs = new Map<string, AiComposeJob>();
+  let seq = 0;
   api.on("GET", "/ai/status", { available, model: available ? "mo-hinh-thu" : null });
   api.on("GET", "/exercises/:id/scripts", []);
-  api.on("POST", "/exercises/:id/step-suggestions/ai", aiComposed());
-  return setupResult;
+  api.on("GET", "/exercises/:id/ai-compose-jobs/latest", () =>
+    latest ? json(latest) : problem(404, "ai_compose_job_not_found", "Chưa có lượt soạn nào"),
+  );
+  api.on("POST", "/exercises/:id/ai-compose-jobs", () => {
+    seq += 1;
+    const created = aiComposeJob({ id: `99999999-9999-4999-8999-00000000000${String(seq)}` });
+    latest = created;
+    jobs.set(created.id, created);
+    return json(created, 202);
+  });
+  api.on("GET", "/ai-compose-jobs/:job_id", (_req, params) => {
+    const found = jobs.get(params.job_id!);
+    return found ? json(found) : problem(404, "ai_compose_job_not_found", "Không tìm thấy công việc");
+  });
+  api.on("POST", "/ai-compose-jobs/:job_id/handled", (_req, params) => {
+    if (latest && latest.id === params.job_id) latest = { ...latest, handled_at: "2026-11-28T03:00:05Z" };
+    return new Response(null, { status: 204 });
+  });
+  return {
+    ...setupResult,
+    setLatest: (job: AiComposeJob | null) => {
+      latest = job;
+      if (job) jobs.set(job.id, job);
+    },
+  };
 }
 
 test("soạn bằng AI: nút cạnh Soạn thủ công, bản trống thì AI soạn xong đưa thẳng vào sơ đồ", async () => {
@@ -2008,7 +2060,7 @@ test("soạn bằng AI: nút cạnh Soạn thủ công, bản trống thì AI so
   expect(first?.title).toBe("Nhập số lượng hàng bán");
   expect(first?.hints?.["1"]).toEqual({ text: "Số lượng là số đơn vị đã bán." });
   expect(server.doc?.groups.map((group) => group.sheet)).toEqual(["Bài 01", "Bài 02"]);
-  expect(api.callsTo("POST", `/exercises/${EXERCISE_ID}/step-suggestions/ai`)).toHaveLength(1);
+  expect(api.callsTo("POST", `/exercises/${EXERCISE_ID}/ai-compose-jobs`)).toHaveLength(1);
 
   // Đóng khung báo; hộp thoại gợi ý từ đề/đáp án không còn nút AI
   await user.click(screen.getByRole("button", { name: "Đóng" }));
@@ -2048,9 +2100,20 @@ test("soạn bằng AI: máy chủ chưa cấu hình AI thì không có nút; AI
 
   const { api } = setupAi(null);
   let calls = 0;
-  api.on("POST", "/exercises/:id/step-suggestions/ai", () => {
+  api.on("POST", "/exercises/:id/ai-compose-jobs", () => {
     calls += 1;
-    return calls === 1 ? problem(502, "ai_failed", "Dịch vụ AI đang quá tải") : json(aiComposed());
+    return calls === 1
+      ? json(
+          aiComposeJob({
+            id: "99999999-9999-4999-8999-000000000091",
+            status: "failed",
+            result: null,
+            error_code: "ai_failed",
+            error_message: "Dịch vụ AI đang quá tải",
+          }),
+          202,
+        )
+      : json(aiComposeJob({ id: "99999999-9999-4999-8999-000000000092" }), 202);
   });
   renderApp(`/exercises/${EXERCISE_ID}`);
   const user = userEvent.setup();
@@ -2058,6 +2121,89 @@ test("soạn bằng AI: máy chủ chưa cấu hình AI thì không có nút; AI
   expect(await screen.findByText("Dịch vụ AI đang quá tải")).toBeInTheDocument();
   await user.click(screen.getByRole("button", { name: "Thử lại" }));
   expect(await screen.findByText(/đã soạn 2 bước/)).toBeInTheDocument();
+});
+
+test("soạn bằng AI: vào trang thấy việc đang chạy thì theo dõi tiếp, không tạo việc mới và tải lại không thêm hai lần", async () => {
+  const { api, server, setLatest } = setupAi(null);
+  const running = aiComposeJob({
+    id: AI_JOB_ID,
+    status: "running",
+    phase: "write",
+    done_calls: 2,
+    total_calls: 5,
+    result: null,
+    finished_at: null,
+  });
+  const finished = aiComposeJob({ id: AI_JOB_ID });
+  setLatest(running);
+  api.on("GET", "/ai-compose-jobs/:job_id", () => {
+    setLatest(finished);
+    return json(finished);
+  });
+
+  const first = renderApp(COMPOSE);
+  await canvas();
+  expect(await screen.findByText(/AI đang viết lời \(2\/5 bước\)/)).toBeInTheDocument();
+  expect(screen.getByText(/có thể rời trang, quay lại vẫn còn/)).toBeInTheDocument();
+  expect(api.callsTo("POST", `/exercises/${EXERCISE_ID}/ai-compose-jobs`)).toHaveLength(0);
+
+  expect(
+    await screen.findByText(/AI \(mo-hinh-thu\) đã soạn 2 bước/, {}, { timeout: 5000 }),
+  ).toBeInTheDocument();
+  const user = userEvent.setup();
+  await saveNow(server, user);
+  expect(flatSteps(server.doc!)).toHaveLength(2);
+  first.unmount();
+
+  // Tải lại trang khi việc gần nhất vẫn là kết quả cũ: không mở lại khung và không thêm lần hai
+  renderApp(COMPOSE);
+  const board = await canvas();
+  await waitFor(() =>
+    expect(
+      api.callsTo("GET", `/exercises/${EXERCISE_ID}/ai-compose-jobs/latest`).length,
+    ).toBeGreaterThanOrEqual(2),
+  );
+  expect(screen.queryByText(/đã soạn 2 bước/)).not.toBeInTheDocument();
+  expect(board.getAllByRole("button", { name: /^\d+\. / })).toHaveLength(2);
+});
+
+test("soạn bằng AI: việc bị gián đoạn khi máy chủ khởi động lại thì hiện nút Soạn lại", async () => {
+  const { setLatest } = setupAi(null);
+  setLatest(
+    aiComposeJob({
+      id: "99999999-9999-4999-8999-000000000088",
+      status: "failed",
+      result: null,
+      error_code: "interrupted",
+      error_message: "Máy chủ khởi động lại giữa chừng: bấm Soạn lại.",
+    }),
+  );
+  renderApp(COMPOSE);
+  await canvas();
+  expect(await screen.findByText("Máy chủ khởi động lại giữa chừng: bấm Soạn lại.")).toBeInTheDocument();
+  const user = userEvent.setup();
+  await user.click(screen.getByRole("button", { name: "Soạn lại" }));
+  expect(await screen.findByText(/AI \(mo-hinh-thu\) đã soạn 2 bước/)).toBeInTheDocument();
+});
+
+test("soạn bằng AI với ordered=true: quay lại trang tính cũ vẫn giữ đúng thứ tự các nhóm", async () => {
+  const { api, server } = setupAi(null);
+  api.on("POST", "/exercises/:id/ai-compose-jobs", () =>
+    json(
+      aiComposeJob({
+        id: "99999999-9999-4999-8999-000000000077",
+        result: aiComposed([suggestedStep("s3_data", "Bài 01", "Tổng hợp lại")]),
+      }),
+      202,
+    ),
+  );
+  renderApp(`/exercises/${EXERCISE_ID}`);
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole("link", { name: "Soạn bằng AI" }));
+  await canvas();
+  expect(await screen.findByText(/AI \(mo-hinh-thu\) đã soạn 3 bước/)).toBeInTheDocument();
+  await saveNow(server, user);
+  expect(server.doc?.groups.map((group) => group.sheet)).toEqual(["Bài 01", "Bài 02", "Bài 01"]);
 });
 
 test("đề và đáp án giống nhau thì không có gì để thêm", async () => {

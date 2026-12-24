@@ -6,7 +6,7 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Form, Query, Response, UploadFile, status
 from fastapi.responses import FileResponse
 
-from tutor_backend.api.deps import AnyRole, AppSettings, DbSession, Llm, Staff, Store
+from tutor_backend.api.deps import AiJobs, AnyRole, AppSettings, DbSession, Llm, SessionFactory, Staff, Store
 from tutor_backend.models import ScriptVersion
 from tutor_backend.schemas.script import (
     DraftSelfCheckOut,
@@ -26,6 +26,7 @@ from tutor_backend.schemas.script import (
     SubmitRequest,
 )
 from tutor_backend.schemas.script_authoring import (
+    AiComposeJobOut,
     AiStepSuggestions,
     AuthoringTransferPreview,
     AuthoringTransferRequest,
@@ -99,6 +100,51 @@ def ai_step_suggestions(
     exercise_id: uuid.UUID, db: DbSession, store: Store, llm: Llm, _: Staff
 ) -> AiStepSuggestions:
     return ai_writing_service.ai_step_suggestions(store, get_exercise(db, exercise_id), llm)
+
+
+@router.post(
+    "/exercises/{exercise_id}/ai-compose-jobs",
+    status_code=status.HTTP_202_ACCEPTED,
+    summary="Tạo việc soạn quy trình bằng AI chạy nền (đang có việc thì trả lại chính việc đó)",
+)
+def start_ai_compose_job(
+    exercise_id: uuid.UUID,
+    db: DbSession,
+    store: Store,
+    session_factory: SessionFactory,
+    ai_jobs: AiJobs,
+    llm: Llm,
+    user: Staff,
+) -> AiComposeJobOut:
+    return ai_writing_service.start_compose_job(
+        db, store, session_factory, ai_jobs, get_exercise(db, exercise_id), user, llm
+    )
+
+
+@router.get(
+    "/exercises/{exercise_id}/ai-compose-jobs/latest",
+    summary="Công việc soạn bằng AI mới nhất của bài tập",
+)
+def latest_ai_compose_job(exercise_id: uuid.UUID, db: DbSession, _: Staff) -> AiComposeJobOut:
+    exercise = get_exercise(db, exercise_id)
+    return ai_writing_service.latest_compose_job(db, exercise.id)
+
+
+@router.get(
+    "/ai-compose-jobs/{job_id}",
+    summary="Trạng thái, tiến độ và kết quả một công việc soạn bằng AI",
+)
+def get_ai_compose_job(job_id: uuid.UUID, db: DbSession, _: Staff) -> AiComposeJobOut:
+    return ai_writing_service.get_compose_job(db, job_id)
+
+
+@router.post(
+    "/ai-compose-jobs/{job_id}/handled",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Đánh dấu kết quả đã được thêm vào bản soạn hoặc đã đóng",
+)
+def mark_ai_compose_job_handled(job_id: uuid.UUID, db: DbSession, _: Staff) -> None:
+    ai_writing_service.mark_compose_job_handled(db, job_id)
 
 
 @router.post(

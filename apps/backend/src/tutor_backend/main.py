@@ -18,6 +18,7 @@ from tutor_backend.core.config import Settings, get_settings
 from tutor_backend.core.errors import install_error_handlers
 from tutor_backend.core.jobs import JobRunner, ThreadJobRunner
 from tutor_backend.db.session import create_db_engine, create_session_factory
+from tutor_backend.services import ai_writing_service
 
 logger = logging.getLogger(__name__)
 
@@ -28,16 +29,23 @@ def create_app(
     settings: Settings | None = None,
     *,
     job_runner: JobRunner | None = None,
+    ai_job_runner: JobRunner | None = None,
 ) -> FastAPI:
     """Tạo ứng dụng. Test truyền `settings`, `job_runner` riêng; khi chạy thật đọc từ .env."""
     settings = settings or get_settings()
     engine = create_db_engine(settings)
+    session_factory = create_session_factory(engine)
     jobs = job_runner or ThreadJobRunner(settings.job_workers)
+    # Chạy thật: bộ chạy riêng đúng 1 luồng để cả máy chủ chỉ soạn AI một bài mỗi lúc, không chiếm luồng RAG
+    ai_jobs = ai_job_runner or (job_runner if job_runner is not None else ThreadJobRunner(1))
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         settings.files_dir.mkdir(parents=True, exist_ok=True)
+        ai_writing_service.mark_interrupted_jobs(session_factory)
         yield
+        if ai_jobs is not jobs:
+            ai_jobs.shutdown()
         jobs.shutdown()
         engine.dispose()
 
@@ -49,8 +57,9 @@ def create_app(
     )
     app.state.settings = settings
     app.state.engine = engine
-    app.state.session_factory = create_session_factory(engine)
+    app.state.session_factory = session_factory
     app.state.jobs = jobs
+    app.state.ai_jobs = ai_jobs
     install_error_handlers(app)
     app.add_middleware(
         CORSMiddleware,

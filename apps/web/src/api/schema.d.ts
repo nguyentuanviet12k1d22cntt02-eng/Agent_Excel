@@ -1166,6 +1166,183 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/exercises/{exercise_id}/ai-compose-jobs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                exercise_id: components["parameters"]["ExerciseId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Tạo công việc "Soạn bằng AI" chạy nền (có tiến độ, đóng trang không mất kết quả)
+         * @description GĐ3. Cả máy chủ chỉ chạy một việc soạn AI mỗi lúc; việc khác xếp hàng. Nếu bài đã có việc ở trạng thái `queued` hoặc `running` thì trả lại chính việc đó, không tạo thêm. Chưa bật AI trả 503 `ai_unavailable`.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    exercise_id: components["parameters"]["ExerciseId"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Đã xếp hàng (hoặc việc đang chạy sẵn của bài) */
+                202: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AiComposeJob"];
+                    };
+                };
+                404: components["responses"]["NotFound"];
+                /** @description Máy chủ chưa cấu hình dịch vụ AI (`ai_unavailable`) */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/exercises/{exercise_id}/ai-compose-jobs/latest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                exercise_id: components["parameters"]["ExerciseId"];
+            };
+            cookie?: never;
+        };
+        /** Công việc soạn bằng AI mới nhất của bài tập */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    exercise_id: components["parameters"]["ExerciseId"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Công việc mới nhất */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AiComposeJob"];
+                    };
+                };
+                404: components["responses"]["NotFound"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai-compose-jobs/{job_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        /** Trạng thái, tiến độ và kết quả một công việc soạn bằng AI */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    job_id: components["schemas"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Công việc soạn bằng AI */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AiComposeJob"];
+                    };
+                };
+                404: components["responses"]["NotFound"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai-compose-jobs/{job_id}/handled": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Đánh dấu kết quả soạn bằng AI đã được thêm vào bản soạn hoặc đã đóng
+         * @description Việc chưa xong thì bỏ qua, kết quả sau này vẫn hiện.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    job_id: components["schemas"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Đã đánh dấu */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                404: components["responses"]["NotFound"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/ai/status": {
         parameters: {
             query?: never;
@@ -3353,6 +3530,32 @@ export interface components {
                 prompt_tokens: number;
                 completion_tokens: number;
             };
+        };
+        /** @description Công việc soạn quy trình bằng AI chạy nền kèm tiến độ và kết quả (GĐ3) */
+        AiComposeJob: {
+            id: components["schemas"]["Id"];
+            exercise_id: components["schemas"]["Id"];
+            user_id?: components["schemas"]["Id"] | null;
+            /** @enum {string} */
+            status: "queued" | "running" | "done" | "failed";
+            /** @enum {string|null} */
+            phase?: "read" | "outline" | "write" | null;
+            done_calls: number;
+            total_calls: number;
+            result?: components["schemas"]["AiStepSuggestions"] | null;
+            error_code?: string | null;
+            error_message?: string | null;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+            /** Format: date-time */
+            finished_at?: string | null;
+            /**
+             * Format: date-time
+             * @description Lúc giảng viên thêm kết quả vào bản soạn hoặc đóng khung kết quả
+             */
+            handled_at?: string | null;
         };
         StepSuggestions: {
             /** @description Điều kiện toàn bài đề xuất: dữ liệu gốc của đề không bị sửa (`data_unchanged`) */

@@ -9,6 +9,7 @@ import tutor_backend.models  # noqa: F401 — nạp đủ bảng
 from tutor_backend.db.migrate import alembic_config, downgrade_database, upgrade_database
 
 ERD_TABLES = {
+    "ai_compose_jobs",
     "ai_settings",
     "ai_usage",
     "users",

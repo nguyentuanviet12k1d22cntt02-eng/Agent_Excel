@@ -2,7 +2,7 @@
 import b22Doc from "@schemas/authoring/v1/examples/b22-chuyen-nguoc.json";
 
 import { type AuthoringDoc, emptyDoc, flatSteps, MAX_STEPS } from "./authoring";
-import { changeText, insertSuggestedSteps, type StepSuggestion } from "./stepSuggestions";
+import { changeText, insertSuggestedSteps, MAX_GROUPS, type StepSuggestion } from "./stepSuggestions";
 
 /** Như Backend trả cho bài công thức của bộ dữ liệu thử 0.3 (rút gọn). */
 function formulaStep(sheet: string | null = "Bài 01", id = "s1_formula"): StepSuggestion {
@@ -34,8 +34,8 @@ const b22 = () => structuredClone(b22Doc) as AuthoringDoc;
 const ids = (doc: AuthoringDoc) => flatSteps(doc).map(({ step }) => step.id);
 const blockIds = (doc: AuthoringDoc) => flatSteps(doc).flatMap(({ step }) => step.blocks.map((b) => b.id));
 
-function inserted(doc: AuthoringDoc, items: StepSuggestion[]) {
-  const result = insertSuggestedSteps(doc, items);
+function inserted(doc: AuthoringDoc, items: StepSuggestion[], options?: { ordered?: boolean }) {
+  const result = insertSuggestedSteps(doc, items, options);
   if ("error" in result) throw new Error(result.error);
   return result;
 }
@@ -85,4 +85,43 @@ test("ghi thay đổi thành chữ", () => {
   expect(changeText({ sheet: "A", kind: "chart", range: null, before: "", after: "biểu đồ cột" })).toBe(
     "Biểu đồ: trống → biểu đồ cột",
   );
+});
+
+test("ordered=true: giữ đúng thứ tự khi quay lại trang cũ, trùng trang cuối thì nối tiếp", () => {
+  const doc = emptyDoc("Bảng lương", "Bài 01");
+  const { doc: next } = inserted(
+    doc,
+    [
+      formulaStep(null, "s1"),
+      formulaStep("Bài 01", "s2"),
+      formulaStep("Bài 02", "s3"),
+      formulaStep("Bài 01", "s4"),
+    ],
+    { ordered: true },
+  );
+  expect(next.groups.map((group) => [group.sheet, group.steps.map((s) => s.id)])).toEqual([
+    ["Bài 01", ["s1", "s2"]],
+    ["Bài 02", ["s3"]],
+    ["Bài 01", ["s4"]],
+  ]);
+  // Cách cũ (ordered không bật) vẫn dồn các bước cùng trang vào một nhóm
+  const { doc: grouped } = inserted(doc, [
+    formulaStep(null, "s1"),
+    formulaStep("Bài 02", "s2"),
+    formulaStep("Bài 01", "s3"),
+  ]);
+  expect(grouped.groups.map((group) => [group.sheet, group.steps.map((s) => s.id)])).toEqual([
+    ["Bài 01", ["s1", "s3"]],
+    ["Bài 02", ["s2"]],
+  ]);
+});
+
+test("ordered=true: quá 30 nhóm thì dồn theo trang như cách cũ", () => {
+  const doc = emptyDoc("Bảng lương", "Bài 01");
+  const items = Array.from({ length: MAX_GROUPS + 1 }, (_, i) =>
+    formulaStep(i % 2 === 0 ? "Bài 01" : "Bài 02", `s${String(i + 1)}`),
+  );
+  const { doc: next } = inserted(doc, items, { ordered: true });
+  expect(next.groups.map((group) => group.sheet)).toEqual(["Bài 01", "Bài 02"]);
+  expect(flatSteps(next)).toHaveLength(MAX_GROUPS + 1);
 });

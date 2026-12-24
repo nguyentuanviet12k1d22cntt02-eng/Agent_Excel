@@ -24,6 +24,8 @@ erDiagram
     users ||--o{ script_templates : "tạo mẫu"
     users |o--o{ ai_usage : "gọi AI"
     users |o--o{ ai_settings : "sửa cấu hình"
+    exercises ||--o{ ai_compose_jobs : "soạn AI nền"
+    users |o--o{ ai_compose_jobs : "yêu cầu soạn AI"
     generation_jobs |o--o| script_versions : "tạo ra"
     script_versions |o--o{ script_versions : "sửa từ"
     users ||--o{ practice_sessions : "thực hành"
@@ -232,6 +234,7 @@ Dịch vụ AI (T5.5):
 |---|---|---|
 | `ai_settings` | Địa chỉ, mô hình, khóa API và giới hạn token mỗi tháng, nhập ở trang Cài đặt AI | Luôn chỉ một dòng (`id = 1`). `api_key_encrypted` mã hóa bằng khóa suy ra từ `JWT_SECRET` (`core/secret_box.py`): đổi `JWT_SECRET` thì phải nhập lại khóa. API không bao giờ trả khóa ra. Chưa có dòng nào thì dùng `LLM_*` trong `.env` |
 | `ai_usage` | Mỗi lần gọi AI một dòng: token, thời gian, thành công hay lỗi | Cộng theo tháng (giờ Việt Nam) để chặn khi hết giới hạn. Không lưu nội dung gửi đi và trả lời |
+| `ai_compose_jobs` | Công việc "Soạn bằng AI" chạy nền của từng bài tập (GĐ3) | Lưu `status`, `phase`, tiến độ (`done_calls`/`total_calls`), kết quả `AiStepSuggestions` hoặc lỗi; xóa theo bài (`CASCADE`), mỗi bài giữ tối đa 3 việc gần nhất; khởi động lại máy chủ đổi việc dang dở thành `failed` (`interrupted`); `handled_at` là lúc giảng viên thêm kết quả vào bản soạn hoặc đóng |
 
 ### 2.4. Thực hành, nhật ký, thực nghiệm
 
@@ -264,5 +267,5 @@ Một đợt thực nghiệm: ~60 học viên × ~10 bài × ~150 sự kiện nh
 | `script_drafts` | `models/script_draft.py` | `services/script_draft_service.py` |
 | `script_preview_runs` | `models/script_preview_run.py` | `services/preview_run_service.py` |
 | `script_templates` | `models/script_template.py` | `services/template_service.py` |
-| `ai_settings`, `ai_usage` | `models/ai.py` | `services/ai_settings_service.py` |
+| `ai_settings`, `ai_usage`, `ai_compose_jobs` | `models/ai.py` | `services/ai_settings_service.py`, `services/ai_writing_service.py` |
 | `practice_sessions`, `step_progress`, `event_logs`, `skill_states`, `survey_responses` | `models/practice.py`… | `services/progress_service.py`, `services/report_service.py` |

@@ -25,6 +25,10 @@ def get_jobs(request: Request) -> JobRunner:
     return request.app.state.jobs
 
 
+def get_ai_jobs(request: Request) -> JobRunner:
+    return request.app.state.ai_jobs
+
+
 def get_session_factory(request: Request) -> sessionmaker[Session]:
     """Cho tiến trình nền: mỗi công việc mở phiên CSDL riêng (phiên của request đóng khi trả lời)."""
     return request.app.state.session_factory
@@ -39,6 +43,7 @@ def get_store(request: Request) -> FileStore:
 DbSession = Annotated[Session, Depends(get_db)]
 AppSettings = Annotated[Settings, Depends(get_settings_dep)]
 Jobs = Annotated[JobRunner, Depends(get_jobs)]
+AiJobs = Annotated[JobRunner, Depends(get_ai_jobs)]
 Store = Annotated[FileStore, Depends(get_store)]
 SessionFactory = Annotated[sessionmaker[Session], Depends(get_session_factory)]
 

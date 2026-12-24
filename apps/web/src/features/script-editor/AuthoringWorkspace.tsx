@@ -74,9 +74,11 @@ import {
   type AuthoringDraft,
   discardDraft,
   finalizeDraft,
+  isAiComposeActive,
   selfCheckDraft,
   tryOutDraft,
   useAiStatus,
+  useLatestAiComposeJob,
   useSheetPreview,
 } from "./scriptApi";
 import { type DraftSelfCheck, resultsByBlock } from "./selfCheck";
@@ -180,6 +182,16 @@ export function AuthoringWorkspace({
   const [aiCompose, setAiCompose] = useState(
     () => (location.state as { aiCompose?: boolean } | null)?.aiCompose === true,
   );
+  // Kết quả AI vừa thêm trong lần mở trang này: vẫn giữ khung báo cho tới khi giảng viên đóng
+  const [addedAiJobId, setAddedAiJobId] = useState<string | null>(null);
+  const [dismissedJobId, setDismissedJobId] = useState<string | null>(null);
+  const latestAiJob = useLatestAiComposeJob(exercise.id, aiAvailable || aiCompose);
+  const latestJob = latestAiJob.data ?? null;
+  const autoShowAiCompose =
+    latestJob !== null &&
+    dismissedJobId !== latestJob.id &&
+    (isAiComposeActive(latestJob) || !latestJob.handled_at || latestJob.id === addedAiJobId);
+  const showAiCompose = aiCompose || autoShowAiCompose;
   const [importError, setImportError] = useState<string | null>(null);
   const importRef = useRef<HTMLInputElement | null>(null);
   const leaving = useRef(false);
@@ -424,12 +436,16 @@ export function AuthoringWorkspace({
     setTemplateNotice(`Bản đang soạn đã thành tài liệu soạn từ ${label}.`);
   }
 
-  function insertSuggestions(items: StepSuggestion[], globalChecks: GlobalCheck[]): string | null {
-    const check = insertSuggestedSteps(doc, items);
+  function insertSuggestions(
+    items: StepSuggestion[],
+    globalChecks: GlobalCheck[],
+    ordered = false,
+  ): string | null {
+    const check = insertSuggestedSteps(doc, items, { ordered });
     if ("error" in check) return check.error;
     let created: string[] = [];
     update((current) => {
-      const result = insertSuggestedSteps(current, items);
+      const result = insertSuggestedSteps(current, items, { ordered });
       if ("error" in result) return current;
       created = result.stepIds;
       return addGlobalChecks(result.doc, globalChecks);
@@ -1032,12 +1048,19 @@ export function AuthoringWorkspace({
         center={
           <>
             <div className="studio-banners">
-              {aiCompose && (
+              {showAiCompose && (
                 <AiComposePanel
                   exerciseId={exercise.id}
                   existingSteps={steps.length}
+                  autoStart={aiCompose}
+                  initialJob={latestJob}
+                  latestPending={latestAiJob.isPending}
+                  onHandled={setAddedAiJobId}
                   onApply={insertSuggestions}
-                  onClose={() => setAiCompose(false)}
+                  onClose={() => {
+                    setAiCompose(false);
+                    if (latestJob) setDismissedJobId(latestJob.id);
+                  }}
                 />
               )}
               {legacyCleared && (

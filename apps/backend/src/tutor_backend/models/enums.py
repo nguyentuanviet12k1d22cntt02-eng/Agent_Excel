@@ -79,6 +79,19 @@ class Instrument(StrEnum):
     SATISFACTION = "satisfaction"
 
 
+class AiComposeStatus(StrEnum):
+    QUEUED = "queued"
+    RUNNING = "running"
+    DONE = "done"
+    FAILED = "failed"
+
+
+class AiComposePhase(StrEnum):
+    READ = "read"
+    OUTLINE = "outline"
+    WRITE = "write"
+
+
 def enum_check(column: str, enum: type[StrEnum], name: str | None = None) -> CheckConstraint:
     """Ràng buộc CHECK cột chỉ nhận các giá trị của enum (chạy được trên PostgreSQL và SQLite)."""
     values = ", ".join(f"'{member.value}'" for member in enum)

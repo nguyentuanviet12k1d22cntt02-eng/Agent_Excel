@@ -562,6 +562,73 @@ paths:
           description: Máy chủ chưa cấu hình dịch vụ AI (`ai_unavailable`)
           content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } }
 
+  /exercises/{exercise_id}/ai-compose-jobs:
+    parameters: [{ $ref: "#/components/parameters/ExerciseId" }]
+    post:
+      tags: [scripts]
+      summary: Tạo công việc "Soạn bằng AI" chạy nền (có tiến độ, đóng trang không mất kết quả)
+      description: >-
+        GĐ3. Cả máy chủ chỉ chạy một việc soạn AI mỗi lúc; việc khác xếp hàng. Nếu bài đã có việc ở trạng thái
+        `queued` hoặc `running` thì trả lại chính việc đó, không tạo thêm. Chưa bật AI trả 503 `ai_unavailable`.
+      x-roles: [admin, teacher]
+      responses:
+        "202":
+          description: Đã xếp hàng (hoặc việc đang chạy sẵn của bài)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AiComposeJob" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "503":
+          description: Máy chủ chưa cấu hình dịch vụ AI (`ai_unavailable`)
+          content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } }
+
+  /exercises/{exercise_id}/ai-compose-jobs/latest:
+    parameters: [{ $ref: "#/components/parameters/ExerciseId" }]
+    get:
+      tags: [scripts]
+      summary: Công việc soạn bằng AI mới nhất của bài tập
+      x-roles: [admin, teacher]
+      responses:
+        "200":
+          description: Công việc mới nhất
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AiComposeJob" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /ai-compose-jobs/{job_id}:
+    parameters:
+      - name: job_id
+        in: path
+        required: true
+        schema: { $ref: "#/components/schemas/Id" }
+    get:
+      tags: [scripts]
+      summary: Trạng thái, tiến độ và kết quả một công việc soạn bằng AI
+      x-roles: [admin, teacher]
+      responses:
+        "200":
+          description: Công việc soạn bằng AI
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AiComposeJob" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /ai-compose-jobs/{job_id}/handled:
+    parameters:
+      - name: job_id
+        in: path
+        required: true
+        schema: { $ref: "#/components/schemas/Id" }
+    post:
+      tags: [scripts]
+      summary: Đánh dấu kết quả soạn bằng AI đã được thêm vào bản soạn hoặc đã đóng
+      description: Việc chưa xong thì bỏ qua, kết quả sau này vẫn hiện.
+      x-roles: [admin, teacher]
+      responses:
+        "204": { description: Đã đánh dấu }
+        "404": { $ref: "#/components/responses/NotFound" }
+
   /ai/status:
     get:
       tags: [ai]
@@ -1819,6 +1886,35 @@ components:
                 duration_ms: { type: integer }
                 prompt_tokens: { type: integer }
                 completion_tokens: { type: integer }
+    AiComposeJob:
+      type: object
+      description: Công việc soạn quy trình bằng AI chạy nền kèm tiến độ và kết quả (GĐ3)
+      required:
+        [id, exercise_id, status, done_calls, total_calls, created_at, updated_at]
+      properties:
+        id: { $ref: "#/components/schemas/Id" }
+        exercise_id: { $ref: "#/components/schemas/Id" }
+        user_id:
+          anyOf:
+            - { $ref: "#/components/schemas/Id" }
+            - type: "null"
+        status: { type: string, enum: [queued, running, done, failed] }
+        phase: { type: [string, "null"], enum: [read, outline, write, null] }
+        done_calls: { type: integer, minimum: 0 }
+        total_calls: { type: integer, minimum: 0 }
+        result:
+          anyOf:
+            - { $ref: "#/components/schemas/AiStepSuggestions" }
+            - type: "null"
+        error_code: { type: [string, "null"] }
+        error_message: { type: [string, "null"] }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+        finished_at: { type: [string, "null"], format: date-time }
+        handled_at:
+          type: [string, "null"]
+          format: date-time
+          description: Lúc giảng viên thêm kết quả vào bản soạn hoặc đóng khung kết quả
     StepSuggestions:
       type: object
       required: [total_changes, steps, skipped, global_checks]

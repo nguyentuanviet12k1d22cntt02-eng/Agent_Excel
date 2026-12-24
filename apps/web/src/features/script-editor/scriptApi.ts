@@ -1,7 +1,7 @@
 /** Gọi API revision kịch bản (T5.6) và xem trước trang tính cho trình sửa (T6.4). */
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { api, sendForm, unwrap } from "@/api/client";
+import { api, ApiError, sendForm, unwrap } from "@/api/client";
 import { queryKeys } from "@/api/queryKeys";
 import type { components } from "@/api/schema";
 import type { Script, ScriptVersion } from "@/api/types";
@@ -93,6 +93,46 @@ export function useStepSuggestions(exerciseId: string) {
 /** Thống kê lần AI viết lời (T5.5): mô hình, số bước đã viết, trường giữ lời gợi ý và lý do. */
 export type AiWriting = components["schemas"]["AiStepSuggestions"]["ai"];
 
+export type AiComposeStatus = "queued" | "running" | "done" | "failed";
+export type AiComposePhase = "read" | "outline" | "write";
+
+export interface AiStepSuggestionsResult {
+  ordered?: boolean;
+  total_changes: number;
+  steps: StepSuggestion[];
+  skipped: SkippedChange[];
+  global_checks?: GlobalCheck[];
+  ai: AiWriting;
+}
+
+export interface AiComposeJob {
+  id: string;
+  exercise_id: string;
+  user_id: string | null;
+  status: AiComposeStatus;
+  phase: AiComposePhase | null;
+  done_calls: number;
+  total_calls: number;
+  result: AiStepSuggestionsResult | null;
+  error_code: string | null;
+  error_message: string | null;
+  created_at: string;
+  updated_at: string;
+  finished_at: string | null;
+  /** Đã thêm vào bản soạn hoặc đã đóng: mở lại trang không hiện nữa. */
+  handled_at: string | null;
+}
+
+export const AI_COMPOSE_POLL_MS = 2000;
+
+export function isAiComposeActive(job: AiComposeJob | null | undefined): boolean {
+  return job?.status === "queued" || job?.status === "running";
+}
+
+const latestAiComposeKey = (exerciseId: string) =>
+  [...queryKeys.exercise(exerciseId), "ai-compose-job", "latest"] as const;
+const aiComposeJobKey = (jobId: string) => ["ai-compose-jobs", jobId] as const;
+
 /** Quản trị viên đã bật dịch vụ AI chưa: chưa thì không hiện nút "Soạn bằng AI". */
 export function useAiStatus() {
   return useQuery({
@@ -102,24 +142,80 @@ export function useAiStatus() {
   });
 }
 
-/**
- * Gợi ý bước từ đề/đáp án rồi AI viết tên bước, yêu cầu, gợi ý cấp 1–2 (T5.5). Khung (khối, điều kiện) giống hệt
- * gợi ý không dùng AI; gọi lâu (vài chục giây với bài dài) nên chỉ chạy khi giảng viên bấm “Soạn bằng AI”.
- */
-export function useAiStepSuggestions(exerciseId: string) {
+/** Tạo công việc “Soạn bằng AI” chạy nền (202); bài đang có việc xếp hàng/chạy thì trả lại chính việc đó. */
+export function useStartAiCompose(exerciseId: string) {
+  const client = useQueryClient();
   return useMutation({
     mutationFn: async () =>
       (await unwrap(
-        api.POST("/exercises/{exercise_id}/step-suggestions/ai", {
+        api.POST("/exercises/{exercise_id}/ai-compose-jobs", {
           params: { path: { exercise_id: exerciseId } },
         }),
-      )) as unknown as {
-        total_changes: number;
-        steps: StepSuggestion[];
-        skipped: SkippedChange[];
-        global_checks?: GlobalCheck[];
-        ai: AiWriting;
-      },
+      )) as unknown as AiComposeJob,
+    onSuccess: (job) => {
+      client.setQueryData(latestAiComposeKey(exerciseId), job);
+      client.setQueryData(aiComposeJobKey(job.id), job);
+    },
+  });
+}
+
+/** Công việc soạn AI mới nhất của bài tập (404 khi bài chưa từng chạy → null). */
+export function useLatestAiComposeJob(exerciseId: string, enabled = true) {
+  const client = useQueryClient();
+  return useQuery({
+    queryKey: latestAiComposeKey(exerciseId),
+    queryFn: async () => {
+      try {
+        const job = (await unwrap(
+          api.GET("/exercises/{exercise_id}/ai-compose-jobs/latest", {
+            params: { path: { exercise_id: exerciseId } },
+          }),
+        )) as unknown as AiComposeJob;
+        client.setQueryData(aiComposeJobKey(job.id), job);
+        return job;
+      } catch (error) {
+        if (error instanceof ApiError && error.status === 404) return null;
+        throw error;
+      }
+    },
+    enabled: enabled && Boolean(exerciseId),
+    retry: false,
+  });
+}
+
+/** Ghi ở máy chủ là kết quả đã thêm vào bản soạn hoặc đã đóng, để tải lại trang không tự thêm lần hai. */
+export function useMarkAiComposeHandled(exerciseId: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: async (jobId: string) => {
+      await unwrap(api.POST("/ai-compose-jobs/{job_id}/handled", { params: { path: { job_id: jobId } } }));
+    },
+    onMutate: (jobId) => {
+      const mark = (job: AiComposeJob | null | undefined) =>
+        job?.id === jobId ? { ...job, handled_at: new Date().toISOString() } : job;
+      client.setQueryData<AiComposeJob | null>(latestAiComposeKey(exerciseId), mark);
+      client.setQueryData<AiComposeJob | null>(aiComposeJobKey(jobId), mark);
+    },
+  });
+}
+
+/** Theo dõi công việc soạn AI theo mã: hỏi lại mỗi 2 giây khi queued/running, dừng khi xong. */
+export function useAiComposeJob(jobId: string | null) {
+  const client = useQueryClient();
+  return useQuery({
+    queryKey: aiComposeJobKey(jobId ?? ""),
+    queryFn: async () => {
+      const job = (await unwrap(
+        api.GET("/ai-compose-jobs/{job_id}", {
+          params: { path: { job_id: jobId ?? "" } },
+        }),
+      )) as unknown as AiComposeJob;
+      client.setQueryData(latestAiComposeKey(job.exercise_id), job);
+      return job;
+    },
+    enabled: Boolean(jobId),
+    staleTime: AI_COMPOSE_POLL_MS,
+    refetchInterval: (query) => (isAiComposeActive(query.state.data) ? AI_COMPOSE_POLL_MS : false),
   });
 }
 
