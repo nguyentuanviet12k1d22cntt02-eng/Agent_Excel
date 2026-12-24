@@ -87,4 +87,32 @@ Bước phải sửa: 3/24 (**12,5%**, mục tiêu ≤ 20%). Không gặp lời 
 - Bài nhóm tự soạn ngắn hơn bài của trung tâm. Phải đo lại khi trung tâm đồng ý gửi bài cho nhà cung cấp AI.
 - Gợi ý từng cấp mới lọc bằng máy, chưa đọc hết từng câu.
 - Bài có `row_key` cần app Desktop mới hơn 0.6.11.
-- So các mô hình với bản AI tự chia bước: chưa đo. Lượt đo trước mới so phần viết lời ([t5-5](t5-5-ai-viet-loi.md)).
+- So các mô hình: xem mục 6.
+
+## 6. So mô hình với bản AI tự chia bước (đêm 24 rạng 25/12/2026)
+
+`scripts/evaluate_ai_authoring.py`: 18 bài nhóm tự soạn, mỗi bài 3 lượt, tức 54 lần soạn mỗi lựa chọn, không lần nào lỗi. 9 bài giữ kín không dùng khi chỉnh lời nhắc.
+
+**9 bài giữ kín**
+
+| | Không dùng AI | `mercury-3` | `mercury-3`, suy luận cao | `mercury-2.5` |
+|---|---|---|---|---|
+| Bước có lời không lỗi | 91% | 100% | 100% | 100% |
+| Kịch bản hợp lệ | 100% | 100% | 100% | 100% |
+| Lời lộ đáp án, bịa số, ghi địa chỉ ô | 0 | 0 | 0 | 0 |
+| Bước phần mềm tự kiểm đạt | — | 74% | 70% | 67% |
+| Bước khớp bản soạn tay (1 bài) | 33% | 44% | 67% | 28% |
+| Đúng thứ tự (1 bài) | 100% | 58% | 61% | 33% |
+| Độ phủ thay đổi | 100% | 85% | 88% | 85% |
+| Giây mỗi bài | 0 | 15 | 42 | 10 |
+| Token mỗi bài | 0 | 10.128 | 20.085 | 7.827 |
+
+9 bài để chỉnh lời nhắc: lời không lỗi 99–100%, độ phủ 100%, đúng thứ tự 100%, khớp bản tay 83% ở cả ba lựa chọn; bước tự kiểm đạt lần lượt 90%, 81%, 90%.
+
+**Đọc số liệu**
+
+- **Độ phủ 85–88% phần lớn là AI làm đúng.** Ở hai bài thao tác cột, đề chỉ ghi "Chèn cột", "Ẩn cột" còn lời giải có thêm in đậm, định dạng số. AI xếp phần thừa vào "đề không yêu cầu", giảng viên thêm lại được.
+- **Khớp bản tay và thứ tự chưa kết luận được:** trong nhóm giữ kín chỉ một bài (b09) có bản soạn tay đủ để so, và đề bài đó không quy định thứ tự nhập, định dạng. Mục tiêu 90% và 97% của kế hoạch **chưa kiểm được**; cần đo trên bài của trung tâm.
+- `mercury-2.5` hay gộp nhiều định dạng khác nhau vào một bước (b09 còn 2–3 bước, bản tay 6 bước).
+
+**Chốt: `mercury-3`, mức suy luận mặc định.** Lời sạch như nhau. Mức cao chia bước b09 tốt hơn nhưng chậm gần gấp ba và tốn gấp đôi token, chưa đủ căn cứ từ một bài. Giới hạn 1.000.000 token mỗi tháng đủ cho khoảng 100 bài cỡ này.
