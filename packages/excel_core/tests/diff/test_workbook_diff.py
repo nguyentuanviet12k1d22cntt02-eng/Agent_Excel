@@ -169,6 +169,26 @@ def test_number_format_excel_copies_into_new_formula_is_ignored():
     assert [c.kind for c in diff] == [ChangeKind.FORMULA]
 
 
+def test_number_format_same_as_source_formatted_by_author_is_kept():
+    # Đề yêu cầu "định dạng các cột tiền": cột công thức trùng định dạng với cột nguồn cũng là việc phải làm
+    money, general = parse_number_format("#,##0"), parse_number_format("General")
+    price = CellSnapshot(value=5.0, value_kind="number", number_format=general)
+    empty = CellSnapshot(number_format=general)
+
+    def solved(formula: str) -> CellSnapshot:
+        return CellSnapshot(value=5.0, value_kind="number", formula=formula, number_format=money)
+
+    before = sheet({"D4": price, "E4": empty, "F4": empty})
+    after = sheet({"D4": replace(price, number_format=money), "E4": solved("=D4*1"), "F4": solved("=E4-0")})
+    changes = kinds_and_ranges(diff_workbooks(workbook(before), workbook(after)))
+    assert (ChangeKind.NUMBER_FORMAT, "D4:F4") in changes
+
+    # Nguồn có sẵn định dạng từ file đề: Excel tự chép qua cả hai cột công thức, không phải việc của đề
+    ready = sheet({"D4": replace(price, number_format=money), "E4": empty, "F4": empty})
+    changes = kinds_and_ranges(diff_workbooks(workbook(ready), workbook(after)))
+    assert not any(kind == ChangeKind.NUMBER_FORMAT for kind, _ in changes)
+
+
 def test_number_format_chosen_by_author_is_kept():
     percent = parse_number_format("0%")
     general = parse_number_format("General")

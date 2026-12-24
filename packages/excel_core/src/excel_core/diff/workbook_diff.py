@@ -184,15 +184,24 @@ def _cell_field_changes(
         yield kind, describe(old), describe(new), f"{kind}|{old!r}|{new!r}"
 
 
-def _is_auto_format(before: CellSnapshot, after: SheetSnapshot, address: str) -> bool:
+def _is_auto_format(
+    before: SheetSnapshot,
+    after: SheetSnapshot,
+    layout: SheetLayout,
+    address: str,
+    seen: frozenset[str] = frozenset(),
+) -> bool:
     """Định dạng số Excel tự áp khi gõ công thức vào ô General: lấy theo ô được tham chiếu đầu tiên.
 
     Không phải thao tác của người làm đáp án nên không tính là thay đổi (T2.6: b22 thừa bước "định dạng").
+    Chỉ tính là tự áp khi ô tham chiếu đã có định dạng đó từ file đề, hoặc cũng được tự áp như vậy. Ô tham
+    chiếu do người làm đáp án định dạng thì cả hai cột đều là việc của đề ("định dạng các cột tiền").
     """
     cell = after.cell(address)
-    if cell.formula is None or before.formula is not None or cell.number_format is None:
+    source = _starter_cell_at(before, layout, address)
+    if cell.formula is None or source.formula is not None or cell.number_format is None:
         return False
-    if before.number_format is not None and before.number_format.category != "general":
+    if source.number_format is not None and source.number_format.category != "general":
         return False
     try:
         references = parse_formula(cell.formula).references
@@ -204,10 +213,22 @@ def _is_auto_format(before: CellSnapshot, after: SheetSnapshot, address: str) ->
     if sheet not in (None, after.name):
         return False
     try:
-        source = after.cell(parse_range(first).top_left)
+        referenced = parse_range(first).top_left
     except AddressError:
         return False
-    return source.number_format is not None and source.number_format.code == cell.number_format.code
+    code = cell.number_format.code
+    target_format = after.cell(referenced).number_format
+    if target_format is None or target_format.code != code or referenced in seen:
+        return False
+    starter_format = _starter_cell_at(before, layout, referenced).number_format
+    if starter_format is not None and starter_format.code == code:
+        return True
+    return _is_auto_format(before, after, layout, referenced, seen | {address})
+
+
+def _starter_cell_at(before: SheetSnapshot, layout: SheetLayout, address: str) -> CellSnapshot:
+    cell = parse_range(address)
+    return layout.starter_cell(before, cell.min_col, cell.min_row)
 
 
 def _compared_addresses(before: SheetSnapshot, after: SheetSnapshot) -> set[tuple[int, int]]:
@@ -262,7 +283,7 @@ def _cell_diff(
             lost = {side for side in outline[col, row] if getattr(target.border, side) is None}
             source = _without_sides(source, frozenset(lost))
         for kind, old, new, key in _cell_field_changes(source, target):
-            if kind == ChangeKind.NUMBER_FORMAT and _is_auto_format(source, after, address):
+            if kind == ChangeKind.NUMBER_FORMAT and _is_auto_format(before, after, layout, address):
                 continue
             if (col, row) in hidden and kind != ChangeKind.BORDER:
                 continue
