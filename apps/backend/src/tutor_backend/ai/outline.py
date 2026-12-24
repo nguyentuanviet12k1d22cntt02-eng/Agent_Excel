@@ -14,6 +14,7 @@ from typing import Any
 from excel_core.address import AddressError, cell_address, parse_range
 from excel_core.authoring.assignment_text import AssignmentLine
 from excel_core.authoring.suggest_plan import PlanItem, SuggestionPlan, Task
+from excel_core.authoring.table_header import header_row
 from excel_core.diff import Change
 from excel_core.snapshot import WorkbookSnapshot
 from tutor_backend.ai.llm_client import LLMClient, LLMOutputError
@@ -179,7 +180,7 @@ def _item_brief(item: PlanItem, default_sheet: str, plan: SuggestionPlan) -> Jso
         base["so_thay_doi"] = len(item.changes)
     else:
         base["vung"] = ""
-    column = _column_name(item, plan.solution) or _column_name(item, plan.starter)
+    column = _column_name(item, plan.starter) or _column_name(item, plan.solution)
     if column:
         base["cot"] = column
     return base
@@ -198,7 +199,7 @@ def _clip_value(text: str) -> str:
 
 
 def _column_name(item: PlanItem, workbook: WorkbookSnapshot) -> str:
-    """Lấy tiêu đề cột ngay trên vùng của mục từ snapshot (nếu đọc được gọn gàng)."""
+    """Lấy tiêu đề cột của mục từ snapshot (nếu đọc được gọn gàng), kể cả khi vùng nằm giữa bảng."""
     if not item.sheet or item.sheet not in workbook.sheets or not item.changes:
         return ""
     address = item.changes[0].range
@@ -212,8 +213,9 @@ def _column_name(item: PlanItem, workbook: WorkbookSnapshot) -> str:
         return ""
     sheet = workbook.sheets[item.sheet]
     names: list[str] = []
+    row = header_row(sheet, area)
     for col in range(area.min_col, area.max_col + 1):
-        value = sheet.cell(cell_address(col, area.min_row - 1)).value
+        value = sheet.cell(cell_address(col, row)).value
         if not isinstance(value, str) or not value.strip():
             return ""
         header = " ".join(value.strip().splitlines()[0].split()).rstrip(":").strip()

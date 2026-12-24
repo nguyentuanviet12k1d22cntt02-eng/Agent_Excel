@@ -1157,3 +1157,50 @@ def test_existing_pivot_only_asks_for_what_changed(tmp_path: Path):
     checks = [c for s in result.steps for c in s.step["blocks"][-1]["criteria"]]
     base = {"type": "pivot_table", "range": "B4", "sheet": "Bao cao"}
     assert checks == [{**base, "total_row": False}, {**base, "style": "PivotStyleMedium9"}]
+
+
+def test_adjacent_lines_resized_alike_are_one_change(tmp_path: Path):
+    """Quét chọn cả dải rồi gõ một cỡ: một thay đổi, kể cả khi dòng giữa dải vốn đã đúng cỡ."""
+    starter = _save(tmp_path / "de.xlsx", [["Tên", "Lớp", "Điểm"], *([["An", "A1", 7]] * 5)])
+    book = load_workbook(starter)
+    sheet = book["Du_lieu"]
+    for row, height in enumerate((20, 12, 25, 40, 15), start=2):
+        sheet.row_dimensions[row].height = height
+    for col in "ABC":
+        sheet.column_dimensions[col].width = 9
+    book.save(starter)
+    for row in (2, 3, 4, 5):
+        sheet.row_dimensions[row].height = 25
+    sheet.row_dimensions[6].height = 30
+    sheet.column_dimensions["B"].width = 15
+    sheet.column_dimensions["C"].width = 15
+    book.save(tmp_path / "dap-an.xlsx")
+    result = suggest_steps_from_files(starter, tmp_path / "dap-an.xlsx")
+    ranges = [(c.range, c.before, c.after) for step in result.steps for c in step.changes]
+    assert ranges == [("2:5", "nhiều cỡ", "25"), ("6:6", "15", "30"), ("B:C", "8.29", "14.29")]
+    report = draft_self_check(result.doc("Bài thử", "Du_lieu"), "bai", starter, tmp_path / "dap-an.xlsx")
+    assert report.compiled and {item.state for item in report.results} == {CheckState.PASSED}
+
+
+@pytest.mark.parametrize("styled", [True, False])
+def test_cell_inside_a_table_is_named_after_the_header(tmp_path: Path, styled: bool):
+    """Chỉ sửa một ô giữa bảng: gọi theo tiêu đề cột, không lấy dữ liệu ở ô ngay trên làm tên cột."""
+    from openpyxl.styles import Font
+
+    rows: list[list[object]] = [
+        ["DANH SÁCH LỚP", None],
+        ["Họ tên", "Xếp loại"],
+        ["An", "Khá"],
+        ["Bình", "Khá"],
+    ]
+    starter = _save(tmp_path / "de.xlsx", rows)
+    book = load_workbook(starter)
+    sheet = book["Du_lieu"]
+    if styled:
+        for col in (1, 2):
+            sheet.cell(2, col).font = Font(bold=True)
+        book.save(starter)
+    sheet["B4"] = "Giỏi"
+    book.save(tmp_path / "dap-an.xlsx")
+    result = suggest_steps_from_files(starter, tmp_path / "dap-an.xlsx")
+    assert [step.step["title"] for step in result.steps] == ["Nhập dữ liệu cột Xếp loại"]

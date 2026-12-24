@@ -17,6 +17,8 @@ Quy tắc chia bước:
 - Chia bước theo từng câu hỏi của đề bài và theo đúng thứ tự trong de_bai.
 - Một câu đề có nhiều việc khác nhau thì tách thành các bước nhỏ vừa sức người mới học: nhập công thức của một cột là một bước riêng; các định dạng đi kèm trong cùng một câu (như in đậm, tô nền, kẻ viền) có thể gộp thành một bước.
 - Nhiều câu đề liền nhau cùng một thao tác trên một vùng có thể gộp thành một bước nếu tự nhiên.
+- Cùng một công thức lặp lại ở nhiều chỗ giống nhau của một bảng (tổng của từng nhóm, cùng dòng tổng ở nhiều cột) là một bước, không tách mỗi ô một bước. Dòng tổng cộng chung là bước riêng sau đó.
+- Các dòng, cột đổi cỡ khác nhau theo từng câu của đề là các bước riêng; không gộp hết dòng/cột vào một bước.
 - Mỗi mã trong viec phải xuất hiện đúng một lần: hoặc trong đúng một bước của steps, hoặc trong not_asked. Không bỏ sót, không lặp lại, không bịa mã ngoài viec.
 - Chỉ đưa vào not_asked khi đề bài thật sự không nhắc tới (thường là định dạng phụ, độ rộng cột, chiều cao dòng riêng của file lời giải). Không tự ý bỏ công thức, nhập dữ liệu, sắp xếp, biểu đồ, bảng hay thao tác cấu trúc.
 - Nếu de_bai không có câu hướng dẫn nào (chỉ có tiêu đề bảng hay mô tả chung), giữ nguyên thứ tự các mục trong viec và để not_asked rỗng.

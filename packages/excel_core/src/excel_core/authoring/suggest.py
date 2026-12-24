@@ -30,6 +30,7 @@ from excel_core.address import (
     AddressError,
     CellRange,
     cell_address,
+    column_index,
     column_letter,
     group_into_ranges,
     parse_area,
@@ -73,11 +74,12 @@ from excel_core.authoring.suggest_wording import (
     sort_hints,
     structure_hints,
 )
+from excel_core.authoring.table_header import header_row
 from excel_core.checks import CheckContext, run_check
 from excel_core.checks.formula_uses_function import AGGREGATE_FUNCTIONS
 from excel_core.checks.table import normalize_header
 from excel_core.diff import LAYOUT_KINDS, Change, ChangeKind, WorkbookDiff, diff_workbooks
-from excel_core.diff.workbook_diff import read_pair
+from excel_core.diff.workbook_diff import SIZE_TOLERANCE, read_pair
 from excel_core.formula_steps import formula_arguments
 from excel_core.names import names_used, restore_names
 from excel_core.script.cross_reference import COMMAND_ONLY_CHECKS
@@ -195,6 +197,7 @@ def plan_suggestions(starter: WorkbookSnapshot, solution: WorkbookSnapshot) -> S
     if structures:
         after = [c for c in diff_workbooks(starter, solution) if c.sheet in structures]
         diff = WorkbookDiff((*(c for c in diff if c.sheet not in structures), *after))
+    diff = WorkbookDiff(tuple(_join_sizes(diff.changes, solution)))
     shifted = moved - structures.keys()
     skipped: list[SkippedChange] = []
     # (trang tính, loại việc) → thay đổi kèm điều kiện, theo thứ tự xuất hiện
@@ -420,6 +423,48 @@ def _height_noise(change: Change) -> bool:
         return False
 
 
+def _join_sizes(changes: Iterable[Change], solution: WorkbookSnapshot) -> list[Change]:
+    """Các dòng (cột) liền nhau đổi về cùng một cỡ thành một thay đổi: học viên chọn cả dải, gõ một lần.
+
+    Dòng xen giữa không đổi vì vốn đã đúng cỡ cũng nằm trong dải ("dòng 9 đến 20 cao 25", dòng 18 có sẵn 25).
+    """
+    out: list[Change] = []
+    for change in changes:
+        last = out[-1] if out else None
+        if (
+            last is None
+            or change.kind not in {ChangeKind.ROW_HEIGHT, ChangeKind.COL_WIDTH}
+            or (last.kind, last.sheet, last.after) != (change.kind, change.sheet, change.after)
+            or _height_noise(change)
+            or _height_noise(last)
+            or not _same_size_between(last, change, solution)
+        ):
+            out.append(change)
+            continue
+        first = (last.range or "").partition(":")[0]
+        end = (change.range or "").partition(":")[2]
+        before = last.before if last.before == change.before else "nhiều cỡ"
+        out[-1] = replace(last, range=f"{first}:{end}", before=before)
+    return out
+
+
+def _same_size_between(first: Change, second: Change, solution: WorkbookSnapshot) -> bool:
+    """Mọi dòng (cột) nằm giữa hai thay đổi đều đã đúng cỡ đích trong đáp án và không bị ẩn."""
+    sheet = solution.sheets[first.sheet]
+    end, start = (first.range or "").partition(":")[2], (second.range or "").partition(":")[0]
+    if first.kind == ChangeKind.ROW_HEIGHT:
+        between: list[Any] = list(range(int(end) + 1, int(start)))
+        sizes: Any = sheet.row_heights
+        hidden: Any = sheet.hidden_rows
+    else:
+        between = [column_letter(col) for col in range(column_index(end) + 1, column_index(start))]
+        sizes, hidden = sheet.col_widths, sheet.hidden_cols
+    goal = float(second.after or 0)
+    return all(
+        key not in hidden and key in sizes and abs(sizes[key] - goal) < SIZE_TOLERANCE for key in between
+    )
+
+
 def _inherited_format(change: Change, steps: tuple[StructureStep, ...], solution: WorkbookSnapshot) -> bool:
     """Định dạng ô trống nằm trong dòng, cột vừa chèn: Excel tự lấy theo dòng trên, cột trái."""
     if change.kind not in FORMAT_KINDS and change.kind != ChangeKind.NUMBER_FORMAT:
@@ -557,6 +602,10 @@ def _column_label(
     # Ô ngay trên cũng là ô học viên làm (khác giữa đề và đáp án) thì chưa phải tiêu đề: tìm tiếp lên trên
     while row > 1 and starter is not None and _changed(starter, solution, sheet, area, row):
         row -= 1
+    # Vùng nằm giữa bảng: dòng ngay trên là dữ liệu, phải tìm lên dòng tiêu đề. So nền, chữ đậm ở file đề, vì
+    # tô màu, in đậm có thể chính là việc của bài
+    looks = starter if starter is not None and sheet in starter.sheets else solution
+    row = header_row(looks.sheets[sheet], area, row)
     return _columns_label(
         [_header(solution, sheet, col, row) for col in range(area.min_col, area.max_col + 1)]
     )
