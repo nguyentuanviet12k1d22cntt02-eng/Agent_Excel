@@ -4,7 +4,7 @@ Mỗi mô hình soạn mỗi bài `--runs` lần, kết quả ghi vào `<thư m�
 người đọc xem lại. Bảng điểm gộp mọi tệp trong thư mục ra, nên đo mô hình của nhà cung cấp khác ở lần chạy sau
 vẫn vào cùng bảng.
 
-Chạy từ gốc repo, khóa API nhập khi được hỏi (không hiện, không ghi ra đâu):
+Chạy từ gốc repo, khóa API nhập khi được hỏi (chỉ hiện dấu *, không ghi ra đâu):
 
     .venv\\Scripts\\python scripts/evaluate_ai_authoring.py ket-qua --base-url https://…/v1 --model mercury-3
     .venv\\Scripts\\python scripts/evaluate_ai_authoring.py ket-qua --baseline   # lời gợi ý, không gọi AI
@@ -39,6 +39,16 @@ TIMEOUT_SECONDS = 120
 MAX_TOKENS = 24_000  # như mặc định của Backend
 
 Json = dict[str, Any]
+
+
+def ask_key() -> str:
+    """Hỏi khóa API, mỗi ký tự hiện một dấu * để biết đã dán được. Bỏ ký tự điều khiển (Ctrl+V) lẫn vào."""
+    while True:
+        text = getpass.getpass("Dán khóa API rồi nhấn Enter: ", echo_char="*")
+        if key := "".join(ch for ch in text if ch.isprintable()).strip():
+            print(f"Đã nhận khóa ({len(key)} ký tự), bắt đầu đo.", flush=True)
+            return key
+        print("Chưa nhận được khóa, dán lại giúp.", flush=True)
 
 
 def attempt(lesson: Lesson, client: LLMClient | None, run: int, wait: float = WAIT_SECONDS) -> Json:
@@ -183,7 +193,7 @@ def main(argv: list[str] | None = None) -> int:
         if args.baseline:
             _save(args.out, BASELINE, measure(lessons, None, 1, 1))
         if args.model:
-            key = getpass.getpass("Khóa API (không hiện khi gõ, dán rồi Enter): ").strip()
+            key = ask_key()
             for model in args.model:
                 print(f"{model}: {len(lessons)} bài × {args.runs} lượt")
                 name, _, effort = model.partition("@")
