@@ -605,7 +605,14 @@
           "type": "object",
           "additionalProperties": false,
           "required": ["from"],
-          "properties": { "from": { "const": "solution" } }
+          "properties": {
+            "from": { "const": "solution" },
+            "row_key": {
+              "description": "Chữ cái cột khóa (mã, họ tên): so với dòng của file đáp án có cùng giá trị ở cột này thay vì cùng vị trí ô. Dùng khi bảng còn được sắp xếp ở một bước khác.",
+              "type": "string",
+              "pattern": "^[A-Z]{1,3}$"
+            }
+          }
         },
         {
           "type": "object",

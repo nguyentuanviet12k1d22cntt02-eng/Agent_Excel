@@ -214,7 +214,7 @@ def _relocated(
             continue
         # Còn thao tác chèn, xóa chưa làm thì ô cùng địa chỉ trên đáp án là ô khác: không so với đáp án được
         ahead = moves_between(script, reached, len(script["steps"]), sheet)
-        from_solution = check.get("expected") == {"from": "solution"} or check.get("match_solution")
+        from_solution = (check.get("expected") or {}).get("from") == "solution" or check.get("match_solution")
         if moved is None or (ahead and from_solution):
             result = CheckResult.not_evaluable(MOVED_AWAY)
         else:

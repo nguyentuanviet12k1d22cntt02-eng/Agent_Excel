@@ -3,7 +3,7 @@
 Kiểm bằng thứ tự dữ liệu thật, không dùng Sort.SortFields (quy tắc code 2.3 mục 9). Thứ tự so như Excel:
 số < chữ < đúng/sai < lỗi; ô trống luôn ở cuối. Chữ so theo chữ cái gốc (bỏ dấu, không phân biệt hoa thường)
 để không lệch với thứ tự tiếng Việt của Excel. `rows_broken`: sắp xếp riêng một cột làm lệch các dòng, so
-tập dòng với file đề.
+tập dòng với file đề. Cột đề để trống (tính xong mới sắp xếp) không thuộc phần so này.
 """
 
 import unicodedata
@@ -12,9 +12,9 @@ from datetime import datetime
 
 from excel_core.address import cell_address
 from excel_core.checks.base import CheckContext, CheckResult, CheckSpec, Read, cell_read, check_range
-from excel_core.checks.table import find_column, rows_values
+from excel_core.checks.table import find_column
 from excel_core.checks.values import excel_serial
-from excel_core.snapshot import CellValue, ErrorValue, PropertyGroup
+from excel_core.snapshot import CellValue, ErrorValue, PropertyGroup, SheetSnapshot
 
 TYPE = "sorted_by"
 CODES = ("rows_broken", "wrong_order", "not_sorted")
@@ -48,6 +48,8 @@ def sort_key(value: CellValue) -> tuple[int, object]:
 
 def _is_ordered(keys: list[CellValue], descending: bool) -> bool:
     filled = [k for k in keys if k is not None]
+    if not filled:
+        return False  # cột khóa chưa tính: chưa có gì để sắp xếp
     if keys[: len(filled)] != filled:
         return False  # ô trống phải nằm cuối dù tăng hay giảm
     ordered = [sort_key(k) for k in filled]
@@ -73,6 +75,21 @@ def evaluate(check: CheckSpec, ctx: CheckContext) -> CheckResult:
         return CheckResult.ok()
     starter = ctx.sheet(check, "starter")
     starter.require(table, PropertyGroup.VALUES)
-    if Counter(rows_values(sheet, table, first_row)) != Counter(rows_values(starter, table, first_row)):
+    given = [
+        col
+        for col in table.cols()
+        if any(
+            starter.cell(cell_address(col, row)).value is not None
+            for row in range(first_row, table.max_row + 1)
+        )
+    ]
+
+    def rows(source: SheetSnapshot) -> Counter[tuple[CellValue, ...]]:
+        return Counter(
+            tuple(source.cell(cell_address(col, row)).value for col in given)
+            for row in range(first_row, table.max_row + 1)
+        )
+
+    if rows(sheet) != rows(starter):
         return CheckResult.fail("rows_broken", [str(table)], "các dòng không còn giữ nguyên như file đề")
     return CheckResult.ok()

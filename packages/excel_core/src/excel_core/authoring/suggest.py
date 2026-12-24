@@ -241,6 +241,8 @@ def plan_suggestions(starter: WorkbookSnapshot, solution: WorkbookSnapshot) -> S
             continue
         base = original if change.kind == ChangeKind.SHEET_ADDED else starter
         checks = [_clean(check) for check in suggest_checks(change, base, solution)]
+        for sort in sorts.get(change.sheet, []):
+            checks = sort.keyed(change, checks)
         if not checks:
             if (kept := kept_format_check(change, base, solution)) is not None:
                 kept_formats.append((change, _clean(kept)))

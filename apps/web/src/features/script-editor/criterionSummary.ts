@@ -22,9 +22,11 @@ function axisSubject(criterion: Criterion): string {
 }
 
 function expectedSentence(criterion: Criterion): string {
-  const expected = criterion.expected as { from?: string; range?: string; value?: unknown } | undefined;
+  const expected = criterion.expected as
+    { from?: string; range?: string; value?: unknown; row_key?: string } | undefined;
   if (expected?.from === "range") return `bằng vùng ${expected.range?.trim() || "?"}`;
   if (expected?.from === "literal") return `bằng ${text(expected.value) || "?"}`;
+  if (expected?.row_key) return `như dòng có cùng giá trị cột ${expected.row_key} trong file đáp án`;
   return "khớp đáp án";
 }
 

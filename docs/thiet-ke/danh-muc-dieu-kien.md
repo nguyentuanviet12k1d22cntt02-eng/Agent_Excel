@@ -190,6 +190,7 @@ Kết quả chấm gồm `passed`, `failed` và `not_evaluable`. Chấm trên fi
 | Điều kiện | Quyết định | Lý do |
 |---|---|---|
 | `value_equals` | Chữ so nguyên văn (chỉ chuẩn hóa Unicode NFC); số có sai số; ngày so được với số seri. Chữ trông như số bằng giá trị kỳ vọng → `stored_as_text` | Bài TRIM/UPPER cần đúng từng ký tự; số gõ dạng chữ là lỗi hay gặp (b09) |
+| `value_equals` với `expected: {from: solution, row_key: "A"}` | So với dòng đáp án có cùng giá trị ở cột khóa (mã, họ tên), không so theo vị trí ô. Khóa trùng hoặc không thấy thì so theo vị trí | Đề "tính lương rồi sắp xếp": đáp án đã sắp xếp nên cùng vị trí là người khác. Cần app Desktop sau 0.6.11 |
 | `alignment` | So **căn lề hiển thị thực tế**: General + số/ngày = right, General + chữ = left, ô trống General không tính là căn gì | Vá lỗi T2.6 (điều kiện căn phải đạt sẵn trên đề); kịch bản ghi `["right"]` là đủ |
 | `formula_uses_function` | Phép toán trên từng ô lẻ, kể cả `=SUM(C9+D9+E9)`, → `used_operator_instead`; `=SUM(C9,D9,E9)` đạt | Theo phương án nháp của câu hỏi GVHD b22 |
 | `formula_consistent` | Đồng nhất R1C1 mà mọi tham chiếu cố định theo chiều sao chép → `absolute_reference` | Bắt lỗi `$` mà R1C1 không bắt được |
@@ -198,7 +199,7 @@ Kết quả chấm gồm `passed`, `failed` và `not_evaluable`. Chấm trên fi
 | `border` | Đọc rộng 1 ô quanh vùng; cạnh chung giữa hai ô lưu ở ô nào cũng được | Excel lưu viền ở ô bên này hoặc bên kia |
 | `fill`, `font` | So màu có ngưỡng 3/255 mỗi kênh | Màu theme quy đổi lệch ±1 |
 | `row_col_size` `autofit` | So với kích thước của chính dòng/cột đó trong file đáp án | Không đo được chữ theo phông từ file |
-| `sorted_by` | Thứ tự như Excel (số < chữ < đúng/sai < lỗi, ô trống cuối); chữ so theo chữ cái gốc bỏ dấu | Không lệch với thứ tự tiếng Việt của Excel |
+| `sorted_by` | Thứ tự như Excel (số < chữ < đúng/sai < lỗi, ô trống cuối); chữ so theo chữ cái gốc bỏ dấu | Không lệch với thứ tự tiếng Việt của Excel. `rows_broken` chỉ so các cột đề đã có dữ liệu; cột khóa còn trống là `not_sorted` |
 | `chart` | `data_range` đạt nếu bằng vùng bao của: giá trị; giá trị + tên chuỗi; giá trị + nhãn trục; hoặc tất cả | Chọn vùng có/không tiêu đề đều ra cùng biểu đồ |
 | `data_unchanged` | Ô công thức của đề: so công thức; ô hằng số: so giá trị | Giá trị công thức được phép đổi theo ô học viên nhập |
 | `formula_arguments` | Tham số vùng ghi theo ô đầu của `range`, dời theo từng ô như khi sao chép (trừ phần có `$`); `absolute` bắt buộc đúng các dấu `$`; thiếu `$` làm vùng tra trượt khi sao chép thì trả `argument_not_absolute`; hàm lồng lấy lời gọi đầu tiên đúng tên; tham số `call` (hàm con) kiểm đệ quy, sai tên hàm con → `wrong_function`; tham số `expression` (như `B2>=5`) so theo R1C1 với ô đầu, cột của Excel Table viết kiểu nào cũng nhận (`[@Mã]`, `tbX[@Mã]`); `FALSE` ≡ `0`, chữ không phân biệt hoa thường. Desktop bản cũ chưa biết loại này thì chấm `not_evaluable`, không tính bước sai | Một điều kiện áp cho cả cột đã sao chép; chỉ đúng lỗi hay gặp (thiếu `$` ở VLOOKUP) |
