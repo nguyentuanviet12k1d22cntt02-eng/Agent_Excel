@@ -15,7 +15,7 @@ from typing import Any
 
 from openpyxl.utils.exceptions import InvalidFileException
 from sqlalchemy import func, select, update
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, load_only
 
 from excel_core.authoring import decompile_script
 from excel_core.script import self_check_files, validate_script
@@ -25,6 +25,7 @@ from tutor_backend.db.base import utcnow
 from tutor_backend.models import Exercise, PracticeSession, ScriptVersion, User
 from tutor_backend.models.enums import ScriptOrigin, ScriptStatus
 from tutor_backend.schemas.script import PreviewBundle
+from tutor_backend.services.exercise_service import SUMMARY_COLUMNS
 from tutor_backend.services.storage import FileStore
 from tutor_backend.services.uploads import require_type
 from tutor_backend.services.workbook_job import workbook_job
@@ -86,8 +87,10 @@ def get_version(db: Session, version_id: uuid.UUID) -> ScriptVersion:
 
 
 def list_versions(db: Session, exercise_id: uuid.UUID) -> list[ScriptVersion]:
+    """Các bản của một bài, chỉ có cột tóm tắt (đọc `content` sẽ báo lỗi)."""
     query = (
         select(ScriptVersion)
+        .options(load_only(*SUMMARY_COLUMNS, raiseload=True))
         .where(ScriptVersion.exercise_id == exercise_id)
         .order_by(ScriptVersion.revision.desc())
     )

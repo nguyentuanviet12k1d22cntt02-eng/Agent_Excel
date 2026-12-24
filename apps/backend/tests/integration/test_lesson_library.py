@@ -144,6 +144,38 @@ def test_catalog_on_empty_disk_uses_few_queries(
                 assert _sha256(path) == lesson[f"{kind}_sha256"]
 
 
+def test_exercise_list_query_count_does_not_grow_with_exercises(
+    client: TestClient, staff: dict, exercise_files, app: FastAPI
+):
+    """CSDL ở xa: hỏi riêng từng bài và tải cả nội dung kịch bản thì danh sách 60 bài mất 50 giây."""
+    statements: list[str] = []
+
+    def record(_c: object, _cur: object, statement: str, *_: object) -> None:
+        statements.append(statement)
+
+    def listed() -> tuple[int, list[dict]]:
+        statements.clear()
+        event.listen(app.state.engine, "before_cursor_execute", record)
+        try:
+            body = client.get("/api/v1/exercises", headers=staff).json()
+        finally:
+            event.remove(app.state.engine, "before_cursor_execute", record)
+        assert not any("script_versions.content" in s or "script_versions.authoring" in s for s in statements)
+        return len(statements), body
+
+    first = _exercise(client, staff, exercise_files, CODE, publish=True)
+    one, _ = listed()
+    _exercise(client, staff, exercise_files, "b22-ban-hai", publish=True)
+    _exercise(client, staff, exercise_files, "b22-ban-ba", publish=False)
+    three, body = listed()
+    assert three == one
+    assert len(body) == 3
+    by_code = {item["code"]: item for item in body}
+    assert by_code[CODE] == client.get(f"/api/v1/exercises/{first['id']}", headers=staff).json()
+    assert by_code[CODE]["published_version"] == by_code[CODE]["latest_version"]
+    assert by_code["b22-ban-ba"]["published_version"] is None
+
+
 def test_lesson_published_before_saved_files_is_rebuilt(
     client: TestClient, staff: dict, exercise_files, settings: Settings
 ):

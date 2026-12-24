@@ -2,10 +2,11 @@
 
 import logging
 import uuid
+from collections.abc import Sequence
 from dataclasses import dataclass
 
 from sqlalchemy import delete, func, insert, or_, select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, load_only
 
 from tutor_backend.core.errors import ConflictError, InvalidError, NotFoundError
 from tutor_backend.models import Exercise, PracticeSession, ScriptVersion, Textbook, User, exercise_textbooks
@@ -43,14 +44,6 @@ def get_exercise(db: Session, exercise_id: uuid.UUID) -> Exercise:
     return exercise
 
 
-def _textbook_ids(db: Session, exercise_id: uuid.UUID) -> list[uuid.UUID]:
-    return list(
-        db.scalars(
-            select(exercise_textbooks.c.textbook_id).where(exercise_textbooks.c.exercise_id == exercise_id)
-        )
-    )
-
-
 def _set_textbooks(
     db: Session, exercise_id: uuid.UUID, textbook_ids: tuple[uuid.UUID, ...] | list[uuid.UUID]
 ) -> None:
@@ -68,28 +61,50 @@ def _set_textbooks(
         db.execute(insert(exercise_textbooks), [{"exercise_id": exercise_id, "textbook_id": i} for i in ids])
 
 
-def _summary(version: ScriptVersion | None) -> ScriptVersionSummary | None:
-    return ScriptVersionSummary.model_validate(version) if version is not None else None
+# Cột đủ dựng ScriptVersionSummary: nội dung kịch bản nặng hàng trăm KB mỗi bản, danh sách bài không dùng tới
+SUMMARY_COLUMNS = tuple(
+    getattr(ScriptVersion, name)
+    for name in ScriptVersionSummary.model_fields
+    if name not in {"created_by_name", "reviewed_by_name"}
+)
+
+
+def _exercises_out(db: Session, exercises: Sequence[Exercise]) -> list[ExerciseOut]:
+    """Kèm bản mới nhất, bản đang phát hành và giáo trình; số câu truy vấn không tăng theo số bài."""
+    ids = [exercise.id for exercise in exercises]
+    if not ids:
+        return []
+    latest: dict[uuid.UUID, ScriptVersionSummary] = {}
+    published: dict[uuid.UUID, ScriptVersionSummary] = {}
+    versions = db.scalars(
+        select(ScriptVersion)
+        .options(load_only(*SUMMARY_COLUMNS, raiseload=True))
+        .where(ScriptVersion.exercise_id.in_(ids))
+        .order_by(ScriptVersion.revision)
+    )
+    for version in versions:
+        summary = ScriptVersionSummary.model_validate(version)
+        latest[version.exercise_id] = summary  # xếp theo số bản nên bản sau cùng là bản mới nhất
+        if version.status == ScriptStatus.PUBLISHED:
+            published[version.exercise_id] = summary
+    textbooks: dict[uuid.UUID, list[uuid.UUID]] = {}
+    links = select(exercise_textbooks.c.exercise_id, exercise_textbooks.c.textbook_id)
+    for exercise_id, textbook_id in db.execute(links.where(exercise_textbooks.c.exercise_id.in_(ids))):
+        textbooks.setdefault(exercise_id, []).append(textbook_id)
+    return [
+        ExerciseOut.model_validate(exercise).model_copy(
+            update={
+                "textbook_ids": textbooks.get(exercise.id, []),
+                "latest_version": latest.get(exercise.id),
+                "published_version": published.get(exercise.id),
+            }
+        )
+        for exercise in exercises
+    ]
 
 
 def exercise_out(db: Session, exercise: Exercise) -> ExerciseOut:
-    latest = db.scalars(
-        select(ScriptVersion)
-        .where(ScriptVersion.exercise_id == exercise.id)
-        .order_by(ScriptVersion.revision.desc())
-    ).first()
-    published = db.scalars(
-        select(ScriptVersion).where(
-            ScriptVersion.exercise_id == exercise.id, ScriptVersion.status == ScriptStatus.PUBLISHED
-        )
-    ).first()
-    return ExerciseOut.model_validate(exercise).model_copy(
-        update={
-            "textbook_ids": _textbook_ids(db, exercise.id),
-            "latest_version": _summary(latest),
-            "published_version": _summary(published),
-        }
-    )
+    return _exercises_out(db, [exercise])[0]
 
 
 def create_exercise(
@@ -140,7 +155,7 @@ def list_exercises(db: Session, q: str | None) -> list[ExerciseOut]:
         query = query.where(
             or_(func.lower(Exercise.code).like(pattern), func.lower(Exercise.title).like(pattern))
         )
-    return [exercise_out(db, e) for e in db.scalars(query)]
+    return _exercises_out(db, db.scalars(query).all())
 
 
 def update_exercise(db: Session, exercise_id: uuid.UUID, data: ExerciseUpdate) -> ExerciseOut:
