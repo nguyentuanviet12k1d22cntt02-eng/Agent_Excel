@@ -4221,6 +4221,8 @@ export interface components {
         expected: {
             /** @constant */
             from: "solution";
+            /** @description Chữ cái cột khóa (mã, họ tên): so với dòng của file đáp án có cùng giá trị ở cột này thay vì cùng vị trí ô. Dùng khi bảng còn được sắp xếp ở một bước khác. */
+            row_key?: string;
         } | {
             /**
              * @description Bằng giá trị một vùng khác trong bài (cùng kích thước).
@@ -5344,6 +5346,8 @@ export interface components {
                 expected: {
                     /** @constant */
                     from: "solution";
+                    /** @description Chữ cái cột khóa (mã, họ tên): so với dòng của file đáp án có cùng giá trị ở cột này thay vì cùng vị trí ô. Dùng khi bảng còn được sắp xếp ở một bước khác. */
+                    row_key?: string;
                 } | {
                     /**
                      * @description Bằng giá trị một vùng khác trong bài (cùng kích thước).
