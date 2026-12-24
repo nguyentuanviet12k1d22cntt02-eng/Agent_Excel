@@ -123,6 +123,19 @@ Kiểm thử đầu – cuối:
 - **Web:** bài mới, gợi ý bước, AI viết lời, tự kiểm 245/245 đạt, chấm thử đúng, rồi lưu bản.
 - **Desktop trên Excel thật:** bài làm là file lời giải, gia sư đi hết 35/35 bước; lời AI hiện đúng ở tên bước, yêu cầu và gợi ý.
 
+### Lần 3 (24/12/2026): trang thật, khóa nhập ở trang Cài đặt AI
+
+Bài bảng lương nhóm tự soạn (`tests/fixtures/authoring/cong-thuc`), 3 bước VLOOKUP, SUM, IF, một lần gọi `mercury-3`.
+
+| Chỉ số | Kết quả |
+|---|---|
+| Bước AI viết được | 3/3, lời khớp công thức đáp án |
+| Thời gian phía AI | 7 s |
+| Token | 7.367 |
+| Kiểm tra trên đề và đáp án | 16/16 điều kiện đạt, phủ 100% |
+
+Một chỗ yếu: cả 3 lời yêu cầu ghi địa chỉ ô (E4, E5:E9), trái quy ước vì gia sư đã khoanh sẵn. Lời nhắc giờ dặn gọi theo tên cột.
+
 Còn lại:
 
 - Gợi ý cấp 2 đôi khi gần lộ đáp án, ví dụ "B13 = B12 + 1". Giảng viên đọc lại trước khi lưu.
