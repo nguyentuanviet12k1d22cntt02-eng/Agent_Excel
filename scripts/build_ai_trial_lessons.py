@@ -227,8 +227,9 @@ def solve_layout(book: Workbook) -> None:
         cell.font = Font(name="Calibri", size=11, bold=True)
         cell.alignment = Alignment(horizontal="center")
         cell.fill = PatternFill("solid", fgColor="FFFF00")
-    ws.column_dimensions["A"].width = 14
-    ws.column_dimensions["D"].width = 25
+    # Độ rộng lưu trong file lớn hơn số Excel hiện 5 điểm ảnh (phông Calibri 11: 5/7 ký tự)
+    ws.column_dimensions["A"].width = 14 + 5 / 7
+    ws.column_dimensions["D"].width = 25 + 5 / 7
     ws.freeze_panes = "A4"
     ws.page_setup.orientation = "landscape"
     ws.page_setup.paperSize = 9

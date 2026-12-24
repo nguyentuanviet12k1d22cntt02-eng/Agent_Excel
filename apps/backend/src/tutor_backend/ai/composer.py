@@ -35,7 +35,7 @@ from tutor_backend.ai.step_writer import (
     WriteReport,
     write_lesson,
 )
-from tutor_backend.ai.word_check import WordIssue
+from tutor_backend.ai.word_check import WordIssue, size_mismatch_doubt
 
 type Json = dict[str, Any]
 
@@ -281,22 +281,22 @@ def _outline_and_arrange(
         sources = tuple(line_by_id[src] for src in outline_step.sources if src in line_by_id)
         doubts = tuple(outline_report.doubts.get(group_idx, ()))
         step_sources.append(sources)
-        outline_doubts.append(doubts)
 
         step_dict = copy.deepcopy(suggestion.step)
         # Tên có địa chỉ ô thì bỏ: khâu viết lời giữ tên này khi tên AI viết không dùng được
         named = outline_step.title.strip() and not mentioned_addresses(outline_step.title)
         if group_counts[group_idx] == 1 and named:
             step_dict["title"] = outline_step.title.strip()[:MAX_TITLE]
-        draft_items.append(
-            DraftStep(
-                sheet=suggestion.sheet,
-                task=suggestion.task.value,
-                step=step_dict,
-                changes=[_change_dict(c) for c in suggestion.changes],
-                sources=tuple(line.text for line in sources),
-            )
+        item = DraftStep(
+            sheet=suggestion.sheet,
+            task=suggestion.task.value,
+            step=step_dict,
+            changes=[_change_dict(c) for c in suggestion.changes],
+            sources=tuple(line.text for line in sources),
         )
+        size_doubt = size_mismatch_doubt(item)
+        outline_doubts.append((*doubts, size_doubt) if size_doubt else doubts)
+        draft_items.append(item)
     return plan_result, outline_report, step_sources, outline_doubts, draft_items
 
 

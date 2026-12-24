@@ -19,6 +19,7 @@ from typing import Any
 from openpyxl.formula.tokenizer import Token, Tokenizer, TokenizerError
 
 from excel_core.checks.values import FLOAT_EPSILON
+from excel_core.diff import ChangeKind
 from excel_core.formula import FormulaArgument, all_calls, function_name
 from excel_core.function_catalog import function_catalog
 from excel_core.script.hint_text import mentioned_addresses, number_in, significant_numbers
@@ -443,3 +444,36 @@ def word_issues(
 
         out[step_id] = tuple(issues)
     return out
+
+
+_SIZE_KINDS = frozenset({ChangeKind.COL_WIDTH.value, ChangeKind.ROW_HEIGHT.value})
+_LINE_NUMBER = re.compile(r"^\s*(?:câu|bài|yêu cầu)?\s*\d+\s*[.):]", re.IGNORECASE)
+_CELL_ADDRESS = re.compile(r"\$?[A-Z]{1,3}\$?\d+")
+_PLAIN_NUMBER = re.compile(r"\d+(?:[.,]\d+)?")
+# Excel làm tròn độ rộng cột theo điểm ảnh: gõ 14 có thể đọc lại thành 13,86
+_SIZE_TOLERANCE = 0.2
+
+
+def size_mismatch_doubt(step: DraftStep) -> str | None:
+    """Câu đề ghi độ rộng cột, chiều cao dòng khác file lời giải (đề ghi 14, lời giải 13,29).
+
+    Lời hướng dẫn và điều kiện chấm lấy số của lời giải nên tự kiểm vẫn đạt; chỉ câu đề mới lộ ra chỗ vênh.
+    Chỉ báo khi vừa có số trong đề không khớp cỡ nào, vừa có cỡ không khớp số nào: câu đề có thể nhắc thêm số
+    dòng, hay chỉ ghi cỡ của một cột.
+    """
+    sizes = [float(change["after"]) for change in step.changes if change.get("kind") in _SIZE_KINDS]
+    numbers: list[float] = []
+    for line in step.sources:
+        text = _CELL_ADDRESS.sub(" ", _LINE_NUMBER.sub(" ", line))
+        numbers += [float(token.replace(",", ".")) for token in _PLAIN_NUMBER.findall(text)]
+
+    def unmatched(values: list[float], others: list[float]) -> list[float]:
+        return [v for v in dict.fromkeys(values) if all(abs(v - o) > _SIZE_TOLERANCE for o in others)]
+
+    lone_numbers, lone_sizes = unmatched(numbers, sizes), unmatched(sizes, numbers)
+    if not lone_numbers or not lone_sizes:
+        return None
+    asked, solved = (
+        ", ".join(f"{v:g}".replace(".", ",") for v in values) for values in (lone_numbers, lone_sizes)
+    )
+    return f"Đề ghi {asked} nhưng cỡ dòng, cột trong file lời giải là {solved}. Bạn xem lại một trong hai."

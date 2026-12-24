@@ -5,7 +5,7 @@ from typing import Any
 import pytest
 
 from tutor_backend.ai.step_writer import DraftStep
-from tutor_backend.ai.word_check import WordCode, word_issues
+from tutor_backend.ai.word_check import WordCode, size_mismatch_doubt, word_issues
 
 
 def _step(
@@ -118,3 +118,27 @@ def test_missing_criterion_catches_missing_sumif_and_ifs_constants():
 def test_wildcards_in_criteria_are_not_required_in_the_task():
     step = _step(task="Đếm nhân viên họ An.", formula='=COUNTIF(B4:B10,"*An*")')
     assert word_issues([step], numbers=())["s1"] == ()
+
+
+def _sized(sizes: tuple[str, ...], *sources: str) -> DraftStep:
+    changes = [{"kind": "col_width", "range": "A:A", "before": "8.43", "after": size} for size in sizes]
+    return DraftStep(sheet="Bang1", task="layout", step={"id": "s1"}, changes=changes, sources=sources)
+
+
+@pytest.mark.parametrize(
+    ("sizes", "source", "doubted"),
+    [
+        (("13.29", "24.29"), "4. Đặt độ rộng cột A là 14, cột D là 25.", True),
+        (("14", "25"), "4. Đặt độ rộng cột A là 14, cột D là 25.", False),
+        (("13.86",), "Câu 4: Đặt độ rộng cột A là 14.", False),  # Excel làm tròn theo điểm ảnh
+        (("14", "30.5"), "Cột A rộng 14, cột D vừa nội dung.", False),
+        (("20",), "Tăng độ rộng cột A5 cho vừa nội dung.", False),  # đề không ghi số
+        ((), "Tô nền 3 dòng đầu.", False),
+    ],
+)
+def test_size_in_assignment_differs_from_solution(sizes: tuple[str, ...], source: str, doubted: bool):
+    doubt = size_mismatch_doubt(_sized(sizes, source))
+    assert (doubt is not None) == doubted
+    if doubt:
+        assert "14, 25" in doubt
+        assert "13,29, 24,29" in doubt
