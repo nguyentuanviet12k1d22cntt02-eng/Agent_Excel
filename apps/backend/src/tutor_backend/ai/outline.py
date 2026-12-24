@@ -163,23 +163,36 @@ def outline_prompt(
 
 def _item_brief(item: PlanItem, default_sheet: str, plan: SuggestionPlan) -> Json:
     sheet = item.sheet or default_sheet
-    base: Json = {
-        "ma": item.id,
-        "trang": sheet,
-        "loai": TASK_NAMES.get(item.task.value, item.task.value),
-    }
-    if len(item.changes) == 1:
-        change = item.changes[0]
-        base["vung"] = change.range or ""
-        base["truoc"] = _clip_value(strip_r1c1(change.before))
-        base["sau"] = _clip_value(strip_r1c1(change.after))
-    elif item.changes:
-        ranges = list(dict.fromkeys(c.range for c in item.changes if c.range))
-        base["vung"] = ", ".join(ranges[:MAX_ITEM_CHANGES])
-        base["thay_doi"] = [_change_brief(c) for c in item.changes[:MAX_ITEM_CHANGES]]
-        base["so_thay_doi"] = len(item.changes)
+    if item.replacement is not None:
+        rep = item.replacement
+        base: Json = {
+            "ma": item.id,
+            "trang": sheet,
+            "loai": "tìm và thay thế",
+            "vung": rep.area,
+            "thay_the": f"{rep.old} → {rep.new}",
+        }
     else:
-        base["vung"] = ""
+        base = {
+            "ma": item.id,
+            "trang": sheet,
+            "loai": TASK_NAMES.get(item.task.value, item.task.value),
+        }
+        if len(item.changes) == 1:
+            change = item.changes[0]
+            base["vung"] = change.range or ""
+            base["truoc"] = _clip_value(strip_r1c1(change.before))
+            base["sau"] = _clip_value(strip_r1c1(change.after))
+        elif item.changes:
+            ranges = list(dict.fromkeys(c.range for c in item.changes if c.range))
+            base["vung"] = ", ".join(ranges[:MAX_ITEM_CHANGES])
+            if item.task == Task.FORMULA:  # cùng một công thức ở nhiều vùng: chỉ cần một ví dụ
+                base["sau"] = _clip_value(strip_r1c1(item.changes[0].after))
+            else:
+                base["thay_doi"] = [_change_brief(c) for c in item.changes[:MAX_ITEM_CHANGES]]
+            base["so_thay_doi"] = len(item.changes)
+        else:
+            base["vung"] = ""
     column = _column_name(item, plan.starter) or _column_name(item, plan.solution)
     if column:
         base["cot"] = column
@@ -202,7 +215,7 @@ def _column_name(item: PlanItem, workbook: WorkbookSnapshot) -> str:
     """Lấy tiêu đề cột của mục từ snapshot (nếu đọc được gọn gàng), kể cả khi vùng nằm giữa bảng."""
     if not item.sheet or item.sheet not in workbook.sheets or not item.changes:
         return ""
-    address = item.changes[0].range
+    address = item.replacement.area if item.replacement is not None else item.changes[0].range
     if not address:
         return ""
     try:

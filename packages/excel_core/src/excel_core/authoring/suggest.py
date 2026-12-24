@@ -40,6 +40,7 @@ from excel_core.address import (
 )
 from excel_core.authoring.compile import MAX_CHECKPOINTS
 from excel_core.authoring.decompile import formula_fields
+from excel_core.authoring.suggest_formula import formula_groups
 from excel_core.authoring.suggest_pivot import pivot_plan
 from excel_core.authoring.suggest_plan import (
     BAND_TASKS,
@@ -47,6 +48,8 @@ from excel_core.authoring.suggest_plan import (
     KEPT_FORMAT_SKIP,
     MAX_CRITERIA,
     MAX_STEPS,
+    MAX_TEXT,
+    MAX_TITLE,
     NO_CHECK,
     OUTLINE_SKIP,
     SHEET_TASKS,
@@ -64,6 +67,7 @@ from excel_core.authoring.suggest_plan import (
     make_plan,
     merge_steps,
 )
+from excel_core.authoring.suggest_replace import Replacement, find_replacements
 from excel_core.authoring.suggest_sort import Sorting, find_sorts
 from excel_core.authoring.suggest_structure import StructureStep, structure_steps
 from excel_core.authoring.suggest_wording import (
@@ -71,6 +75,7 @@ from excel_core.authoring.suggest_wording import (
     entry_words,
     format_words,
     formula_hints,
+    replace_hints,
     sort_hints,
     structure_hints,
 )
@@ -204,6 +209,7 @@ def plan_suggestions(starter: WorkbookSnapshot, solution: WorkbookSnapshot) -> S
     buckets: dict[tuple[str | None, Task], list[tuple[Change, list[Json]]]] = {}
     sheets: list[str | None] = []
     sorts: dict[str, list[Sorting]] = {}
+    replacements: dict[str, list[Replacement]] = {}
     kept_formats: list[tuple[Change, Json]] = []
 
     def put(sheet: str | None, task: Task, change: Change, checks: list[Json]) -> None:
@@ -228,6 +234,13 @@ def plan_suggestions(starter: WorkbookSnapshot, solution: WorkbookSnapshot) -> S
     for sheet, changes in values.items():
         if found_sorts := find_sorts(sheet, changes, starter, solution):
             sorts[sheet] = found_sorts
+        remaining = [
+            change
+            for change in changes
+            if not any(sort.explains(change, starter, solution) for sort in sorts.get(sheet, []))
+        ]
+        if found_replacements := find_replacements(sheet, remaining, starter, solution):
+            replacements[sheet] = found_replacements
 
     for change in diff:
         if (
@@ -241,6 +254,9 @@ def plan_suggestions(starter: WorkbookSnapshot, solution: WorkbookSnapshot) -> S
             continue
         if any(sort.explains(change, starter, solution) for sort in sorts.get(change.sheet, [])):
             put(change.sheet, Task.SORT, change, [])
+            continue
+        if any(rep.explains(change) for rep in replacements.get(change.sheet, [])):
+            put(change.sheet, Task.DATA, change, [])
             continue
         base = original if change.kind == ChangeKind.SHEET_ADDED else starter
         checks = [_clean(check) for check in suggest_checks(change, base, solution)]
@@ -257,14 +273,17 @@ def plan_suggestions(starter: WorkbookSnapshot, solution: WorkbookSnapshot) -> S
         else:
             put(change.sheet, _task_of(change, solution), change, checks)
 
-    # Thêm trang tính trước mọi việc khác: bước sau có thể làm trên trang mới
+    # Thêm trang tính trước mọi việc khác: bước sau có thể làm trên trang mới. Còn lại theo thứ tự trang trong
+    # file: trang có chèn, xóa dòng cột được so lại sau cùng nên không tự đứng đúng chỗ
     sheets += [name for name in structures if name not in sheets]
-    sheets.sort(key=lambda sheet: sheet is not None)
+    places = {name: index for index, name in enumerate(solution.sheet_names)}
+    sheets.sort(key=lambda sheet: -1 if sheet is None else places.get(sheet, len(places)))
     total = len(diff.changes) + sum(len(items) for items in structures.values())
     return make_plan(
         structures=structures,
         buckets=buckets,
         sorts=sorts,
+        replacements=replacements,
         kept_formats=kept_formats,
         skipped=skipped,
         sheets=sheets,
@@ -663,7 +682,14 @@ def _build(
         return StepSuggestion(sheet, task, tuple(changes), step)
 
     if task == Task.FORMULA:
-        return [one([change], _formula_step(ids, change, checks, solution)) for change, checks in items]
+        checks_of = {change: checks for change, checks in items}
+        return [
+            step
+            for group in formula_groups([change for change, _ in items], solution)
+            for step in merge_steps(
+                [one([c], _formula_step(ids, c, checks_of[c], solution)) for c in group], ids
+            )
+        ]
     if task == Task.SORT and sheet is not None:
         out = []
         for sort in sorts[sheet]:
@@ -1598,6 +1624,9 @@ def _formula_step(ids: _Ids, change: Change, checks: list[Json], solution: Workb
         )
     name = next((c["functions"][0] for c in checks if c["type"] == "formula_uses_function"), None)
     label = _column_label(solution, change.sheet, area)
+    if area.size == 1 and header_row(sheet, area) != area.min_row - 1:
+        # Ô tổng nằm giữa bảng: tên nhóm bên trái ("Thiết bị văn phòng") rõ hơn tên cột
+        label = _row_label(sheet, area) or label
     where = label or _row_label(sheet, area) or ("ô được khoanh" if area.size == 1 else "vùng được khoanh")
     using = f" bằng hàm {name}" if name else ""
     title = f"Tính {where}{using}"
@@ -1715,6 +1744,62 @@ def _rest(area: CellRange) -> str:
     if area.height == 1:
         return str(CellRange(area.min_col + 1, area.min_row, area.max_col, area.max_row))
     return str(area)
+
+
+def _replace_step(ids: _Ids, rep: Replacement, starter: WorkbookSnapshot, solution: WorkbookSnapshot) -> Json:
+    """Bước Tìm và thay thế (Ctrl+H) trên một cột dữ liệu."""
+    label = _column_label(solution, rep.sheet, parse_range(rep.area), starter)
+    base_title = f"Thay “{rep.old}” thành “{rep.new}”"
+    full_title = f"{base_title} ở {label}"
+    title = full_title if label and len(full_title) <= MAX_TITLE else base_title
+    where = label or "vùng được khoanh"
+    text = f"Tìm và thay thế “{rep.old}” thành “{rep.new}” trong {where} bằng Replace (Ctrl+H)."
+    case_note = "Đánh dấu Match case." if rep.match_case else "Không đánh dấu Match case."
+    press = (
+        "Bấm Replace All."
+        if rep.everywhere
+        else "Bấm Find Next để xem từng ô, chỉ bấm Replace ở ô đúng yêu cầu."
+    )
+    replace_note = (
+        f"Chọn Replace (hoặc Ctrl+H). Find what gõ {rep.old}, Replace with gõ {rep.new}. {case_note} {press}"
+    )
+    blocks = [
+        _range_block(ids, rep.sheet, rep.area, label),
+        {
+            "id": ids.block(),
+            "kind": "ribbon",
+            "tab": "TabHome",
+            "control": "SelectMenuExcel",
+            "label": "Find & Select",
+            "instruction": "Thẻ Home, nhóm Editing: bấm Find & Select.",
+        },
+        {
+            "id": ids.block(),
+            "kind": "ribbon",
+            "tab": "TabHome",
+            "control": "ReplaceDialog",
+            "label": "Replace",
+            "instruction": replace_note[:MAX_TEXT],
+        },
+    ]
+    check: Json = {
+        "type": "value_equals",
+        "sheet": rep.sheet,
+        "range": rep.area,
+        "expected": {"from": "solution"},
+    }
+    step = _step(ids, Task.DATA, title, text[:MAX_TEXT], blocks, [check])
+    step["hints"] = replace_hints(rep.old, rep.new)
+    step["feedback"] = [
+        {
+            "code": "wrong_value",
+            "message": (
+                "Có ô chưa được thay, hoặc thay nhầm ô khác: hoàn tác (Ctrl+Z) rồi làm lại"
+                " bằng Find Next và Replace từng ô."
+            ),
+        }
+    ]
+    return step
 
 
 def _sort_step(ids: _Ids, sheet: str, check: Json) -> Json:
@@ -2244,6 +2329,7 @@ _BUILDERS = StepBuilders(
     build=_build,
     structure_step=_structure_step,
     name_step=_name_step,
+    replacement_step=_replace_step,
     keep_format=_keep_format,
     untouched_data=_untouched_data,
     ranged_order=_ranged_order,

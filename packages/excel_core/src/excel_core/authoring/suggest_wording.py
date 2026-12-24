@@ -177,6 +177,17 @@ def formula_hints(has_function: bool) -> Json:
     return hints(first, "" if has_function else "Gõ dấu =, bấm vào các ô số liệu và nối bằng phép toán.")
 
 
+def replace_hints(old: str, new: str) -> Json:
+    second = (
+        f"Thẻ Home, nút Find & Select → Replace (hoặc Ctrl+H): gõ “{old}” vào Find what,"
+        f" “{new}” vào Replace with."
+    )
+    return hints(
+        "Chọn đúng cả cột cần đổi trước khi thay để không ảnh hưởng tới các cột khác.",
+        second[:600],
+    )
+
+
 def sort_hints(key: str, descending: bool) -> Json:
     order = "Largest to Smallest hoặc Z to A" if descending else "Smallest to Largest hoặc A to Z"
     return hints(

@@ -118,7 +118,8 @@ def test_arrange_omitted_item_goes_to_skipped_with_outline_reason():
     assert [skip.change for skip in outline_skips] == list(omitted.changes)
 
 
-def test_arrange_reorders_three_formulas_in_cong_thuc():
+def test_arrange_keeps_formulas_in_a_doable_order():
+    """Dàn ý để cột Xếp loại lên đầu nhưng nó cần cột tổng, cột tổng cần phụ cấp: kéo về thứ tự làm được."""
     folder = FIXTURES / "authoring" / "cong-thuc"
     plan = plan_suggestions_from_files(folder / "de.xlsx", folder / "dap-an.xlsx")
     default_titles = [step.step["title"] for step in plan.default().steps]
@@ -127,11 +128,11 @@ def test_arrange_reorders_three_formulas_in_cong_thuc():
     arranged = plan.arrange([[c3], [c1], [c2]])
 
     assert [step.step["title"] for step in arranged.suggestions.steps] == [
-        default_titles[2],
         default_titles[0],
         default_titles[1],
+        default_titles[2],
     ]
-    assert arranged.group_of == (0, 1, 2)
+    assert arranged.group_of == (1, 2, 0)
     doc = arranged.suggestions.doc("Công thức", "Bang_luong", keep_order=True)
     _assert_clean_self_check(doc, folder / "de.xlsx", folder / "dap-an.xlsx")
 

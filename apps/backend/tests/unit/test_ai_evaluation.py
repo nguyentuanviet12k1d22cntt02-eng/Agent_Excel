@@ -80,7 +80,8 @@ def test_clean_writing(lessons: dict[str, Lesson]) -> None:
     assert (words_only.calls, words_only.tokens, words_only.order) == (1, 150, 1.0)
 
     reversed_run = evaluate_lesson(lessons["bang-luong"], FakeClient(reverse_outline=True))
-    assert reversed_run.steps_right == 1.0 and reversed_run.order == 0.0
+    # Ba công thức dùng kết quả của nhau: dàn ý ngược vẫn được kéo về thứ tự làm được
+    assert (reversed_run.steps_right, reversed_run.order) == (1.0, 1.0)
 
 
 def test_compare_scripts_matches_one_to_one_and_scores_order() -> None:

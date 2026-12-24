@@ -19,6 +19,8 @@ from typing import Any
 from excel_core.address import AddressError, parse_range
 from excel_core.authoring.compile import MAX_CHECKPOINTS, MAX_GUIDE_ITEMS, MAX_NOTICES
 from excel_core.authoring.schema import FORMAT
+from excel_core.authoring.suggest_formula import formula_groups, formula_order, repeat_spans
+from excel_core.authoring.suggest_replace import Replacement
 from excel_core.authoring.suggest_sort import Sorting
 from excel_core.authoring.suggest_structure import StructureStep
 from excel_core.diff import Change, ChangeKind
@@ -147,6 +149,7 @@ class PlanItem:
     sheet: str | None
     task: Task
     changes: tuple[Change, ...]
+    replacement: Replacement | None = None
 
 
 @dataclass(frozen=True)
@@ -209,6 +212,7 @@ class StepBuilders:
     ]
     structure_step: Callable[[IdGenerator, str | None, StructureStep], Json]
     name_step: Callable[[IdGenerator, Change, list[Json]], Json]
+    replacement_step: Callable[[IdGenerator, Replacement, WorkbookSnapshot, WorkbookSnapshot], Json]
     keep_format: Callable[[list[StepSuggestion], Change, Json], bool]
     untouched_data: Callable[[WorkbookSnapshot, WorkbookSnapshot, set[str]], tuple[Json, ...]]
     ranged_order: Callable[
@@ -227,6 +231,7 @@ class SuggestionPlan:
     structures: Mapping[str, tuple[StructureStep, ...]]
     buckets: Mapping[tuple[str | None, Task], tuple[tuple[Change, tuple[Json, ...]], ...]]
     sorts: Mapping[str, tuple[Sorting, ...]]
+    replacements: Mapping[str, tuple[Replacement, ...]]
     kept_formats: tuple[tuple[Change, Json], ...]
     skipped: tuple[SkippedChange, ...]
     sheets: tuple[str | None, ...]
@@ -316,20 +321,37 @@ class SuggestionPlan:
                 )
                 sheet_tasks = tuple(task for task in SHEET_TASKS if task != Task.TABLE)
             banded = {task: self.buckets.get((sheet, task), ()) for task in BAND_TASKS}
-            bands = builders.bands([builders.rows(c) for items in banded.values() for c, _ in items])
+            sheet_reps = self.replacements.get(sheet or "", ())
+            bands = _table_bands(banded, sheet_reps, self.solution, builders)
             for first, last in bands:
                 for task in BAND_TASKS:
-                    members = [item for item in banded[task] if first <= builders.rows(item[0])[0] <= last]
+                    reps = sheet_reps if task == Task.DATA else ()
+                    members = [
+                        item
+                        for item in banded[task]
+                        if first <= _item_rows(item[0], reps, builders)[0] <= last
+                    ]
                     if not members:
                         continue
-                    built = builders.build(
-                        task, sheet, clone_items(members), sorts_map, self.starter, self.solution, ids
-                    )
-                    if len(bands) > 1:  # nhiều bảng trên một trang tính: ghi dải dòng vào tên bước
-                        where = f" (dòng {first}–{last})" if first != last else f" (dòng {first})"
-                        for built_step in built:
-                            built_step.step["title"] = (built_step.step["title"] + where)[:MAX_TITLE]
-                    steps += built
+                    for part in _split_data_members(members, reps):
+                        if isinstance(part, Replacement):
+                            step = builders.replacement_step(ids, part, self.starter, self.solution)
+                            built = [StepSuggestion(sheet, Task.DATA, part.changes, step)]
+                        else:
+                            built = builders.build(
+                                task,
+                                sheet,
+                                clone_items(part),
+                                sorts_map,
+                                self.starter,
+                                self.solution,
+                                ids,
+                            )
+                        if len(bands) > 1:  # nhiều bảng trên một trang tính: ghi dải dòng vào tên bước
+                            where = f" (dòng {first}–{last})" if first != last else f" (dòng {first})"
+                            for built_step in built:
+                                built_step.step["title"] = (built_step.step["title"] + where)[:MAX_TITLE]
+                        steps += built
             for task in sheet_tasks:
                 if items := self.buckets.get((sheet, task)):
                     steps += builders.build(
@@ -395,6 +417,23 @@ class SuggestionPlan:
                 out += builders.build(
                     task, sheet, bucket_items, selected_sorts, self.starter, self.solution, ids
                 )
+            elif task == Task.DATA:
+                plain: list[tuple[Change, list[Json]]] = []
+                for entry in members:
+                    if entry.item.replacement is not None:
+                        if plain:
+                            out += builders.build(task, sheet, plain, {}, self.starter, self.solution, ids)
+                            plain = []
+                        step = builders.replacement_step(
+                            ids, entry.item.replacement, self.starter, self.solution
+                        )
+                        out.append(StepSuggestion(sheet, Task.DATA, entry.item.changes, step))
+                    else:
+                        plain.extend(
+                            (change, copy.deepcopy(list(checks))) for change, checks in entry.bucket_items
+                        )
+                if plain:
+                    out += builders.build(task, sheet, plain, {}, self.starter, self.solution, ids)
             else:
                 bucket_items = [
                     (change, copy.deepcopy(list(checks)))
@@ -421,6 +460,7 @@ def make_plan(
     structures: Mapping[str, tuple[StructureStep, ...]],
     buckets: Mapping[tuple[str | None, Task], list[tuple[Change, list[Json]]]],
     sorts: Mapping[str, list[Sorting]],
+    replacements: Mapping[str, Sequence[Replacement]] | None = None,
     kept_formats: Sequence[tuple[Change, Json]],
     skipped: Sequence[SkippedChange],
     sheets: Sequence[str | None],
@@ -437,14 +477,23 @@ def make_plan(
         for key, items in buckets.items()
     }
     frozen_sorts = {sheet: tuple(found) for sheet, found in sorts.items()}
+    frozen_replacements = {sheet: tuple(found) for sheet, found in (replacements or {}).items()}
     frozen_sheets = tuple(sheets)
     entries = _build_entries(
-        structures, frozen_buckets, frozen_sorts, frozen_sheets, starter, solution, builders
+        structures,
+        frozen_buckets,
+        frozen_sorts,
+        frozen_replacements,
+        frozen_sheets,
+        starter,
+        solution,
+        builders,
     )
     return SuggestionPlan(
         structures=dict(structures),
         buckets=frozen_buckets,
         sorts=frozen_sorts,
+        replacements=frozen_replacements,
         kept_formats=tuple((change, copy.deepcopy(check)) for change, check in kept_formats),
         skipped=tuple(skipped),
         sheets=frozen_sheets,
@@ -458,10 +507,50 @@ def make_plan(
     )
 
 
+def _item_rows(
+    change: Change, replacements: Sequence[Replacement], builders: StepBuilders
+) -> tuple[int, int]:
+    """Dải dòng của một thay đổi; thay đổi thuộc lượt thay thế dùng cả vùng cột để không bị xẻ band."""
+    for rep in replacements:
+        if rep.explains(change):
+            area = parse_range(rep.area)
+            return (area.min_row, area.max_row)
+    return builders.rows(change)
+
+
+def _split_data_members(
+    members: Sequence[tuple[Change, tuple[Json, ...]]],
+    replacements: Sequence[Replacement],
+) -> list[Replacement | list[tuple[Change, tuple[Json, ...]]]]:
+    """Tách các lượt Tìm và thay thế với các thay đổi nhập liệu thường theo đúng thứ tự xuất hiện."""
+    if not replacements:
+        return [list(members)] if members else []
+    rep_of = {change: rep for rep in replacements for change in rep.changes}
+    out: list[Replacement | list[tuple[Change, tuple[Json, ...]]]] = []
+    plain: list[tuple[Change, tuple[Json, ...]]] = []
+    seen_reps: set[Replacement] = set()
+    for item in members:
+        rep = rep_of.get(item[0])
+        if rep is None:
+            plain.append(item)
+            continue
+        if rep in seen_reps:
+            continue
+        seen_reps.add(rep)
+        if plain:
+            out.append(plain)
+            plain = []
+        out.append(rep)
+    if plain:
+        out.append(plain)
+    return out
+
+
 def _build_entries(
     structures: Mapping[str, tuple[StructureStep, ...]],
     buckets: Mapping[tuple[str | None, Task], tuple[tuple[Change, tuple[Json, ...]], ...]],
     sorts: Mapping[str, tuple[Sorting, ...]],
+    replacements: Mapping[str, tuple[Replacement, ...]],
     sheets: tuple[str | None, ...],
     starter: WorkbookSnapshot,
     solution: WorkbookSnapshot,
@@ -481,8 +570,9 @@ def _build_entries(
         bucket_items: tuple[tuple[Change, tuple[Json, ...]], ...] = (),
         structure: StructureStep | None = None,
         sort: Sorting | None = None,
+        replacement: Replacement | None = None,
     ) -> None:
-        item = PlanItem(f"c{len(entries) + 1}", sheet, task, changes)
+        item = PlanItem(f"c{len(entries) + 1}", sheet, task, changes, replacement=replacement)
         entries.append(_PlanEntry(item, bucket_items, structure, sort))
 
     def add_bucket(task: Task, sheet: str | None, items: Sequence[tuple[Change, tuple[Json, ...]]]) -> None:
@@ -495,6 +585,11 @@ def _build_entries(
                     (change, checks) for change, checks in items if sort.explains(change, starter, solution)
                 )
                 add(sheet, Task.SORT, tuple(c for c, _ in matched), bucket_items=matched, sort=sort)
+            return
+        if task == Task.FORMULA:
+            checks_of = dict(items)
+            for group in formula_groups([change for change, _ in items], solution):
+                add(sheet, task, tuple(group), bucket_items=tuple((c, checks_of[c]) for c in group))
             return
         ordered_items = _ordered_items(task, sheet, items, starter, solution, builders)
         for change, checks in ordered_items:
@@ -526,16 +621,41 @@ def _build_entries(
             add_bucket(Task.TABLE, sheet, tables)
             sheet_tasks = tuple(task for task in SHEET_TASKS if task != Task.TABLE)
         banded = {task: buckets.get((sheet, task), ()) for task in BAND_TASKS}
-        bands = builders.bands([builders.rows(c) for items in banded.values() for c, _ in items])
+        sheet_reps = replacements.get(sheet or "", ())
+        bands = _table_bands(banded, sheet_reps, solution, builders)
         for first, last in bands:
             for task in BAND_TASKS:
-                members = [item for item in banded[task] if first <= builders.rows(item[0])[0] <= last]
-                if members:
-                    add_bucket(task, sheet, members)
+                reps = sheet_reps if task == Task.DATA else ()
+                members = [
+                    item for item in banded[task] if first <= _item_rows(item[0], reps, builders)[0] <= last
+                ]
+                if not members:
+                    continue
+                for part in _split_data_members(members, reps):
+                    if isinstance(part, Replacement):
+                        add(sheet, Task.DATA, part.changes, replacement=part)
+                    else:
+                        add_bucket(task, sheet, part)
         for task in sheet_tasks:
             if items := buckets.get((sheet, task)):
                 add_bucket(task, sheet, items)
     return tuple(entries)
+
+
+def _table_bands(
+    banded: Mapping[Task, Sequence[tuple[Change, tuple[Json, ...]]]],
+    replacements: Sequence[Replacement],
+    solution: WorkbookSnapshot,
+    builders: StepBuilders,
+) -> list[tuple[int, int]]:
+    """Các dải dòng của từng bảng trên trang; bảng chia nhóm chỉ đổi ở dòng tổng vẫn là một dải."""
+    spans = [
+        _item_rows(change, replacements if task == Task.DATA else (), builders)
+        for task, items in banded.items()
+        for change, _ in items
+    ]
+    spans += repeat_spans([change for change, _ in banded[Task.FORMULA]], solution)
+    return builders.bands(spans)
 
 
 def _ordered_items(
@@ -745,9 +865,17 @@ def _order_outline(
     if not selected:
         return []
     deps = _item_dependencies(selected, entries, solution)
+    # Công thức dùng kết quả của nhau: chỉ xếp thứ tự giữa các bước; nằm chung một bước thì `_build` tự xếp
+    formulas = {
+        entry.item.id: entry.item.changes
+        for entry in entries
+        if entry.item.id in selected and entry.item.task == Task.FORMULA
+    }
+    flow = formula_order(formulas, solution)
     nodes: list[tuple[int, list[str]]] = []
     for group_index, group in enumerate(groups):
         nodes.extend(_split_internal_constraints(group_index, group, by_id, deps))
+    deps = {item_id: needed | flow.get(item_id, set()) for item_id, needed in deps.items()}
     nodes = _break_group_cycles(nodes, deps)
     parents, children = _group_edges(nodes, deps)
 
@@ -1044,6 +1172,8 @@ def _try_merge_pair(
 
     merged_criteria = _dedupe_criteria(criteria1, criteria2, ops2)
     task_texts = [text for block in (task1, task2) if block and (text := str(block.get("text", "")).strip())]
+    if len(task_texts) == 2 and task_texts[1] in task_texts[0]:
+        task_texts.pop()  # cùng một công thức ở nhiều vùng: không lặp lại câu y hệt
     task_id = task1["id"] if task1 and task1.get("id") else _fresh_block_id(ids, used_block_ids)
     verify_id = (
         verify1["id"]

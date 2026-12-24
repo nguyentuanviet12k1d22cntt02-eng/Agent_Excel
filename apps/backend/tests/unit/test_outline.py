@@ -16,6 +16,7 @@ from tutor_backend.ai.outline import (
     NO_SOURCE_DOUBT,
     SCHEMA_NAME,
     OutlineStep,
+    _item_brief,
     outline_lesson,
     outline_prompt,
 )
@@ -282,3 +283,41 @@ def test_malformed_or_missing_no_trace_does_not_trigger_retry():
 
     assert report.calls == 1
     assert report.no_trace == {}
+
+
+def test_item_brief_formats_replacement_item(tmp_path: Path):
+    starter, solution = tmp_path / "de.xlsx", tmp_path / "dap-an.xlsx"
+    rows = [
+        ("NV1", "Nam"),
+        ("NV2", "Nữ"),
+        ("NV3", "Nam"),
+        ("NV4", "Nữ"),
+        ("NV5", "Nam"),
+    ]
+    for path, replaced in ((starter, False), (solution, True)):
+        book = Workbook()
+        ws = book.active
+        assert ws is not None
+        ws.title = "Danh_sach"
+        ws["A1"] = "Thay Nam thành Khác trong cột Giới tính."
+        ws["A3"], ws["B3"] = "Mã", "Giới tính"
+        ws["A3"].font = Font(bold=True)
+        ws["B3"].font = Font(bold=True)
+        for idx, (code, sex) in enumerate(rows, start=4):
+            ws.cell(idx, 1, code)
+            ws.cell(idx, 2, "Khác" if replaced and sex == "Nam" else sex)
+        book.save(path)
+
+    plan = plan_suggestions_from_files(starter, solution)
+    assert len(plan.items) == 1
+    brief = _item_brief(plan.items[0], "Danh_sach", plan)
+
+    assert brief == {
+        "ma": "c1",
+        "trang": "Danh_sach",
+        "loai": "tìm và thay thế",
+        "vung": "B4:B8",
+        "thay_the": "Nam → Khác",
+        "cot": "Giới tính",
+    }
+    assert "truoc" not in brief and "sau" not in brief

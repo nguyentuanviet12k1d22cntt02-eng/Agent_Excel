@@ -106,13 +106,14 @@ def test_compose_follows_prompt_order_passes_sources_and_reports_progress():
         320,
         140,
     )
-    # Tên bước dàn ý được đưa làm ten_hien_tai cho step_writer
+    # Tên bước dàn ý được đưa làm ten_hien_tai cho step_writer. Đề hỏi tổng trước nhưng tổng cộng cả phụ cấp:
+    # bước tra phụ cấp được kéo lên, câu đề làm căn cứ đi theo đúng bước của nó
     briefs = ai.write_prompts[0]["buoc_can_viet"]
-    assert [b["ten_hien_tai"] for b in briefs] == ["Tính Tổng trước", "Tra Phụ cấp", "Xếp loại"]
-    assert briefs[0]["cau_de"] == ["Câu 1: Tính tổng."]
-    assert briefs[1]["cau_de"] == ["Câu 2: Tính phụ cấp."]
+    assert [b["ten_hien_tai"] for b in briefs] == ["Tra Phụ cấp", "Tính Tổng trước", "Xếp loại"]
+    assert briefs[0]["cau_de"] == ["Câu 2: Tính phụ cấp."]
+    assert briefs[1]["cau_de"] == ["Câu 1: Tính tổng."]
     assert "cau_de" not in briefs[2]
-    assert [line.id for line in result.per_step[0].sources] == ["d1"]
+    assert [line.id for line in result.per_step[0].sources] == ["d2"]
     assert result.per_step[0].doubts == ()
     assert result.per_step[0].reviewed is True
     assert result.per_step[2].doubts == (NO_SOURCE_DOUBT,)
