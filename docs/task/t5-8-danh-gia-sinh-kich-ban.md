@@ -1,7 +1,7 @@
 # T5.8 — Đánh giá chất lượng sinh kịch bản bằng AI
 
 **Task:** T5.8 · **Báo cáo:** mục 5.2 (đánh giá kỹ thuật) · **Ngày chạy:** 07/11/2026 · **Mô hình:** Inception `mercury-3`
-Báo cáo lịch sử của phiên bản sinh kịch bản cũ. Mã sinh và lệnh đánh giá đã được gỡ trong T5.5.
+Mục 1–4 là báo cáo lịch sử của phiên bản sinh kịch bản cũ; mã sinh và lệnh đánh giá đó đã được gỡ trong T5.5. **Kết quả của phiên bản hiện tại ở [mục 5](#5-thử-thật-với-phiên-bản-ai-đọc-đề-24122026).**
 
 ## 1. Cách đánh giá
 
@@ -51,3 +51,38 @@ Báo cáo lịch sử của phiên bản sinh kịch bản cũ. Mã sinh và l�
 - **"Tỷ lệ bước phải sửa"** (so bản AI với bản giảng viên sửa, `origin = ai_edited`) cần dữ liệu thật từ giảng viên dùng Web (GĐ6, GĐ8). Các bản lưu trong `script_versions` còn thông tin nguồn gốc `ai` và `ai_edited`.
 - **Chất lượng lời gợi ý** (đúng sư phạm, dễ hiểu) chưa đo tự động: cần giảng viên chấm theo thang (gợi ý cho GVHD: 1–5 điểm cho từng cấp gợi ý của 10 bước ngẫu nhiên).
 - **RAG** chưa tham gia lần đánh giá này (chưa có giáo trình công khai). Khi có giáo trình trung tâm: so có/không có đoạn giáo trình trong prompt.
+
+## 5. Thử thật với phiên bản AI đọc đề (24/12/2026)
+
+Cách làm mới ở [t5-5, mục 5](t5-5-ai-viet-loi.md#5-ai-đọc-đề-tự-kiểm-và-màn-hình-duyệt): AI đọc đề, chia bước, viết lời; code dựng điều kiện chấm và tự kiểm.
+
+**Cách thử.** 5 bài nhóm tự soạn, số liệu giả, chưa từng soạn trước đó (`scripts/build_ai_trial_lessons.py`). Mỗi bài tải lên trang thật, bấm **Soạn bằng AI** một lần (`mercury-3`), rồi đọc từng bước.
+
+| Bài | Số bước | AI tự báo | Bước dùng được ngay | Thời gian chờ |
+|---|---|---|---|---|
+| 1. Hóa đơn | 5 | 5 đã kiểm | 4/5 | khoảng 45 s |
+| 2. Bảng điểm | 4 | 4 đã kiểm | 4/4 | khoảng 47 s |
+| 3. Phí giao hàng (2 trang tính) | 4 | 4 đã kiểm | 4/4 | dưới 40 s |
+| 4. Lịch trực | 6 | 6 đã kiểm | 5/6 | khoảng 20 s |
+| 5. Chấm công, sắp xếp | 5 | 4 đã kiểm, 1 cần xem | 4/5 | 25–30 s |
+| **Chung** | **24** | | **21/24 (88%)** | dưới 1 phút |
+
+Bước phải sửa: 3/24 (**12,5%**, mục tiêu ≤ 20%). Không gặp lời bịa số liệu hay lộ đáp án ở phần đã đọc.
+
+**Ba bước phải sửa và cách xử lý** (sửa ngày 24/12/2026, **chưa cho AI soạn lại trên trang thật** để xác nhận):
+
+| Bài | Vấn đề | Nguyên nhân | Đã sửa |
+|---|---|---|---|
+| 1, bước 5 | Định dạng tiền thiếu 2 cột | Phần mềm tưởng định dạng do Excel tự chép theo công thức | Chỉ bỏ qua khi ô nguồn có sẵn định dạng đó trong đề |
+| 4, bước 4 | Lời ghi cột rộng 13,29 trong khi đề ghi 14 | File lời giải đặt lệch số | Sửa file; đề và lời giải lệch cỡ dòng, cột thì bước chuyển thành "Cần xem" |
+| 5, câu e | "Tính xong rồi sắp xếp" bị hiểu thành nhập dữ liệu. AI có báo "Cần xem" | Chưa nhận ra lượt sắp xếp khi bảng có cột tính thêm | Nhận ra sắp xếp; bước tính so theo cột khóa (`row_key`) |
+
+**Làm trên Excel thật.** Máy làm lần lượt các bước do phần mềm dựng cho 5 bài (bản đã sửa, 23 bước), chấm bằng phần chấm của app Desktop: làm đúng qua 23/23 bước, chưa làm bị giữ lại 23/23 bước. Lượt này dùng khung bước của phần mềm, không phải đúng bản AI đã chia, và chưa có người làm bằng app.
+
+**Giới hạn**
+
+- Mẫu nhỏ: 5 bài, mỗi bài soạn một lần. Người đọc và chấm "dùng được ngay" cũng là bên phát triển, chưa phải giảng viên.
+- Bài nhóm tự soạn ngắn hơn bài của trung tâm. Phải đo lại khi trung tâm đồng ý gửi bài cho nhà cung cấp AI.
+- Gợi ý từng cấp mới lọc bằng máy, chưa đọc hết từng câu.
+- Bài có `row_key` cần app Desktop mới hơn 0.6.11.
+- So các mô hình với bản AI tự chia bước: chưa đo. Lượt đo trước mới so phần viết lời ([t5-5](t5-5-ai-viet-loi.md)).

@@ -1,6 +1,6 @@
 # Kế hoạch: AI soạn quy trình hướng dẫn
 
-**Trạng thái:** trưởng nhóm duyệt ngày 24/12/2026. Giai đoạn 1 xong ngày 24/12/2026: AI đang bật trên trang thật và đã soạn thử một bài nhóm tự soạn ([kết quả](../task/t5-5-ai-viet-loi.md#4-chạy-thật)). Giai đoạn 3 và 4 đã lên trang thật (AI đọc đề và chia bước, tự kiểm, tự sửa lời); giai đoạn 5 có màn hình duyệt. Giai đoạn 2: bộ đo xong, lượt đo đầu mới đo phần viết lời, còn đo lại với bản AI tự chia bước rồi mới chốt mô hình. Cách làm: [t5-5, mục 5](../task/t5-5-ai-viet-loi.md#5-ai-đọc-đề-tự-kiểm-và-màn-hình-duyệt).
+**Trạng thái:** trưởng nhóm duyệt ngày 24/12/2026. Giai đoạn 1 xong ngày 24/12/2026: AI đang bật trên trang thật và đã soạn thử một bài nhóm tự soạn ([kết quả](../task/t5-5-ai-viet-loi.md#4-chạy-thật)). Giai đoạn 3 và 4 đã lên trang thật (AI đọc đề và chia bước, tự kiểm, tự sửa lời); giai đoạn 5 có màn hình duyệt. Giai đoạn 2: bộ đo xong, lượt đo đầu mới đo phần viết lời, còn đo lại với bản AI tự chia bước rồi mới chốt mô hình. Giai đoạn 6: AI soạn 5 bài mới trên trang thật, 3/24 bước phải sửa, chờ dưới 1 phút ([số liệu](../task/t5-8-danh-gia-sinh-kich-ban.md#5-thử-thật-với-phiên-bản-ai-đọc-đề-24122026)); còn người làm thử bằng app. Cách làm: [t5-5, mục 5](../task/t5-5-ai-viet-loi.md#5-ai-đọc-đề-tự-kiểm-và-màn-hình-duyệt).
 **Task liên quan:** T5.5 (tác tử sinh kịch bản), T5.9 (theo quy trình trong đề), T5.8 (đánh giá).
 
 ## 1. Mục tiêu
@@ -80,8 +80,8 @@ Lỗi gợi ý không cần AI (L22, L24, L29, T21) sửa trong giai đoạn 3, 
 | Đúng thứ tự | 92% (cả 39 bài) | ≥ 97% |
 | Điều kiện đạt trên lời giải, chưa đạt trên đề | chưa đo cả bộ | 100% |
 | Lời bịa địa chỉ hoặc lộ đáp án | chưa đo cả bộ | 0 |
-| Bước giảng viên phải sửa | chưa đo | ≤ 20% |
-| Thời gian chờ một bài | 19–27 giây (chỉ viết lời, 35 bước) | ≤ 3 phút |
+| Bước giảng viên phải sửa | 12,5% (3/24, 5 bài mới) | ≤ 20% |
+| Thời gian chờ một bài | dưới 1 phút (bài 4–6 bước) | ≤ 3 phút |
 
 Giai đoạn 2 đo lại mức hiện tại trên riêng nhóm bài giữ kín. Các mục tiêu là đề xuất, chỉnh lại được sau lần đo đó.
 
