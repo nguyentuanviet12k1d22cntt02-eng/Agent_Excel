@@ -76,10 +76,10 @@ Lỗi gợi ý không cần AI (L22, L24, L29, T21) sửa trong giai đoạn 3, 
 
 | Chỉ số (bài giữ kín) | Hiện tại | Mục tiêu |
 |---|---|---|
-| Bước khớp bản soạn tay | 78% (cả 39 bài) | ≥ 90% |
-| Đúng thứ tự | 92% (cả 39 bài) | ≥ 97% |
-| Điều kiện đạt trên lời giải, chưa đạt trên đề | chưa đo cả bộ | 100% |
-| Lời bịa địa chỉ hoặc lộ đáp án | chưa đo cả bộ | 0 |
+| Bước khớp bản soạn tay | 78% khi chưa có AI chia bước (cả 39 bài); với AI chưa đo được | ≥ 90% |
+| Đúng thứ tự | 92% khi chưa có AI chia bước (cả 39 bài); với AI chưa đo được | ≥ 97% |
+| Điều kiện đạt trên lời giải, chưa đạt trên đề | 100% (18 bài nhóm, 54 lượt) | 100% |
+| Lời bịa địa chỉ hoặc lộ đáp án | 0 (18 bài nhóm, 54 lượt) | 0 |
 | Bước giảng viên phải sửa | 12,5% (3/24, 5 bài mới) | ≤ 20% |
 | Thời gian chờ một bài | dưới 1 phút (bài 4–6 bước) | ≤ 3 phút |
 
