@@ -16,13 +16,11 @@ làm ghi đè tiêu đề, số liệu của đề vẫn được chấm đạt.
 """
 
 import copy
-import json
 import re
 from collections import Counter
 from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass, replace
 from datetime import datetime
-from enum import StrEnum
 from pathlib import Path
 from typing import Any
 
@@ -39,10 +37,32 @@ from excel_core.address import (
     parse_range,
     split_sheet_reference,
 )
-from excel_core.authoring.compile import MAX_CHECKPOINTS, MAX_GUIDE_ITEMS
+from excel_core.authoring.compile import MAX_CHECKPOINTS
 from excel_core.authoring.decompile import formula_fields
-from excel_core.authoring.schema import FORMAT
 from excel_core.authoring.suggest_pivot import pivot_plan
+from excel_core.authoring.suggest_plan import (
+    BAND_TASKS,
+    GUIDED_ACTIONS,
+    KEPT_FORMAT_SKIP,
+    MAX_CRITERIA,
+    MAX_STEPS,
+    NO_CHECK,
+    OUTLINE_SKIP,
+    SHEET_TASKS,
+    TOO_MANY_SKIP,
+    ArrangedSuggestions,
+    IdGenerator,
+    PlanItem,
+    SkippedChange,
+    StepBuilders,
+    StepSuggestion,
+    StepSuggestions,
+    SuggestionPlan,
+    Task,
+    dedupe_checks,
+    make_plan,
+    merge_steps,
+)
 from excel_core.authoring.suggest_sort import Sorting, find_sorts
 from excel_core.authoring.suggest_structure import StructureStep, structure_steps
 from excel_core.authoring.suggest_wording import (
@@ -67,46 +87,13 @@ from excel_core.snapshot.model import AlignmentInfo, BorderInfo, CellSnapshot, F
 from excel_core.snapshot.number_format import display_text, parse_number_format
 
 type Json = dict[str, Any]
+_Ids = IdGenerator
+_dedupe = dedupe_checks
 
-MAX_STEPS = 60  # như `steps.maxItems` của lược đồ v1: bài dài nhất của THVP02 (Bài 14, 4 bảng) cần 38 bước
 # "[@Mã]", "SUM([Số tiền])": cột của chính Table chứa ô
 _OWN_COLUMN = re.compile(r"(?:^|[=(,+\-*/^&<>: ])\[")
 RANGES_PER_STEP = 10  # mỗi vùng một thao tác "Chọn vùng"; luồng của một bước tối đa 20 thao tác
 
-
-class Task(StrEnum):
-    """Loại việc của bước gợi ý."""
-
-    SHEET = "sheet"
-    STRUCTURE = "structure"  # chèn, xóa dòng/cột, làm trước mọi việc khác của trang tính
-    TYPE = "type"  # định dạng kiểu dữ liệu (Text, Date, Number…), làm trước khi nhập
-    DATA = "data"
-    FORMULA = "formula"
-    FORMAT = "format"
-    SORT = "sort"
-    LAYOUT = "layout"
-    FILTER = "filter"
-    CHART = "chart"
-    PAGE = "page"
-    FREEZE = "freeze"  # cố định khung
-    TABLE = "table"  # chuyển thành Excel Table, đặt tên bảng; làm khi dữ liệu đã nhập, sửa xong
-    PIVOT = "pivot"  # PivotTable, làm sau khi dữ liệu nguồn đã xong
-    NAME = "name"  # đặt, sửa, xóa tên vùng, làm trước công thức dùng tên đó
-
-
-# Trên một trang tính: các việc theo vùng ô được gom theo từng dải dòng liền nhau (mỗi bảng một cụm bước, theo
-# thứ tự kiểu dữ liệu → nhập → công thức → định dạng), sau đó tới các việc của cả trang tính
-BAND_TASKS = (Task.TYPE, Task.DATA, Task.FORMULA, Task.FORMAT)
-SHEET_TASKS = (
-    Task.TABLE,
-    Task.SORT,
-    Task.LAYOUT,
-    Task.FREEZE,
-    Task.FILTER,
-    Task.PIVOT,
-    Task.CHART,
-    Task.PAGE,
-)
 FORMAT_KINDS = {
     ChangeKind.FONT: "phông chữ",
     ChangeKind.FILL: "màu nền",
@@ -129,11 +116,7 @@ CATEGORY_NAMES = {
 MAX_QUESTION = 300
 MAX_FILTER_VALUES = 5  # nhiều giá trị hơn thì lời yêu cầu chỉ nêu cột cần lọc
 MAX_LABEL = 40
-MAX_CRITERIA = 40  # như `criteria.maxItems` của khối Kiểm chứng
 MAX_GLOBAL_CHECKS = 20  # như `global_checks.maxItems` của lược đồ
-# Luồng dẫn của bước gợi ý tối đa chừng này thao tác (chừa chỗ cho thao tác mở trang tính bộ biên dịch thêm);
-# gợi ý cấp 4 chỉ liệt kê 10 thao tác đầu, Desktop vẫn dẫn đủ luồng
-GUIDED_ACTIONS = MAX_GUIDE_ITEMS - 2
 DIALOG_CATEGORIES = {
     "general": "category_general",
     "number": "category_number",
@@ -169,15 +152,9 @@ CHART_NAMES = {
     "area": "vùng",
     "scatter": "phân tán",
 }
-NO_CHECK = "Chưa suy ra được điều kiện đạt trên đáp án và chưa đạt trên đề: soạn tay nếu cần."
-KEPT_FORMAT_SKIP = (
-    "Điều kiện định dạng số không phân biệt được chỗ khác này (ký hiệu tiền tệ…): đã thêm điều kiện giữ định"
-    " dạng vào bước nhập liệu của vùng."
-)
 LAYOUT_SKIP = "Chèn, xóa dòng/cột chưa tự kiểm được ở đây: thêm bằng khối Thao tác cấu trúc."
 MOVED_SKIP = "Trang tính có chèn, xóa dòng/cột nên tọa độ đã dời: soạn tay sau bước thao tác cấu trúc."
 REMOVED_SKIP = "Xóa trang tính chưa có điều kiện tự kiểm: soạn tay nếu cần."
-TOO_MANY_SKIP = f"Một bài tối đa {MAX_STEPS} bước: thêm phần còn lại sau khi gộp bớt bước."
 INSERTED_SKIP = (
     "Định dạng của dòng, cột vừa chèn do Excel lấy theo dòng, cột bên cạnh, không phải việc của học viên."
 )
@@ -189,49 +166,17 @@ NOISE_SKIP = (
 ROW_HEIGHT_NOISE = 2.0
 
 
-@dataclass(frozen=True)
-class StepSuggestion:
-    """Một bước gợi ý: trang tính (None = trang tính mặc định của bài), loại việc, các thay đổi tạo ra nó."""
-
-    sheet: str | None
-    task: Task
-    changes: tuple[Change, ...]
-    step: Json
-
-
-@dataclass(frozen=True)
-class SkippedChange:
-    change: Change
-    reason: str
-
-
-@dataclass(frozen=True)
-class StepSuggestions:
-    steps: tuple[StepSuggestion, ...]
-    skipped: tuple[SkippedChange, ...]
-    total_changes: int
-    global_checks: tuple[Json, ...] = ()  # điều kiện toàn bài: dữ liệu gốc không bị sửa
-
-    def doc(self, title: str, sheet: str) -> Json:
-        """Tài liệu soạn chỉ gồm các bước gợi ý, mỗi trang tính một nhóm (như Web: bước vào cuối nhóm trang
-        tính của nó). Bước không gắn trang tính (thêm trang tính) thuộc trang mặc định."""
-        groups: list[Json] = []
-        for suggestion in self.steps:
-            where = suggestion.sheet or sheet
-            group = next((g for g in groups if g["sheet"] == where), None)
-            if group is None:
-                group = {"id": f"g{len(groups) + 1}", "sheet": where, "steps": []}
-                groups.append(group)
-            group["steps"].append(suggestion.step)
-        guard = {"global_checks": list(self.global_checks)} if self.global_checks else {}
-        return {"format": FORMAT, "exercise": {"title": title, "sheet": sheet}, **guard, "groups": groups}
+def plan_suggestions_from_files(starter_path: Path, solution_path: Path) -> SuggestionPlan:
+    """Đọc cặp file đề/đáp án rồi gom mọi thay đổi thành `SuggestionPlan`."""
+    return plan_suggestions(*read_pair(starter_path, solution_path))
 
 
 def suggest_steps_from_files(starter_path: Path, solution_path: Path) -> StepSuggestions:
     return suggest_steps(*read_pair(starter_path, solution_path))
 
 
-def suggest_steps(starter: WorkbookSnapshot, solution: WorkbookSnapshot) -> StepSuggestions:
+def plan_suggestions(starter: WorkbookSnapshot, solution: WorkbookSnapshot) -> SuggestionPlan:
+    """Gom mọi thay đổi giữa đề và đáp án thành kế hoạch bất biến để dựng mặc định hoặc theo dàn ý."""
     diff = diff_workbooks(starter, solution)
     original = starter
     added = [c.sheet for c in diff if c.kind == ChangeKind.SHEET_ADDED and c.sheet in solution.sheets]
@@ -307,76 +252,39 @@ def suggest_steps(starter: WorkbookSnapshot, solution: WorkbookSnapshot) -> Step
         else:
             put(change.sheet, _task_of(change, solution), change, checks)
 
-    steps: list[StepSuggestion] = []
-    ids = _Ids()
-
-    def name_steps(sheet: str | None) -> list[StepSuggestion]:
-        """Tên vùng cần có trước khi làm trang này: tên công thức của trang dùng, tên trỏ vào chính trang."""
-        formulas = (
-            [c.formula for c in solution.sheets[sheet].cells.values() if c.formula]
-            if sheet in solution.sheets
-            else []
-        )
-        out: list[StepSuggestion] = []
-        for target in [name for name, task in buckets if task == Task.NAME]:
-            pending = buckets[target, Task.NAME]
-            ready = [
-                item
-                for item in pending
-                if target == sheet
-                or any(names_used(f, [check["name"] for check in item[1]]) for f in formulas)
-            ]
-            buckets[target, Task.NAME] = [item for item in pending if item not in ready]
-            for change, checks in ready:
-                out.append(StepSuggestion(target, Task.NAME, (change,), _name_step(ids, change, checks)))
-        return out
-
     # Thêm trang tính trước mọi việc khác: bước sau có thể làm trên trang mới
     sheets += [name for name in structures if name not in sheets]
     sheets.sort(key=lambda sheet: sheet is not None)
-    for sheet in sheets:
-        for item in structures.get(sheet or "", ()):
-            step = _structure_step(ids, sheet, item)
-            steps.append(StepSuggestion(sheet, Task.STRUCTURE, (item.change,), step))
-        if items := buckets.get((sheet, Task.SHEET)):
-            steps += _build(Task.SHEET, sheet, items, sorts, starter, solution, ids)
-        steps += name_steps(sheet)
-        sheet_tasks = SHEET_TASKS
-        if (tables := buckets.get((sheet, Task.TABLE))) and _uses_tables(solution, sheet):
-            steps += _build(Task.TABLE, sheet, tables, sorts, starter, solution, ids)
-            sheet_tasks = tuple(task for task in SHEET_TASKS if task != Task.TABLE)
-        banded = {task: buckets.get((sheet, task), []) for task in BAND_TASKS}
-        bands = _bands([_rows(change) for items in banded.values() for change, _ in items])
-        for first, last in bands:
-            for task in BAND_TASKS:
-                members = [item for item in banded[task] if first <= _rows(item[0])[0] <= last]
-                if not members:
-                    continue
-                built = _build(task, sheet, members, sorts, starter, solution, ids)
-                if len(bands) > 1:  # nhiều bảng trên một trang tính: ghi dải dòng vào tên bước
-                    where = f" (dòng {first}–{last})" if first != last else f" (dòng {first})"
-                    for item in built:
-                        item.step["title"] = (item.step["title"] + where)[:120]
-                steps += built
-        for task in sheet_tasks:
-            if items := buckets.get((sheet, task)):
-                steps += _build(task, sheet, items, sorts, starter, solution, ids)
-    for extra in steps[MAX_STEPS:]:
-        skipped += [SkippedChange(change, TOO_MANY_SKIP) for change in extra.changes]
-    steps = steps[:MAX_STEPS]
-    for change, check in kept_formats:
-        added_to_step = _keep_format(steps, change, check)
-        skipped.append(SkippedChange(change, KEPT_FORMAT_SKIP if added_to_step else NO_CHECK))
-    guards = _untouched_data(original, solution, moved) if steps else ()
     total = len(diff.changes) + sum(len(items) for items in structures.values())
-    return StepSuggestions(tuple(steps), tuple(skipped), total, guards)
+    return make_plan(
+        structures=structures,
+        buckets=buckets,
+        sorts=sorts,
+        kept_formats=kept_formats,
+        skipped=skipped,
+        sheets=sheets,
+        starter=starter,
+        solution=solution,
+        original=original,
+        moved=moved,
+        total_changes=total,
+        builders=_BUILDERS,
+    )
+
+
+def suggest_steps(starter: WorkbookSnapshot, solution: WorkbookSnapshot) -> StepSuggestions:
+    return plan_suggestions(starter, solution).default()
 
 
 def _keep_format(steps: list[StepSuggestion], change: Change, check: Json) -> bool:
     """Thêm điều kiện giữ định dạng số vào bước nhập liệu, công thức có vùng chạm vùng của `change`."""
     area = parse_range(change.range or "A1")
     for item in steps:
-        if item.sheet != change.sheet or item.task not in {Task.DATA, Task.FORMULA}:
+        # Xét cả loại thay đổi: bước gộp theo dàn ý mang loại việc của phần đầu
+        fills = item.task != Task.SORT and any(
+            c.kind in {ChangeKind.VALUE, ChangeKind.FORMULA} for c in item.changes
+        )
+        if item.sheet != change.sheet or not (item.task in {Task.DATA, Task.FORMULA} or fills):
             continue
         if not any(c.range and parse_range(c.range).intersects(area) for c in item.changes):
             continue
@@ -601,30 +509,9 @@ def _clean(check: Json) -> Json:
     return {key: value for key, value in check.items() if key != "description"}
 
 
-class _Ids:
-    def __init__(self) -> None:
-        self.blocks = 0
-        self.steps = 0
-
-    def block(self) -> str:
-        self.blocks += 1
-        return f"b{self.blocks:06d}"
-
-    def step(self, task: Task) -> str:
-        self.steps += 1
-        return f"s{self.steps}_{task.value}"
-
-
 def _chunks[T](items: list[T], size: int) -> Iterator[list[T]]:
     for start in range(0, len(items), size):
         yield items[start : start + size]
-
-
-def _dedupe(checks: Iterable[Json]) -> list[Json]:
-    seen: dict[str, Json] = {}
-    for check in checks:
-        seen.setdefault(json.dumps(check, sort_keys=True, ensure_ascii=False), check)
-    return list(seen.values())
 
 
 def _step(ids: _Ids, task: Task, title: str, text: str, blocks: list[Json], checks: list[Json]) -> Json:
@@ -791,18 +678,14 @@ class _Unit:
         return self.label or self.address
 
 
-def _ranged_steps(
+def _ranged_groups(
     task: Task,
     sheet: str | None,
     items: list[tuple[Change, list[Json]]],
     starter: WorkbookSnapshot,
     solution: WorkbookSnapshot,
-    ids: _Ids,
-) -> list[tuple[list[Change], Json]]:
-    """Kiểu dữ liệu, nhập dữ liệu, định dạng, dòng/cột: mỗi vùng một khối Chọn vùng kèm thao tác dẫn (Format
-    Cells, nút căn lề, Format → Row Height); giữa hai vùng có Red Flag kiểm vùng trước. Kiểu dữ liệu tách mỗi
-    loại (Text, Date…) một bước. Luồng tối đa GUIDED_ACTIONS thao tác, vùng sau đó
-    chỉ vào vùng mục tiêu; quá RANGES_PER_STEP vùng thì chia nhiều bước."""
+) -> list[tuple[str, list[_Unit]]]:
+    """Gom thay đổi theo vùng thành các nhóm đơn vị theo đúng thứ tự bước của `_ranged_steps`."""
     by_range: dict[str, list[tuple[Change, list[Json]]]] = {}
     for change, checks in items:
         by_range.setdefault(change.range or "A1", []).append((change, checks))
@@ -820,8 +703,39 @@ def _ranged_steps(
     kinds: dict[str, list[_Unit]] = {}
     for unit in units:
         kinds.setdefault(_type_kind(unit.checks, solution) if task == Task.TYPE else "", []).append(unit)
+    return list(kinds.items())
+
+
+def _ranged_order(
+    task: Task,
+    sheet: str | None,
+    items: list[tuple[Change, list[Json]]],
+    starter: WorkbookSnapshot,
+    solution: WorkbookSnapshot,
+) -> list[Change]:
+    """Thứ tự các `Change` sau khi gom cột, đưa gộp ô lên trước và phân nhóm theo kiểu dữ liệu."""
+    return [
+        change
+        for _, members in _ranged_groups(task, sheet, items, starter, solution)
+        for unit in members
+        for change in unit.changes
+    ]
+
+
+def _ranged_steps(
+    task: Task,
+    sheet: str | None,
+    items: list[tuple[Change, list[Json]]],
+    starter: WorkbookSnapshot,
+    solution: WorkbookSnapshot,
+    ids: _Ids,
+) -> list[tuple[list[Change], Json]]:
+    """Kiểu dữ liệu, nhập dữ liệu, định dạng, dòng/cột: mỗi vùng một khối Chọn vùng kèm thao tác dẫn (Format
+    Cells, nút căn lề, Format → Row Height); giữa hai vùng có Red Flag kiểm vùng trước. Kiểu dữ liệu tách mỗi
+    loại (Text, Date…) một bước. Luồng tối đa GUIDED_ACTIONS thao tác, vùng sau đó
+    chỉ vào vùng mục tiêu; quá RANGES_PER_STEP vùng thì chia nhiều bước."""
     out = []
-    for kind, members in kinds.items():
+    for kind, members in _ranged_groups(task, sheet, items, starter, solution):
         parts = _guided_parts(members)
         for n, part in enumerate(parts, start=1):
             suffix = f" ({n}/{len(parts)})" if len(parts) > 1 else ""
@@ -2273,3 +2187,46 @@ def _page_actions(ids: _Ids, setup: Json, texts: list[Json]) -> list[Json]:
         "instruction": "Thẻ Page Layout, bấm nút mở rộng ở góc nhóm Page Setup để mở hộp thoại Page Setup.",
     }
     return [opener, *actions, dialog("ok", "")]
+
+
+_BUILDERS = StepBuilders(
+    build=_build,
+    structure_step=_structure_step,
+    name_step=_name_step,
+    keep_format=_keep_format,
+    untouched_data=_untouched_data,
+    ranged_order=_ranged_order,
+    uses_tables=_uses_tables,
+    bands=_bands,
+    rows=_rows,
+)
+
+__all__ = [
+    "BAND_TASKS",
+    "GUIDED_ACTIONS",
+    "INSERTED_SKIP",
+    "KEPT_FORMAT_SKIP",
+    "LAYOUT_SKIP",
+    "MAX_CRITERIA",
+    "MAX_STEPS",
+    "MOVED_SKIP",
+    "NOISE_SKIP",
+    "NO_CHECK",
+    "OUTLINE_SKIP",
+    "RANGES_PER_STEP",
+    "REMOVED_SKIP",
+    "SHEET_TASKS",
+    "TOO_MANY_SKIP",
+    "ArrangedSuggestions",
+    "PlanItem",
+    "SkippedChange",
+    "StepSuggestion",
+    "StepSuggestions",
+    "SuggestionPlan",
+    "Task",
+    "merge_steps",
+    "plan_suggestions",
+    "plan_suggestions_from_files",
+    "suggest_steps",
+    "suggest_steps_from_files",
+]

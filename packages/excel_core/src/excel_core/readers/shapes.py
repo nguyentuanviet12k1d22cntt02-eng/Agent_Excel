@@ -7,6 +7,7 @@ hệ `drawing` → các `xdr:sp` (kể cả nằm trong nhóm `xdr:grpSp`), mỗ
 import logging
 import posixpath
 import zipfile
+from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
 from xml.etree import ElementTree
@@ -26,7 +27,7 @@ logger = logging.getLogger(__name__)
 class ShapeText:
     sheet: str
     name: str  # tên shape trong Excel ("Rectangle 2")
-    lines: tuple[str, ...]  # mỗi đoạn văn một dòng, đã bỏ đoạn trống
+    lines: tuple[str, ...]  # mỗi đoạn văn, mỗi lần xuống dòng là một dòng; đã bỏ dòng trống
     row: int  # góc trên trái (tính từ 1), để xếp các shape theo vị trí trên trang tính
     col: int
 
@@ -63,13 +64,16 @@ def _sheet_parts(archive: zipfile.ZipFile) -> list[tuple[str, str]]:
     return sheets
 
 
+def _text_nodes(paragraph: ElementTree.Element) -> Iterator[ElementTree.Element]:
+    return (node for node in paragraph.iter() if node.tag in {f"{_A}t", f"{_A}br"})
+
+
 def _paragraphs(shape: ElementTree.Element) -> tuple[str, ...]:
     lines = []
     for paragraph in shape.iter(f"{_A}p"):
-        text = "".join(t.text or "" for t in paragraph.iter(f"{_A}t"))
-        text = " ".join(text.split())
-        if text:
-            lines.append(text)
+        # Xuống dòng mềm (Shift+Enter) là `a:br`, có file ghi thẳng ký tự xuống dòng trong `a:t`
+        parts = ("\n" if node.tag == f"{_A}br" else node.text or "" for node in _text_nodes(paragraph))
+        lines += [text for line in "".join(parts).splitlines() if (text := " ".join(line.split()))]
     return tuple(lines)
 
 
