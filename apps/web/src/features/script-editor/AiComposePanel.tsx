@@ -71,7 +71,7 @@ export function AiComposePanel({
     return (
       <div className="alert alert--info ai-compose" aria-busy="true">
         <strong>AI đang soạn quy trình từ file đề và file đáp án…</strong> Bài dài mất vài chục giây, đừng
-        đóng trang.
+        đóng trang. Nội dung thay đổi giữa hai file được gửi tới dịch vụ AI.
       </div>
     );
   }

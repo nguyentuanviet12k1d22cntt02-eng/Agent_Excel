@@ -37,7 +37,7 @@ Cấu hình trên Render:
 | Health Check Path | `/health` |
 | `PYTHON_VERSION` | `3.14.2` |
 | `DATABASE_URL` | Chuỗi Session pooler của Supabase; `postgresql://` được tự đổi thành `postgresql+psycopg://` |
-| `JWT_SECRET` | Chuỗi ngẫu nhiên dài, giữ nguyên giữa các lần deploy (đổi là mọi phiên đăng nhập hết hạn) |
+| `JWT_SECRET` | Chuỗi ngẫu nhiên dài, giữ nguyên giữa các lần deploy (đổi là mọi phiên đăng nhập hết hạn và phải nhập lại khóa ở trang Cài đặt AI) |
 | `CORS_ORIGINS` | Địa chỉ trang Web quản trị, dạng `["https://gia-su-excel.vercel.app"]` (link xem trước của từng PR trên Vercel không nằm trong danh sách nên không gọi được API) |
 
 Gói Free chỉ có 512 MB bộ nhớ. Hàm mở trọn file `.xlsx` phải mang `@workbook_job` (`services/workbook_job.py`)

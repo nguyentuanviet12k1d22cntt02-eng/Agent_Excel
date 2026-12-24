@@ -7,7 +7,7 @@ lời gợi ý.
 
 import logging
 
-from tutor_backend.ai.llm_client import LLMClient, LLMError, LLMOutputError
+from tutor_backend.ai.llm_client import LLMClient, LLMError, LLMOutputError, LLMQuotaError
 from tutor_backend.ai.step_writer import (
     RESPONSE_SCHEMA,
     SYSTEM_PROMPT,
@@ -17,7 +17,7 @@ from tutor_backend.ai.step_writer import (
     chunks,
     user_prompt,
 )
-from tutor_backend.core.errors import UnavailableError, UpstreamError
+from tutor_backend.core.errors import TooManyRequestsError, UnavailableError, UpstreamError
 from tutor_backend.models import Exercise
 from tutor_backend.schemas.script_authoring import AiStepSuggestions, AiWriting, StepSuggestion
 from tutor_backend.services import script_authoring_service
@@ -31,7 +31,7 @@ ATTEMPTS = 2  # AI trả lời hỏng (không phải JSON, bị cắt) thì gọ
 def ai_step_suggestions(store: FileStore, exercise: Exercise, client: LLMClient | None) -> AiStepSuggestions:
     if client is None:
         raise UnavailableError(
-            "Máy chủ chưa cấu hình dịch vụ AI (LLM_BASE_URL, LLM_MODEL, LLM_API_KEY trong .env)",
+            "Chưa bật dịch vụ AI: quản trị viên nhập khóa ở trang Cài đặt AI",
             code="ai_unavailable",
         )
     base = script_authoring_service.step_suggestions(store, exercise)
@@ -82,6 +82,8 @@ def _ask(client: LLMClient, prompt: str, stats: dict[str, int]) -> object:
             if attempt == ATTEMPTS:
                 raise UpstreamError(f"AI trả lời không dùng được: {exc}", code="ai_failed") from exc
             continue
+        except LLMQuotaError as exc:
+            raise TooManyRequestsError(str(exc), code="ai_quota_exceeded") from exc
         except LLMError as exc:
             raise UpstreamError(str(exc), code="ai_failed") from exc
         stats["duration_ms"] += response.duration_ms

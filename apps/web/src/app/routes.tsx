@@ -6,6 +6,7 @@ import { Loading } from "@/components/Loading";
 import { ClassDetailPage } from "@/features/accounts/ClassDetailPage";
 import { ClassesPage } from "@/features/accounts/ClassesPage";
 import { UsersPage } from "@/features/accounts/UsersPage";
+import { AiSettingsPage } from "@/features/ai-settings/AiSettingsPage";
 import { LoginPage } from "@/features/auth/LoginPage";
 import { RequireAuth, RequireRole } from "@/features/auth/RequireAuth";
 import { ExerciseCreatePage } from "@/features/materials/ExerciseCreatePage";
@@ -49,7 +50,10 @@ export const routes: RouteObject[] = [
           { path: "classes/:classId", element: <ClassDetailPage /> },
           {
             element: <RequireRole roles={["admin"]} />,
-            children: [{ path: "users", element: <UsersPage /> }],
+            children: [
+              { path: "users", element: <UsersPage /> },
+              { path: "ai-settings", element: <AiSettingsPage /> },
+            ],
           },
           {
             path: "scripts/:versionId",

@@ -135,7 +135,7 @@ Luồng dưới đây mô tả thiết kế v1. Tính năng sinh cũ đã đư�
 | NFR-07 | Tương thích | Windows 10/11; Excel 2016 trở lên (ưu tiên Microsoft 365); giao diện Office **tiếng Việt và tiếng Anh**; định dạng vùng vi-VN và en-US; tỉ lệ màn hình 100–200%; nhiều màn hình | Kiểm thử trên máy trung tâm (T9.3) | Đề cương 11.2; T2.4, T2.5 |
 | NFR-08 | Tương thích | Web quản trị chạy trên Chrome, Edge, Firefox bản hiện hành | Kiểm thử thủ công | Đề cương 11.2 |
 | NFR-09 | Ngoại tuyến | Desktop hướng dẫn được khi mất mạng nếu đã tải kịch bản; không mất nhật ký | Kiểm thử ngắt mạng | Đề cương mục tiêu 5 |
-| NFR-10 | Bảo mật | Mật khẩu băm (bcrypt/argon2); token có hạn; HTTPS khi triển khai; phân quyền theo vai trò ở mọi API; API key LLM chỉ ở Backend (`.env`) | Review + test API | Quy tắc code mục 5 |
+| NFR-10 | Bảo mật | Mật khẩu băm (bcrypt/argon2); token có hạn; HTTPS khi triển khai; phân quyền theo vai trò ở mọi API; API key LLM chỉ ở Backend, lưu mã hóa trong CSDL hoặc `.env`, không API nào trả ra | Review + test API | Quy tắc code mục 5 |
 | NFR-11 | Quyền riêng tư | Chỉ thu tài khoản, tiến độ, nhật ký thao tác trên Excel (đề cương 11.2). **Không chụp màn hình**, không đọc cửa sổ khác ngoài Excel; dữ liệu xuất cho nghiên cứu được ẩn danh | Review | Đề cương 11.2 |
 | NFR-12 | Khả dụng | Điểm SUS ≥ **68** (mức trung bình chuẩn); tải nhận thức (Paas) nhóm thực nghiệm không cao hơn đối chứng | Phiếu ở thực nghiệm | Đề cương 5.3 |
 | NFR-13 | Đúng đắn của AI | Kịch bản AI sinh **không** được phát hành nếu chưa qua tự kiểm và chưa được giảng viên duyệt; mọi gợi ý không chứa số liệu hay địa chỉ ô không có thật | Kiểm 3 tầng + quy trình duyệt | T2.6; đề cương 11.3 |

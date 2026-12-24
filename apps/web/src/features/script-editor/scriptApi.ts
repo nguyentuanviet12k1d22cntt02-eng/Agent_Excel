@@ -93,10 +93,10 @@ export function useStepSuggestions(exerciseId: string) {
 /** Thống kê lần AI viết lời (T5.5): mô hình, số bước đã viết, trường giữ lời gợi ý và lý do. */
 export type AiWriting = components["schemas"]["AiStepSuggestions"]["ai"];
 
-/** Máy chủ đã cấu hình dịch vụ AI chưa: chưa thì không hiện nút "Soạn bằng AI". */
+/** Quản trị viên đã bật dịch vụ AI chưa: chưa thì không hiện nút "Soạn bằng AI". */
 export function useAiStatus() {
   return useQuery({
-    queryKey: ["ai-status"],
+    queryKey: queryKeys.aiStatus,
     queryFn: async () => await unwrap(api.GET("/ai/status")),
     staleTime: Infinity,
   });

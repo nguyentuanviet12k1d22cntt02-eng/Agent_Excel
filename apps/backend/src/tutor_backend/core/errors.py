@@ -63,6 +63,13 @@ class InvalidError(AppError):
     code = "invalid"
 
 
+class TooManyRequestsError(AppError):
+    """Đã dùng hết hạn mức (ví dụ số token AI của tháng)."""
+
+    status_code = HTTPStatus.TOO_MANY_REQUESTS
+    code = "too_many_requests"
+
+
 class UpstreamError(AppError):
     """Dịch vụ bên ngoài (AI) lỗi hoặc trả lời không dùng được."""
 
@@ -94,7 +101,8 @@ def _validation_errors(exc: RequestValidationError) -> list[dict[str, str]]:
     return [
         {
             "path": "/" + "/".join(str(part) for part in error.get("loc", ())),
-            "message": str(error.get("msg", "")),
+            # Pydantic thêm "Value error, " trước lời báo tiếng Việt của validator
+            "message": str(error.get("msg", "")).removeprefix("Value error, "),
         }
         for error in exc.errors()
     ]

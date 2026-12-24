@@ -3,6 +3,7 @@
 from fastapi import APIRouter
 
 from tutor_backend.api.v1 import (
+    ai,
     auth,
     classes,
     desktop,
@@ -16,5 +17,17 @@ from tutor_backend.api.v1 import (
 )
 
 api_router = APIRouter()
-for module in (auth, users, classes, textbooks, exercises, scripts, templates, desktop, sessions, library):
+for module in (
+    auth,
+    users,
+    classes,
+    textbooks,
+    exercises,
+    scripts,
+    ai,
+    templates,
+    desktop,
+    sessions,
+    library,
+):
     api_router.include_router(module.router)

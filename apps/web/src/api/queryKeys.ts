@@ -16,4 +16,6 @@ export const queryKeys = {
   templateList: (kind: string, q: string) => ["script-templates", "list", kind, q] as const,
   users: ["users"] as const,
   classes: ["classes"] as const,
+  aiStatus: ["ai-status"] as const,
+  aiSettings: ["ai-settings"] as const,
 };

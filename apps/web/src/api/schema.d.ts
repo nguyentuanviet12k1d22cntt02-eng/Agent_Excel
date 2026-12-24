@@ -1108,7 +1108,7 @@ export interface paths {
         put?: never;
         /**
          * Gợi ý bước từ đề và đáp án, AI viết tên bước, yêu cầu và gợi ý cấp 1–2
-         * @description T5.5. Khung lấy nguyên từ `GET /exercises/{exercise_id}/step-suggestions` (bước, vùng, khối, điều kiện đạt trên đáp án và chưa đạt trên đề, không gọi LLM). AI chỉ viết lời: tên bước, khối Yêu cầu bước, gợi ý cấp 1–2; không thêm, bớt, đổi thứ tự bước hay điều kiện. Trường AI viết thiếu, quá dài hoặc nhắc tới ô ngoài vùng của bước thì giữ lời gợi ý và ghi vào `ai.notes`. Bài dài chia nhiều lần gọi (15 bước một lần). Máy chủ chưa cấu hình AI trả 503 `ai_unavailable`; dịch vụ AI lỗi trả 502 `ai_failed`.
+         * @description T5.5. Khung lấy nguyên từ `GET /exercises/{exercise_id}/step-suggestions` (bước, vùng, khối, điều kiện đạt trên đáp án và chưa đạt trên đề, không gọi LLM). AI chỉ viết lời: tên bước, khối Yêu cầu bước, gợi ý cấp 1–2; không thêm, bớt, đổi thứ tự bước hay điều kiện. Trường AI viết thiếu, quá dài hoặc nhắc tới ô ngoài vùng của bước thì giữ lời gợi ý và ghi vào `ai.notes`. Bài dài chia nhiều lần gọi (15 bước một lần). Chưa bật AI trả 503 `ai_unavailable`; hết giới hạn token của tháng trả 429 `ai_quota_exceeded`; dịch vụ AI lỗi trả 502 `ai_failed`.
          */
         post: {
             parameters: {
@@ -1131,6 +1131,15 @@ export interface paths {
                     };
                 };
                 404: components["responses"]["NotFound"];
+                /** @description Đã dùng hết giới hạn token AI của tháng (`ai_quota_exceeded`) */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
                 /** @description Dịch vụ AI lỗi hoặc trả lời không dùng được (`ai_failed`) */
                 502: {
                     headers: {
@@ -1165,7 +1174,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Máy chủ đã cấu hình dịch vụ AI viết lời chưa
+         * Máy chủ đã bật dịch vụ AI viết lời chưa
          * @description Web dùng để hiện hoặc ẩn nút "Soạn bằng AI". Không gọi tới dịch vụ AI.
          */
         get: {
@@ -1190,6 +1199,157 @@ export interface paths {
         };
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Cấu hình dịch vụ AI và số token đã dùng trong tháng
+         * @description Không trả khóa API, chỉ trả trạng thái của khóa (`key_state`).
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Cấu hình đang có hiệu lực */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AiSettings"];
+                    };
+                };
+            };
+        };
+        /**
+         * Lưu cấu hình dịch vụ AI
+         * @description Khóa API lưu trong CSDL dạng mã hóa. Không gửi `api_key` thì giữ khóa đã lưu; đổi sang máy chủ khác hoặc bật AI khi chưa có khóa mà không gửi khóa thì trả 422 `ai_key_required`.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["AiSettingsUpdate"];
+                };
+            };
+            responses: {
+                /** @description Cấu hình sau khi lưu */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AiSettings"];
+                    };
+                };
+                422: components["responses"]["Invalid"];
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai/settings/key": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Xóa khóa API đã lưu và tắt AI */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Cấu hình sau khi xóa khóa */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AiSettings"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai/settings/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Gọi thử dịch vụ AI bằng cấu hình đã lưu
+         * @description Gửi một câu rất ngắn, dùng được cả khi AI đang tắt. Dịch vụ AI báo lỗi thì vẫn trả 200 với `ok` là false và lý do trong `message`. Chưa có khóa thì trả 503 `ai_unavailable`.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Kết quả gọi thử */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AiTestResult"];
+                    };
+                };
+                /** @description Chưa có khóa API để thử */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+            };
+        };
         delete?: never;
         options?: never;
         head?: never;
@@ -3101,9 +3261,55 @@ export interface components {
             after: string;
         };
         AiStatus: {
-            /** @description Đã cấu hình LLM_BASE_URL, LLM_MODEL, LLM_API_KEY */
+            /** @description Quản trị viên đã nhập khóa và bật AI */
             available: boolean;
             model: string | null;
+        };
+        AiSettings: {
+            /**
+             * @description database: nhập ở trang Cài đặt AI; environment: LLM_* trong .env của máy chủ
+             * @enum {unknown}
+             */
+            source: "database" | "environment" | "none";
+            enabled: boolean;
+            /** @description Đang bật và có khóa dùng được */
+            available: boolean;
+            base_url: string;
+            model: string;
+            /**
+             * @description unreadable: JWT_SECRET của máy chủ đã đổi nên phải nhập lại khóa
+             * @enum {unknown}
+             */
+            key_state: "missing" | "saved" | "unreadable";
+            monthly_token_limit: number;
+            /** Format: date-time */
+            updated_at: string | null;
+            updated_by_name: string | null;
+            usage: {
+                /** @description Tháng theo giờ Việt Nam, ví dụ 2026-12 */
+                month: string;
+                calls: number;
+                failed_calls: number;
+                prompt_tokens: number;
+                completion_tokens: number;
+                total_tokens: number;
+            };
+        };
+        AiSettingsUpdate: {
+            enabled: boolean;
+            /** @description Địa chỉ API tương thích OpenAI, dạng https://…/v1 (http chỉ cho localhost) */
+            base_url: string;
+            model: string;
+            /** @description Không gửi hoặc null thì giữ khóa đã lưu */
+            api_key?: string | null;
+            monthly_token_limit: number;
+        };
+        AiTestResult: {
+            ok: boolean;
+            model: string;
+            message: string;
+            duration_ms: number;
+            total_tokens: number;
         };
         AiStepSuggestions: components["schemas"]["StepSuggestions"] & {
             ai: {

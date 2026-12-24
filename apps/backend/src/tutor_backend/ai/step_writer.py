@@ -23,6 +23,7 @@ from excel_core.address import AddressError, parse_range
 from excel_core.authoring.compile import call_text
 from excel_core.formula_steps import formula_arguments, formula_functions, formula_parts, same_argument
 from excel_core.function_catalog import function_catalog
+from tutor_backend.ai.prompts import load_prompt
 
 Json = dict[str, Any]
 
@@ -55,45 +56,7 @@ _R1C1_NOTE = re.compile(r"\s*\(R1C1 .*\)$")  # phần chú thích R1C1 diff thê
 _PAPER_SIZES = {"A3", "A4", "A5", "B4", "B5"}
 _PAPER_WORDS = re.compile(r"(giấy|khổ)", re.IGNORECASE)
 
-SYSTEM_PROMPT = "\n".join(
-    [
-        "Bạn là giảng viên tin học văn phòng, viết lời hướng dẫn thực hành Excel bằng tiếng Việt cho người"
-        " học trưởng thành. Hệ thống đã dựng sẵn quy trình: mỗi bước có vùng ô, các thao tác và điều kiện"
-        " chấm tự động. Bạn chỉ viết lại chữ cho từng bước, không đổi nội dung chấm.",
-        "",
-        "Với mỗi bước, trả về:",
-        "- title: tên bước ngắn (tối đa 80 ký tự), nói rõ việc cần làm và đối tượng (vùng, phần của bảng),"
-        " không đánh số, không trùng tên bước khác trong dan_y.",
-        "- task: yêu cầu bước gửi cho học viên (1–3 câu): làm gì, ở vùng nào, cần đạt kết quả gì. Chỉ yêu cầu"
-        " đúng những gì điều kiện chấm kiểm tra.",
-        "- hint1: gợi ý cấp 1, gợi mở: nhắc mục đích hoặc khái niệm liên quan, chưa nói cách làm.",
-        "- hint2: gợi ý cấp 2: chỉ ra công cụ cần dùng (thẻ Ribbon, nút, hộp thoại, tên hàm) nhưng không đưa"
-        " đáp án cụ thể.",
-        "- arguments: ý nghĩa từng tham số của công thức, chỉ cho bước có cong_thuc (bước khác: mảng rỗng).",
-        "",
-        "Bước có cong_thuc (nhập công thức):",
-        "- Phần mềm gia sư tự dẫn học viên từng phím theo cac_buoc_go (gõ =SUM(, bôi vùng, gõ dấu phân"
-        " cách, đóng ngoặc, Enter). Vì vậy task chỉ nói cần tính gì, ở vùng nào, bằng hàm gì; không liệt kê"
-        " phím gõ, không chép nguyên công thức.",
-        "- hint2 nêu tên hàm và vai trò từng tham số theo đúng thứ tự gõ (tham số 1 lấy gì, tham số 2 lấy"
-        " gì), dựa vào ham (mô tả tham số trong danh mục) và mau; không chép nguyên công thức.",
-        "- arguments: với mỗi tham số trong cong_thuc.tham_so, trả {argument, meaning}. argument chép đúng"
-        " như trong tham_so. meaning tối đa 60 ký tự, nói tham số đó là gì trong bảng và vai trò trong hàm,"
-        ' ví dụ B2 → "mã hàng cần tra", $H$2:$I$10 → "bảng giá theo mã hàng", 0 → "tìm khớp chính xác",'
-        ' C9:E9 → "số lượng, đơn giá, phí của dòng này (vùng cần cộng)".',
-        "- y_nghia_hien_tai là tên cột lấy từ tiêu đề: dùng để biết cột đó là gì, viết lại cho rõ vai trò."
-        " Không bịa tên cột không có trong dữ liệu; không rõ thì nói theo vai trò trong hàm.",
-        "",
-        "Quy tắc:",
-        "- Giữ nguyên id của từng bước, trả đủ mọi bước được giao, đúng thứ tự.",
-        "- Chỉ nhắc tới ô, vùng có trong dữ liệu của bước đó (thao_tac, dieu_kien_cham, thay_doi,"
-        " cong_thuc); không bịa số liệu, tên trang tính hay yêu cầu mới.",
-        "- thay_doi là các ô khác nhau giữa file đề và file đáp án của bước (trước → sau): dùng để hiểu học"
-        " viên phải làm gì cụ thể.",
-        "- Tên trang tính, tên cột, công thức, giá trị: chép đúng như dữ liệu.",
-        '- Văn phong ngắn gọn, xưng "bạn", không dùng emoji, không dùng markdown.',
-    ]
-)
+SYSTEM_PROMPT = load_prompt("step_writer")
 
 RESPONSE_SCHEMA: Json = {
     "type": "object",

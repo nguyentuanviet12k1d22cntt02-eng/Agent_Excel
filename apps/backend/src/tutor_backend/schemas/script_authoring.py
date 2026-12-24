@@ -72,13 +72,6 @@ class AiStepSuggestions(StepSuggestions):
     ai: AiWriting
 
 
-class AiStatus(BaseModel):
-    available: bool = Field(
-        description="Máy chủ đã cấu hình dịch vụ AI (LLM_BASE_URL, LLM_MODEL, LLM_API_KEY)"
-    )
-    model: str | None
-
-
 class OperationInput(BaseModel):
     sheet: str = Field(min_length=1, max_length=31)
     operation: dict[str, Any]

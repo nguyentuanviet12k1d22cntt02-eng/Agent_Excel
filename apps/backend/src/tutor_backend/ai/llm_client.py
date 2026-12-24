@@ -1,6 +1,7 @@
 """Gọi LLM qua API tương thích OpenAI (`POST {base_url}/chat/completions`) và nhận về một đối tượng JSON.
 
-Dùng httpx (đã có sẵn), không cần SDK của nhà cung cấp. Địa chỉ, mô hình và khóa chỉ đọc từ cấu hình (`.env`).
+Dùng httpx (đã có sẵn), không cần SDK của nhà cung cấp. Địa chỉ, mô hình và khóa do
+`services/ai_settings_service.py` đưa vào.
 Chỉ Backend gọi LLM; Desktop và luồng soạn thủ công không gọi tới đây.
 """
 
@@ -13,8 +14,6 @@ from typing import Any, Protocol
 
 import httpx
 
-from tutor_backend.core.config import Settings
-
 logger = logging.getLogger(__name__)
 
 _FENCE = re.compile(r"^```(?:json)?\s*|\s*```$")
@@ -24,8 +23,23 @@ class LLMError(RuntimeError):
     """Không lấy được kết quả từ LLM (mạng, khóa, giới hạn lượt gọi, trả về không dùng được)."""
 
 
+class LLMQuotaError(LLMError):
+    """Đã dùng hết giới hạn token của tháng (đặt ở trang Cài đặt AI)."""
+
+
 class LLMOutputError(LLMError):
-    """LLM có trả lời nhưng nội dung không dùng được (rỗng, không phải JSON, bị cắt): gọi lại có thể được."""
+    """LLM có trả lời nhưng nội dung không dùng được (rỗng, không phải JSON, bị cắt): gọi lại có thể được.
+
+    Lần gọi này vẫn tốn token nên mang theo số token để tính vào giới hạn tháng.
+    """
+
+    def __init__(
+        self, message: str, *, prompt_tokens: int = 0, completion_tokens: int = 0, duration_ms: int = 0
+    ) -> None:
+        super().__init__(message)
+        self.prompt_tokens = prompt_tokens
+        self.completion_tokens = completion_tokens
+        self.duration_ms = duration_ms
 
 
 @dataclass(frozen=True)
@@ -57,6 +71,7 @@ class OpenAICompatibleClient:
     ) -> None:
         self.model = model
         self._url = base_url.rstrip("/") + "/chat/completions"
+        self._api_key = api_key
         self._max_tokens = max_tokens
         self._client = httpx.Client(
             timeout=timeout, transport=transport, headers={"Authorization": f"Bearer {api_key}"}
@@ -77,22 +92,18 @@ class OpenAICompatibleClient:
             response = self._post(system, user, {"type": "json_object"})
         duration_ms = int((time.perf_counter() - start) * 1000)
         self._raise_for_status(response)
-        body = response.json()
-        usage = body.get("usage") or {}
-        tokens = (int(usage.get("prompt_tokens") or 0), int(usage.get("completion_tokens") or 0))
         try:
-            choice = body["choices"][0]
-            content = (choice["message"]["content"] or "").strip()
-        except (KeyError, IndexError, TypeError) as exc:
-            raise LLMOutputError("AI trả lời sai cấu trúc API") from exc
-        if choice.get("finish_reason") == "length":
-            raise LLMOutputError("AI viết quá dài nên bị cắt giữa chừng")
-        if not content:
-            raise LLMOutputError("AI trả về nội dung rỗng")
+            body = response.json()
+            usage = body.get("usage") or {}
+            tokens = (int(usage.get("prompt_tokens") or 0), int(usage.get("completion_tokens") or 0))
+        except (ValueError, AttributeError, TypeError) as exc:
+            raise LLMError("Địa chỉ dịch vụ AI trả lời không đúng dạng API, kiểm lại địa chỉ") from exc
         try:
-            data = json.loads(_FENCE.sub("", content))
-        except json.JSONDecodeError as exc:
-            raise LLMOutputError(f"AI trả về không phải JSON hợp lệ ({exc.msg})") from exc
+            data = _read_answer(body)
+        except LLMOutputError as exc:
+            raise LLMOutputError(
+                str(exc), prompt_tokens=tokens[0], completion_tokens=tokens[1], duration_ms=duration_ms
+            ) from exc
         return LLMResponse(data, *tokens, duration_ms)
 
     def _post(self, system: str, user: str, response_format: dict[str, Any]) -> httpx.Response:
@@ -109,25 +120,29 @@ class OpenAICompatibleClient:
         except httpx.HTTPError as exc:
             raise LLMError(f"Không gọi được dịch vụ AI: {type(exc).__name__}") from exc
 
-    @staticmethod
-    def _raise_for_status(response: httpx.Response) -> None:
+    def _raise_for_status(self, response: httpx.Response) -> None:
         if response.status_code < httpx.codes.BAD_REQUEST:
             return
         if response.status_code in (httpx.codes.UNAUTHORIZED, httpx.codes.FORBIDDEN):
             raise LLMError("Khóa API của dịch vụ AI không hợp lệ hoặc hết hạn")
         if response.status_code == httpx.codes.TOO_MANY_REQUESTS:
             raise LLMError("Dịch vụ AI đang giới hạn số lượt gọi, thử lại sau")
-        raise LLMError(f"Dịch vụ AI báo lỗi {response.status_code}: {response.text[:200]}")
+        # Có dịch vụ chép lại khóa trong câu báo lỗi: che trước khi đưa lên Web, nhật ký
+        detail = response.text.replace(self._api_key, "***")[:200]
+        raise LLMError(f"Dịch vụ AI báo lỗi {response.status_code}: {detail}")
 
 
-def client_from_settings(settings: Settings) -> LLMClient | None:
-    """Client theo cấu hình; None khi thiếu địa chỉ, mô hình hoặc khóa (tính năng AI tắt)."""
-    if not settings.llm_ready or settings.llm_api_key is None:
-        return None
-    return OpenAICompatibleClient(
-        base_url=settings.llm_base_url.strip(),
-        api_key=settings.llm_api_key.get_secret_value(),
-        model=settings.llm_model.strip(),
-        timeout=settings.llm_timeout_seconds,
-        max_tokens=settings.llm_max_tokens,
-    )
+def _read_answer(body: dict[str, Any]) -> Any:
+    try:
+        choice = body["choices"][0]
+        content = (choice["message"]["content"] or "").strip()
+    except (KeyError, IndexError, TypeError) as exc:
+        raise LLMOutputError("AI trả lời sai cấu trúc API") from exc
+    if choice.get("finish_reason") == "length":
+        raise LLMOutputError("AI viết quá dài nên bị cắt giữa chừng")
+    if not content:
+        raise LLMOutputError("AI trả về nội dung rỗng")
+    try:
+        return json.loads(_FENCE.sub("", content))
+    except json.JSONDecodeError as exc:
+        raise LLMOutputError(f"AI trả về không phải JSON hợp lệ ({exc.msg})") from exc

@@ -6,14 +6,14 @@ from fastapi import Depends, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session, sessionmaker
 
-from tutor_backend.ai.llm_client import LLMClient, client_from_settings
+from tutor_backend.ai.llm_client import LLMClient
 from tutor_backend.core.config import Settings
 from tutor_backend.core.errors import ForbiddenError, UnauthorizedError
 from tutor_backend.core.jobs import JobRunner
 from tutor_backend.db.session import get_db
 from tutor_backend.models import User
 from tutor_backend.models.enums import Role
-from tutor_backend.services import account_service
+from tutor_backend.services import account_service, ai_settings_service
 from tutor_backend.services.storage import FileStore
 
 
@@ -36,17 +36,11 @@ def get_store(request: Request) -> FileStore:
     return FileStore(settings.files_dir, engine)
 
 
-def get_llm_client(request: Request) -> LLMClient | None:
-    """Client AI theo cấu hình; None khi chưa cấu hình. Test thay bằng client giả (dependency_overrides)."""
-    return client_from_settings(request.app.state.settings)
-
-
 DbSession = Annotated[Session, Depends(get_db)]
 AppSettings = Annotated[Settings, Depends(get_settings_dep)]
 Jobs = Annotated[JobRunner, Depends(get_jobs)]
 Store = Annotated[FileStore, Depends(get_store)]
 SessionFactory = Annotated[sessionmaker[Session], Depends(get_session_factory)]
-Llm = Annotated[LLMClient | None, Depends(get_llm_client)]
 
 _bearer = HTTPBearer(auto_error=False, description="Access token lấy từ POST /api/v1/auth/login")
 
@@ -62,6 +56,17 @@ def get_current_user(
 
 
 CurrentUser = Annotated[User, Depends(get_current_user)]
+
+
+def get_llm_client(
+    db: DbSession, settings: AppSettings, sessions: SessionFactory, user: CurrentUser
+) -> LLMClient | None:
+    """Client AI theo cấu hình; None khi AI chưa bật. Test thay bằng client giả (dependency_overrides)."""
+    config = ai_settings_service.load_config(db, settings)
+    return ai_settings_service.build_client(config, settings, sessions, user.id) if config.available else None
+
+
+Llm = Annotated[LLMClient | None, Depends(get_llm_client)]
 
 
 class RoleGuard:

@@ -1,14 +1,12 @@
 """Client LLM (API tương thích OpenAI) qua httpx, thử bằng transport giả: không gọi mạng."""
 
 import json
-from pathlib import Path
 from typing import Any
 
 import httpx
 import pytest
 
-from tutor_backend.ai.llm_client import LLMError, LLMOutputError, OpenAICompatibleClient, client_from_settings
-from tutor_backend.core.config import Settings
+from tutor_backend.ai.llm_client import LLMError, LLMOutputError, OpenAICompatibleClient
 
 SCHEMA = {"type": "object", "properties": {"steps": {"type": "array"}}}
 
@@ -78,14 +76,19 @@ def test_errors_are_reported_in_vietnamese(response: httpx.Response, error: type
         client(lambda _: response).complete_json("s", "u", SCHEMA, "x")
 
 
-def test_feature_is_off_until_url_model_and_key_are_all_set(tmp_path: Path):
-    def settings(**values: str) -> Settings:
-        return Settings(_env_file=None, storage_dir=tmp_path, jwt_secret="x" * 32, **values)
+def test_unusable_answer_still_reports_tokens_spent():
+    with pytest.raises(LLMOutputError) as caught:
+        client(lambda _: reply('{"steps": [')).complete_json("s", "u", SCHEMA, "x")
+    assert (caught.value.prompt_tokens, caught.value.completion_tokens) == (11, 7)
 
-    assert client_from_settings(settings()) is None
-    assert (
-        client_from_settings(settings(llm_base_url="http://a.test/v1", llm_model="m", llm_api_key="")) is None
-    )
-    ready = client_from_settings(settings(llm_base_url="http://a.test/v1", llm_model="m", llm_api_key="k"))
-    assert ready is not None and ready.model == "m"
-    assert "khoa-bi-mat" not in repr(settings(llm_api_key="khoa-bi-mat"))
+
+def test_wrong_address_is_reported_instead_of_crashing():
+    page = httpx.Response(200, text="<html>Trang chủ</html>")
+    with pytest.raises(LLMError, match="kiểm lại địa chỉ"):
+        client(lambda _: page).complete_json("s", "u", SCHEMA, "x")
+
+
+def test_key_echoed_by_the_service_is_masked():
+    with pytest.raises(LLMError) as caught:
+        client(lambda _: httpx.Response(400, text="bad key khoa-thu")).complete_json("s", "u", SCHEMA, "x")
+    assert "khoa-thu" not in str(caught.value) and "***" in str(caught.value)

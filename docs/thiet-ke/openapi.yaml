@@ -22,6 +22,8 @@ tags:
     description: Giáo trình, bài tập
   - name: scripts
     description: Sinh, sửa, duyệt, phát hành kịch bản
+  - name: ai
+    description: Cấu hình dịch vụ AI, số token đã dùng
   - name: reports
     description: Tiến độ, xuất dữ liệu thực nghiệm
   - name: desktop
@@ -540,7 +542,8 @@ paths:
         đạt trên đáp án và chưa đạt trên đề, không gọi LLM). AI chỉ viết lời: tên bước, khối Yêu cầu bước, gợi ý
         cấp 1–2; không thêm, bớt, đổi thứ tự bước hay điều kiện. Trường AI viết thiếu, quá dài hoặc nhắc tới ô
         ngoài vùng của bước thì giữ lời gợi ý và ghi vào `ai.notes`. Bài dài chia nhiều lần gọi (15 bước một
-        lần). Máy chủ chưa cấu hình AI trả 503 `ai_unavailable`; dịch vụ AI lỗi trả 502 `ai_failed`.
+        lần). Chưa bật AI trả 503 `ai_unavailable`; hết giới hạn token của tháng trả 429 `ai_quota_exceeded`;
+        dịch vụ AI lỗi trả 502 `ai_failed`.
       x-roles: [admin, teacher]
       responses:
         "200":
@@ -549,6 +552,9 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/AiStepSuggestions" }
         "404": { $ref: "#/components/responses/NotFound" }
+        "429":
+          description: Đã dùng hết giới hạn token AI của tháng (`ai_quota_exceeded`)
+          content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } }
         "502":
           description: Dịch vụ AI lỗi hoặc trả lời không dùng được (`ai_failed`)
           content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } }
@@ -558,8 +564,8 @@ paths:
 
   /ai/status:
     get:
-      tags: [scripts]
-      summary: Máy chủ đã cấu hình dịch vụ AI viết lời chưa
+      tags: [ai]
+      summary: Máy chủ đã bật dịch vụ AI viết lời chưa
       description: Web dùng để hiện hoặc ẩn nút "Soạn bằng AI". Không gọi tới dịch vụ AI.
       x-roles: [admin, teacher]
       responses:
@@ -568,6 +574,67 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/AiStatus" }
+  /ai/settings:
+    get:
+      tags: [ai]
+      summary: Cấu hình dịch vụ AI và số token đã dùng trong tháng
+      description: Không trả khóa API, chỉ trả trạng thái của khóa (`key_state`).
+      x-roles: [admin]
+      responses:
+        "200":
+          description: Cấu hình đang có hiệu lực
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AiSettings" }
+    put:
+      tags: [ai]
+      summary: Lưu cấu hình dịch vụ AI
+      description: >-
+        Khóa API lưu trong CSDL dạng mã hóa. Không gửi `api_key` thì giữ khóa đã lưu; đổi sang máy chủ khác hoặc
+        bật AI khi chưa có khóa mà không gửi khóa thì trả 422 `ai_key_required`.
+      x-roles: [admin]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AiSettingsUpdate" }
+      responses:
+        "200":
+          description: Cấu hình sau khi lưu
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AiSettings" }
+        "422": { $ref: "#/components/responses/Invalid" }
+  /ai/settings/key:
+    delete:
+      tags: [ai]
+      summary: Xóa khóa API đã lưu và tắt AI
+      x-roles: [admin]
+      responses:
+        "200":
+          description: Cấu hình sau khi xóa khóa
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AiSettings" }
+  /ai/settings/test:
+    post:
+      tags: [ai]
+      summary: Gọi thử dịch vụ AI bằng cấu hình đã lưu
+      description: >-
+        Gửi một câu rất ngắn, dùng được cả khi AI đang tắt. Dịch vụ AI báo lỗi thì vẫn trả 200 với `ok` là false và
+        lý do trong `message`. Chưa có khóa thì trả 503 `ai_unavailable`.
+      x-roles: [admin]
+      responses:
+        "200":
+          description: Kết quả gọi thử
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AiTestResult" }
+        "503":
+          description: Chưa có khóa API để thử
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
 
   /exercises/{exercise_id}/operation-preview:
     parameters: [{ $ref: "#/components/parameters/ExerciseId" }]
@@ -1633,8 +1700,61 @@ components:
       properties:
         available:
           type: boolean
-          description: Đã cấu hình LLM_BASE_URL, LLM_MODEL, LLM_API_KEY
+          description: Quản trị viên đã nhập khóa và bật AI
         model: { type: [string, "null"] }
+    AiSettings:
+      type: object
+      required:
+        [source, enabled, available, base_url, model, key_state, monthly_token_limit, updated_at, updated_by_name, usage]
+      properties:
+        source:
+          enum: [database, environment, none]
+          description: "database: nhập ở trang Cài đặt AI; environment: LLM_* trong .env của máy chủ"
+        enabled: { type: boolean }
+        available: { type: boolean, description: Đang bật và có khóa dùng được }
+        base_url: { type: string }
+        model: { type: string }
+        key_state:
+          enum: [missing, saved, unreadable]
+          description: "unreadable: JWT_SECRET của máy chủ đã đổi nên phải nhập lại khóa"
+        monthly_token_limit: { type: integer }
+        updated_at: { type: [string, "null"], format: date-time }
+        updated_by_name: { type: [string, "null"] }
+        usage:
+          type: object
+          required: [month, calls, failed_calls, prompt_tokens, completion_tokens, total_tokens]
+          properties:
+            month: { type: string, description: "Tháng theo giờ Việt Nam, ví dụ 2026-12" }
+            calls: { type: integer }
+            failed_calls: { type: integer }
+            prompt_tokens: { type: integer }
+            completion_tokens: { type: integer }
+            total_tokens: { type: integer }
+    AiSettingsUpdate:
+      type: object
+      required: [enabled, base_url, model, monthly_token_limit]
+      properties:
+        enabled: { type: boolean }
+        base_url:
+          type: string
+          maxLength: 300
+          description: Địa chỉ API tương thích OpenAI, dạng https://…/v1 (http chỉ cho localhost)
+        model: { type: string, minLength: 1, maxLength: 100 }
+        api_key:
+          type: [string, "null"]
+          minLength: 8
+          maxLength: 500
+          description: Không gửi hoặc null thì giữ khóa đã lưu
+        monthly_token_limit: { type: integer, minimum: 10000, maximum: 1000000000 }
+    AiTestResult:
+      type: object
+      required: [ok, model, message, duration_ms, total_tokens]
+      properties:
+        ok: { type: boolean }
+        model: { type: string }
+        message: { type: string }
+        duration_ms: { type: integer }
+        total_tokens: { type: integer }
     AiStepSuggestions:
       allOf:
         - { $ref: "#/components/schemas/StepSuggestions" }

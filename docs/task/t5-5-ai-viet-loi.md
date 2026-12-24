@@ -27,7 +27,7 @@ Làm theo quyết định A8 trong [kien-truc.md](../thiet-ke/kien-truc.md): **A
 
 Web (05/12/2026):
 
-- **Nút Soạn bằng AI** nằm cạnh "Soạn thủ công" ở trang bài, chỉ hiện khi `GET /ai/status` báo máy chủ đã cấu hình AI.
+- **Nút Soạn bằng AI** nằm cạnh "Soạn thủ công" ở trang bài, chỉ hiện khi `GET /ai/status` báo AI đang bật.
 - **Bấm nút** thì mở trình soạn (sơ đồ kịch bản) và gọi AI ngay. Khung trên sơ đồ báo "AI đang soạn…". Xong thì báo mô hình, số bước, thời gian và các chỗ giữ lời gợi ý.
 - **Bản đang soạn trống:** các bước được đưa thẳng vào sơ đồ để sửa tiếp như soạn thủ công.
 - **Bản đang soạn đã có bước:** hỏi trước khi thêm vào cuối nhóm trang tính.
@@ -42,23 +42,30 @@ Backend gọi API tương thích OpenAI (`/chat/completions`) bằng `httpx`, kh
 - đầu tiên dùng `response_format: json_schema`;
 - nếu nhà cung cấp từ chối thì lùi về `json_object`.
 
-Cấu hình đặt trong `apps/backend/.env`:
+**Trang Cài đặt AI** trên Web (24/12/2026, chỉ quản trị viên): nhập khóa API, địa chỉ, mô hình, giới hạn token mỗi tháng, bật hoặc tắt.
+
+- **Khóa API** lưu mã hóa trong bảng `ai_settings`, khóa mã hóa suy ra từ `JWT_SECRET`. Không API nào trả khóa ra, nhật ký không ghi. Đổi `JWT_SECRET` thì trang báo "Cần nhập lại khóa".
+- **Đổi địa chỉ** sang máy chủ khác thì phải nhập lại khóa, để khóa cũ không bị gửi nhầm nơi.
+- **Thử kết nối** gửi một câu rất ngắn bằng cấu hình đã lưu và báo lý do khi lỗi.
+- **Giới hạn tháng** tính cả token vào và ra, cả lần AI trả lời hỏng, theo giờ Việt Nam. Hết giới hạn thì trả `429 ai_quota_exceeded`. Chỉ kiểm ở đầu mỗi lượt soạn, nên bài đang soạn dở vẫn xong và tháng có thể vượt nhẹ.
+
+Chưa lưu cấu hình lần nào thì Backend dùng `.env` (cho máy phát triển):
 
 | Biến | Ý nghĩa |
 |---|---|
-| `LLM_BASE_URL` | Địa chỉ API, ví dụ nhà cung cấp đã chốt ở [T0.4](t0-4-chon-llm.md) |
-| `LLM_MODEL` | Tên mô hình |
-| `LLM_API_KEY` | Khóa API, để trống thì tắt tính năng |
-| `LLM_TIMEOUT_SECONDS`, `LLM_MAX_TOKENS` | Mặc định 120 giây và 24.000 token (mô hình tính cả token suy luận) |
+| `LLM_BASE_URL`, `LLM_MODEL`, `LLM_API_KEY` | Địa chỉ API, tên mô hình, khóa. Thiếu một trong ba thì AI tắt |
+| `LLM_TIMEOUT_SECONDS`, `LLM_MAX_TOKENS` | Mặc định 120 giây và 24.000 token (mô hình tính cả token suy luận). Luôn đọc từ `.env` |
 
-Nếu thiếu một trong ba biến đầu, tính năng tắt: `/ai/status` trả `available: false` và `/step-suggestions/ai` trả `503 ai_unavailable`. Luồng soạn thủ công vẫn không kết nối ra ngoài, đã kiểm bằng `tests/integration/test_no_llm.py`.
+Khi AI tắt, `/ai/status` trả `available: false` và `/step-suggestions/ai` trả `503 ai_unavailable`. Luồng soạn thủ công vẫn không kết nối ra ngoài, đã kiểm bằng `tests/integration/test_no_llm.py`.
 
 ## 3. Mã nguồn
 
 | Phần | File |
 |---|---|
 | Client LLM | `apps/backend/src/tutor_backend/ai/llm_client.py` |
-| Lời nhắc, tóm tắt bước, kiểm tra và áp lời | `apps/backend/src/tutor_backend/ai/step_writer.py` |
+| Lời nhắc | `apps/backend/src/tutor_backend/ai/prompts/step_writer.md` |
+| Tóm tắt bước, kiểm tra và áp lời | `apps/backend/src/tutor_backend/ai/step_writer.py` |
+| Cấu hình, mã hóa khóa, đếm token | `services/ai_settings_service.py`, `core/secret_box.py`, `api/v1/ai.py`; Web `features/ai-settings/` |
 | Dịch vụ, gọi lại, thống kê | `apps/backend/src/tutor_backend/services/ai_writing_service.py` |
 | API | `api/v1/scripts.py`; [openapi.yaml](../thiet-ke/openapi.yaml) |
 | Web | `features/script-editor/SuggestStepsDialog.tsx`, `scriptApi.ts` |

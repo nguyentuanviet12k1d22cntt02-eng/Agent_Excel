@@ -43,7 +43,8 @@ class Settings(BaseSettings):
     job_workers: int = 2
 
     # ----- AI viết lời cho quy trình (T5.5): API tương thích OpenAI (/chat/completions) -----
-    # Thiếu một trong ba giá trị thì tính năng tắt; luồng soạn thủ công không bao giờ gọi tới đây.
+    # Chỉ dùng khi chưa lưu cấu hình ở trang Cài đặt AI (bảng ai_settings). Thiếu một trong ba giá trị đầu thì
+    # AI tắt; luồng soạn thủ công không bao giờ gọi tới đây.
     llm_base_url: str = ""
     llm_model: str = ""
     llm_api_key: SecretStr | None = None

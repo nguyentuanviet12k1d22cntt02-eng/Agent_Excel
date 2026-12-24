@@ -26,7 +26,6 @@ from tutor_backend.schemas.script import (
     SubmitRequest,
 )
 from tutor_backend.schemas.script_authoring import (
-    AiStatus,
     AiStepSuggestions,
     AuthoringTransferPreview,
     AuthoringTransferRequest,
@@ -100,11 +99,6 @@ def ai_step_suggestions(
     exercise_id: uuid.UUID, db: DbSession, store: Store, llm: Llm, _: Staff
 ) -> AiStepSuggestions:
     return ai_writing_service.ai_step_suggestions(store, get_exercise(db, exercise_id), llm)
-
-
-@router.get("/ai/status", summary="Máy chủ đã cấu hình dịch vụ AI viết lời chưa")
-def ai_status(llm: Llm, _: Staff) -> AiStatus:
-    return AiStatus(available=llm is not None, model=llm.model if llm is not None else None)
 
 
 @router.post(
