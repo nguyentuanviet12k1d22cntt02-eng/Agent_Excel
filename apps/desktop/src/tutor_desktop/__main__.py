@@ -29,6 +29,7 @@ import sys
 from collections.abc import Callable, Mapping
 from datetime import datetime
 from pathlib import Path
+from types import TracebackType
 from typing import Any
 
 from PyQt6.QtCore import QSettings, QStandardPaths
@@ -311,7 +312,13 @@ def _setup_logging() -> None:
     logging.basicConfig(
         level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s", handlers=handlers
     )
+    sys.excepthook = _log_uncaught
     logger.info("%s %s", APP_NAME, __version__)
+
+
+def _log_uncaught(kind: type[BaseException], error: BaseException, trace: TracebackType | None) -> None:
+    """Lỗi không ai bắt: ghi log rồi chạy tiếp. Mặc định PyQt tắt cả app mà không để lại dấu."""
+    logger.critical("Lỗi chưa được xử lý", exc_info=(kind, error, trace))
 
 
 def main(argv: list[str] | None = None) -> int:

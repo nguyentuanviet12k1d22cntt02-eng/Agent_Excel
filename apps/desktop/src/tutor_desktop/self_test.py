@@ -22,7 +22,8 @@ from tutor_desktop.ui.mascot import CHARACTERS
 logger = logging.getLogger(__name__)
 
 # Thư viện có phần native (DLL, COM) chỉ hỏng khi đã đóng gói, không lộ ra khi chạy từ mã nguồn.
-NATIVE_MODULES = ("win32com.client", "pywintypes", "uiautomation")
+# win32timezone: pywin32 cần khi đọc ô ngày tháng từ Excel; thiếu thì app đổ ngay lần đọc đầu.
+NATIVE_MODULES = ("win32com.client", "pywintypes", "win32timezone", "uiautomation")
 
 
 def _mascot_images() -> None:

@@ -19,6 +19,7 @@ from PyQt6.QtWidgets import QApplication  # noqa: E402
 
 from excel_core.snapshot import ReadRequest  # noqa: E402
 from tutor_desktop.monitor import excel_link  # noqa: E402
+from tutor_desktop.monitor.action_recorder import RecorderThread  # noqa: E402
 from tutor_desktop.monitor.excel_link import (  # noqa: E402
     VBA_E_IGNORE,
     ExcelBusyError,
@@ -237,3 +238,17 @@ def test_a_workbook_without_windows_gives_a_clear_message(tmp_path: Path):
     link.workbook = SimpleNamespace(Windows=SimpleNamespace(Count=0))
     with pytest.raises(OSError, match="phiên Excel chạy ngầm"):
         link._show_workbook()
+
+
+@pytest.mark.parametrize("worker", [ExcelWatcher, RecorderThread])
+def test_an_unexpected_error_is_reported_instead_of_closing_the_app(app: QApplication, worker: Any):
+    """Bản đóng gói thiếu win32timezone: đọc ô ngày tháng ném ModuleNotFoundError. Lỗi thoát khỏi QThread.run
+    thì PyQt tắt cả app mà học viên không thấy gì."""
+
+    def broken() -> Any:
+        raise ModuleNotFoundError("No module named 'win32timezone'")
+
+    thread, got = worker(Path("bai.xlsx"), broken), []
+    thread.failed.connect(got.append)
+    thread.run()
+    assert len(got) == 1 and "win32timezone" in got[0]

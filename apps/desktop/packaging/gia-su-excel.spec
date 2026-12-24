@@ -24,7 +24,8 @@ a = Analysis(
     pathex=[],
     binaries=binaries,
     datas=datas,
-    hiddenimports=[],
+    # pywin32 chỉ import win32timezone (từ mã C) khi Excel trả về ô ngày tháng: PyInstaller không tự thấy
+    hiddenimports=["win32timezone"],
     excludes=["tkinter"],
     noarchive=False,
 )

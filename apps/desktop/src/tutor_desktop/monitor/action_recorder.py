@@ -184,6 +184,9 @@ class RecorderThread(QThread):
         except (pywintypes.com_error, OSError, ExcelBusyError) as exc:
             logger.exception("Luồng ghi thao tác dừng")
             self.failed.emit(f"Không làm việc được với Excel: {exc}")
+        except Exception as exc:  # noqa: BLE001 — lỗi thoát khỏi QThread.run làm cả app tắt không báo gì
+            logger.exception("Luồng ghi thao tác dừng vì lỗi chưa lường trước")
+            self.failed.emit(f"Gặp lỗi khi ghi thao tác trên Excel: {exc}")
         finally:
             if self._events is not None:
                 self._events.close()

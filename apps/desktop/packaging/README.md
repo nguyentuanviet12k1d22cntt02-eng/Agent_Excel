@@ -53,7 +53,7 @@ powershell -ExecutionPolicy Bypass -File apps\desktop\packaging\build.ps1       
 powershell -ExecutionPolicy Bypass -File apps\desktop\packaging\build.ps1 -SkipInstaller   # chỉ thư mục .exe
 ```
 
-Script dừng nếu `GiaSuExcel.exe --self-test` không đạt (thiếu lược đồ, danh mục, ảnh, DLL) và in cuối log.
+Script dừng nếu `GiaSuExcel.exe --self-test` không đạt (thiếu lược đồ, danh mục, ảnh, DLL, mô-đun ẩn của pywin32) và in cuối log.
 
 ## Phát hành một bản mới
 

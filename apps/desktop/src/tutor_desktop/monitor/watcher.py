@@ -278,6 +278,9 @@ class ExcelWatcher(QThread):
         except (pywintypes.com_error, OSError) as exc:
             logger.exception("Luồng giám sát dừng")
             self.failed.emit(f"Không làm việc được với Excel: {exc}")
+        except Exception as exc:  # noqa: BLE001 — lỗi thoát khỏi QThread.run làm cả app tắt không báo gì
+            logger.exception("Luồng giám sát dừng vì lỗi chưa lường trước")
+            self.failed.emit(f"Gia sư gặp lỗi khi đọc Excel, hãy báo giảng viên: {exc}")
         finally:
             # Nhả mọi tham chiếu COM của luồng này trước khi CoUninitialize (giữ lại thì tiến trình Excel do
             # app mở không thoát được khi người dùng đóng Excel)
