@@ -355,13 +355,38 @@ def _cells(sheet: str, address: str | None) -> Cells:
 
 
 def _targets(step: Json, sheet: str) -> Cells:
-    return {
+    """Chỗ học viên phải làm của một bước, để ghép bước AI với bước soạn tay.
+
+    Bước đổi cỡ dòng/cột luôn lấy dòng, cột ở điều kiện: ô đích của nó chỉ là ô để bấm chọn, bản soạn tay
+    thường bỏ trống. Bước khác không có ô đích (xuất PDF, xóa dòng) thì lấy vùng của điều kiện.
+    """
+    checks = step["checks"]
+    checked = {place for check in checks for place in _check_area(check, sheet)}
+    if checks and all(check["type"] == "row_col_size" for check in checks):
+        return checked
+    cells = {
         cell
         for item in step["targets"]["cells"]
         if item.get("role", "target") == "target"
         for cell in _cells(item.get("sheet") or sheet, item["range"])
     }
+    return cells or checked
+
+
+def _check_area(check: Json, sheet: str) -> Cells:
+    """Vùng một điều kiện kiểm tới: các ô, hoặc `dòng 8`, `cột B`, `bản in PDF` khi điều kiện không theo ô."""
+    where = check.get("sheet") or sheet
+    if check["type"] == "printed_to_pdf":
+        return {(where, "bản in PDF")}
+    if rows := check.get("rows"):
+        first, _, last = str(rows).partition(":")
+        return {(where, f"dòng {row}") for row in range(int(first), int(last or first) + 1)}
+    if cols := check.get("cols"):
+        first, _, last = str(cols).partition(":")
+        area = parse_range(f"{first}1:{last or first}1")
+        return {(where, f"cột {col}") for col in range(area.min_col, area.max_col + 1)}
+    return _cells(where, check.get("range"))
 
 
 def _checks(checks: Iterable[Json], sheet: str) -> list[tuple[str, Cells]]:
-    return [(c["type"], _cells(c.get("sheet") or sheet, c.get("range"))) for c in checks]
+    return [(c["type"], _check_area(c, sheet)) for c in checks]

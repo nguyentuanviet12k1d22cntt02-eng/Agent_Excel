@@ -160,3 +160,25 @@ def test_service_error_does_not_stop_the_run(script: ModuleType, lessons: dict[s
 
     row = script.attempt(lessons["b16"], Broken(), 2, wait=0)
     assert row["error"] == "giới hạn lượt gọi"
+
+
+def test_compare_scripts_matches_steps_without_target_cells() -> None:
+    """Đổi cỡ dòng/cột và xuất PDF không có ô đích: ghép theo dòng, cột, bản in của điều kiện."""
+
+    def script(*steps: tuple[list[str], dict[str, object]]) -> dict[str, object]:
+        return {
+            "exercise": {"sheet": "S"},
+            "steps": [
+                {"targets": {"cells": [{"range": a} for a in cells]}, "checks": [check]}
+                for cells, check in steps
+            ],
+        }
+
+    rows = {"type": "row_col_size", "rows": "9:20", "equals": 25}
+    cols = {"type": "row_col_size", "cols": "F:H", "equals": 10}
+    hand = script(([], rows), ([], cols), ([], {"type": "printed_to_pdf"}))
+
+    # Bước máy dựng có ô để bấm chọn (A9:A20), bản soạn tay thì không: vẫn là một việc
+    assert compare_scripts(script((["A9:A20"], rows), (["F1:H1"], cols)), hand) == (2 / 3, 2 / 3, 1.0)
+    other = script((["A1:A3"], {"type": "row_col_size", "rows": "1:3", "equals": 25}))
+    assert compare_scripts(other, hand)[:2] == (0.0, 0.0)
