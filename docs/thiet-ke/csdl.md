@@ -234,7 +234,7 @@ Dịch vụ AI (T5.5):
 |---|---|---|
 | `ai_settings` | Địa chỉ, mô hình, khóa API và giới hạn token mỗi tháng, nhập ở trang Cài đặt AI | Luôn chỉ một dòng (`id = 1`). `api_key_encrypted` mã hóa bằng khóa suy ra từ `JWT_SECRET` (`core/secret_box.py`): đổi `JWT_SECRET` thì phải nhập lại khóa. API không bao giờ trả khóa ra. Chưa có dòng nào thì dùng `LLM_*` trong `.env` |
 | `ai_usage` | Mỗi lần gọi AI một dòng: token, thời gian, thành công hay lỗi | Cộng theo tháng (giờ Việt Nam) để chặn khi hết giới hạn. Không lưu nội dung gửi đi và trả lời |
-| `ai_compose_jobs` | Công việc "Soạn bằng AI" chạy nền của từng bài tập (GĐ3) | Lưu `status`, `phase`, tiến độ (`done_calls`/`total_calls`), kết quả `AiStepSuggestions` hoặc lỗi; xóa theo bài (`CASCADE`), mỗi bài giữ tối đa 3 việc gần nhất; khởi động lại máy chủ đổi việc dang dở thành `failed` (`interrupted`); `handled_at` là lúc giảng viên thêm kết quả vào bản soạn hoặc đóng |
+| `ai_compose_jobs` | Công việc "Soạn bằng AI" chạy nền của từng bài tập (GĐ3–GĐ4) | Lưu `status`, `phase` (`read \| outline \| write \| check`), tiến độ (`done_calls`/`total_calls`), kết quả `AiStepSuggestions` hoặc lỗi; xóa theo bài (`CASCADE`), mỗi bài giữ tối đa 3 việc gần nhất; khởi động lại máy chủ đổi việc dang dở thành `failed` (`interrupted`); `handled_at` là lúc giảng viên thêm kết quả vào bản soạn hoặc đóng |
 
 ### 2.4. Thực hành, nhật ký, thực nghiệm
 

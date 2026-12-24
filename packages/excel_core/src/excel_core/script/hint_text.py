@@ -44,6 +44,11 @@ def _texts(step: Mapping[str, Any]) -> Iterator[str]:
             yield hint["alternative"]
 
 
+# Số đứng riêng trong công thức, không phải số dòng của địa chỉ ô hay một phần tên hàm, tên trang tính
+_FORMULA_NUMBER = re.compile(r"(?<![\w.$:])(\d+(?:\.\d+)?)(%?)(?![\w.:!(])")
+_FORMULA_NAME = re.compile(r"'[^']*'!")
+
+
 def mentioned_addresses(text: str) -> list[str]:
     """Địa chỉ ô, vùng ghi trong chữ (bỏ khổ giấy A4 và phím F4)."""
     found = []
@@ -57,7 +62,7 @@ def mentioned_addresses(text: str) -> list[str]:
     return found
 
 
-def _significant_numbers(text: str) -> list[tuple[str, float]]:
+def significant_numbers(text: str) -> list[tuple[str, float]]:
     numbers = []
     for match in _DATE.finditer(text):  # "01/03/2025" là một ngày trong ô, không phải ba số rời
         day, month, year = map(int, match.groups())
@@ -76,19 +81,27 @@ def _significant_numbers(text: str) -> list[tuple[str, float]]:
     return numbers
 
 
-def _workbook_numbers(*snapshots: WorkbookSnapshot) -> list[float]:
+def workbook_numbers(*snapshots: WorkbookSnapshot) -> list[float]:
     values = []
+    formulas: set[str] = set()
     for snapshot in snapshots:
         for sheet in snapshot.sheets.values():
             for cell in sheet.cells.values():
+                if cell.formula:
+                    formulas.add(cell.formula)
                 if cell.value_kind == "number":
                     values.append(float(cell.value))  # type: ignore[arg-type]
                 elif cell.value_kind == "date":
                     values.append(excel_serial(cell.value))  # type: ignore[arg-type]
+    # Mốc viết thẳng trong công thức (IF(F4>=10000000…)) là số của đáp án, nhắc trong lời được
+    for formula in formulas:
+        for match in _FORMULA_NUMBER.finditer(_FORMULA_NAME.sub(" ", formula)):
+            number = float(match.group(1))
+            values.append(number / 100 if match.group(2) else number)
     return values
 
 
-def _number_in(value: float, pool: list[float]) -> bool:
+def number_in(value: float, pool: list[float]) -> bool:
     # Số trong chữ có thể là phần trăm của tỉ lệ trong ô (12,5% ↔ 0.125) hoặc số đã làm tròn
     candidates = (value, value / 100)
     return any(abs(v - p) <= max(0.005, FLOAT_EPSILON * abs(p)) for v in candidates for p in pool)
@@ -97,7 +110,7 @@ def _number_in(value: float, pool: list[float]) -> bool:
 def hint_text_issues(
     script: Mapping[str, Any], starter: WorkbookSnapshot, solution: WorkbookSnapshot
 ) -> Iterator[dict[str, str]]:
-    pool = _workbook_numbers(starter, solution)
+    pool = workbook_numbers(starter, solution)
     for step in script["steps"]:
         # Bước đổi kích thước theo quy trình: số đo trong `operation` lấy từ file đáp án, ghi trong chữ được
         sizes = [float(v) for v in step.get("operation", {}).get("sizes", {}).values()]
@@ -116,8 +129,8 @@ def hint_text_issues(
                     "text": address,
                     "issue": "lời viết có ghi địa chỉ ô, nên bỏ vì gia sư đã khoanh sẵn",
                 }
-            for token, value in _significant_numbers(text):
-                if not _number_in(value, step_pool):
+            for token, value in significant_numbers(text):
+                if not number_in(value, step_pool):
                     yield {
                         "step_id": step["id"],
                         "text": token,

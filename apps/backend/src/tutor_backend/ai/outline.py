@@ -40,7 +40,7 @@ SYSTEM_PROMPT = load_prompt("outline")
 RESPONSE_SCHEMA: Json = {
     "type": "object",
     "additionalProperties": False,
-    "required": ["steps", "not_asked"],
+    "required": ["steps", "not_asked", "no_trace"],
     "properties": {
         "steps": {
             "type": "array",
@@ -67,6 +67,18 @@ RESPONSE_SCHEMA: Json = {
                 },
             },
         },
+        "no_trace": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "additionalProperties": False,
+                "required": ["source", "reason"],
+                "properties": {
+                    "source": {"type": "string"},
+                    "reason": {"type": "string"},
+                },
+            },
+        },
     },
 }
 
@@ -82,11 +94,12 @@ class OutlineStep:
 
 @dataclass
 class OutlineReport:
-    """Báo cáo khâu lập dàn ý: ghi chú sửa lỗi, chỗ cần giảng viên xem, mục bỏ qua và số đo gọi AI."""
+    """Báo cáo khâu lập dàn ý: ghi chú sửa lỗi, chỗ cần xem, mục bỏ qua, câu chưa có dấu vết và số đo AI."""
 
     notes: list[str] = field(default_factory=list)
     doubts: dict[int, list[str]] = field(default_factory=dict)
     not_asked: dict[str, str] = field(default_factory=dict)
+    no_trace: dict[str, str] = field(default_factory=dict)
     calls: int = 0
     duration_ms: int = 0
     prompt_tokens: int = 0
@@ -424,12 +437,28 @@ def _repair(
         report.notes.append(f"Đã tự thêm lại {restored} mục bị bỏ sót hoặc không được phép bỏ.")
 
     out: list[OutlineStep] = []
+    used_sources: set[str] = set()
     for idx, group in enumerate(groups):
         if lines and not group.sources:
             group.doubts.append(NO_SOURCE_DOUBT)
         if group.doubts:
             report.doubts[idx] = list(dict.fromkeys(group.doubts))
+        used_sources.update(group.sources)
         out.append(OutlineStep(title=group.title, items=tuple(group.items), sources=tuple(group.sources)))
+
+    raw_no_trace = answer.get("no_trace") if isinstance(answer, dict) else []
+    if isinstance(raw_no_trace, list):
+        for entry in raw_no_trace:
+            if not isinstance(entry, dict) or not isinstance(entry.get("source"), str):
+                continue
+            source_id = entry["source"]
+            if source_id not in valid_lines or source_id in used_sources or source_id in report.no_trace:
+                continue
+            reason = (
+                " ".join(str(entry.get("reason") or "").split())
+                or "Không thấy thay đổi tương ứng giữa đề và lời giải"
+            )
+            report.no_trace[source_id] = reason
     return out
 
 

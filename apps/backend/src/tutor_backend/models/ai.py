@@ -50,7 +50,7 @@ class AiComposeJob(TimestampMixin, Base):
     __tablename__ = "ai_compose_jobs"
     __table_args__ = (
         enum_check("status", AiComposeStatus),
-        CheckConstraint("phase IS NULL OR phase IN ('read', 'outline', 'write')", name="phase"),
+        CheckConstraint("phase IS NULL OR phase IN ('read', 'outline', 'write', 'check')", name="phase"),
         Index("ix_ai_compose_jobs_exercise_created", "exercise_id", "created_at"),
     )
 

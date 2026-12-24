@@ -103,6 +103,13 @@ def summary(rows: Sequence[Json]) -> Json:
         for part in by_run.values()
         if (steps := sum(row["steps"] for row in part))
     ]
+    reviewed_rows = [row for row in good if "reviewed_steps" in row]
+    reviewed_total = sum(row["steps"] for row in reviewed_rows)
+    reviewed = (
+        sum(row["reviewed_steps"] for row in reviewed_rows) / reviewed_total if reviewed_total else None
+    )
+    leaked_rows = [row for row in good if "leaked" in row]
+    missing_rows = [row for row in good if "missing_criteria" in row]
     return {
         "runs": len(rows),
         "errors": len(rows) - len(good),
@@ -111,7 +118,10 @@ def summary(rows: Sequence[Json]) -> Json:
         "order": _mean([row.get("order") for row in good]),
         "checks_shared": _mean([row["checks_shared"] for row in good]),
         "coverage": _mean([row["coverage"] for row in good]),
+        "reviewed": reviewed,
         "doubts": _mean([float(row["doubts"]) for row in good if "doubts" in row]),
+        "leaked": sum(row["leaked"] for row in leaked_rows) if leaked_rows else None,
+        "missing_criteria": sum(row["missing_criteria"] for row in missing_rows) if missing_rows else None,
         "clean": _mean(clean),
         "clean_min": min(clean, default=None),
         "seconds": _mean([row["duration_ms"] / 1000 for row in good]),
@@ -135,13 +145,15 @@ def table(files: Sequence[Json]) -> str:
             f"### {title}",
             "",
             "| Mô hình | Bước sạch (thấp nhất) | Kịch bản hợp lệ | Bước đúng | Đúng thứ tự | Điều kiện trùng"
-            " | Độ phủ | Bước cần xem | Giây mỗi bài | Token mỗi bài | Lần lỗi |",
-            "|---|---|---|---|---|---|---|---|---|---|---|",
+            " | Độ phủ | Đã kiểm | Bước cần xem | Lọt | Thiếu mốc"
+            " | Giây mỗi bài | Token mỗi bài | Lần lỗi |",
+            "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|",
         ]
         lines += [
             f"| {model} | {_percent(p['clean'])} ({_percent(p['clean_min'])}) | {_percent(p['valid'])}"
             f" | {_percent(p['steps_right'])} | {_percent(p['order'])} | {_percent(p['checks_shared'])}"
-            f" | {_percent(p['coverage'])} | {_number(p['doubts'], 1)}"
+            f" | {_percent(p['coverage'])} | {_percent(p['reviewed'])} | {_number(p['doubts'], 1)}"
+            f" | {_count(p['leaked'])} | {_count(p['missing_criteria'])}"
             f" | {_number(p['seconds'], 1)} | {_number(p['tokens'], 0)} | {p['errors']}/{p['runs']} |"
             for model, p in groups
         ]
@@ -169,6 +181,10 @@ def _percent(value: float | None) -> str:
 
 def _number(value: float | None, digits: int) -> str:
     return "—" if value is None else f"{value:,.{digits}f}".translate(str.maketrans(",.", ".,"))
+
+
+def _count(value: int | None) -> str:
+    return "—" if value is None else str(value)
 
 
 def _save(folder: Path, model: str, results: list[Json]) -> None:

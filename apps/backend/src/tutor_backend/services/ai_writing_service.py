@@ -9,13 +9,16 @@ Cung cấp hai đường gọi dùng chung một hàm lõi `_compose_suggestions
 
 import logging
 import uuid
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 from sqlalchemy import delete, inspect, select, update
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session, sessionmaker
 
+from excel_core.authoring import DraftSelfCheck, StepProbe, draft_probe
 from excel_core.diff import Change
 from tutor_backend.ai.composer import (
     Composition,
@@ -35,6 +38,7 @@ from tutor_backend.schemas.script_authoring import (
     AiSourceLine,
     AiStepSuggestion,
     AiStepSuggestions,
+    AiUncoveredLine,
     AiWriting,
     SkippedChange,
     SuggestedChange,
@@ -96,6 +100,15 @@ def _prepare(info: _ExerciseInput) -> PreparedLesson:
     )
 
 
+@workbook_job
+def _probe(
+    info: _ExerciseInput,
+    doc: dict[str, Any],
+    changes_by_step: Mapping[str, Sequence[Change]],
+) -> tuple[DraftSelfCheck, dict[str, StepProbe]]:
+    return draft_probe(doc, info.code, changes_by_step, info.starter_path, info.solution_path)
+
+
 def _to_suggestions(composition: Composition, model: str) -> AiStepSuggestions:
     return AiStepSuggestions(
         ordered=True,
@@ -107,6 +120,7 @@ def _to_suggestions(composition: Composition, model: str) -> AiStepSuggestions:
                 title=written.step["title"],
                 changes=[SuggestedChange(**_change_out(change)) for change in planned.changes],
                 step=written.step,
+                status="checked" if meta.reviewed else "review",
                 sources=[AiSourceLine(id=line.id, sheet=line.sheet, text=line.text) for line in meta.sources],
                 doubts=list(meta.doubts),
             )
@@ -119,6 +133,11 @@ def _to_suggestions(composition: Composition, model: str) -> AiStepSuggestions:
             for item in composition.plan_result.skipped
         ],
         global_checks=list(composition.plan_result.global_checks),
+        lesson_doubts=list(composition.lesson_doubts),
+        uncovered=[
+            AiUncoveredLine(id=line.id, sheet=line.sheet, text=line.text, reason=reason)
+            for line, reason in composition.uncovered
+        ],
         ai=AiWriting(
             model=model,
             written=composition.writing.report.written,
@@ -141,7 +160,12 @@ def _compose_suggestions(
     if progress is not None:
         progress(AiComposePhase.READ, 0, 1)
     prepared = _prepare(info)
-    composition = run_composition(client, prepared, progress=progress)
+    composition = run_composition(
+        client,
+        prepared,
+        progress=progress,
+        probe=lambda doc, changes: _probe(info, doc, changes),
+    )
     logger.info(
         "AI soạn bài %s: %d/%d bước, %d lần gọi, %d ms",
         info.code,

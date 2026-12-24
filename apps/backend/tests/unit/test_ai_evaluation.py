@@ -15,7 +15,7 @@ from tutor_backend.ai.llm_client import LLMError, LLMResponse
 ROOT = Path(__file__).resolve().parents[4]
 MANIFEST = ROOT / "scripts" / "data" / "ai_eval_set.json"
 GOOD = {
-    "task": "Hãy tính cột này theo yêu cầu của đề.",
+    "task": "Hãy tính cột này theo đề. Từ 10 triệu trở lên ghi Cao, còn lại ghi Thường.",
     "hint1": "Nghĩ xem kết quả cần lấy từ những cột nào.",
     "hint2": "Nhập công thức ở dòng đầu rồi sao chép xuống.",
 }
@@ -126,6 +126,7 @@ def test_answer_leak(lessons: dict[str, Lesson]) -> None:
 
 
 def test_summary_reports_lowest_run_and_errors(script: ModuleType) -> None:
+    # Hàng kết quả cũ (thiếu reviewed_steps, leaked, missing_criteria) vẫn đọc và in bảng được
     row = {
         "held_out": True, "steps": 10, "valid": True, "steps_right": None, "order": 0.75,
         "checks_shared": 1.0, "coverage": 1.0, "doubts": 2, "flaws": {}, "duration_ms": 2000, "tokens": 300,
@@ -138,9 +139,18 @@ def test_summary_reports_lowest_run_and_errors(script: ModuleType) -> None:
     points = script.summary(rows)
     assert (points["clean"], points["clean_min"]) == (0.8, 0.6)
     assert (points["errors"], points["runs"]) == (1, 3)
+    assert (points["reviewed"], points["leaked"], points["missing_criteria"]) == (None, None, None)
     text = script.table([{"model": "m", "results": rows}])
-    assert "| m | 80% (60%) | 100% | — | 75% | 100% | 100% | 2,0 | 2,0 | 300 | 1/3 |" in text
+    assert "| m | 80% (60%) | 100% | — | 75% | 100% | 100% | — | 2,0 | — | — | 2,0 | 300 | 1/3 |" in text
     assert "Bài để chỉnh lời nhắc" not in text
+
+    # Hàng kết quả mới có đủ cột Đã kiểm, Lọt, Thiếu mốc
+    modern = [{**row, "run": 1, "clean_steps": 9, "reviewed_steps": 8, "leaked": 1, "missing_criteria": 2}]
+    modern_text = script.table([{"model": "m2", "results": modern}])
+    expected_modern = (
+        "| m2 | 90% (90%) | 100% | — | 75% | 100% | 100% | 80% | 2,0 | 1 | 2 | 2,0 | 300 | 0/1 |"
+    )
+    assert expected_modern in modern_text
 
 
 def test_service_error_does_not_stop_the_run(script: ModuleType, lessons: dict[str, Lesson]) -> None:

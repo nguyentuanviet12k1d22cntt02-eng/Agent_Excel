@@ -230,3 +230,55 @@ def test_output_error_retries_once_and_other_llm_errors_propagate():
         with pytest.raises(type(error)):
             outline_lesson(client, "Bảng lương", "Bang_luong", plan, LINES)
         assert len(client.calls) == 1
+
+
+def test_no_trace_keeps_uncovered_valid_sources_and_drops_unknown_or_used():
+    plan = _cong_thuc_plan()
+    lines = (
+        *LINES,
+        AssignmentLine("d4", "Câu 4: In thử trang đầu.", "prompt", None, 0, 0),
+    )
+    client = ScriptedClient(
+        [
+            {
+                "steps": [
+                    {"title": "Phụ cấp", "items": ["c1"], "sources": ["d1"]},
+                    {"title": "Tổng", "items": ["c2"], "sources": ["d2"]},
+                    {"title": "Tổng cộng", "items": ["c3"], "sources": ["d3"]},
+                ],
+                "not_asked": [],
+                "no_trace": [
+                    {"source": "d4", "reason": "Thao tác in thử không lưu vào file"},
+                    {"source": "d1", "reason": "đã dùng ở bước 1 nên phải bỏ"},
+                    {"source": "d99", "reason": "mã lạ phải bỏ"},
+                ],
+            }
+        ]
+    )
+
+    _, report = outline_lesson(client, "Bảng lương", "Bang_luong", plan, lines)
+
+    assert report.calls == 1
+    assert report.no_trace == {"d4": "Thao tác in thử không lưu vào file"}
+
+
+def test_malformed_or_missing_no_trace_does_not_trigger_retry():
+    plan = _cong_thuc_plan()
+    client = ScriptedClient(
+        [
+            {
+                "steps": [
+                    {"title": "Phụ cấp", "items": ["c1"], "sources": ["d1"]},
+                    {"title": "Tổng", "items": ["c2"], "sources": ["d2"]},
+                    {"title": "Tổng cộng", "items": ["c3"], "sources": ["d3"]},
+                ],
+                "not_asked": [],
+                "no_trace": "sai-kieu",
+            }
+        ]
+    )
+
+    _, report = outline_lesson(client, "Bảng lương", "Bang_luong", plan, LINES)
+
+    assert report.calls == 1
+    assert report.no_trace == {}

@@ -11,6 +11,7 @@ Trả về đúng một đối tượng JSON theo lược đồ gồm:
   - items: danh sách mã mục trong viec (c1, c2…) thuộc bước này, không được rỗng.
   - sources: danh sách mã câu trong de_bai (d1, d2…) làm căn cứ cho bước này; không thấy câu nào liên quan thì để mảng rỗng.
 - not_asked: các mục trong viec mà đề bài thật sự không yêu cầu, mỗi mục có {item, reason} (lý do ngắn bằng tiếng Việt).
+- no_trace: các câu trong de_bai có yêu cầu học viên làm một thao tác nhưng không mục nào trong viec ứng với nó (ví dụ đặt vùng in rồi xóa, tìm kiếm, in thử, quan sát); mỗi phần tử có {source, reason} (mã câu và lý do ngắn bằng tiếng Việt). Không đưa tiêu đề, ghi chú hay dữ liệu bảng vào no_trace; không đưa mã câu đã nằm trong sources của một bước.
 
 Quy tắc chia bước:
 - Chia bước theo từng câu hỏi của đề bài và theo đúng thứ tự trong de_bai.

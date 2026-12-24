@@ -421,3 +421,54 @@ def test_missing_file_fails_the_job_instead_of_hanging(
     job = client.post(f"/api/v1/exercises/{exercise_id}/ai-compose-jobs", headers=teacher).json()
     assert (job["status"], job["error_code"]) == ("failed", "internal_error")
     assert "mất file" not in job["error_message"]
+
+
+def test_legacy_stored_result_without_new_fields_still_reads(
+    client: TestClient, db: Session, make_user, auth
+):
+    teacher_user = make_user("teacher")
+    teacher = auth(teacher_user)
+    exercise_id = uuid.UUID(_create_exercise(client, teacher))
+
+    legacy_result = {
+        "ordered": True,
+        "total_changes": 1,
+        "steps": [
+            {
+                "sheet": "Bang_luong",
+                "task": "formula",
+                "title": "Tính tổng",
+                "changes": [],
+                "step": {"id": "s1", "title": "Tính tổng", "blocks": []},
+            }
+        ],
+        "skipped": [],
+        "global_checks": [],
+        "ai": {
+            "model": "mo-hinh-cu",
+            "written": 1,
+            "notes": [],
+            "calls": 2,
+            "duration_ms": 100,
+            "prompt_tokens": 50,
+            "completion_tokens": 20,
+        },
+    }
+    job = AiComposeJob(
+        exercise_id=exercise_id,
+        user_id=teacher_user.id,
+        status=AiComposeStatus.DONE,
+        phase="write",
+        done_calls=1,
+        total_calls=1,
+        result=legacy_result,
+    )
+    db.add(job)
+    db.commit()
+
+    fetched = client.get(f"/api/v1/ai-compose-jobs/{job.id}", headers=teacher)
+    assert fetched.status_code == 200, fetched.json()
+    result = fetched.json()["result"]
+    assert result["steps"][0]["status"] == "review"
+    assert result["lesson_doubts"] == []
+    assert result["uncovered"] == []

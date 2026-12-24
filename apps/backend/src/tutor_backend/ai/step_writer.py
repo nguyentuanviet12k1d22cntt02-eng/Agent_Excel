@@ -104,13 +104,14 @@ RESPONSE_SCHEMA: Json = {
 @dataclass(frozen=True)
 class DraftStep:
     """Một bước gợi ý từ đề/đáp án: trang tính (None = trang mặc định), loại việc, bước authoring/1, các thay
-    đổi đề → đáp án mà bước phủ (`kind`, `range`, `before`, `after`), và nguyên văn các câu đề liên quan."""
+    đổi đề → đáp án mà bước phủ (`kind`, `range`, `before`, `after`), nguyên văn câu đề và lỗi cần sửa."""
 
     sheet: str | None
     task: str
     step: Json
     changes: Sequence[Json] = ()
     sources: Sequence[str] = ()
+    issues: Sequence[str] = ()
 
 
 @dataclass
@@ -142,6 +143,7 @@ def write_lesson(
     items: Sequence[DraftStep],
     *,
     on_chunk: Callable[[int, int], None] | None = None,
+    full_outline: Sequence[DraftStep] | None = None,
 ) -> LessonWriting:
     """AI viết lời cho mọi bước của bài, bài dài chia nhiều lần gọi. Lỗi dịch vụ ném `LLMError`.
 
@@ -151,7 +153,11 @@ def write_lesson(
         if on_chunk is not None:
             on_chunk(len(result.steps), len(items))
         # Dàn ý dùng tên AI đã viết ở các lần gọi trước để phần sau không đặt trùng tên
-        outline = result.steps + list(items[len(result.steps) :])
+        if full_outline is not None:
+            updated = {step.step["id"]: step for step in result.steps}
+            outline = [updated.get(step.step["id"], step) for step in full_outline]
+        else:
+            outline = result.steps + list(items[len(result.steps) :])
         prompt = user_prompt(title, prompt_text, default_sheet, outline, part)
         steps, report = apply_writing(part, _ask(client, prompt, result))
         result.steps += steps
@@ -249,6 +255,7 @@ def _brief(item: DraftStep, default_sheet: str) -> Json:
         "thay_doi": [_change(change) for change in item.changes[:MAX_CHANGES]],
         **({"so_thay_doi_khac": len(item.changes) - MAX_CHANGES} if len(item.changes) > MAX_CHANGES else {}),
         **({"cau_de": list(item.sources)} if item.sources else {}),
+        **({"loi_can_sua": list(item.issues)} if item.issues else {}),
         **({"cong_thuc": formulas} if formulas else {}),
     }
 

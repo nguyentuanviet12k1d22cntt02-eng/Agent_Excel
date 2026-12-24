@@ -42,7 +42,7 @@ class FakeAI:
             {
                 "id": step["id"],
                 "title": f"AI: {step['ten_hien_tai']}"[:80],
-                "task": "Bạn làm theo yêu cầu ở vùng được khoanh.",
+                "task": "Bạn làm theo yêu cầu. Từ 10 triệu trở lên ghi Cao, còn lại ghi Thường.",
                 "hint1": "Nhớ lại mục đích của bảng tính.",
                 "hint2": "Dùng thẻ Home hoặc gõ công thức bắt đầu bằng dấu =.",
                 "arguments": [],
@@ -94,7 +94,10 @@ def test_ai_rewrites_text_and_keeps_every_block_and_check(client: TestClient, ex
         assert after["step"]["hints"]["1"]["text"] == "Nhớ lại mục đích của bảng tính."
         # Khung không đổi: mọi khối trừ Yêu cầu bước giữ nguyên, kể cả điều kiện kiểm chứng
         assert after["step"]["blocks"][1:] == before["step"]["blocks"][1:]
-        assert after["step"]["blocks"][0]["text"] == "Bạn làm theo yêu cầu ở vùng được khoanh."
+        assert (
+            after["step"]["blocks"][0]["text"]
+            == "Bạn làm theo yêu cầu. Từ 10 triệu trở lên ghi Cao, còn lại ghi Thường."
+        )
         assert (after["sheet"], after["task"], after["changes"]) == (
             before["sheet"],
             before["task"],

@@ -337,14 +337,20 @@ class SuggestionPlan:
                     )
         return self._finalize(steps, list(self.skipped))
 
-    def arrange(self, groups: Sequence[Sequence[str]]) -> ArrangedSuggestions:
+    def arrange(
+        self,
+        groups: Sequence[Sequence[str]],
+        *,
+        skip_reasons: Mapping[str, str] | None = None,
+    ) -> ArrangedSuggestions:
         """Dựng bước theo dàn ý `groups`: tự sửa vi phạm ràng buộc thứ tự và gộp bước con cùng trang."""
         by_id = {entry.item.id: entry for entry in self._entries}
         seen = _validate_outline(groups, by_id)
         skipped = list(self.skipped)
         for entry in self._entries:
             if entry.item.id not in seen:
-                skipped.extend(SkippedChange(change, OUTLINE_SKIP) for change in entry.item.changes)
+                reason = (skip_reasons or {}).get(entry.item.id) or OUTLINE_SKIP
+                skipped.extend(SkippedChange(change, reason) for change in entry.item.changes)
 
         ordered = _order_outline(groups, by_id, self._entries, self.solution)
         ids = IdGenerator()

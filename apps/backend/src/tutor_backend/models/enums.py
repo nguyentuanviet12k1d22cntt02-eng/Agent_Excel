@@ -90,6 +90,7 @@ class AiComposePhase(StrEnum):
     READ = "read"
     OUTLINE = "outline"
     WRITE = "write"
+    CHECK = "check"
 
 
 def enum_check(column: str, enum: type[StrEnum], name: str | None = None) -> CheckConstraint:

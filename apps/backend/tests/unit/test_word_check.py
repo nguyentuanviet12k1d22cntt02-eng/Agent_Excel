@@ -1,0 +1,120 @@
+"""Kiểm thử soát lỗi lời hướng dẫn (`ai/word_check.py`), đặc biệt `MISSING_CRITERION`."""
+
+from typing import Any
+
+import pytest
+
+from tutor_backend.ai.step_writer import DraftStep
+from tutor_backend.ai.word_check import WordCode, word_issues
+
+
+def _step(
+    step_id: str = "s1",
+    *,
+    title: str = "Tính kết quả",
+    task: str = "Thực hiện yêu cầu.",
+    hint1: str = "Đọc kỹ đề bài.",
+    hint2: str = "Nhập công thức ở ô đầu rồi sao chép.",
+    formula: str | None = None,
+) -> DraftStep:
+    blocks: list[dict[str, Any]] = [{"id": "b1", "kind": "task", "text": task}]
+    if formula is not None:
+        blocks.append({"id": "b2", "kind": "formula", "range": "F4", "formula": formula})
+    return DraftStep(
+        sheet="Bang1",
+        task="formula",
+        step={
+            "id": step_id,
+            "title": title,
+            "blocks": blocks,
+            "hints": {"1": {"text": hint1}, "2": {"text": hint2}},
+        },
+    )
+
+
+def test_detects_address_number_answer_tool_and_duplicate_title():
+    steps = [
+        _step(
+            "s1",
+            title="Tính tổng",
+            task="Tính ô F4 với hệ số 987654.",
+            hint1="Mở thẻ Home rồi dùng hàm SUM.",
+            hint2="Gõ =SUM(D4:E4) rồi nhấn Enter.",
+            formula="=SUM(D4:E4)",
+        ),
+        _step("s2", title="Tính tổng", task="Tính tổng theo yêu cầu."),
+    ]
+    found = word_issues(steps, numbers=(100.0, 200.0))
+    codes_s1 = {issue.code for issue in found["s1"]}
+    assert codes_s1 == {
+        WordCode.ADDRESS,
+        WordCode.NUMBER,
+        WordCode.ANSWER,
+        WordCode.TOOL,
+        WordCode.TITLE,
+    }
+    assert {issue.code for issue in found["s2"]} == {WordCode.TITLE}
+
+
+@pytest.mark.parametrize(
+    "task",
+    [
+        "Nếu doanh thu từ 10000000 trở lên thì ghi Cao, ngược lại ghi Thường.",
+        "Nếu doanh thu từ 10.000.000 trở lên thì ghi cao, ngược lại ghi thường.",
+        "Doanh thu đạt 10,000,000 trở lên ghi Cao, dưới mức đó ghi Thường.",
+        "Doanh thu từ 10 triệu trở lên ghi Cao, còn lại ghi Thường.",
+    ],
+)
+def test_missing_criterion_accepts_vietnamese_number_formats_and_case_insensitive_labels(task: str):
+    step = _step("s1", task=task, formula='=IF(F4>=10000000,"Cao","Thường")')
+    assert word_issues([step], numbers=(500.0,))["s1"] == ()
+
+
+def test_missing_criterion_reports_missing_threshold_and_label():
+    step = _step(
+        "s1",
+        task="Xếp loại theo doanh thu, mức thấp ghi Thường.",
+        formula='=IF(F4>=10000000,"Cao","Thường")',
+    )
+    issues = word_issues([step], numbers=())["s1"]
+    assert len(issues) == 1
+    assert issues[0].code == WordCode.MISSING_CRITERION
+    assert issues[0].field == "task"
+    assert "còn thiếu mốc hoặc nhãn: 10000000, Cao" in issues[0].message
+
+
+@pytest.mark.parametrize(
+    ("formula", "task"),
+    [
+        ("=IF(F4>0, F4*0.05, 0)", "Tính thưởng bằng 5% doanh thu."),
+        ("=IF(F4>0, F4*5%, 0)", "Tính thưởng bằng 0.05 lần doanh thu."),
+        ("=IF(F4>0, F4*5%, 0)", "Tính thưởng bằng 0,05 lần doanh thu."),
+        ('=SUMIF(C4:C10, ">=5", D4:D10)', "Tính tổng các dòng có số lượng từ 5 trở lên."),
+        ('=COUNTIFS(B4:B10, "Nam", C4:C10, ">=8")', "Đếm nhân viên nam đạt từ 8 trở lên."),
+        ('=AVERAGEIFS(D4:D10, B4:B10, "Kế toán")', "Tính lương trung bình của phòng kế toán."),
+        (
+            '=IF(LEFT(B4, 2)="HN", "Hà Nội", "Tỉnh khác")',
+            "Mã bắt đầu bằng HN ghi Hà Nội, còn lại ghi Tỉnh khác.",
+        ),
+        ('=IF(A4="", "", IF(A4=1, TRUE, FALSE))', "Kiểm tra dữ liệu của dòng."),
+    ],
+)
+def test_missing_criterion_percent_criteria_operators_and_ignored_values(formula: str, task: str):
+    step = _step("s1", task=task, formula=formula)
+    issues = [i for i in word_issues([step], numbers=())["s1"] if i.code == WordCode.MISSING_CRITERION]
+    assert issues == []
+
+
+def test_missing_criterion_catches_missing_sumif_and_ifs_constants():
+    s_sumif = _step("s1", task="Tính tổng các dòng đạt yêu cầu.", formula='=SUMIF(C4:C10, ">=5", D4:D10)')
+    s_ifs = _step(
+        "s2", title="Xếp loại", task="Xếp loại học lực theo điểm.", formula='=IFS(D4>=8,"Giỏi",D4>=6.5,"Khá")'
+    )
+    found = word_issues([s_sumif, s_ifs], numbers=())
+    assert "5" in found["s1"][0].message
+    assert "8, Giỏi, 6.5, Khá" in found["s2"][0].message
+
+
+def test_wildcards_in_criteria_are_not_required_in_the_task():
+    step = _step(task="Đếm nhân viên họ An.", formula='=COUNTIF(B4:B10,"*An*")')
+    assert word_issues([step], numbers=())["s1"] == ()

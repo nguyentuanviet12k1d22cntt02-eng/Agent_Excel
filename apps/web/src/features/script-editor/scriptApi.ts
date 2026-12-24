@@ -9,7 +9,7 @@ import type { Script, ScriptVersion } from "@/api/types";
 import type { AuthoringDoc } from "./authoring";
 import type { GlobalCheck } from "./globalChecks";
 import type { DraftSelfCheck } from "./selfCheck";
-import type { StepSuggestion } from "./stepSuggestions";
+import type { AiStepSuggestion, AiUncoveredLine, StepSuggestion } from "./stepSuggestions";
 import type { TransferPreview as AuthoringTransferPreview } from "./transfer";
 import type { DraftTryOut } from "./TryOutPanel";
 
@@ -94,15 +94,17 @@ export function useStepSuggestions(exerciseId: string) {
 export type AiWriting = components["schemas"]["AiStepSuggestions"]["ai"];
 
 export type AiComposeStatus = "queued" | "running" | "done" | "failed";
-export type AiComposePhase = "read" | "outline" | "write";
+export type AiComposePhase = "read" | "outline" | "write" | "check";
 
 export interface AiStepSuggestionsResult {
   ordered?: boolean;
   total_changes: number;
-  steps: StepSuggestion[];
+  steps: AiStepSuggestion[];
   skipped: SkippedChange[];
   global_checks?: GlobalCheck[];
   ai: AiWriting;
+  lesson_doubts?: string[];
+  uncovered?: AiUncoveredLine[];
 }
 
 export interface AiComposeJob {

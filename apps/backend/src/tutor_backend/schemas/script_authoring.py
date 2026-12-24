@@ -67,9 +67,19 @@ class AiSourceLine(BaseModel):
     text: str
 
 
-class AiStepSuggestion(StepSuggestion):
-    """Một bước gợi ý sau khi AI lập dàn ý và viết lời, kèm câu đề căn cứ và điểm cần xem."""
+class AiUncoveredLine(BaseModel):
+    """Một câu đề bài yêu cầu thao tác nhưng không có thay đổi tương ứng giữa đề và lời giải."""
 
+    id: str
+    sheet: str | None = None
+    text: str
+    reason: str
+
+
+class AiStepSuggestion(StepSuggestion):
+    """Một bước gợi ý sau khi AI lập dàn ý, viết lời và tự kiểm."""
+
+    status: Literal["checked", "review"] = "review"
     sources: list[AiSourceLine] = Field(default_factory=list)
     doubts: list[str] = Field(default_factory=list)
 
@@ -90,6 +100,8 @@ class AiStepSuggestions(StepSuggestions):
     ordered: bool = True
     steps: list[AiStepSuggestion]
     ai: AiWriting
+    lesson_doubts: list[str] = Field(default_factory=list)
+    uncovered: list[AiUncoveredLine] = Field(default_factory=list)
 
 
 class AiComposeJobOut(BaseModel):

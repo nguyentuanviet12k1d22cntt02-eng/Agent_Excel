@@ -78,7 +78,11 @@ def write_steps(request: httpx.Request) -> httpx.Response:
         steps = [{"title": "", "items": [item["ma"]], "sources": []} for item in payload["viec"]]
         return answer({"steps": steps, "not_asked": []})
     steps = payload["buoc_can_viet"]
-    text = {"task": "Làm ở vùng được khoanh.", "hint1": "Nhớ mục đích.", "hint2": "Dùng thẻ Home."}
+    text = {
+        "task": "Làm bài. Từ 10 triệu trở lên ghi Cao, còn lại ghi Thường.",
+        "hint1": "Nhớ mục đích.",
+        "hint2": "Dùng thẻ Home.",
+    }
     return answer(
         {"steps": [{"id": s["id"], "title": f"AI {i}", "arguments": [], **text} for i, s in enumerate(steps)]}
     )

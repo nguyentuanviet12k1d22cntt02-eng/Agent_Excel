@@ -22,6 +22,7 @@ function composePhaseText(job: AiComposeJob): string {
       ? `AI đang viết lời (${String(job.done_calls)}/${String(job.total_calls)} bước)`
       : "AI đang viết lời";
   }
+  if (job.phase === "check") return "Đang tự kiểm và sửa lời";
   return "Đang xếp hàng";
 }
 

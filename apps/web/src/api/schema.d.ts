@@ -3494,6 +3494,13 @@ export interface components {
             sheet?: string | null;
             text: string;
         };
+        /** @description Một câu đề bài yêu cầu thao tác nhưng không có thay đổi tương ứng giữa đề và lời giải */
+        AiUncoveredLine: {
+            id: string;
+            sheet?: string | null;
+            text: string;
+            reason: string;
+        };
         StepSuggestion: {
             /** @description Trang tính của bước; null = trang tính mặc định của bài */
             sheet: string | null;
@@ -3507,6 +3514,12 @@ export interface components {
             };
         };
         AiStepSuggestion: components["schemas"]["StepSuggestion"] & {
+            /**
+             * @description checked: đã tự kiểm sạch; review: cần giảng viên xem lại theo doubts
+             * @default review
+             * @enum {string}
+             */
+            status: "checked" | "review";
             /** @description Các câu đề bài làm căn cứ cho bước này */
             sources?: components["schemas"]["AiSourceLine"][];
             /** @description Lý do giảng viên nên kiểm tra lại bước này */
@@ -3519,6 +3532,10 @@ export interface components {
              */
             ordered: boolean;
             steps?: components["schemas"]["AiStepSuggestion"][];
+            /** @description Nhận xét tự kiểm chung của cả bài hoặc lỗi biên dịch */
+            lesson_doubts?: string[];
+            /** @description Các câu đề bài yêu cầu thao tác nhưng không thấy dấu vết trên file lời giải */
+            uncovered?: components["schemas"]["AiUncoveredLine"][];
             ai: {
                 model: string;
                 /** @description Số bước có ít nhất một trường do AI viết */
@@ -3539,7 +3556,7 @@ export interface components {
             /** @enum {string} */
             status: "queued" | "running" | "done" | "failed";
             /** @enum {string|null} */
-            phase?: "read" | "outline" | "write" | null;
+            phase?: "read" | "outline" | "write" | "check" | null;
             done_calls: number;
             total_calls: number;
             result?: components["schemas"]["AiStepSuggestions"] | null;

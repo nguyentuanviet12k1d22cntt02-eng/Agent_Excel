@@ -10,6 +10,20 @@ export type StepSuggestions = components["schemas"]["StepSuggestions"];
 export type StepSuggestion = Omit<StepSuggestions["steps"][number], "step"> & { step: AuthoringStep };
 export type SuggestedChange = components["schemas"]["SuggestedChange"];
 export type SuggestionTask = StepSuggestion["task"];
+export type AiStepStatus = "checked" | "review";
+export interface AiSourceLine {
+  id: string;
+  sheet?: string | null;
+  text: string;
+}
+export interface AiUncoveredLine extends AiSourceLine {
+  reason: string;
+}
+export type AiStepSuggestion = StepSuggestion & {
+  status?: AiStepStatus;
+  sources?: AiSourceLine[];
+  doubts?: string[];
+};
 
 /** Tên loại thay đổi giữa đề và đáp án (diff của excel_core). */
 export const CHANGE_LABELS: Record<string, string> = {

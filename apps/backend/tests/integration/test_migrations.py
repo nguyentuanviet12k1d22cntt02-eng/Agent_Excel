@@ -121,3 +121,40 @@ def test_0003_marks_existing_drafts_as_legacy_and_downgrades_cleanly(tmp_path: P
             assert conn.execute(text("SELECT count(*) FROM script_drafts")).scalar_one() == 1
     finally:
         engine.dispose()
+
+
+def test_0009_allows_check_phase_and_downgrades_cleanly(tmp_path: Path):
+    """Migration 0009 mở rộng CHECK của `ai_compose_jobs.phase` thêm `check` và hạ xuống 0008 được."""
+    import uuid
+
+    import pytest
+    from sqlalchemy import text
+    from sqlalchemy.exc import IntegrityError
+
+    url = f"sqlite:///{(tmp_path / 'phase_check.db').as_posix()}"
+    upgrade_database(url, "0008", configure_logger=False)
+    upgrade_database(url, "0009", configure_logger=False)
+
+    insert_sql = text(
+        "INSERT INTO ai_compose_jobs "
+        "(id, exercise_id, status, phase, done_calls, total_calls, created_at, updated_at) "
+        "VALUES (:id, :e, 'running', :phase, 1, 2, '2026-12-24 00:00:00', '2026-12-24 00:00:00')"
+    )
+    engine = create_engine(url)
+    try:
+        with engine.begin() as conn:
+            conn.execute(insert_sql, {"id": uuid.uuid4().hex, "e": uuid.uuid4().hex, "phase": "check"})
+        with pytest.raises(IntegrityError), engine.begin() as conn:
+            conn.execute(insert_sql, {"id": uuid.uuid4().hex, "e": uuid.uuid4().hex, "phase": "invalid"})
+    finally:
+        engine.dispose()
+
+    downgrade_database(url, "0008")
+    engine = create_engine(url)
+    try:
+        with engine.connect() as conn:
+            assert conn.execute(text("SELECT phase FROM ai_compose_jobs")).scalar_one() == "write"
+        with pytest.raises(IntegrityError), engine.begin() as conn:
+            conn.execute(insert_sql, {"id": uuid.uuid4().hex, "e": uuid.uuid4().hex, "phase": "check"})
+    finally:
+        engine.dispose()
