@@ -19,6 +19,7 @@ from excel_core.diff import Change
 from excel_core.script.hint_text import workbook_numbers
 from excel_core.snapshot import WorkbookSnapshot
 from tutor_backend.ai.llm_client import LLMClient, LLMError, LLMOutputError
+from tutor_backend.ai.outline import NO_SOURCE_DOUBT
 from tutor_backend.ai.step_writer import DraftStep, LessonWriting, write_lesson
 from tutor_backend.ai.word_check import WordIssue, word_issues
 
@@ -34,6 +35,10 @@ logger = logging.getLogger(__name__)
 MAX_REPAIR_ROUNDS = 2
 PROBE_ERROR_DOUBT = "Chưa tự kiểm được bài này."
 NEEDS_EXCEL_DOUBT = "Chỉ kiểm được khi chạy thử trên Desktop"
+NO_SOURCE_LESSON_DOUBT = (
+    "AI không thấy câu đề nào trong file cho cả bài, nên chưa đối chiếu được các bước với đề. "
+    "Bạn xem bài đã đủ bước và đúng thứ tự chưa."
+)
 KEPT_DOUBT = "AI chưa viết được trọn lời bước này, còn dùng lời gợi ý của phần mềm."
 REPAIR_ERROR_NOTE = "Không tự sửa được lời do lỗi dịch vụ AI, giữ bản đã viết."
 
@@ -86,6 +91,10 @@ def summarize_doubts(
     }
 
     lesson_doubts: list[str] = []
+    # File không ghi câu đề thì bước nào cũng thiếu câu đề: báo một lần cho cả bài, không lặp ở từng bước
+    no_source_anywhere = len(outline_doubts) > 0 and all(NO_SOURCE_DOUBT in item for item in outline_doubts)
+    if no_source_anywhere:
+        lesson_doubts.append(NO_SOURCE_LESSON_DOUBT)
     if probe_failed:
         lesson_doubts.append(PROBE_ERROR_DOUBT)
     if self_check_report is not None:
@@ -103,7 +112,11 @@ def summarize_doubts(
         doubts: list[str] = []
         # 1. Nghi ngờ của khâu lập dàn ý
         if idx < len(outline_doubts):
-            doubts.extend(outline_doubts[idx])
+            doubts.extend(
+                doubt
+                for doubt in outline_doubts[idx]
+                if not (no_source_anywhere and doubt == NO_SOURCE_DOUBT)
+            )
         # 2. Lỗi tự kiểm của bước (results failed/no_data, findings mức error của bước)
         needs_excel = False
         if self_check_report is not None:

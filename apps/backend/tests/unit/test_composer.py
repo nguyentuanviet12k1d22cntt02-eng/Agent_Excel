@@ -14,7 +14,7 @@ from excel_core.authoring import CheckState, DraftSelfCheck, StepProbe, WrongAns
 from tutor_backend.ai.composer import OUTLINE_FALLBACK_NOTE, compose_lesson
 from tutor_backend.ai.llm_client import LLMError, LLMOutputError, LLMQuotaError, LLMResponse
 from tutor_backend.ai.outline import NO_SOURCE_DOUBT
-from tutor_backend.ai.review import KEPT_DOUBT, PROBE_ERROR_DOUBT, REPAIR_ERROR_NOTE
+from tutor_backend.ai.review import KEPT_DOUBT, NO_SOURCE_LESSON_DOUBT, PROBE_ERROR_DOUBT, REPAIR_ERROR_NOTE
 
 FIXTURES = Path(__file__).resolve().parents[4] / "packages" / "excel_core" / "tests" / "fixtures"
 CONG_THUC = FIXTURES / "authoring" / "cong-thuc"
@@ -117,6 +117,21 @@ def test_compose_follows_prompt_order_passes_sources_and_reports_progress():
     assert result.per_step[0].reviewed is True
     assert result.per_step[2].doubts == (NO_SOURCE_DOUBT,)
     assert result.per_step[2].reviewed is False
+
+
+def test_lesson_without_any_prompt_line_warns_once_instead_of_on_every_step():
+    result = compose_lesson(
+        FakeComposerAI(None),
+        "Bảng lương",
+        None,
+        "Bang_luong",
+        CONG_THUC / "de.xlsx",
+        CONG_THUC / "dap-an.xlsx",
+    )
+
+    assert len(result.per_step) == 3
+    assert all(NO_SOURCE_DOUBT not in meta.doubts for meta in result.per_step)
+    assert result.lesson_doubts.count(NO_SOURCE_LESSON_DOUBT) == 1
 
 
 def test_compose_merges_steps_on_same_sheet_and_passes_self_check(tmp_path: Path):
