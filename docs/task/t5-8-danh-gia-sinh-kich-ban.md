@@ -116,3 +116,41 @@ Bước phải sửa: 3/24 (**12,5%**, mục tiêu ≤ 20%). Không gặp lời 
 - `mercury-2.5` hay gộp nhiều định dạng khác nhau vào một bước (b09 còn 2–3 bước, bản tay 6 bước).
 
 **Chốt: `mercury-3`, mức suy luận mặc định.** Lời sạch như nhau. Mức cao chia bước b09 tốt hơn nhưng chậm gần gấp ba và tốn gấp đôi token, chưa đủ căn cứ từ một bài. Giới hạn 1.000.000 token mỗi tháng đủ cho khoảng 100 bài cỡ này.
+
+> **Mercury API ngừng sau ngày 28/12/2026** ([thông báo của Inception](https://docs.inceptionlabs.ai/support/wind-down)). Số liệu Mercury ở tài liệu này là của giai đoạn trước ngày đó. Đổi nhà cung cấp thì phải đo lại bằng cùng lệnh.
+
+## 7. Đo trên bài của trung tâm (25/12/2026)
+
+Trung tâm đồng ý gửi đề và lời giải cho nhà cung cấp AI ngày 25/12/2026. Bộ đo gồm **39 bài đã có bản soạn tay** (335 bước): 20 bài dùng để chỉnh, 19 bài giữ kín để chấm. Nội dung bài và bộ đo không nằm trong repo. Mô hình `mercury-3`, mức suy luận mặc định, mỗi bài một lượt mỗi vòng, không lượt nào lỗi.
+
+**Đổi thước đo trước khi đo.** Bước không có ô đích (cỡ dòng, cột, xuất PDF) trước đây luôn bị tính là sai; nay so theo dòng, cột mà điều kiện nhắc tới. Các số "khớp bản tay" ở đây không so trực tiếp với mục 6.
+
+**19 bài giữ kín**
+
+| | Không dùng AI | Vòng 1 | Vòng 2, sau khi sửa | Mục tiêu |
+|---|---|---|---|---|
+| Bước khớp bản soạn tay | 84% | 83% | **88%** | ≥ 90% |
+| Đúng thứ tự | 94% | 98% | **96%** | ≥ 97% |
+| Bước có lời không lỗi | 66% | 96% | 97% | |
+| Bước phần mềm tự kiểm đạt | 57% | 73% | 89% | |
+| Bước cần xem, mỗi bài | — | 1,9 | 0,8 | |
+| Kịch bản hợp lệ | 100% | 100% | 100% | 100% |
+| Bài làm sai mà chấm đạt | 0 | 0 | 0 | 0 |
+| Giây mỗi bài | 0 | 32 | 32 (lâu nhất 88) | ≤ 180 |
+| Token mỗi bài | 0 | 27.080 | 25.534 | |
+
+20 bài để chỉnh: khớp bản tay 82% → 78% → 87%, đúng thứ tự 97% → 98% → 98%.
+
+**Vòng 1 thua cả khi không dùng AI, vì gộp quá tay.** Dàn ý của AI xếp nhiều việc vào một bước, và phần mềm làm theo. Đã sửa:
+
+- Hai cột công thức khác nhau, các thao tác PivotTable, tạo Table và đặt tên, các kiểu số khác nhau **luôn là bước riêng** (`separate_work`), dù AI xếp chung. Dòng tổng của từng nhóm vẫn gộp được.
+- AI viết quá dài bị cắt thì chia đôi phần đang viết, không gửi lại y nguyên. Bài 40 bước từ 190 giây còn 69 giây.
+- Số có dấu chấm nghìn ("200.000") không còn bị báo là số lạ khi công thức viết 200000.
+
+**Chưa đạt và giới hạn**
+
+- Khớp bản tay và thứ tự còn thiếu mục tiêu 1–2 điểm phần trăm. Mỗi vòng chỉ một lượt mỗi bài, kết quả AI dao động theo lượt.
+- Bài có việc không để lại dấu trong file (đặt vùng in rồi xóa, xuất PDF, sửa đi sửa lại một ô) vẫn khớp thấp, 29–44%: so đề với lời giải không thấy các việc đó. Phần mềm liệt kê câu đề chưa thành bước để giảng viên tự thêm.
+- Khác bản soạn tay không có nghĩa là sai: cùng một đề có nhiều cách chia bước.
+- Mức suy luận cao chưa đo được: bài dài nhất bị cắt cả hai lần thử, và dịch vụ sắp ngừng nên không đo lại.
+- Giới hạn 1.000.000 token mỗi tháng đủ cho khoảng 35–40 bài cỡ này.

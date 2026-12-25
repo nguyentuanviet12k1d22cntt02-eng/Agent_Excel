@@ -166,3 +166,5 @@ Thêm ngày 24/12/2026 theo [kế hoạch soạn bằng AI](../quan-ly/ke-hoach-
 - khung trên mỗi bước hiện câu đề và lý do cần xem;
 - **Nhờ AI viết lại** một bước kèm yêu cầu của giảng viên (`POST /exercises/{id}/ai-rewrite-step`), so lời cũ với lời mới rồi mới nhận; khối và điều kiện giữ nguyên, hoàn tác được;
 - nhãn duyệt lưu trên máy chủ (`PUT /ai-compose-jobs/{id}/review`), nên đổi máy hay tải lại trang vẫn còn.
+
+**Chia bước (25/12/2026).** Phần dựng khung nhận ra tìm và thay thế (Ctrl+H), gom công thức lặp lại của bảng chia nhóm, xếp công thức theo thứ tự làm được. Dàn ý AI không dồn được các việc phải học riêng vào một bước: hai cột công thức, các thao tác PivotTable, tạo Table và đặt tên, các kiểu số khác nhau (`separate_work`). Số liệu ở [t5-8, mục 7](t5-8-danh-gia-sinh-kich-ban.md#7-đo-trên-bài-của-trung-tâm-25122026).
