@@ -190,7 +190,7 @@ function SettingsForm({ settings }: { settings: AiSettings }) {
         </Field>
         <Field
           label="Địa chỉ dịch vụ"
-          hint="Lấy ở trang tài liệu của nhà cung cấp, dạng https://…/v1. Đổi sang nhà cung cấp khác thì phải nhập lại khóa."
+          hint="Claude: https://api.anthropic.com. Hãng khác: địa chỉ API tương thích OpenAI, dạng https://…/v1. Đổi hãng thì phải nhập lại khóa."
         >
           {(p) => (
             <input
@@ -205,7 +205,7 @@ function SettingsForm({ settings }: { settings: AiSettings }) {
             />
           )}
         </Field>
-        <Field label="Mô hình" hint="Tên mô hình đúng như nhà cung cấp ghi, ví dụ mercury-3.">
+        <Field label="Mô hình" hint="Tên mô hình đúng như nhà cung cấp ghi, ví dụ claude-haiku-5-5.">
           {(p) => (
             <input
               {...p}

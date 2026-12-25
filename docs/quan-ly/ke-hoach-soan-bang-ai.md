@@ -89,7 +89,7 @@ Giai đoạn 2 đo lại mức hiện tại trên riêng nhóm bài giữ kín. 
 
 | Rủi ro | Cách xử lý |
 |---|---|
-| **Mercury API ngừng sau 28/12/2026** | Đổi nhà cung cấp ở trang Cài đặt AI (API tương thích OpenAI), đo lại bằng bộ 39 bài. Trung tâm phải đồng ý với nhà cung cấp mới. Soạn thủ công, app và bài đã phát hành không phụ thuộc AI |
+| **Mercury API ngừng sau 28/12/2026** | Đổi nhà cung cấp ở trang Cài đặt AI (Claude, hoặc hãng có API tương thích OpenAI), đo lại bằng bộ 39 bài. Trung tâm phải đồng ý với nhà cung cấp mới. Soạn thủ công, app và bài đã phát hành không phụ thuộc AI |
 | Đề và lời giải của trung tâm được gửi tới nhà cung cấp AI | Chỉ gửi đề, tiêu đề cột, công thức và vài dòng mẫu; che họ tên, CCCD, số điện thoại, số tài khoản. Cần trung tâm đồng ý trước khi bật |
 | Chi phí vượt kinh phí | Giới hạn token mỗi bài và mỗi tháng, chạm mức thì tự tắt. Ước tính tiền sau giai đoạn 2, khi có số token thật và giá hiện hành |
 | Máy chủ Free: 512 MB, ngủ sau 15 phút | Mỗi lúc soạn một bài; tiến độ lưu trong CSDL; máy chủ khởi động lại thì báo "bị gián đoạn" và cho chạy lại |

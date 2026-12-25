@@ -16,6 +16,11 @@ import httpx
 
 logger = logging.getLogger(__name__)
 
+# Dịch vụ đang bận hoặc giới hạn lượt gọi: chờ rồi gọi lại, để một lần nghẽn không làm hỏng cả bài đang soạn
+_BUSY = frozenset({429, 503, 529})
+_RETRY_DELAYS = (3.0, 10.0)
+_MAX_RETRY_DELAY = 30.0
+
 _FENCE = re.compile(r"^```(?:json)?\s*|\s*```$")
 
 # Thông tin liên hệ, định danh che trước khi gửi ra ngoài: số điện thoại Việt Nam (có thể cách bằng dấu
@@ -88,6 +93,9 @@ class LLMResponse:
     duration_ms: int
 
 
+TRUNCATED = "AI viết quá dài nên bị cắt giữa chừng"
+
+
 class LLMClient(Protocol):
     model: str
 
@@ -97,6 +105,8 @@ class LLMClient(Protocol):
 
 
 class OpenAICompatibleClient:
+    PATH = "/chat/completions"
+
     def __init__(
         self,
         *,
@@ -109,38 +119,28 @@ class OpenAICompatibleClient:
         transport: httpx.BaseTransport | None = None,
     ) -> None:
         self.model = model
-        self._url = base_url.rstrip("/") + "/chat/completions"
+        self._url = base_url.rstrip("/") + self.PATH
         self._api_key = api_key
         self._max_tokens = max_tokens
         self._reasoning_effort = reasoning_effort  # None: theo mặc định của dịch vụ
-        self._client = httpx.Client(
-            timeout=timeout, transport=transport, headers={"Authorization": f"Bearer {api_key}"}
-        )
+        self._client = httpx.Client(timeout=timeout, transport=transport, headers=self._headers(api_key))
+
+    def _headers(self, api_key: str) -> dict[str, str]:
+        return {"Authorization": f"Bearer {api_key}"}
 
     def complete_json(self, system: str, user: str, schema: dict[str, Any], schema_name: str) -> LLMResponse:
-        structured = {
-            "type": "json_schema",
-            "json_schema": {"name": schema_name, "strict": True, "schema": schema},
-        }
         user, originals = mask_contacts(user)
         start = time.perf_counter()
-        response = self._post(system, user, structured)
-        if response.status_code == httpx.codes.BAD_REQUEST and "response_format" in response.text:
-            # Dịch vụ không nhận lược đồ ở chế độ strict: chuyển sang JSON tự do, đưa lược đồ vào lời nhắc
-            logger.warning("LLM không nhận json_schema, chuyển sang json_object")
-            schema_text = json.dumps(schema, ensure_ascii=False)
-            system = f"{system}\n\nTrả về đúng một đối tượng JSON theo lược đồ:\n{schema_text}"
-            response = self._post(system, user, {"type": "json_object"})
+        response = self._ask(system, user, schema, schema_name)
         duration_ms = int((time.perf_counter() - start) * 1000)
         self._raise_for_status(response)
         try:
             body = response.json()
-            usage = body.get("usage") or {}
-            tokens = (int(usage.get("prompt_tokens") or 0), int(usage.get("completion_tokens") or 0))
+            tokens = self._tokens(body.get("usage") or {})
         except (ValueError, AttributeError, TypeError) as exc:
             raise LLMError("Địa chỉ dịch vụ AI trả lời không đúng dạng API, kiểm lại địa chỉ") from exc
         try:
-            data = _read_answer(body)
+            data = parse_json(self._answer_text(body))
         except LLMOutputError as exc:
             raise type(exc)(
                 str(exc), prompt_tokens=tokens[0], completion_tokens=tokens[1], duration_ms=duration_ms
@@ -149,7 +149,34 @@ class OpenAICompatibleClient:
             data = unmask_contacts(data, originals)
         return LLMResponse(data, *tokens, duration_ms)
 
-    def _post(self, system: str, user: str, response_format: dict[str, Any]) -> httpx.Response:
+    def _ask(self, system: str, user: str, schema: dict[str, Any], schema_name: str) -> httpx.Response:
+        structured = {
+            "type": "json_schema",
+            "json_schema": {"name": schema_name, "strict": True, "schema": schema},
+        }
+        response = self._chat(system, user, structured)
+        if response.status_code == httpx.codes.BAD_REQUEST and "response_format" in response.text:
+            # Dịch vụ không nhận lược đồ ở chế độ strict: chuyển sang JSON tự do, đưa lược đồ vào lời nhắc
+            logger.warning("LLM không nhận json_schema, chuyển sang json_object")
+            schema_text = json.dumps(schema, ensure_ascii=False)
+            system = f"{system}\n\nTrả về đúng một đối tượng JSON theo lược đồ:\n{schema_text}"
+            response = self._chat(system, user, {"type": "json_object"})
+        return response
+
+    def _tokens(self, usage: dict[str, Any]) -> tuple[int, int]:
+        return int(usage.get("prompt_tokens") or 0), int(usage.get("completion_tokens") or 0)
+
+    def _answer_text(self, body: dict[str, Any]) -> str:
+        try:
+            choice = body["choices"][0]
+            content = choice["message"]["content"] or ""
+        except (KeyError, IndexError, TypeError) as exc:
+            raise LLMOutputError("AI trả lời sai cấu trúc API") from exc
+        if choice.get("finish_reason") == "length":
+            raise LLMTruncatedError(TRUNCATED)
+        return content
+
+    def _chat(self, system: str, user: str, response_format: dict[str, Any]) -> httpx.Response:
         body: dict[str, Any] = {
             "model": self.model,
             "max_tokens": self._max_tokens,
@@ -158,6 +185,17 @@ class OpenAICompatibleClient:
         }
         if self._reasoning_effort:
             body["reasoning_effort"] = self._reasoning_effort
+        return self._post(body)
+
+    def _post(self, body: dict[str, Any]) -> httpx.Response:
+        for delay in _RETRY_DELAYS:
+            response = self._post_once(body)
+            if response.status_code not in _BUSY:
+                return response
+            time.sleep(_retry_after(response, delay))
+        return self._post_once(body)
+
+    def _post_once(self, body: dict[str, Any]) -> httpx.Response:
         try:
             return self._client.post(self._url, json=body)
         except httpx.TimeoutException as exc:
@@ -172,19 +210,23 @@ class OpenAICompatibleClient:
             raise LLMError("Khóa API của dịch vụ AI không hợp lệ hoặc hết hạn")
         if response.status_code == httpx.codes.TOO_MANY_REQUESTS:
             raise LLMError("Dịch vụ AI đang giới hạn số lượt gọi, thử lại sau")
+        if response.status_code == httpx.codes.PAYMENT_REQUIRED or "credit balance" in response.text:
+            raise LLMError("Tài khoản dịch vụ AI đã hết tiền, nạp thêm rồi thử lại")
         # Có dịch vụ chép lại khóa trong câu báo lỗi: che trước khi đưa lên Web, nhật ký
         detail = response.text.replace(self._api_key, "***")[:200]
         raise LLMError(f"Dịch vụ AI báo lỗi {response.status_code}: {detail}")
 
 
-def _read_answer(body: dict[str, Any]) -> Any:
+def _retry_after(response: httpx.Response, default: float) -> float:
+    """Số giây dịch vụ dặn chờ (`retry-after`), không quá `_MAX_RETRY_DELAY`; không dặn thì theo `default`."""
     try:
-        choice = body["choices"][0]
-        content = (choice["message"]["content"] or "").strip()
-    except (KeyError, IndexError, TypeError) as exc:
-        raise LLMOutputError("AI trả lời sai cấu trúc API") from exc
-    if choice.get("finish_reason") == "length":
-        raise LLMTruncatedError("AI viết quá dài nên bị cắt giữa chừng")
+        return min(max(float(response.headers["retry-after"]), 0.0), _MAX_RETRY_DELAY)
+    except KeyError, ValueError:
+        return default
+
+
+def parse_json(content: str) -> Any:
+    content = content.strip()
     if not content:
         raise LLMOutputError("AI trả về nội dung rỗng")
     try:

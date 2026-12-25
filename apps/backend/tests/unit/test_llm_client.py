@@ -6,6 +6,7 @@ from typing import Any
 import httpx
 import pytest
 
+from tutor_backend.ai import llm_client
 from tutor_backend.ai.llm_client import (
     LLMError,
     LLMOutputError,
@@ -15,6 +16,14 @@ from tutor_backend.ai.llm_client import (
 )
 
 SCHEMA = {"type": "object", "properties": {"steps": {"type": "array"}}}
+
+
+@pytest.fixture(autouse=True)
+def waits(monkeypatch: pytest.MonkeyPatch) -> list[float]:
+    """Không chờ thật khi dịch vụ báo bận; trả danh sách số giây đáng lẽ phải chờ."""
+    seconds: list[float] = []
+    monkeypatch.setattr(llm_client.time, "sleep", seconds.append)
+    return seconds
 
 
 def client(handler: Any) -> OpenAICompatibleClient:
@@ -72,6 +81,7 @@ def test_falls_back_to_json_object_when_schema_mode_is_refused():
     [
         (httpx.Response(401, text="bad key"), LLMError, "Khóa API"),
         (httpx.Response(429, text="slow down"), LLMError, "giới hạn số lượt"),
+        (httpx.Response(402, text="billing"), LLMError, "hết tiền"),
         (reply('{"steps": ['), LLMOutputError, "không phải JSON"),
         (reply('{"steps": []}', finish="length"), LLMOutputError, "bị cắt"),
         (reply("  "), LLMOutputError, "rỗng"),
@@ -80,6 +90,16 @@ def test_falls_back_to_json_object_when_schema_mode_is_refused():
 def test_errors_are_reported_in_vietnamese(response: httpx.Response, error: type, message: str):
     with pytest.raises(error, match=message):
         client(lambda _: response).complete_json("s", "u", SCHEMA, "x")
+
+
+def test_busy_service_is_called_again_after_the_requested_wait(waits: list[float]):
+    replies = [
+        httpx.Response(429, headers={"retry-after": "7"}),
+        httpx.Response(529),
+        reply('{"steps": []}'),
+    ]
+    assert client(lambda _: replies.pop(0)).complete_json("s", "u", SCHEMA, "x").data == {"steps": []}
+    assert waits == [7.0, 10.0]
 
 
 def test_unusable_answer_still_reports_tokens_spent():

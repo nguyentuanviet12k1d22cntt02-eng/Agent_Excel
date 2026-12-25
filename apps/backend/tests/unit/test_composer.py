@@ -14,7 +14,13 @@ from excel_core.authoring import CheckState, DraftSelfCheck, StepProbe, WrongAns
 from tutor_backend.ai.composer import OUTLINE_FALLBACK_NOTE, compose_lesson
 from tutor_backend.ai.llm_client import LLMError, LLMOutputError, LLMQuotaError, LLMResponse
 from tutor_backend.ai.outline import NO_SOURCE_DOUBT
-from tutor_backend.ai.review import KEPT_DOUBT, NO_SOURCE_LESSON_DOUBT, PROBE_ERROR_DOUBT, REPAIR_ERROR_NOTE
+from tutor_backend.ai.review import (
+    KEPT_DOUBT,
+    NO_SOURCE_LESSON_DOUBT,
+    PROBE_ERROR_DOUBT,
+    REPAIR_ERROR_NOTE,
+    summarize_doubts,
+)
 
 FIXTURES = Path(__file__).resolve().parents[4] / "packages" / "excel_core" / "tests" / "fixtures"
 CONG_THUC = FIXTURES / "authoring" / "cong-thuc"
@@ -133,6 +139,17 @@ def test_lesson_without_any_prompt_line_warns_once_instead_of_on_every_step():
     assert len(result.per_step) == 3
     assert all(NO_SOURCE_DOUBT not in meta.doubts for meta in result.per_step)
     assert result.lesson_doubts.count(NO_SOURCE_LESSON_DOUBT) == 1
+
+
+def test_missing_prompt_lines_are_gathered_only_when_most_steps_lack_them():
+    doc = {"groups": []}
+    few, _ = summarize_doubts(doc, ["a", "b", "c"], [[], [NO_SOURCE_DOUBT], [NO_SOURCE_DOUBT]], None, {}, {})
+    assert [review.doubts for review in few] == [(), (), ()]
+    half = [[], [NO_SOURCE_DOUBT]]
+    reviews, lesson = summarize_doubts(doc, ["a", "b"], half, None, {}, {})
+    assert reviews[1].doubts == (NO_SOURCE_DOUBT,) and lesson == ()
+    _, lesson = summarize_doubts(doc, ["a", "b", "c"], [[], *half[1:] * 2], None, {}, {})
+    assert "1/3 bước" in lesson[0]
 
 
 def test_compose_merges_steps_on_same_sheet_and_passes_self_check(tmp_path: Path):

@@ -14,6 +14,7 @@ from urllib.parse import urlsplit
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, sessionmaker
 
+from tutor_backend.ai.claude_client import ClaudeClient, is_claude
 from tutor_backend.ai.llm_client import (
     LLMClient,
     LLMError,
@@ -267,7 +268,8 @@ def build_client(
     """Client theo cấu hình; None khi chưa có khóa. `limited=False` cho lần thử kết nối."""
     if config.api_key is None:
         return None
-    inner = OpenAICompatibleClient(
+    connect = ClaudeClient if is_claude(config.base_url) else OpenAICompatibleClient
+    inner = connect(
         base_url=config.base_url,
         api_key=config.api_key,
         model=config.model,

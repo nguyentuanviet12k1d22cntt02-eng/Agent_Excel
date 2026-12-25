@@ -149,7 +149,7 @@ Trung tâm đồng ý gửi đề và lời giải cho nhà cung cấp AI ngày 
 
 **Chưa đạt và giới hạn**
 
-- Thứ tự đạt mục tiêu; khớp bản tay còn thiếu khoảng 2 điểm phần trăm. Tỷ lệ bước tự kiểm đạt dao động mạnh giữa các lượt (65–89%), chưa rõ lý do.
+- Thứ tự đạt mục tiêu; khớp bản tay còn thiếu khoảng 2 điểm phần trăm. Tỷ lệ bước tự kiểm đạt dao động mạnh giữa các lượt (65–89%) do cách báo, không phải do lời AI: file ghi ít câu đề mà AI gắn được câu đề cho một vài bước thì mọi bước còn lại bị đánh dấu "không thấy câu đề"; không gắn được bước nào thì chỉ báo một lần cho cả bài. Từ sau lần đo này, quá nửa số bước thiếu câu đề thì báo một lần cho cả bài. Số của lần đo sau vì vậy không so trực tiếp được với cột này.
 - Bài có việc không để lại dấu trong file (đặt vùng in rồi xóa, xuất PDF, sửa đi sửa lại một ô) vẫn khớp thấp, 29–44%: so đề với lời giải không thấy các việc đó. Phần mềm liệt kê câu đề chưa thành bước để giảng viên tự thêm.
 - Khác bản soạn tay không có nghĩa là sai: cùng một đề có nhiều cách chia bước.
 - Mức suy luận cao chưa đo được: bài dài nhất bị cắt cả hai lần thử, và dịch vụ sắp ngừng nên không đo lại.

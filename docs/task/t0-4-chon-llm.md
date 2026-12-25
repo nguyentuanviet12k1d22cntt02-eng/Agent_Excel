@@ -2,7 +2,7 @@
 
 **Trạng thái:** 🔄 **Đã chốt LLM: Inception Labs, mô hình `mercury-3`** (mục 6). Còn mở: giá, embedding cho RAG. Key đã chuyển vào `apps/backend/.env` (07/11/2026).
 
-> **25/12/2026: phải chọn lại nhà cung cấp.** Inception [ngừng Mercury API sau ngày 28/12/2026](https://docs.inceptionlabs.ai/support/wind-down). Backend gọi API kiểu OpenAI, đổi địa chỉ, mô hình và khóa ở trang Cài đặt AI. Ứng viên và giá tra ngày 25/12/2026: `claude-haiku-5-5` (0,10/0,50 USD mỗi triệu token vào/ra, trả trước), `gemini-3.5-flash-lite` (0,30/2,50 USD; có mức miễn phí nhưng Google được dùng nội dung gửi lên để cải thiện sản phẩm). Chưa thử mô hình nào với Backend.
+> **25/12/2026: phải chọn lại nhà cung cấp.** Inception [ngừng Mercury API sau ngày 28/12/2026](https://docs.inceptionlabs.ai/support/wind-down). Đổi địa chỉ, mô hình và khóa ở trang Cài đặt AI. Địa chỉ `https://api.anthropic.com` thì Backend gọi API riêng của Claude (`ai/claude_client.py`, httpx, không SDK); địa chỉ khác thì gọi theo kiểu OpenAI. Ứng viên và giá tra ngày 25/12/2026: `claude-haiku-5-5` (0,10/0,50 USD mỗi triệu token vào/ra, trả trước), `gemini-3.5-flash-lite` (0,30/2,50 USD; có mức miễn phí nhưng Google được dùng nội dung gửi lên để cải thiện sản phẩm). Phần gọi Claude mới thử bằng test và một lần gọi với khóa giả; chưa soạn bài bằng khóa thật.
 
 ## 1. Hệ thống dùng LLM vào việc gì
 

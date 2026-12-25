@@ -27,6 +27,7 @@ from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
+from tutor_backend.ai.claude_client import ClaudeClient, is_claude
 from tutor_backend.ai.evaluation import Flaw, Lesson, evaluate_lesson, load_lessons
 from tutor_backend.ai.llm_client import LLMClient, LLMError, LLMOutputError, OpenAICompatibleClient
 
@@ -205,7 +206,7 @@ def _read_all(folder: Path) -> list[Json]:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("out", type=Path, help="thư mục ghi kết quả")
-    parser.add_argument("--base-url", help="địa chỉ API tương thích OpenAI")
+    parser.add_argument("--base-url", help="địa chỉ API của Claude hoặc API tương thích OpenAI")
     parser.add_argument(
         "--model",
         action="append",
@@ -231,7 +232,8 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"{model}: {len(lessons)} bài × {args.runs} lượt")
                 spec = model.removesuffix(WORDS_ONLY)
                 name, _, effort = spec.partition("@")
-                client = OpenAICompatibleClient(
+                connect = ClaudeClient if is_claude(args.base_url) else OpenAICompatibleClient
+                client = connect(
                     base_url=args.base_url,
                     api_key=key,
                     model=name,
