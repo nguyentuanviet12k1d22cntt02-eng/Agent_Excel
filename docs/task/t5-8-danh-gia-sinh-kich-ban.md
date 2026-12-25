@@ -121,35 +121,35 @@ Bước phải sửa: 3/24 (**12,5%**, mục tiêu ≤ 20%). Không gặp lời 
 
 ## 7. Đo trên bài của trung tâm (25/12/2026)
 
-Trung tâm đồng ý gửi đề và lời giải cho nhà cung cấp AI ngày 25/12/2026. Bộ đo gồm **39 bài đã có bản soạn tay** (335 bước): 20 bài dùng để chỉnh, 19 bài giữ kín để chấm. Nội dung bài và bộ đo không nằm trong repo. Mô hình `mercury-3`, mức suy luận mặc định, mỗi bài một lượt mỗi vòng, không lượt nào lỗi.
+Trung tâm đồng ý gửi đề và lời giải cho nhà cung cấp AI ngày 25/12/2026. Bộ đo gồm **39 bài đã có bản soạn tay** (335 bước): 20 bài dùng để chỉnh, 19 bài giữ kín để chấm. Nội dung bài và bộ đo không nằm trong repo. Mô hình `mercury-3`, mức suy luận mặc định, vòng 1 mỗi bài một lượt, vòng 2 mỗi bài ba lượt, không lượt nào lỗi.
 
 **Đổi thước đo trước khi đo.** Bước không có ô đích (cỡ dòng, cột, xuất PDF) trước đây luôn bị tính là sai; nay so theo dòng, cột mà điều kiện nhắc tới. Các số "khớp bản tay" ở đây không so trực tiếp với mục 6.
 
 **19 bài giữ kín**
 
-| | Không dùng AI | Vòng 1 | Vòng 2, sau khi sửa | Mục tiêu |
+| | Không dùng AI | Vòng 1 | Vòng 2, sau khi sửa (3 lượt, thấp nhất – cao nhất) | Mục tiêu |
 |---|---|---|---|---|
-| Bước khớp bản soạn tay | 84% | 83% | **88%** | ≥ 90% |
-| Đúng thứ tự | 94% | 98% | **96%** | ≥ 97% |
-| Bước có lời không lỗi | 66% | 96% | 97% | |
-| Bước phần mềm tự kiểm đạt | 57% | 73% | 89% | |
-| Bước cần xem, mỗi bài | — | 1,9 | 0,8 | |
+| Bước khớp bản soạn tay | 84% | 83% | **88%** (87–88%) | ≥ 90% |
+| Đúng thứ tự | 94% | 98% | **97%** (96–98%) | ≥ 97% |
+| Bước có lời không lỗi | 66% | 96% | 98% (97–98%) | |
+| Bước phần mềm tự kiểm đạt | 57% | 73% | 73% (65–89%) | |
+| Bước cần xem, mỗi bài | — | 1,9 | 2,2 (0,8–3,0) | |
 | Kịch bản hợp lệ | 100% | 100% | 100% | 100% |
 | Bài làm sai mà chấm đạt | 0 | 0 | 0 | 0 |
-| Giây mỗi bài | 0 | 32 | 32 (lâu nhất 88) | ≤ 180 |
-| Token mỗi bài | 0 | 27.080 | 25.534 | |
+| Giây mỗi bài | 0 | 32 | 33 (lâu nhất 130) | ≤ 180 |
+| Token mỗi bài | 0 | 27.080 | 26.721 | |
 
-20 bài để chỉnh: khớp bản tay 82% → 78% → 87%, đúng thứ tự 97% → 98% → 98%.
+20 bài để chỉnh: khớp bản tay 82% → 78% → 87% (84–89%), đúng thứ tự 97% → 98% → 99%. Lâu nhất 162 giây (bài 40 bước).
 
 **Vòng 1 thua cả khi không dùng AI, vì gộp quá tay.** Dàn ý của AI xếp nhiều việc vào một bước, và phần mềm làm theo. Đã sửa:
 
 - Hai cột công thức khác nhau, các thao tác PivotTable, tạo Table và đặt tên, các kiểu số khác nhau **luôn là bước riêng** (`separate_work`), dù AI xếp chung. Dòng tổng của từng nhóm vẫn gộp được.
-- AI viết quá dài bị cắt thì chia đôi phần đang viết, không gửi lại y nguyên. Bài 40 bước từ 190 giây còn 69 giây.
+- AI viết quá dài bị cắt thì chia đôi phần đang viết, không gửi lại y nguyên. Bài 40 bước trước mất 190 giây, sau khi sửa mọi lượt đều dưới 3 phút.
 - Số có dấu chấm nghìn ("200.000") không còn bị báo là số lạ khi công thức viết 200000.
 
 **Chưa đạt và giới hạn**
 
-- Khớp bản tay và thứ tự còn thiếu mục tiêu 1–2 điểm phần trăm. Mỗi vòng chỉ một lượt mỗi bài, kết quả AI dao động theo lượt.
+- Thứ tự đạt mục tiêu; khớp bản tay còn thiếu khoảng 2 điểm phần trăm. Tỷ lệ bước tự kiểm đạt dao động mạnh giữa các lượt (65–89%), chưa rõ lý do.
 - Bài có việc không để lại dấu trong file (đặt vùng in rồi xóa, xuất PDF, sửa đi sửa lại một ô) vẫn khớp thấp, 29–44%: so đề với lời giải không thấy các việc đó. Phần mềm liệt kê câu đề chưa thành bước để giảng viên tự thêm.
 - Khác bản soạn tay không có nghĩa là sai: cùng một đề có nhiều cách chia bước.
 - Mức suy luận cao chưa đo được: bài dài nhất bị cắt cả hai lần thử, và dịch vụ sắp ngừng nên không đo lại.

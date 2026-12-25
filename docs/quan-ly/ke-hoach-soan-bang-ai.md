@@ -1,6 +1,6 @@
 # Kế hoạch: AI soạn quy trình hướng dẫn
 
-**Trạng thái:** trưởng nhóm duyệt ngày 24/12/2026. Giai đoạn 1 xong ngày 24/12/2026: AI đang bật trên trang thật và đã soạn thử một bài nhóm tự soạn ([kết quả](../task/t5-5-ai-viet-loi.md#4-chạy-thật)). Giai đoạn 3 và 4 đã lên trang thật (AI đọc đề và chia bước, tự kiểm, tự sửa lời); giai đoạn 5 có màn hình duyệt. Giai đoạn 2 xong ngày 25/12/2026: chốt `mercury-3`, mức suy luận mặc định ([bảng so](../task/t5-8-danh-gia-sinh-kich-ban.md#6-so-mô-hình-với-bản-ai-tự-chia-bước-đêm-24-rạng-25122026)); trên 19 bài giữ kín của trung tâm khớp bản tay 88%, đúng thứ tự 96% ([số liệu](../task/t5-8-danh-gia-sinh-kich-ban.md#7-đo-trên-bài-của-trung-tâm-25122026)). **Mercury API ngừng sau 28/12/2026, phải chọn nhà cung cấp mới.** Giai đoạn 6: AI soạn 5 bài mới trên trang thật, 3/24 bước phải sửa, chờ dưới 1 phút ([số liệu](../task/t5-8-danh-gia-sinh-kich-ban.md#5-thử-thật-với-phiên-bản-ai-đọc-đề-24122026)); còn người làm thử bằng app. Cách làm: [t5-5, mục 5](../task/t5-5-ai-viet-loi.md#5-ai-đọc-đề-tự-kiểm-và-màn-hình-duyệt).
+**Trạng thái:** trưởng nhóm duyệt ngày 24/12/2026. Giai đoạn 1 xong ngày 24/12/2026: AI đang bật trên trang thật và đã soạn thử một bài nhóm tự soạn ([kết quả](../task/t5-5-ai-viet-loi.md#4-chạy-thật)). Giai đoạn 3 và 4 đã lên trang thật (AI đọc đề và chia bước, tự kiểm, tự sửa lời); giai đoạn 5 có màn hình duyệt. Giai đoạn 2 xong ngày 25/12/2026: chốt `mercury-3`, mức suy luận mặc định ([bảng so](../task/t5-8-danh-gia-sinh-kich-ban.md#6-so-mô-hình-với-bản-ai-tự-chia-bước-đêm-24-rạng-25122026)); trên 19 bài giữ kín của trung tâm khớp bản tay 88%, đúng thứ tự 97% ([số liệu](../task/t5-8-danh-gia-sinh-kich-ban.md#7-đo-trên-bài-của-trung-tâm-25122026)). **Mercury API ngừng sau 28/12/2026, phải chọn nhà cung cấp mới.** Giai đoạn 6: AI soạn 5 bài mới trên trang thật, 3/24 bước phải sửa, chờ dưới 1 phút ([số liệu](../task/t5-8-danh-gia-sinh-kich-ban.md#5-thử-thật-với-phiên-bản-ai-đọc-đề-24122026)); còn người làm thử bằng app. Cách làm: [t5-5, mục 5](../task/t5-5-ai-viet-loi.md#5-ai-đọc-đề-tự-kiểm-và-màn-hình-duyệt).
 **Task liên quan:** T5.5 (tác tử sinh kịch bản), T5.9 (theo quy trình trong đề), T5.8 (đánh giá).
 
 ## 1. Mục tiêu
@@ -76,12 +76,12 @@ Lỗi gợi ý không cần AI (L22, L24, L29, T21) sửa trong giai đoạn 3, 
 
 | Chỉ số (bài giữ kín) | Hiện tại | Mục tiêu |
 |---|---|---|
-| Bước khớp bản soạn tay | 88% (19 bài giữ kín của trung tâm, 25/12/2026) | ≥ 90% |
-| Đúng thứ tự | 96% (19 bài giữ kín của trung tâm) | ≥ 97% |
+| Bước khớp bản soạn tay | 88% (19 bài giữ kín của trung tâm, 3 lượt, 25/12/2026) | ≥ 90% |
+| Đúng thứ tự | 97% (19 bài giữ kín của trung tâm, 3 lượt) | ≥ 97% |
 | Điều kiện đạt trên lời giải, chưa đạt trên đề | 100% (18 bài nhóm, 54 lượt) | 100% |
 | Lời bịa địa chỉ hoặc lộ đáp án | 0 (18 bài nhóm, 54 lượt) | 0 |
 | Bước giảng viên phải sửa | 12,5% (3/24, 5 bài mới) | ≤ 20% |
-| Thời gian chờ một bài | trung bình 32 giây, lâu nhất 2 phút 13 giây (39 bài của trung tâm) | ≤ 3 phút |
+| Thời gian chờ một bài | trung bình 35 giây, lâu nhất 2 phút 42 giây (39 bài của trung tâm, 3 lượt) | ≤ 3 phút |
 
 Giai đoạn 2 đo lại mức hiện tại trên riêng nhóm bài giữ kín. Các mục tiêu là đề xuất, chỉnh lại được sau lần đo đó.
 
