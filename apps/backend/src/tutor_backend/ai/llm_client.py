@@ -76,6 +76,10 @@ class LLMOutputError(LLMError):
         self.duration_ms = duration_ms
 
 
+class LLMTruncatedError(LLMOutputError):
+    """Câu trả lời dài hơn `max_tokens` nên bị cắt: gửi lại y nguyên dễ bị cắt tiếp, nên chia nhỏ việc."""
+
+
 @dataclass(frozen=True)
 class LLMResponse:
     data: Any
@@ -138,7 +142,7 @@ class OpenAICompatibleClient:
         try:
             data = _read_answer(body)
         except LLMOutputError as exc:
-            raise LLMOutputError(
+            raise type(exc)(
                 str(exc), prompt_tokens=tokens[0], completion_tokens=tokens[1], duration_ms=duration_ms
             ) from exc
         if originals:
@@ -180,7 +184,7 @@ def _read_answer(body: dict[str, Any]) -> Any:
     except (KeyError, IndexError, TypeError) as exc:
         raise LLMOutputError("AI trả lời sai cấu trúc API") from exc
     if choice.get("finish_reason") == "length":
-        raise LLMOutputError("AI viết quá dài nên bị cắt giữa chừng")
+        raise LLMTruncatedError("AI viết quá dài nên bị cắt giữa chừng")
     if not content:
         raise LLMOutputError("AI trả về nội dung rỗng")
     try:

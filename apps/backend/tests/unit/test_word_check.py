@@ -142,3 +142,14 @@ def test_size_in_assignment_differs_from_solution(sizes: tuple[str, ...], source
     if doubt:
         assert "14, 25" in doubt
         assert "13,29, 24,29" in doubt
+
+
+def test_thousands_separator_is_not_a_strange_number():
+    """Đề và lời viết "200.000", công thức viết 200000: không phải số lạ; 300.000 thì vẫn là số lạ."""
+    steps = [
+        _step("s1", title="Giá bán", task="Giá bán là 200.000."),
+        _step("s2", title="Giá khác", task="Giá bán là 300.000."),
+    ]
+    found = word_issues(steps, numbers=(200000.0,))
+    assert WordCode.NUMBER not in {issue.code for issue in found["s1"]}
+    assert WordCode.NUMBER in {issue.code for issue in found["s2"]}

@@ -24,7 +24,7 @@ from excel_core.address import AddressError, parse_range
 from excel_core.authoring.compile import call_text
 from excel_core.formula_steps import formula_arguments, formula_functions, formula_parts, same_argument
 from excel_core.function_catalog import function_catalog
-from tutor_backend.ai.llm_client import LLMClient, LLMOutputError
+from tutor_backend.ai.llm_client import LLMClient, LLMOutputError, LLMTruncatedError
 from tutor_backend.ai.prompts import load_prompt
 
 Json = dict[str, Any]
@@ -150,7 +150,9 @@ def write_lesson(
 
     Dùng chung cho Web (`services/ai_writing_service.py`) và bộ đo (`ai/evaluation.py`)."""
     result = LessonWriting([], WriteReport())
-    for part in chunks(items):
+    waiting = list(chunks(items))
+    while waiting:
+        part = waiting.pop(0)
         if on_chunk is not None:
             on_chunk(len(result.steps), len(items))
         # Dàn ý dùng tên AI đã viết ở các lần gọi trước để phần sau không đặt trùng tên
@@ -160,7 +162,15 @@ def write_lesson(
         else:
             outline = result.steps + list(items[len(result.steps) :])
         prompt = user_prompt(title, prompt_text, default_sheet, outline, part)
-        steps, report = apply_writing(part, _ask(client, prompt, result))
+        try:
+            answer = _ask(client, prompt, result, splittable=len(part) > 1)
+        except LLMTruncatedError:
+            if len(part) == 1:
+                raise
+            half = (len(part) + 1) // 2
+            waiting[:0] = [part[:half], part[half:]]
+            continue
+        steps, report = apply_writing(part, answer)
         result.steps += steps
         result.report.written += report.written
         result.report.notes += report.notes
@@ -168,7 +178,8 @@ def write_lesson(
     return result
 
 
-def _ask(client: LLMClient, prompt: str, stats: LessonWriting) -> object:
+def _ask(client: LLMClient, prompt: str, stats: LessonWriting, *, splittable: bool) -> object:
+    """Hỏi AI, hỏng thì hỏi lại; câu trả lời bị cắt mà phần việc còn chia được thì để nơi gọi chia đôi."""
     for attempt in range(1, ATTEMPTS + 1):
         stats.calls += 1
         try:
@@ -178,7 +189,7 @@ def _ask(client: LLMClient, prompt: str, stats: LessonWriting) -> object:
             stats.duration_ms += exc.duration_ms
             stats.prompt_tokens += exc.prompt_tokens
             stats.completion_tokens += exc.completion_tokens
-            if attempt == ATTEMPTS:
+            if attempt == ATTEMPTS or (splittable and isinstance(exc, LLMTruncatedError)):
                 raise
             continue
         stats.duration_ms += response.duration_ms

@@ -5,7 +5,8 @@ from pathlib import Path
 from openpyxl import Workbook
 
 from excel_core.authoring import draft_self_check
-from excel_core.authoring.suggest import plan_suggestions_from_files, suggest_steps_from_files
+from excel_core.authoring.suggest import Task, plan_suggestions_from_files, suggest_steps_from_files
+from excel_core.authoring.suggest_plan import StepSuggestion, separate_work
 
 HEADER = ["Tên", "Lương", "Thưởng", "Cộng"]
 
@@ -165,3 +166,43 @@ def test_sheets_follow_the_workbook_order(tmp_path: Path) -> None:
         build(tmp_path / "de.xlsx", solved=False), build(tmp_path / "dap-an.xlsx", solved=True)
     )
     assert [step.sheet for step in result.steps] == ["Bai 01", "Bai 02"]
+
+
+def test_outline_group_of_different_columns_is_split(tmp_path: Path) -> None:
+    """AI xếp hai cột công thức vào một bước: mỗi cột vẫn là một bước. Dòng tổng các phòng thì gộp được."""
+
+    def build(path: Path, *, solved: bool) -> Path:
+        book = Workbook()
+        sheet = book.active
+        assert sheet is not None
+        for row in ([*HEADER, "Đôi"], ["Phòng A"], ["An", 5, 1], ["Phòng B"], ["Chi", 7, 1], ["Dũng", 8, 3]):
+            sheet.append(row)
+        if solved:
+            for row in (3, 5, 6):
+                sheet[f"D{row}"], sheet[f"E{row}"] = f"=SUM(B{row}:C{row})", f"=SUM(B{row}:C{row})*2"
+            for column in "DE":
+                sheet[f"{column}2"] = f"=SUM({column}3:{column}3)"
+                sheet[f"{column}4"] = f"=SUM({column}5:{column}6)"
+        book.save(path)
+        return path
+
+    plan = plan_suggestions_from_files(
+        build(tmp_path / "de.xlsx", solved=False), build(tmp_path / "dap-an.xlsx", solved=True)
+    )
+    items = {tuple(change.range for change in item.changes): item.id for item in plan.items}
+    details = [items[key] for key in items if len(key) > 1]
+    totals = [items[key] for key in items if len(key) == 1]
+    assert len(details) == 2 and len(totals) == 2
+    arranged = plan.arrange([details, totals])
+    assert arranged.group_of == (0, 0, 1)
+
+
+def test_only_loose_tasks_of_the_same_kind_may_share_a_step() -> None:
+    def step(task: Task) -> StepSuggestion:
+        return StepSuggestion("Bài 1", task, (), {})
+
+    for task in (Task.PIVOT, Task.TABLE, Task.TYPE, Task.FILTER):
+        assert separate_work(step(task), step(task))
+    for task in (Task.DATA, Task.FORMAT, Task.LAYOUT, Task.PAGE):
+        assert not separate_work(step(task), step(task))
+    assert not separate_work(step(Task.TYPE), step(Task.DATA))

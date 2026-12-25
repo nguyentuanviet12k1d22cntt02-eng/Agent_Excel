@@ -101,6 +101,7 @@ class OutlineReport:
     doubts: dict[int, list[str]] = field(default_factory=dict)
     not_asked: dict[str, str] = field(default_factory=dict)
     no_trace: dict[str, str] = field(default_factory=dict)
+    groups: tuple[tuple[str, ...], ...] = ()  # mã mục của từng bước trong dàn ý đã sửa
     calls: int = 0
     duration_ms: int = 0
     prompt_tokens: int = 0
@@ -130,6 +131,7 @@ def outline_lesson(
     valid_ids = {item.id for item in plan.items}
     answer = _ask_with_retry(client, prompt, valid_ids, report)
     steps = _repair(answer, plan, lines, report)
+    report.groups = tuple(step.items for step in steps)
     return steps, report
 
 

@@ -19,7 +19,12 @@ from typing import Any
 from excel_core.address import AddressError, parse_range
 from excel_core.authoring.compile import MAX_CHECKPOINTS, MAX_GUIDE_ITEMS, MAX_NOTICES
 from excel_core.authoring.schema import FORMAT
-from excel_core.authoring.suggest_formula import formula_groups, formula_order, repeat_spans
+from excel_core.authoring.suggest_formula import (
+    formula_groups,
+    formula_order,
+    repeat_spans,
+    same_formula_work,
+)
 from excel_core.authoring.suggest_replace import Replacement
 from excel_core.authoring.suggest_sort import Sorting
 from excel_core.authoring.suggest_structure import StructureStep
@@ -380,7 +385,7 @@ class SuggestionPlan:
         group_of: list[int] = []
         for group_index, item_ids in ordered:
             built = self._build_group([by_id[item_id] for item_id in item_ids], ids)
-            merged = merge_steps(built, ids)
+            merged = merge_steps(built, ids, apart=separate_work)
             steps.extend(merged)
             group_of.extend([group_index] * len(merged))
 
@@ -905,16 +910,35 @@ def _order_outline(
 # ------------------------------------------------------------------ gộp các bước con cùng trang
 
 
-def merge_steps(steps: Sequence[StepSuggestion], ids: IdGenerator | None = None) -> list[StepSuggestion]:
+# Hai việc cùng loại này gộp chung một bước được (in đậm + kẻ viền, nhập hai ô…). Các loại còn lại, bộ dựng đã
+# cố ý tách mỗi thao tác một bước: PivotTable (tạo, đưa trường, đổi kiểu…), Table (tạo, đặt tên), lọc…
+_SAME_TASK_MERGE = frozenset({Task.DATA, Task.FORMAT, Task.LAYOUT, Task.PAGE})
+
+
+def separate_work(first: StepSuggestion, second: StepSuggestion) -> bool:
+    """Hai bước con là hai việc phải học riêng, dù dàn ý của AI xếp chung một bước."""
+    if first.task != second.task or first.task in _SAME_TASK_MERGE:
+        return False
+    return first.task != Task.FORMULA or not same_formula_work(first.changes, second.changes)
+
+
+def merge_steps(
+    steps: Sequence[StepSuggestion],
+    ids: IdGenerator | None = None,
+    *,
+    apart: Callable[[StepSuggestion, StepSuggestion], bool] = lambda _first, _second: False,
+) -> list[StepSuggestion]:
     """Gộp các bước con liền kề cùng trang thành một bước nếu vẫn trong giới hạn lược đồ soạn.
 
     Bước thao tác cấu trúc (`Task.STRUCTURE` hoặc có khối `operation`) không bao giờ gộp. Vượt giới hạn số
-    khối, số điều kiện, số thao tác luồng hoặc số điểm kiểm tra thì giữ thành các bước liền nhau.
+    khối, số điều kiện, số thao tác luồng hoặc số điểm kiểm tra thì giữ thành các bước liền nhau. `apart` trả
+    True cho hai bước con không được nằm chung một bước.
     """
     if not steps:
         return []
     out: list[StepSuggestion] = []
     current: StepSuggestion | None = None
+    parts: list[StepSuggestion] = []  # các bước con đã nằm trong `current`
     for step in steps:
         copied = StepSuggestion(step.sheet, step.task, step.changes, copy.deepcopy(step.step))
         if _is_unmergeable(copied):
@@ -924,18 +948,21 @@ def merge_steps(steps: Sequence[StepSuggestion], ids: IdGenerator | None = None)
             out.append(copied)
             continue
         if current is None:
-            current = copied
+            current, parts = copied, [step]
             continue
         merged = (
             _try_merge_pair(current, copied, ids)
-            if current.sheet == copied.sheet and not _is_unmergeable(current)
+            if current.sheet == copied.sheet
+            and not _is_unmergeable(current)
+            and not any(apart(part, step) for part in parts)
             else None
         )
         if merged is not None:
             current = merged
+            parts.append(step)
         else:
             out.append(current)
-            current = copied
+            current, parts = copied, [step]
     if current is not None:
         out.append(current)
     return out

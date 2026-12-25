@@ -22,7 +22,7 @@ from excel_core.checks.values import FLOAT_EPSILON
 from excel_core.diff import ChangeKind
 from excel_core.formula import FormulaArgument, all_calls, function_name
 from excel_core.function_catalog import function_catalog
-from excel_core.script.hint_text import mentioned_addresses, number_in, significant_numbers
+from excel_core.script.hint_text import mentioned_addresses, number_known, significant_numbers
 from tutor_backend.ai.step_writer import DraftStep, block_formula
 
 type Json = dict[str, Any]
@@ -386,7 +386,7 @@ def word_issues(
                 bad = [
                     token
                     for token, value in significant_numbers(words[field_name])
-                    if not number_in(value, pool)
+                    if not number_known(token, value, pool)
                 ]
                 if bad:
                     unique = ", ".join(dict.fromkeys(bad))

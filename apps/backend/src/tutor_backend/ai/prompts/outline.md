@@ -15,7 +15,7 @@ Trả về đúng một đối tượng JSON theo lược đồ gồm:
 
 Quy tắc chia bước:
 - Chia bước theo từng câu hỏi của đề bài và theo đúng thứ tự trong de_bai.
-- Một câu đề có nhiều việc khác nhau thì tách thành các bước nhỏ vừa sức người mới học: nhập công thức của một cột là một bước riêng; các định dạng đi kèm trong cùng một câu (như in đậm, tô nền, kẻ viền) có thể gộp thành một bước.
+- Một câu đề có nhiều việc khác nhau thì tách thành các bước nhỏ vừa sức người mới học: nhập công thức của một cột là một bước riêng (hai cột cùng dùng một hàm vẫn là hai bước); mỗi câu hỏi có ô trả lời riêng là một bước riêng; mỗi kiểu định dạng số khác nhau (như USD, VND) là một bước riêng; các định dạng đi kèm trong cùng một câu (như in đậm, tô nền, kẻ viền) có thể gộp thành một bước.
 - Nhiều câu đề liền nhau cùng một thao tác trên một vùng có thể gộp thành một bước nếu tự nhiên.
 - Cùng một công thức lặp lại ở nhiều chỗ giống nhau của một bảng (tổng của từng nhóm, cùng dòng tổng ở nhiều cột) là một bước, không tách mỗi ô một bước. Dòng tổng cộng chung là bước riêng sau đó.
 - Các dòng, cột đổi cỡ khác nhau theo từng câu của đề là các bước riêng; không gộp hết dòng/cột vào một bước.

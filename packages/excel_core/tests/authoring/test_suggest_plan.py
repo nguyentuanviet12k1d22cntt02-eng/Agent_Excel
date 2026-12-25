@@ -341,7 +341,7 @@ def test_default_groups_match_default_steps_and_arrange_cleanly(tmp_path: Path):
     arranged = plan.arrange(groups)
     assert len(arranged.suggestions.steps) == len(plan.default().steps)
 
-    # 2) Bài có Excel Table (1 mục sinh 2 bước mặc định): mã mục không bị lặp, dựng lại thì gộp thành một bước
+    # 2) Bài có Excel Table (1 mục sinh 2 bước mặc định): mã mục không bị lặp, dựng lại vẫn hai bước
     starter, solution = tmp_path / "de.xlsx", tmp_path / "dap-an.xlsx"
     book = Workbook()
     ws = book.active
@@ -361,5 +361,5 @@ def test_default_groups_match_default_steps_and_arrange_cleanly(tmp_path: Path):
     assert len(tbl_groups) == 1
     assert len(tbl_plan.default().steps) == 2
     arranged_table = tbl_plan.arrange(tbl_groups).suggestions
-    assert len(arranged_table.steps) == 1
+    assert len(arranged_table.steps) == 2
     _assert_clean_self_check(arranged_table.doc("Bảng", "Ban", keep_order=True), starter, solution)

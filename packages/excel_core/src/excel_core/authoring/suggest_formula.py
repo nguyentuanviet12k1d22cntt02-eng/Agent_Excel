@@ -105,6 +105,29 @@ def repeat_spans(changes: Iterable[Change], solution: WorkbookSnapshot) -> list[
     return spans
 
 
+def same_formula_work(first: Iterable[Change], second: Iterable[Change]) -> bool:
+    """Hai nhóm vùng công thức có là một việc làm lại ở dòng khác không: cùng các cột và cùng hàm.
+
+    Dòng tổng của từng bộ phận (số dòng khác nhau nên công thức tương đối khác nhau) là một việc; hai cột cùng
+    tra bằng VLOOKUP là hai việc.
+    """
+    return _columns_and_functions(first) == _columns_and_functions(second)
+
+
+def _columns_and_functions(changes: Iterable[Change]) -> tuple[set[int], set[str]]:
+    columns: set[int] = set()
+    functions: set[str] = set()
+    for change in changes:
+        if (area := _parse(change.range)) is not None:
+            columns.update(area.cols())
+        try:
+            tree = parse_formula(change.after.partition(" (R1C1 ")[0])
+        except FormulaError:
+            continue
+        functions.update(tree.functions)
+    return columns, functions
+
+
 def _repeat_key(change: Change) -> Hashable | None:
     area = _parse(change.range)
     _, marker, relative = change.after.partition(" (R1C1 ")

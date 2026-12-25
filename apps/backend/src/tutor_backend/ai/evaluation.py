@@ -101,6 +101,10 @@ class RunResult:
     calls: int = 0
     duration_ms: int = 0
     tokens: int = 0
+    outline: list[list[str]] = field(
+        default_factory=list
+    )  # mã mục từng bước AI chia, để thử lại không cần AI
+    not_asked_items: list[str] = field(default_factory=list)
     details: list[Json] = field(default_factory=list)  # lời của từng bước và lỗi, để người đọc
 
 
@@ -263,6 +267,8 @@ def score(
         calls=calls,
         duration_ms=duration_ms,
         tokens=tokens,
+        outline=[list(group) for group in composition.outline.groups] if composition is not None else [],
+        not_asked_items=list(composition.outline.not_asked) if composition is not None else [],
         details=[
             {**step_words(item.step), "flaws": sorted(flaw.value for flaw in found)}
             for item, found in zip(writing.steps, flaws, strict=True)

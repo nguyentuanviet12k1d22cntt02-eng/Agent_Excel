@@ -28,7 +28,7 @@ from pathlib import Path
 from typing import Any
 
 from tutor_backend.ai.evaluation import Flaw, Lesson, evaluate_lesson, load_lessons
-from tutor_backend.ai.llm_client import LLMClient, LLMError, OpenAICompatibleClient
+from tutor_backend.ai.llm_client import LLMClient, LLMError, LLMOutputError, OpenAICompatibleClient
 
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_SET = ROOT / "scripts" / "data" / "ai_eval_set.json"
@@ -81,9 +81,13 @@ def measure(
     words_only: bool = False,
 ) -> list[Json]:
     jobs = [(lesson, run) for run in range(1, runs + 1) for lesson in lessons]
-    # Lần gọi đầu chạy riêng, không thử lại: sai khóa, sai tên mô hình thì dừng ngay
+    # Lần gọi đầu chạy riêng, không thử lại: sai khóa, sai tên mô hình thì dừng ngay. AI có trả lời nhưng hỏng
+    # (bài đầu quá dài) không phải lỗi khóa: thử lại như các bài khác
     first, *rest = jobs
-    results = [{"run": first[1], **asdict(evaluate_lesson(first[0], client, words_only=words_only))}]
+    try:
+        results = [{"run": first[1], **asdict(evaluate_lesson(first[0], client, words_only=words_only))}]
+    except LLMOutputError:
+        results = [attempt(first[0], client, first[1], words_only=words_only)]
     progress(f"1/{len(jobs)} {first[0].id}")
     with ThreadPoolExecutor(max_workers=workers) as pool:
         for row in pool.map(lambda job: attempt(job[0], client, job[1], words_only=words_only), rest):

@@ -2,12 +2,16 @@
 
 import json
 
+import pytest
+
+from tutor_backend.ai.llm_client import LLMResponse, LLMTruncatedError
 from tutor_backend.ai.step_writer import (
     MAX_TITLE,
     DraftStep,
     apply_writing,
     chunks,
     user_prompt,
+    write_lesson,
 )
 
 CHANGES = [
@@ -202,3 +206,37 @@ def test_ai_argument_meanings_go_into_the_formula_block_and_bad_ones_are_reporte
         "ý nghĩa tham số 2 trống, giữ lời gợi ý.",
     ]
     assert lookup_step().step["blocks"][1]["argument_notes"] == {"C4": "cột Chức vụ"}  # bước gốc giữ nguyên
+
+
+class CutWhenLong:
+    """AI giả: quá `limit` bước một lần thì câu trả lời bị cắt."""
+
+    model = "mo-hinh-thu"
+
+    def __init__(self, limit: int) -> None:
+        self.limit, self.sizes = limit, []
+
+    def complete_json(self, system: str, user: str, schema: dict, schema_name: str) -> LLMResponse:
+        asked = json.loads(user.split("\n", 1)[1])["buoc_can_viet"]
+        self.sizes.append(len(asked))
+        if len(asked) > self.limit:
+            raise LLMTruncatedError("bị cắt", completion_tokens=100)
+        steps = [
+            {"id": item["id"], "title": f"Việc {item['id']}", "task": "Làm.", "hint1": "Nhớ.", "hint2": "Gõ."}
+            for item in asked
+        ]
+        return LLMResponse({"steps": [{**item, "arguments": []} for item in steps]}, 10, 10, 1)
+
+
+def test_cut_answer_splits_the_part_instead_of_asking_again():
+    client = CutWhenLong(limit=2)
+    items = [step(f"s{number}", f"Bước {number}") for number in range(1, 6)]
+    written = write_lesson(client, "Bài", None, "Trang", items)
+    assert client.sizes == [5, 3, 2, 1, 2]
+    assert [item.step["title"] for item in written.steps] == [f"Việc s{number}" for number in range(1, 6)]
+    assert (written.calls, written.completion_tokens) == (5, 230)
+
+
+def test_single_step_that_is_always_cut_still_fails():
+    with pytest.raises(LLMTruncatedError):
+        write_lesson(CutWhenLong(limit=0), "Bài", None, "Trang", [step("s1", "Bước 1")])

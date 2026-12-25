@@ -28,6 +28,7 @@ _AUTO_ACTION = re.compile(
 )
 _KEY_PREFIX = re.compile(r"(phím|bấm|nhấn|ấn)\s*$", re.IGNORECASE)
 _NUMBER = re.compile(r"(?<![\w.,])\d[\d.,]*\d|(?<![\w.,])\d(?![\w.,])")
+_THOUSANDS = re.compile(r"\d{1,3}(?:([.,])\d{3})(?:\1\d{3})*")
 _DATE = re.compile(r"(?<![\d/])(\d{1,2})/(\d{1,2})/(\d{4})(?![\d/])")
 NOT_ADDRESSES = frozenset({"A3", "A4", "A5", "B4", "B5"})  # khổ giấy
 # Chữ có số nhưng không phải số liệu bài: nhãn của Excel ("Use 1000 Separator"), mã màu "#002060"
@@ -101,6 +102,14 @@ def workbook_numbers(*snapshots: WorkbookSnapshot) -> list[float]:
     return values
 
 
+def number_known(token: str, value: float, pool: list[float]) -> bool:
+    """Số ghi trong chữ có trong `pool` không; "200.000" vừa đọc được là 200 vừa là hai trăm nghìn."""
+    if number_in(value, pool):
+        return True
+    grouped = _THOUSANDS.fullmatch(token)
+    return grouped is not None and number_in(float(re.sub(r"[.,]", "", token)), pool)
+
+
 def number_in(value: float, pool: list[float]) -> bool:
     # Số trong chữ có thể là phần trăm của tỉ lệ trong ô (12,5% ↔ 0.125) hoặc số đã làm tròn
     candidates = (value, value / 100)
@@ -130,7 +139,7 @@ def hint_text_issues(
                     "issue": "lời viết có ghi địa chỉ ô, nên bỏ vì gia sư đã khoanh sẵn",
                 }
             for token, value in significant_numbers(text):
-                if not number_in(value, step_pool):
+                if not number_known(token, value, step_pool):
                     yield {
                         "step_id": step["id"],
                         "text": token,
